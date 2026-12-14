@@ -943,11 +943,8 @@ export function useChatComposerState({
           sendOptions.modelProviderId = firstTurnSelection.modelProviderId ?? null;
         }
       }
-      // The correlation id this send is answered by. Minted here, once per
-      // frame, and carried on both `chat.send` and `chat.edit-send`: the server
-      // echoes it on the accepting frame (and on a refusal), so a frame that
-      // belongs to some other message on the same session can never settle this
-      // one.
+      // The correlation id this send is answered by; the server echoes it on the
+      // accepted frame and on a refusal, so no other frame can settle this send.
       const deliveryId = mintDeliveryId();
       const sendFrame = {
         // Replacing an already-sent message is its own frame: it changes the
@@ -981,11 +978,9 @@ export function useChatComposerState({
       // an ordinary `chat.send` that leaves the original turn in place.
       const replacingAnchorId = editingAnchorId;
 
-      // Watch this send to its answer. A server that advertised the capability
-      // answers with the one `chat.send.accepted` carrying this send's own
-      // `deliveryId`; a refusal is a `protocol_error` carrying the same id.
-      // Heartbeats, subscribe acks and upserts for the session never settle a
-      // delivery — that was the false-success path this correlation removed.
+      // Watch this send to its answer: the one `chat.send.accepted` carrying
+      // this send's `deliveryId`, or a `protocol_error` carrying the same id.
+      // Heartbeats, subscribe acks and upserts for the session never settle it.
       beginDelivery(targetSessionId, deliveryId, (phase) => {
         if (phase === 'delivered') {
           setSendFailed(false);

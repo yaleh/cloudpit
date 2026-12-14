@@ -4,7 +4,6 @@ import { sessionTurnSupersessionsDb, sessionsDb } from '@/modules/database/index
 import {
   providerCapabilitiesService,
   readSessionForegroundToolUseId,
-  readSessionTasks,
   sessionsService,
 } from '@/modules/providers/index.js';
 import type {
@@ -30,6 +29,11 @@ import {
 } from '@/modules/websocket/services/dispatch/chat-control.contract.js';
 import { dispatchRun } from '@/modules/websocket/services/dispatch/chat-run-dispatch.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
+import {
+  defaultGetTask,
+  TERMINAL_TASK_STATES,
+  waitForTaskSettled,
+} from '@/modules/websocket/services/dispatch/chat-task-settlement.js';
 import { onSocketTeardown } from '@/modules/websocket/services/socket-teardown.service.js';
 import {
   uiClientRegistry,
@@ -45,7 +49,11 @@ import {
 } from '@/modules/websocket/services/ui/ui-navigation.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
 import {
+  CHAT_SEND_ACCEPTED_KIND,
   readClientDeliveryId,
+  readRequestUserId,
+  readRequiredSessionId,
+  sendChatSendAccepted,
   sendJson,
   sendProtocolError,
 } from '@/modules/websocket/services/websocket-protocol-error.js';
@@ -287,35 +295,6 @@ const DEFAULT_STOP_TASK_CONFIRM_TIMEOUT_MS = 5_000;
 const DEFAULT_STOP_TASK_CONFIRM_POLL_MS = 25;
 
 /**
- * The reducer's terminal states, read here as the set "the task is no longer in
- * flight" that ends the confirmation wait. `running` and `blocked` are the two
- * that do not.
- */
-const TERMINAL_TASK_STATES: ReadonlySet<ActivityTask['state']> = new Set<ActivityTask['state']>([
-  'stopped',
-  'completed',
-  'failed',
-  'ended',
-]);
-
-/**
- * The default task-table reader: one row out of the providers module's own
- * reducer table.
- *
- * It reads `readSessionTasks` — the process-wide singleton the frame forwarder
- * feeds (`forwardNormalizedFrames` → `taskReducer.observe`) — and deliberately
- * does not build a second reducer here. A private instance would be empty for
- * the whole life of the process, so the stop-task verb would answer
- * `unknown-task` for every request against a session whose tasks the dock is
- * already drawing from that same reduction — the control plane and the surface
- * must read one table, or the verb's verdict is about the wrong one.
- */
-function defaultGetTask(sessionId: string, taskId: string): { state: ActivityTask['state'] } | null {
-  const task = readSessionTasks(sessionId).find((candidate) => candidate.taskId === taskId);
-  return task ? { state: task.state } : null;
-}
-
-/**
  * Grants or refuses a control verb access to one session.
  *
  * The single entry the "stop something" verbs share (AC-196's `chat.stop-task`
@@ -473,73 +452,6 @@ function resolveEditPreparation(
   });
 }
 
-
-/**
- * Extracts the authenticated request user id in the formats currently produced
- * by platform and OSS auth code paths.
- */
-function readRequestUserId(
-  request: AuthenticatedWebSocketRequest | undefined
-): string | number | null {
-  const user = request?.user;
-  if (!user) {
-    return null;
-  }
-
-  if (typeof user.id === 'string' || typeof user.id === 'number') {
-    return user.id;
-  }
-
-  if (typeof user.userId === 'string' || typeof user.userId === 'number') {
-    return user.userId;
-  }
-
-  return null;
-}
-
-function readRequiredSessionId(data: AnyRecord): string | null {
-  const sessionId = typeof data.sessionId === 'string' ? data.sessionId.trim() : '';
-  return sessionId.length > 0 ? sessionId : null;
-}
-
-/**
- * The frame that says "the server took this send", and the capability name a
- * client reads off the `chat_subscribed` hello to know the frame exists.
- *
- * One name for both because they are one contract: a hello advertising
- * `sendAck: 'chat.send.accepted'` promises that an accepted send is answered by
- * exactly this frame, correlated by the client's own `deliveryId`. A client that
- * does not see the capability must fall back to the pre-correlation heuristic.
- */
-const CHAT_SEND_ACCEPTED_KIND = 'chat.send.accepted';
-
-/**
- * Writes the accepting frame to the socket that sent the message.
- *
- * It goes to that one socket, never to the session's audience: the frame answers
- * a request, and a second client that happens to be watching the same session
- * made no such request and holds no `deliveryId` to correlate it by. A
- * broadcast here would let an unrelated client settle a send it never made.
- *
- * The frame is written the instant the run is registered (the control service
- * resolves at registration; the edit path calls this from `beforeRun`), so the
- * client's ack deadline means "the server registered this send" rather than
- * "some frame arrived on this session".
- */
-function sendChatSendAccepted(
-  ws: WebSocket,
-  sessionId: string,
-  runId: string | null,
-  deliveryId: string,
-): void {
-  sendJson(ws, {
-    kind: CHAT_SEND_ACCEPTED_KIND,
-    sessionId,
-    runId,
-    deliveryId,
-    timestamp: new Date().toISOString(),
-  });
-}
 
 /**
  * Handles `chat.send`: parses the frame, hands the turn to the shared control
@@ -883,49 +795,6 @@ async function handleChatCancelQueued(
     result,
     timestamp: new Date().toISOString(),
   });
-}
-
-/** Waits `ms`, never longer than the caller still has left. */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, Math.max(0, ms));
-    (timer as { unref?: () => void }).unref?.();
-  });
-}
-
-/**
- * Waits, within a bound, for the task table to show the named task settled.
- *
- * This is the second of the control verb's two bounds, and the only one that
- * reads the reducer: the first (the driver call) belongs to the runtime gateway
- * and answers whether the request was placed. Reaching a terminal state here —
- * driven by the `task_notification(stopped)` the provider emits, never by this
- * handler — is the confirmation that turns the driver's `requested` into the
- * caller's `requested`; not reaching one inside the bound is `timeout`, and the
- * table is left exactly as it was.
- *
- * A row that has left the table counts as settled: the handler already proved it
- * was there before the call, so a row that is gone is no longer in flight.
- */
-async function waitForTaskSettled(
-  getTask: (sessionId: string, taskId: string) => { state: ActivityTask['state'] } | null,
-  sessionId: string,
-  taskId: string,
-  timeoutMs: number,
-  pollMs: number,
-): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const task = getTask(sessionId, taskId);
-    if (!task || TERMINAL_TASK_STATES.has(task.state)) {
-      return true;
-    }
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      return false;
-    }
-    await delay(Math.min(pollMs, remaining));
-  }
 }
 
 /**

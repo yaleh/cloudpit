@@ -1,9 +1,11 @@
 import type { WebSocket } from 'ws';
 
 import { WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
+import type { AnyRecord, AuthenticatedWebSocketRequest } from '@/shared/types.js';
 
 /**
- * The gateway's protocol-error writer, in its own leaf.
+ * The gateway's protocol-frame writer leaf: refusals, the accepted-send answer
+ * and the frame-field readers both call sites share.
  *
  * Both the transport module and the run dispatcher report refusals through it
  * (the dispatcher reports the admission refusals it decides before the first
@@ -83,6 +85,73 @@ export function sendProtocolError(
     error,
     sessionId: sessionId ?? null,
     ...(deliveryId ? { deliveryId } : {}),
+    timestamp: new Date().toISOString(),
+  });
+}
+
+/**
+ * Extracts the authenticated request user id in the formats currently produced
+ * by platform and OSS auth code paths.
+ */
+export function readRequestUserId(
+  request: AuthenticatedWebSocketRequest | undefined
+): string | number | null {
+  const user = request?.user;
+  if (!user) {
+    return null;
+  }
+
+  if (typeof user.id === 'string' || typeof user.id === 'number') {
+    return user.id;
+  }
+
+  if (typeof user.userId === 'string' || typeof user.userId === 'number') {
+    return user.userId;
+  }
+
+  return null;
+}
+
+export function readRequiredSessionId(data: AnyRecord): string | null {
+  const sessionId = typeof data.sessionId === 'string' ? data.sessionId.trim() : '';
+  return sessionId.length > 0 ? sessionId : null;
+}
+
+/**
+ * The frame that says "the server took this send", and the capability name a
+ * client reads off the `chat_subscribed` hello to know the frame exists.
+ *
+ * One name for both because they are one contract: a hello advertising
+ * `sendAck: 'chat.send.accepted'` promises that an accepted send is answered by
+ * exactly this frame, correlated by the client's own `deliveryId`. A client that
+ * does not see the capability must fall back to the pre-correlation heuristic.
+ */
+export const CHAT_SEND_ACCEPTED_KIND = 'chat.send.accepted';
+
+/**
+ * Writes the accepting frame to the socket that sent the message.
+ *
+ * It goes to that one socket, never to the session's audience: the frame answers
+ * a request, and a second client that happens to be watching the same session
+ * made no such request and holds no `deliveryId` to correlate it by. A
+ * broadcast here would let an unrelated client settle a send it never made.
+ *
+ * The frame is written the instant the run is registered (the control service
+ * resolves at registration; the edit path calls this from `beforeRun`), so the
+ * client's ack deadline means "the server registered this send" rather than
+ * "some frame arrived on this session".
+ */
+export function sendChatSendAccepted(
+  ws: WebSocket,
+  sessionId: string,
+  runId: string | null,
+  deliveryId: string,
+): void {
+  sendJson(ws, {
+    kind: CHAT_SEND_ACCEPTED_KIND,
+    sessionId,
+    runId,
+    deliveryId,
     timestamp: new Date().toISOString(),
   });
 }
