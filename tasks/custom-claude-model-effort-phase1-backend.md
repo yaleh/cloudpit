@@ -1,0 +1,70 @@
+---
+id: custom-claude-model-effort-phase1-backend
+title: Claude 自定义模型 effort Phase 1：后端元数据闭环（类型 / DB / repository / merge /
+  service / capability / route）
+status: todo
+labels:
+  - feature
+  - provider-model
+  - effort
+  - claude
+parent: null
+children: []
+extra:
+  schema: execution
+---
+## Proposal
+
+实测已证明 Claude Code 会把 `--effort` 发成 Anthropic `/v1/messages` 的 `output_config.effort`，且 `v4.1flash` 经 LiteLLM 会改变 output/thinking tokens（Phase 0 实验，见本会话记录）。Claude 运行时已经读取合并 catalog：`query-options.ts` 的 `resolveClaudeEffort` / `applyClaudeEffort` 用当前模型的 `effort.values` 校验并写入 `sdkOptions.effort`，per-run `query.ts` 与 resident `claude-host-driver.provider.ts` 都通过 `context.getProviderModels()` 取合并 catalog。因此本任务不改 Claude 运行时；缺口完全在自定义模型元数据管线。
+
+范围：只做后端闭环，不做 Model Library UI（Phase 2），不写测试（Phase 3）。
+
+设计决定：
+
+- `CustomProviderModelEffort = { values: string[]; default?: string }`；`CustomProviderModelInput.effort?: CustomProviderModelEffort | null`，其中 `undefined` 表示“保留已有声明”，`null` 表示“清空”；`CustomProviderModelRecord.effort: CustomProviderModelEffort | null`。
+- `ProviderModelsDefinition.EFFORT_LEVELS?: string[]`：只有 service 合并后的 catalog 携带，adapter 的 `getSupportedModels()` 省略它；Model Library 用它渲染可选 level，composer 仍读具体模型的 `effort.values`。
+- `provider_models` 新增 `effort_values TEXT DEFAULT NULL` 与 `effort_default TEXT DEFAULT NULL`。fresh-install schema 与 `ensureColumns` 幂等迁移都要加；老行保持 NULL，不自动声明，避免静默改变行为。
+- repository 用 JSON 编解码；坏 JSON、非数组、空数组都读回 `null`，一行坏数据不能拖垮整个 catalog。更新时 `input.effort === undefined` 保留旧列，`null` 清空。
+- `provider-model-merge.ts`：`toCustomProviderModelOption` 输出 `effort`；`mergeProviderModels` 增加 `effortLevels` 参数并输出 `EFFORT_LEVELS`（不从 catalog 推导，避免 OpenCode 因已连接上游不同而缩小词表）。
+- service：`normalizeCustomModelInput` 保留 `effort`；`assertEffortLevelsSupported` 用 capability 的 `effortLevels` 校验；create/update/duplicate/delete 四处 merge 传 levels；duplicate 在 input 省略 effort 时继承源行的 effort。
+- capability `effortLevels`：Claude `['low','medium','high','xhigh','max']`；Codex 同五档，`ultra` 暂不开放（当前 resident `CODEX_EFFORT_VALUES` 白名单不含 `ultra`）；OpenCode `['none','minimal','low','medium','high','xhigh','max','thinking']`；DSH `['off','low','high','max']`；Cursor / CodeBuddy / agy `[]`（它们 `supportsEffort: false`，自定义 effort 必须被拒绝）。
+- route `parseCustomProviderModelEffort`：只校验形状（对象、`values` 为去重后的非空字符串、≤32 项、`default` 必须属于 `values`），provider 词表由 service 决定；`undefined` 不发送，`null` 或空 `values` 清空。
+
+## Plan
+
+1. 先加两处类型与 DB 列/迁移，跑 typecheck 确认基础类型闭合。
+2. 改 repository 的 SELECT / INSERT / UPDATE 与 JSON 编解码；用临时 DB 读回验证。
+3. 改 `provider-model-merge.ts` 与 service 的 normalize / validate / 四处 merge；duplicate 继承源 effort。
+4. 在 capability matrix 填 `effortLevels`，并在 route 加 effort 解析。
+5. 用 `POST /api/providers/claude/models` 创建一个带 `effort: { values: ['low','high'] }` 的自定义模型，`GET /api/providers/claude/models` 确认返回 `effort` 与 `EFFORT_LEVELS`；`PATCH` 不带 effort 时保留，传 `null` 时清空。
+6. 跑 `npm run typecheck` 与现有 provider 测试，确认没有把内置 catalog 或别的 provider 弄红。
+
+## AC
+
+- [ ] AC1 类型闭合：`server/shared/types/provider-message.ts` 与 `src/shared/types/providerModels.ts` 都声明 `CustomProviderModelEffort`；`CustomProviderModelInput` 有 `effort?: ... | null`；`CustomProviderModelRecord` 有 `effort: ... | null`；`ProviderModelsDefinition` 有可选 `EFFORT_LEVELS`。`npm run typecheck` 退出 0。
+- [ ] AC2 DB 列与迁移：`PRAGMA table_info(provider_models)` 在 fresh DB 与迁移后的 DB 都包含 `effort_values`、`effort_default`；连续跑两次迁移不报 duplicate column；已有行两列为 NULL。把两次 PRAGMA 读数写进 Notes。
+- [ ] AC3 repository 编解码：创建带 `effort: { values: ['low','high'], default: 'high' }` 的行，读回逐字相等；`updateCustomProviderModel` 在 `effort` 省略时保留旧值，传 `null` 时两列变 NULL；手工写入坏 JSON 时读回 `effort: null` 而不是抛错。
+- [ ] AC4 merge 输出：`mergeProviderModels` 对自定义行输出 `effort`（shape 与内置模型一致），并在合并 catalog 上输出 `EFFORT_LEVELS`；adapter 直接返回的 catalog 不带 `EFFORT_LEVELS`。Claude 的 `EFFORT_LEVELS` 逐字为 `['low','medium','high','xhigh','max']`。
+- [ ] AC5 service 校验与语义：Claude 接受 `low/medium/high/xhigh/max`，拒绝 `ultracode`、`minimal` 等未声明 level（`INVALID_MODEL_EFFORT`）；Cursor / CodeBuddy / agy 的自定义 effort 被拒绝（`MODEL_EFFORT_NOT_SUPPORTED` 或等价 400）；`undefined` 保留、`null` 清空；duplicate 在 input 省略 effort 时继承源行。
+- [ ] AC6 route 形状：`effort` 为 `null` → 清空；`values` 含空串/非字符串/重复项/超过 32 项 → 400；`default` 不在 `values` → 400；合法 payload 原样进入 service。把每个负例的 code 写进 Notes。
+- [ ] AC7 capability 词表：Claude 五项、Codex 五项、OpenCode 八项、DSH 四项、Cursor/CodeBuddy/agy 空数组；`supportsEffort: false` 的 provider 与空 `effortLevels` 一一对应。
+- [ ] AC8 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含本任务 `## Touches` 列出的文件；没有改 `src/modules/model-library/**`、测试文件或 Claude 运行时文件；`npm run typecheck` 退出 0。
+
+## DoD
+
+在真实 server 上完成一次 API 闭环：创建一个 Claude 自定义模型并声明 `low/high`，`GET /api/providers/claude/models` 返回该模型的 `effort.values=['low','high']` 和 catalog 的 `EFFORT_LEVELS=['low','medium','high','xhigh','max']`；`PATCH` 省略 effort 后 levels 保留，传 `null` 后 levels 消失；`POST /api/providers/claude/sessions/:id/active-effort` 仍能把 effort 写入 session 行。`npm run typecheck` 退出 0，现有 provider 测试保持绿。完成记录必须写明：本任务只补后端元数据，Claude 运行时零改动，UI/测试分别由 Phase 2/3 承担。
+
+⛔ 不得把 `effort` 自动套到已有自定义行；不得从内置模型并集推导 provider 词表；不得给 Cursor/CodeBuddy/agy 开放自定义 effort；不得改 Claude 运行时代码来“让测试绿”。
+
+## Touches
+
+- server/shared/types/provider-message.ts
+- src/shared/types/providerModels.ts
+- server/modules/database/schema.ts
+- server/modules/database/migrations.ts
+- server/modules/database/repositories/providers/provider-models.ts
+- server/modules/providers/services/provider-model-merge.ts
+- server/modules/providers/services/provider-models.service.ts
+- server/modules/providers/services/provider-capabilities.service.ts
+- server/modules/providers/provider.routes.ts
+- tasks/custom-claude-model-effort-phase1-backend.md
