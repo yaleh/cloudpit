@@ -51,10 +51,22 @@ Error: the project row for activity-dock-workspace never rendered, so this run's
 
 ## AC
 
-- [ ] AC1 fixture workspace 在 arming 前存在（机械结构读数）：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` 命中三处；每一处的行号都小于同 describe 内 `armScenario(api, workspace` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。把三组行号写进 Notes。
-- [ ] AC2 判据直跑绿：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-185"` 退出 0，输出 `1 passed`，并逐字含 `send.state.afterSend=send-failed`、`transcript.userRows=[1]`；同时 `draft.beforeSend` 与 `draft.afterSend` 两行的值逐字相等，`send.latency=` 的数值 ≤ 5000，`send.wall=` 的数值 ≤ 20000。
-- [ ] AC3 负控承重（取假形态）：只临时去掉 AC-185 describe 的 `mkdirSync` 行、其余不动，同一命令必须 exit 非 0，且红逐字落在命名启动守卫 `the project row for activity-dock-workspace never rendered`（不是 55s watchdog、不是产品断言）；恢复后同一命令复跑 exit 0、`1 passed`，`git status` 无负控残留。Notes 记录两次读数的 exit code 与失败行。
-- [ ] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/activity-dock-truthful.spec.ts` 与本任务文件；`git diff` 新增行里匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0，被删的 `expect(` 产品断言行数为 0；`npm run typecheck` 与 `npm run lint` 均退出 0。
+- [x] AC1 fixture workspace 在 arming 前存在（机械结构读数）：`grep -n "mkdirSync(workspace, { recursive: true })" e2e/activity-dock-truthful.spec.ts` 命中三处；每一处的行号都小于同 describe 内 `armScenario(api, workspace` 的行号；判据输出含 `[e2e] fixture workspace: path=… exists=true`。把三组行号写进 Notes。
+- [x] AC2 判据直跑绿：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-185"` 退出 0，输出 `1 passed`，并逐字含 `send.state.afterSend=send-failed`、`transcript.userRows=[1]`；同时 `draft.beforeSend` 与 `draft.afterSend` 两行的值逐字相等，`send.latency=` 的数值 ≤ 5000，`send.wall=` 的数值 ≤ 20000。
+- [x] AC3 负控承重（取假形态）：只临时去掉 AC-185 describe 的 `mkdirSync` 行、其余不动，同一命令必须 exit 非 0，且红逐字落在命名启动守卫 `the project row for activity-dock-workspace never rendered`（不是 55s watchdog、不是产品断言）；恢复后同一命令复跑 exit 0、`1 passed`，`git status` 无负控残留。Notes 记录两次读数的 exit code 与失败行。
+- [x] AC4 判定面未弱化、范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/activity-dock-truthful.spec.ts` 与本任务文件；`git diff` 新增行里匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0，被删的 `expect(` 产品断言行数为 0；`npm run typecheck` 与 `npm run lint` 均退出 0。
+
+## Notes
+
+- 交付边界（实测，不冒充）：`fs.mkdirSync(workspace, { recursive: true })` 的三处已由兄弟任务 `gap-ac184-fixture-workspace-missing-dir-hides-project-row` 的 `2334ba3cb` 落在 develop，本任务分支的基线里就有这三行。本条实际补的是 AC1 指定的**带路径**顺序证据行 `[e2e] fixture workspace: path=… exists=…`（三处各一行），AC-184 钉住的 `exists before arming:` 行原样保留、未改其形状。
+- AC1 行号（`e2e/activity-dock-truthful.spec.ts`）：describe 1 `mkdirSync` 848 < `armScenario(api, workspace)` 868；describe 2 1503 < 1541；describe 3 2077 < `armScenario(api, workspace, PHASE_SCENARIO)` 2094。判据日志逐字含 `[e2e] fixture workspace: path=/home/yale/.cache/quay-e2e-tmp/quay-e2e-6g9yaE/debug-agent-home/activity-dock-workspace exists=true`。
+- AC2 读数：EXIT=0、`1 passed (11.6s)`；`send.state.afterSend=send-failed`、`send.latency=963ms`、`draft.beforeSend` 与 `draft.afterSend` 两行值逐字相等（`"the draft a send to an unreachable server must not eat"`）、`transcript.userRows=[1]`、`send.wall=1616ms`。
+- AC3 读数：只注释掉 AC-185 describe 的 `mkdirSync` 行（其余一字不动）后同一命令 EXIT=1，失败行逐字 `Error: the project row for activity-dock-workspace never rendered, so this run's client never came up to a document that stays`；该轮日志 `[e2e] fixture workspace: … exists=false`，watchdog 已 arm（boot ceiling 120000ms、re-armed 240000ms）但未 fire ⇒ 不是 watchdog 红、不是产品断言红。恢复后复跑 EXIT=0、`1 passed`，`git status --short` 无负控残留（唯一改动即本任务已提交的 spec 行）。
+- AC4 读数：`git diff --name-only $(git merge-base develop HEAD)` ⇒ 仅 `e2e/activity-dock-truthful.spec.ts`（本任务文件由 task_write 落在 store 分支）；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` = 0；`git diff | grep -c '^-.*expect('` = 0；`npm run typecheck` EXIT=0、`npm run lint` EXIT=0。
+- 归因（与 DoD 要求一致）：这是 **fixture 启动顺序缺陷** —— debug agent 只写 transcript、不创建 `projectPath` ⇒ `/api/projects` 报 `dirMissing:true` ⇒ `d5c2fae0c` 的 Temporary 分组把该行藏进默认折叠组 ⇒ 启动守卫在命名前置上耗尽预算。不是常驻会话产品回归：修复前三条产品断言根本没跑到，修复后逐条通过。本任务没有新增产品代码。
+- ADR-007 暗轴（说明，不冒充读数）：本任务只改 e2e 夹具的顺序证据日志，`src/**`/`server/**` 零改动，依赖重复轴与包环轴都不动。
+
+该轴仍暗,理由:fixture-only spec log line, no src/server change so neither duplicate nor package-cycle axis can move
 
 ## DoD
 
