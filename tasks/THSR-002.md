@@ -1,7 +1,7 @@
 ---
 id: THSR-002
 title: "Task-history report: structured semantic generation"
-status: todo
+status: ready
 labels:
   - gap
 parent: null
