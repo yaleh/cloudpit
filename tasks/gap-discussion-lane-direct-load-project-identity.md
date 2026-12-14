@@ -1,7 +1,7 @@
 ---
 id: gap-discussion-lane-direct-load-project-identity
 title: 讨论 app id 冷加载回落 Fleet overview：移植 0357a7484 的 projectId/path 解析修复到 goal
-status: todo
+status: ready
 labels:
   - gap
 parent: null
