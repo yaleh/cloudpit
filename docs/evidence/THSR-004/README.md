@@ -35,7 +35,9 @@ path through `quayService.getQuayStatus` and relays the reading.
 ### Project view (frontend)
 
 - `src/modules/quay/task-history-report*.tsx` / `useTaskHistoryReport.ts`:
-  `TaskHistoryReport` is mounted ABOVE `QuayPanel` in the cockpit's board view.
+  `TaskHistoryReport` is mounted ABOVE `QuayPanel` in the cockpit's board view. The board view
+  itself was extracted to `src/modules/cockpit/workspace/CockpitBoardView.tsx` so the pinned
+  `CockpitStage.tsx` keeps falling instead of growing (line budget ratchet).
 - The surface draws “Mechanical facts · Quay authority” (`data-source="quay-authority"`) and
   “Recent developments · model interpretation” (`data-source="model-interpretation"`) as separate
   groups, with an explicit provenance line (provider/model, prompt version, schema version,

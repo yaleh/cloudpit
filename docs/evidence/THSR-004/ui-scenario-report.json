@@ -1,7 +1,7 @@
 {
   "scenario": "cockpit-task-history-report",
   "description": "THSR-004: fresh report, a failed refresh preserving the last success, and a stale report, each on its own project board.",
-  "baseUrl": "http://127.0.0.1:26573",
+  "baseUrl": "http://127.0.0.1:5549",
   "viewport": {
     "width": 1280,
     "height": 800
@@ -16,7 +16,7 @@
   "ok": true,
   "failedStep": null,
   "stepCount": 3,
-  "durationMs": 8127,
+  "durationMs": 7348,
   "checkpoints": [
     {
       "step": 1,
@@ -40,7 +40,7 @@
       "checkpoint": true,
       "screenshot": "tmp/thsr-004/ui-scenario/step-1-open-cockpit-board.png",
       "reading": {
-        "route": "/cockpit?view=board&project=3a4a0b30-02a8-493d-8873-36d2c11008d2",
+        "route": "/cockpit?view=board&project=b27c4c5d-d6a4-4713-a474-55ccc6a93940",
         "sidebar": {
           "mounted": false,
           "rows": []
@@ -60,9 +60,9 @@
           "cards": null,
           "taskHistoryReport": {
             "state": "fresh",
-            "projectId": "3a4a0b30-02a8-493d-8873-36d2c11008d2",
+            "projectId": "b27c4c5d-d6a4-4713-a474-55ccc6a93940",
             "runId": "run-success",
-            "generatedAt": "2026-12-14T07:32:08.678Z",
+            "generatedAt": "2026-12-14T07:40:29.253Z",
             "stale": false,
             "failure": null,
             "provenance": {
@@ -170,11 +170,11 @@
         "lastInputPack": null,
         "inputPackSeamBuilds": 0,
         "timings": {
-          "totalMs": 909,
+          "totalMs": 899.4000000953674,
           "steps": []
         },
         "draftRewriteRequests": 0,
-        "debugLogLines": 170
+        "debugLogLines": 171
       }
     },
     {
@@ -185,7 +185,7 @@
       "checkpoint": true,
       "screenshot": "tmp/thsr-004/ui-scenario/step-2-open-cockpit-board.png",
       "reading": {
-        "route": "/cockpit?view=board&project=f3cbb946-814d-45a7-96eb-0cf11629bf0b",
+        "route": "/cockpit?view=board&project=c3071125-73b6-4a31-aa6e-372cb1e8fe3f",
         "sidebar": {
           "mounted": false,
           "rows": []
@@ -205,13 +205,13 @@
           "cards": null,
           "taskHistoryReport": {
             "state": "failed",
-            "projectId": "f3cbb946-814d-45a7-96eb-0cf11629bf0b",
+            "projectId": "c3071125-73b6-4a31-aa6e-372cb1e8fe3f",
             "runId": "run-old-success",
-            "generatedAt": "2026-12-04T08:32:08.678Z",
+            "generatedAt": "2026-12-04T08:40:29.253Z",
             "stale": true,
             "failure": {
               "runId": "run-failed",
-              "at": "2026-12-14T07:32:08.679Z",
+              "at": "2026-12-14T07:40:29.253Z",
               "code": "provider-429",
               "message": "rate limited during generation"
             },
@@ -320,11 +320,11 @@
         "lastInputPack": null,
         "inputPackSeamBuilds": 0,
         "timings": {
-          "totalMs": 884.2000000476837,
+          "totalMs": 903.3999998569489,
           "steps": []
         },
         "draftRewriteRequests": 0,
-        "debugLogLines": 170
+        "debugLogLines": 171
       }
     },
     {
@@ -335,7 +335,7 @@
       "checkpoint": true,
       "screenshot": "tmp/thsr-004/ui-scenario/step-3-open-cockpit-board.png",
       "reading": {
-        "route": "/cockpit?view=board&project=1ec1044b-73d2-4791-bd6d-b37734a49147",
+        "route": "/cockpit?view=board&project=69fcdeed-5fdd-47ba-b0af-9666ba031f4e",
         "sidebar": {
           "mounted": false,
           "rows": []
@@ -355,9 +355,9 @@
           "cards": null,
           "taskHistoryReport": {
             "state": "stale",
-            "projectId": "1ec1044b-73d2-4791-bd6d-b37734a49147",
+            "projectId": "69fcdeed-5fdd-47ba-b0af-9666ba031f4e",
             "runId": "run-old-success",
-            "generatedAt": "2026-12-04T08:32:08.679Z",
+            "generatedAt": "2026-12-04T08:40:29.253Z",
             "stale": true,
             "failure": null,
             "provenance": {
@@ -465,11 +465,11 @@
         "lastInputPack": null,
         "inputPackSeamBuilds": 0,
         "timings": {
-          "totalMs": 877.2999999523163,
+          "totalMs": 885.2999999523163,
           "steps": []
         },
         "draftRewriteRequests": 0,
-        "debugLogLines": 170
+        "debugLogLines": 171
       }
     }
   ]

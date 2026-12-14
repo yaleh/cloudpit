@@ -3,13 +3,13 @@
   "consoleErrors": [],
   "requestFailures": [],
   "warmup": {
-    "elapsedMs": 2873,
+    "elapsedMs": 2613,
     "quiet": true,
-    "depUrl": "http://127.0.0.1:26573/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-vjuQ4P/vite-cache/deps/react_jsx-dev-runtime.js?v=10395db7",
+    "depUrl": "http://127.0.0.1:5549/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-8wJeiw/vite-cache/deps/react_jsx-dev-runtime.js?v=b445fc18",
     "depStatus": 200,
-    "browserHash": "fceeaba9",
+    "browserHash": "09bbc165",
     "browserHashTrace": [
-      "+1869ms http://127.0.0.1:26573/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-vjuQ4P/vite-cache/deps/react_jsx-dev-runtime.js?v=10395db7 HTTP 200 browserHash=fceeaba9"
+      "+1609ms http://127.0.0.1:5549/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-8wJeiw/vite-cache/deps/react_jsx-dev-runtime.js?v=b445fc18 HTTP 200 browserHash=09bbc165"
     ]
   }
 }

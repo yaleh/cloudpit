@@ -6,7 +6,7 @@ import { api } from '@/shared/api';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import type { QuayDriverState, QuayFocusableObject, QuayObjectUri } from '@/shared/types';
 import { cn } from '@/shared/utils';
-import { QuayPanel, PulseStrip, TaskHistoryReport, formatQuayUri, parseQuayUri } from '@/modules/quay';
+import { QuayPanel, PulseStrip, formatQuayUri } from '@/modules/quay';
 import type { QuayPanelView } from '@/modules/quay';
 import type { DeployStatus } from '@/modules/cockpit/workspace/DeployReadiness';
 import type { CockpitProject, CockpitView } from '@/modules/cockpit/contract/cockpitView';
@@ -15,6 +15,7 @@ import type {
   ObservationWallView,
 } from '@/modules/cockpit/hooks/useObservationWall';
 import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
+import CockpitBoardView from '@/modules/cockpit/workspace/CockpitBoardView';
 import ObservationPreview from '@/modules/cockpit/workspace/ObservationPreview';
 import ObservationWall from '@/modules/cockpit/workspace/ObservationWall';
 
@@ -184,7 +185,7 @@ export default function CockpitStage({
           />
         </>
       ) : (
-        <BoardView
+        <CockpitBoardView
           focusables={focusables}
           focusUri={focusUri}
           onFocusObject={onFocusObject}
@@ -626,143 +627,3 @@ function FleetView({
   );
 }
 
-/** The board view: the project's in-flight objects as a focus rail, then quay's own panel. */
-function BoardView({
-  focusables,
-  focusUri,
-  onFocusObject,
-  boardProjectId,
-  boardFleetProjectId,
-  boardView,
-  onRefreshBoard,
-}: {
-  focusables: readonly QuayFocusableObject[];
-  focusUri: QuayObjectUri | null;
-  onFocusObject: (uri: string) => void;
-  boardProjectId: string | null;
-  boardFleetProjectId: string | null;
-  boardView: QuayPanelView;
-  onRefreshBoard: () => void;
-}) {
-  const { t } = useTranslation();
-
-  // The task's human-readable title, when the snapshot's recent-tasks reading carries one. The
-  // rail's title is the task id; the subtitle is this. A missing entry (the task is older than the
-  // ten most recently updated) leaves the subtitle out rather than inventing one.
-  const taskTitles = new Map<string, string>();
-  if (boardView.status === 'loaded') {
-    for (const task of boardView.snapshot.tasks?.recent ?? []) {
-      taskTitles.set(task.id, task.title);
-    }
-  }
-
-  const focusableUriSet = new Set(focusables.map((object) => object.uri));
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="cockpit-board">
-      {/* The semantic report is the project's PRIMARY story surface: recent developments, open
-          items and open human judgments come BEFORE the duplicated Quay dashboard detail. Its
-          mechanical block stays visibly Quay's authority, and the panel below remains the live
-          status surface. */}
-      {boardProjectId !== null && (
-        <TaskHistoryReport
-          projectId={boardProjectId}
-          fleetProjectId={boardFleetProjectId}
-          focusableUris={focusableUriSet}
-          onFocusTask={onFocusObject}
-        />
-      )}
-      <div className="border-b border-border/40 p-3" data-cockpit-focusables={JSON.stringify(focusables)}>
-        <p className="mb-2 text-[11px] uppercase tracking-wide text-muted-foreground">
-          {t('cockpit.inFlight')}
-        </p>
-        {focusables.length === 0 ? (
-          <p className="text-xs text-muted-foreground" data-testid="cockpit-board-rail-empty">
-            {t('cockpit.inFlightEmpty')}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1.5" data-testid="cockpit-board-rail">
-            {focusables.map((focusable) => {
-              const isFocused = focusable.uri === focusUri;
-              // An in-flight tile is named the way a person names it: the task id as the title,
-              // its title as the subtitle. The raw `quay://` address belongs to the status bar,
-              // which is where the focus reading lives — it is not a headline and cannot be spoken.
-              const parsed = parseQuayUri(focusable.uri);
-              const taskId =
-                parsed.ok && parsed.object.type === 'task' ? parsed.object.id : focusable.display.status;
-              const taskTitle = parsed.ok && parsed.object.type === 'task'
-                ? taskTitles.get(parsed.object.id)
-                : undefined;
-
-              return (
-                <li key={focusable.uri} className="min-w-0">
-                  {/*
-                    ONE CHIP LAYOUT FOR EVERY IN-FLIGHT TASK. Earlier the chip's width came from
-                    its longest line: a task with a subtitle drew a 600–900px bar while a task
-                    without one stayed a small pill, and the status label never lined up. The
-                    chip now fills the rail's column and its text WRAPS (`break-words`) instead
-                    of overflowing, so short and long ids draw the same shape. The focus ring is
-                    a data-attribute variant on the SHARED class string, so the chip's class set
-                    cannot differ between the focused and unfocused state.
-                  */}
-                  <button
-                    type="button"
-                    onClick={() => onFocusObject(focusable.uri)}
-                    className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded border border-border/50 px-2 py-1 text-left text-xs text-foreground data-[focused=true]:ring-2 data-[focused=true]:ring-primary"
-                    data-testid="cockpit-board-object"
-                    data-quay-uri={focusable.uri}
-                    data-quay-label={focusable.label}
-                    data-quay-display={JSON.stringify(focusable.display)}
-                    data-focused={isFocused ? 'true' : undefined}
-                  >
-                    <span
-                      className="shrink-0 text-sm font-semibold tabular-nums text-foreground"
-                      data-testid="cockpit-board-object-label"
-                    >
-                      {focusable.label}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col text-left">
-                      <span
-                        className="break-words text-xs font-semibold text-foreground"
-                        title={taskId}
-                        data-testid="cockpit-board-object-title"
-                      >
-                        {taskId}
-                      </span>
-                      {taskTitle !== undefined && (
-                        <span
-                          className="break-words text-[11px] text-muted-foreground"
-                          data-testid="cockpit-board-object-subtitle"
-                        >
-                          {taskTitle}
-                        </span>
-                      )}
-                    </span>
-                    <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
-                      {focusable.display.status}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {boardProjectId !== null && (
-        <div className="min-h-0 flex-1 overflow-y-auto" data-testid="cockpit-board-panel">
-          {/* QuayPanel owns the snapshot's four states — including its error branch with the
-              retry button — so a failed read shows an error surface, never a blank stage. Its
-              pulse strip emits task addresses through `onFocusObject`, so activating a mark on
-              the board's strip focuses the same in-flight card the rail declares. */}
-          <QuayPanel
-            projectId={boardProjectId}
-            view={boardView}
-            onRefresh={onRefreshBoard}
-            onFocusTask={onFocusObject}
-          />
-        </div>
-      )}
-    </div>
-  );
-}

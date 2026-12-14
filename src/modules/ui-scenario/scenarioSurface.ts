@@ -65,8 +65,7 @@ import type {
   CockpitCardDriveStep,
   ScenarioCockpitCardsReading,
 } from '@/modules/ui-scenario/cockpitCardsSurface';
-import { readTaskHistoryReportReading } from '@/modules/ui-scenario/taskHistoryReportSurface';
-import type { ScenarioTaskHistoryReportReading } from '@/modules/ui-scenario/taskHistoryReportSurface';
+import { readTaskHistoryReportReading, type ScenarioTaskHistoryReportReading } from '@/modules/ui-scenario/taskHistoryReportSurface';
 import type { QuayFocusableObject, QuayObjectUri, QuayViewContract } from '@/shared/types';
 
 /**
@@ -206,12 +205,9 @@ export type ScenarioCockpitReading = {
   wallObjects: QuayFocusableObject[];
   /** The last echo sentence the cockpit rendered, or `null` when it shows none. */
   echo: string | null;
-  /** The cards view's reading, or `null` when not mounted/malformed (see `cockpitCardsSurface`). */
+  /** The cards view's reading (`cockpitCardsSurface` owns its parser), or `null`. */
   cards: ScenarioCockpitCardsReading | null;
-  /**
-   * The project view's task-history report declaration (THSR-004), or `null`. The parser and its
-   * shape live in the sibling `taskHistoryReportSurface` file so this pinned file stays flat.
-   */
+  /** The project view's report declaration (THSR-004); `taskHistoryReportSurface` owns its parser. */
   taskHistoryReport: ScenarioTaskHistoryReportReading | null;
 };
 
@@ -514,14 +510,9 @@ function parseWallObjects(raw: string | null): QuayFocusableObject[] {
 }
 
 /**
- * Reads the cockpit's own data-contract attributes.
- *
- * The cockpit deliberately does not import this module (a production bundle must not carry the
- * dev-only surface), so the reading is the attributes the page publishes for its renderer's
- * consumers: the root's `data-cockpit-view`, the stage's `data-cockpit-focusables`, the status
- * bar's `data-cockpit-focus`, and an optional echo node. A page that is not the cockpit answers
- * an all-null reading rather than throwing, which is what lets one scenario step assert the
- * cockpit did unmount after switching back to a session.
+ * Reads the cockpit's own data-contract attributes. The cockpit does not import this module, so
+ * the reading is the attributes the page publishes. A page that is not the cockpit answers an
+ * all-null reading rather than throwing, which lets a scenario assert the unmount.
  */
 function readCockpitReading(): ScenarioCockpitReading {
   if (typeof document === 'undefined') {
