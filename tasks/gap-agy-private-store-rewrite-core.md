@@ -31,16 +31,20 @@ GOAL-062 AC-504。fork 与 edit-and-resend 必须共用同一套 agy private-sto
 
 ## AC
 
-- [ ] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-private-store-rewrite-core.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。
-- [ ] `rewriteConversation` 从 `agy-session-history-edit.service.ts` 导出；`applyEdit` 只作为 `replace-user-step` + `in-place` 的薄包装；共享核同时接受 `keep-through-turn` + `branch` 请求（branch 的 materialize 由 AC-505 实现，本任务只验证请求/计划）。
-- [ ] 行为保持：在既有 direct-edit 合成 fixture 上，重构前后的 root/compact transcript、两个 chunk stream、SQLite steps/parent_references/gen_metadata、summary/FTS 逐字节一致；`agy-direct-edit-send.test.ts` 与 `agy-session-history-edit.test.ts` 原断言全绿。
-- [ ] Cut 语义：`replace-user-step` 保留 anchor 之前的前缀并在 anchor 写入 replacement；`keep-through-turn` 保留 anchor 所在整轮（含 assistant/tool 行与尾随 metadata），cut 在下一轮第一行之前，无 replacement row；两条路径都由同一 `rewriteConversation` 覆盖。
-- [ ] 负控制：把 edit 的 prefix 边界或 replacement 写回改成旧 hard-code 以外的错误值 → core 测试红；恢复后全绿。把 `keep-through-turn` 的 cut 提前一轮 → cut 断言红；恢复后全绿。
-- [ ] 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；`scripts/suite-duration-baseline.tsv` 补 `agy-private-store-rewrite-core.test.ts` 行；任何行预算变化按 RECORDED CHANGE 约定更新 baseline，不得静默上调。
+- [x] 目标判据：`bash -c 'f=server/modules/providers/tests/agy-private-store-rewrite-core.test.ts; test -f "$f" || { echo "missing test: $f" >&2; exit 1; }; exec npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0。
+- [x] `rewriteConversation` 从 `agy-session-history-edit.service.ts` 导出；`applyEdit` 只作为 `replace-user-step` + `in-place` 的薄包装；共享核同时接受 `keep-through-turn` + `branch` 请求（branch 的 materialize 由 AC-505 实现，本任务只验证请求/计划）。
+- [x] 行为保持：在既有 direct-edit 合成 fixture 上，重构前后的 root/compact transcript、两个 chunk stream、SQLite steps/parent_references/gen_metadata、summary/FTS 逐字节一致；`agy-direct-edit-send.test.ts` 与 `agy-session-history-edit.test.ts` 原断言全绿。
+- [x] Cut 语义：`replace-user-step` 保留 anchor 之前的前缀并在 anchor 写入 replacement；`keep-through-turn` 保留 anchor 所在整轮（含 assistant/tool 行与尾随 metadata），cut 在下一轮第一行之前，无 replacement row；两条路径都由同一 `rewriteConversation` 覆盖。
+- [x] 负控制：把 edit 的 prefix 边界或 replacement 写回改成旧 hard-code 以外的错误值 → core 测试红；恢复后全绿。把 `keep-through-turn` 的 cut 提前一轮 → cut 断言红；恢复后全绿。
+- [x] 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；`scripts/suite-duration-baseline.tsv` 补 `agy-private-store-rewrite-core.test.ts` 行；任何行预算变化按 RECORDED CHANGE 约定更新 baseline，不得静默上调。
 
 ## DoD
 
 共享 private-store rewrite 核是 edit-and-resend 与 fork 的唯一存储事务入口；edit 路径在真实 direct-edit fixture 上逐字节行为不变，`keep-through-turn` 的 cut plan 与 branch retention 请求可被后续任务直接调用；既有 edit 单元/真实验收、typecheck、architecture ratchet、import cycle 与 provider LOC 预算全绿。只新增一个未被 edit 路径使用的平行实现、或 edit 行为出现任何字节差异，都不算达成。
+
+## ADR-007
+
+- L_G server-import-cycle-budget: cycles=0
 
 ## Touches
 
