@@ -9,7 +9,8 @@ labels:
   - cockpit
 parent: null
 children: []
-extra: {}
+extra:
+  schema: execution
 ---
 ## Proposal
 
