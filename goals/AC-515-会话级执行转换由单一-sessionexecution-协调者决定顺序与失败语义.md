@@ -1,7 +1,7 @@
 ---
 id: AC-515
 title: 会话级执行转换由单一 SessionExecution 协调者决定顺序与失败语义
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -21,6 +21,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T11:16:36.004Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
