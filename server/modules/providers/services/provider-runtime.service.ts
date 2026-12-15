@@ -7,9 +7,10 @@ import {
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import {
   defaultResidentLaunchOptions,
-  recordedServiceProfileId,
+  residentTurnOptions,
 } from '@/modules/providers/services/resident-launch-options.service.js';
 import { resolveProviderSessionId } from '@/modules/providers/services/runtime/provider-session-id.js';
+import { createSessionExecutionCoordinator } from '@/modules/providers/services/session-execution.coordinator.js';
 import { sessionHostManager as processWideSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProvider } from '@/shared/interfaces.js';
@@ -600,6 +601,13 @@ export function createProviderRuntimeService(
 ) {
   const dependencies = { ...defaultDependencies, ...dependencyOverrides };
 
+  // One execution policy; this service keeps the resident/per-run choice.
+  const sessionExecution = createSessionExecutionCoordinator({
+    resolveLifecycleModes: (providerName) =>
+      dependencies.resolveProviderDescriptor(dependencies.resolveProvider(providerName as LLMProvider)).lifecycleModes,
+    hasRuntime: (providerName) =>
+      Boolean(dependencies.resolveProvider(providerName as LLMProvider).runtime),
+  });
   const createRuntimeContext = (
     provider: IProvider,
   ): ProviderRuntimeContext => ({
@@ -687,41 +695,33 @@ export function createProviderRuntimeService(
     const provider = dependencies.resolveProvider(providerName);
     const appSessionId = resolveAppSessionId(options);
     const context = createRuntimeContext(provider);
-    const resident = resolveResidentEntry(provider, appSessionId);
+    const resident = appSessionId ? resolveResidentEntry(provider, appSessionId) : null;
 
-    if (resident && appSessionId) {
-      // Resident dispatch: the provider's own driver owns the process across
-      // turns, so the per-run wrapper is bypassed entirely — it would open a
-      // process for this turn and close it at the turn's end, which is the
-      // behavior resident mode exists to replace. The driver brings its process
-      // up on the first turn and writes later turns into the process it is
-      // already holding; `options` therefore reaches it as the *first* turn's
-      // launch options when the session is cold, and as a later turn's options
-      // (attachments, command) when it is not.
-      const modelProviderId = typeof options.model === 'string'
-        ? dependencies.resolveModelProviderId(providerName, options.model)
-        : null;
-      // A cold agy turn starts its resident host from THESE options, so the
-      // persisted profile must ride along here too — otherwise a gateway-bound
-      // session's first turn would be launched on the official route.
-      const serviceProfileId = recordedServiceProfileId(providerName, appSessionId);
-      const residentOptions: AnyRecord = {
-        ...options,
-        ...(modelProviderId ? { modelProviderId } : {}),
-        ...(serviceProfileId ? { serviceProfileId } : {}),
-      };
-      return resident.run(appSessionId, { command, options: residentOptions }, writer, context);
-    }
-
-    // Every other dispatched turn becomes a per-run host. The manager only
-    // observes — it wraps the writer so it can see the terminal frame and hands
-    // the runtime's own promise straight back — so the runtimes below stay
-    // byte-identical and this stays the single dispatch entry point.
-    return dependencies.sessionHostManager.trackPerRunTurn({
+    // Every dispatched turn enters the one execution policy. The manager only
+    // observes per-run turns, wrapping the writer.
+    const trackPerRun = () => dependencies.sessionHostManager.trackPerRunTurn({
       provider: providerName,
       appSessionId,
       writer,
-      start: (observingWriter) => provider.runtime.run(command, options, observingWriter, context),
+      start: (observingWriter: ProviderRuntimeWriter) =>
+        provider.runtime.run(command, options, observingWriter, context),
+    });
+    if (!resident || !appSessionId) {
+      return sessionExecution.start({ provider: providerName, mode: 'per-run', trackPerRun });
+    }
+
+    // Resident dispatch bypasses the per-run wrapper: the driver owns the process.
+    const residentOptions = residentTurnOptions(
+      providerName,
+      appSessionId,
+      options,
+      (modelId) => dependencies.resolveModelProviderId(providerName, modelId),
+    );
+    return sessionExecution.start({
+      provider: providerName,
+      mode: 'resident',
+      startResident: () => resident.run(appSessionId, { command, options: residentOptions }, writer, context),
+      trackPerRun,
     });
   };
 

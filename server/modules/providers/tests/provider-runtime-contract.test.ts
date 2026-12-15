@@ -380,8 +380,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * compose after this merge. Re-pinned 106,129 → 106,294 (+165, which is exactly
  * the artifact-strategy sibling's own addition) — the budget is the union
  * corpus measured on the merged tree, not either branch's stale reading.
+ * RECORDED CHANGE (2026-12-15, gap-session-execution-coordinator):
+ * re-pinned 106,294 → 106,687 (+393). `session-execution-coordinator.test.ts`
+ * is the criterion for the one session-level execution policy start, mode
+ * change, interruption and disposal share. It drives the real
+ * `providerRuntimeService.run` (resident and per-run dispatch), the real
+ * `sessionsService.switchSessionLifecycleMode` against the real host manager and
+ * repository (close-before-write ordering, no-op, busy refusal), the real
+ * `createChatControlService(...).abort`, and the coordinator's disposal
+ * delegation; the negative control pins that a refused mode change writes no row
+ * and closes no host. These are new behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_294;
+const PROVIDER_TEST_LOC_BUDGET = 106_687;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

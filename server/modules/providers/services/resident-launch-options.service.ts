@@ -147,3 +147,30 @@ export function bindProviderLaunchMetadata(
 export function recordedServiceProfileId(provider: LLMProvider, sessionId: string): string | null {
   return resolveProviderLaunchMetadata(provider)?.recordedServiceProfileId(sessionId) ?? null;
 }
+
+/**
+ * The options bag one resident turn is dispatched with.
+ *
+ * The caller's own options plus the two bindings a cold start must carry: the
+ * upstream provider id for the selected model, and the service profile the
+ * session row recorded — otherwise a gateway-bound session's first turn would
+ * launch on the official route. The runtime passes its own model-provider
+ * resolver so the model library stays that layer's dependency, and the assembly
+ * lives here for the same size-ratchet reason the rest of this file does.
+ */
+export function residentTurnOptions(
+  provider: LLMProvider,
+  sessionId: string,
+  options: AnyRecord,
+  resolveModelProviderId: (modelId: string) => string | null,
+): AnyRecord {
+  const modelProviderId = typeof options.model === 'string'
+    ? resolveModelProviderId(options.model)
+    : null;
+  const serviceProfileId = recordedServiceProfileId(provider, sessionId);
+  return {
+    ...options,
+    ...(modelProviderId ? { modelProviderId } : {}),
+    ...(serviceProfileId ? { serviceProfileId } : {}),
+  };
+}
