@@ -1,7 +1,7 @@
 ---
 id: gap-provider-registration-single-surface
 title: Mount provider launch metadata and search on the provider
-status: todo
+status: ready
 labels:
   - gap
 parent: null
