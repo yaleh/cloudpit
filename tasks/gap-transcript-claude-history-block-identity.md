@@ -70,11 +70,13 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 
 ## Blocker
 
-**2026-12-15T17:52:58.805Z — worker 未落地（exited-not-landed）**
+**2026-12-15T19:08:49.516Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
@@ -85,4 +87,4 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：c260a761-f704-4206-86a3-f289ab37e554
+- session_id：c26be1aa-8bc9-4f9a-b1f3-04236839c54d
