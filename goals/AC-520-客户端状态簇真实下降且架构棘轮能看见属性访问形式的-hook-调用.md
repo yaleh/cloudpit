@@ -1,7 +1,7 @@
 ---
 id: AC-520
 title: 客户端状态簇真实下降且架构棘轮能看见属性访问形式的 hook 调用
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test server/shared/tests/hook-state-instrument-visibility.test.ts
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T06:15:53.485Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
