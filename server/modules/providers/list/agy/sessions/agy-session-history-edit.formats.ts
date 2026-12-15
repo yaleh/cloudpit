@@ -8,13 +8,16 @@ import type Database from 'better-sqlite3';
 import { AppError } from '@/shared/utils.js';
 
 /** Pure format/layout helpers for the agy private-store history transaction
- * (measured 1.5.30). Nothing here writes: the writer service owns every mutation. */
+ * (layout measured on 1.5.30, re-measured on 1.5.31). Nothing here writes: the writer service owns every mutation. */
 
 export type AgyHistoryEditRoots = { cliRoot: string };
 export type AnyRecord = Record<string, unknown>;
 export type Row = { row: AnyRecord; start: number; end: number };
 
-export const SUPPORTED_AGY_VERSION = '1.5.30';
+/** Measured private-store layouts: 1.5.30 (2026-12-13) and 1.5.31 (2026-12-15, re-measured item by item); explicit, never a `>=`. */
+export const SUPPORTED_AGY_VERSIONS = ['1.5.30', '1.5.31'] as const;
+export type SupportedAgyVersion = (typeof SUPPORTED_AGY_VERSIONS)[number];
+export const isSupportedAgyVersion = (version: string): version is SupportedAgyVersion => (SUPPORTED_AGY_VERSIONS as readonly string[]).includes(version);
 export const SEARCH_SCHEMA_VERSION = 3;
 export const CHUNK_BYTES = 102_400;
 export const USER_STEP_TYPE = 14;

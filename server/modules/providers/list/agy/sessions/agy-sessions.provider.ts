@@ -17,7 +17,7 @@ import {
   readAgyTranscriptMessage,
 } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
 import {
-  SUPPORTED_AGY_VERSION,
+  isSupportedAgyVersion,
   agySessionHistoryEditService,
   type AgyHistoryEditService,
 } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
@@ -74,7 +74,7 @@ export class AgySessionsProvider implements IProviderSessions {
   /** The separately named write owner for an in-place history edit. */
   private readonly historyEdit: AgyHistoryEditService;
 
-  /** The installed-build probe; a storage layout is only safe for 1.5.30. */
+  /** The installed-build probe; a storage layout is only safe inside the measured version set. */
   private readonly agyVersion: () => string;
 
   constructor(deps: AgySessionsProviderDeps = {}) {
@@ -114,8 +114,8 @@ export class AgySessionsProvider implements IProviderSessions {
    * over with a fresh provider conversation. A later prompt answers the anchor
    * id itself, which `rewindSession` hands to the storage transaction.
    *
-   * VERSION GATE. The in-place transaction is measured against agy 1.5.30's
-   * private layout only. A different installed build, or a session whose history
+   * VERSION GATE. The in-place transaction is measured against the private
+   * layout of `SUPPORTED_AGY_VERSIONS` (1.5.30, 1.5.31). A different installed build, or a session whose history
    * already lives in a forked parent projection (a two-file rewrite this build
    * does not claim), answers a LATER anchor `null` — the gateway reports
    * `EDIT_NOT_SUPPORTED` and starts no run. The first-prompt restart path touches
@@ -173,7 +173,7 @@ export class AgySessionsProvider implements IProviderSessions {
       // rewrite; fail closed as unsupported rather than starting a run.
       return null;
     }
-    if (installed !== SUPPORTED_AGY_VERSION) {
+    if (!isSupportedAgyVersion(installed)) {
       return null;
     }
     return { found: true, resumeThroughId: anchorId };

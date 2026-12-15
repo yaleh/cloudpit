@@ -416,8 +416,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * and closes no host. These are new behaviour asserts for this surface, not a
  * copy of another provider file and not shared-helper duplication; the
  * only-shrinks rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-agy-1-5-31-measured-layout-fork-acceptance):
+ * re-pinned 107,435 → 107,451 (+16), measured on the task tree. The added lines
+ * are the synthetic `9.9.9` negative controls in
+ * `agy-private-store-fork.test.ts` and `agy-session-history-edit.test.ts`: an
+ * unmeasured build must be refused at both the fork and rewrite entries before
+ * a byte changes, so the explicit measured version set cannot be widened by
+ * accident. These are real refusal asserts for this surface, not copied
+ * provider code; only-shrinks still binds going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_435;
+const PROVIDER_TEST_LOC_BUDGET = 107_451;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
