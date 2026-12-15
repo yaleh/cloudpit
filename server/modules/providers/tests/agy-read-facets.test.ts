@@ -44,7 +44,7 @@ import {
 import {
   extractAgyUserRequest,
   readAgyTranscriptMessage,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { searchConversations } from '@/modules/providers/services/sessions/session-conversations-search.service.js';

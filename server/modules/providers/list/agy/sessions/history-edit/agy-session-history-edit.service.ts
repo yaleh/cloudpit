@@ -24,11 +24,11 @@ import {
   type RewriteRequest,
   type RewriteResult,
   type RewriteRetention,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
-import { patchBlobColumns } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
-import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
-import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
-import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
+import { patchBlobColumns } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.protobuf.js';
+import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.gate.js';
+import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.search.js';
+import { verifyCommitted } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.verify.js';
 
 /** The ONLY writer of agy's private conversation storage (layout measured on 1.5.30 and
  * re-measured on 1.5.31). The read-only reader and summaries-db modules never mutate; every
@@ -64,7 +64,7 @@ export type AgyHistoryRewriteService = AgyHistoryEditService & {
 };
 
 export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSIONS, isSupportedAgyVersion };
-export { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
+export { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.protobuf.js';
 export type { AgyHistoryEditRoots };
 
 export function writeChunkStream(dir: string, buffer: Buffer): void {

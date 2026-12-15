@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import Database from 'better-sqlite3';
 
-import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   FTS_COLUMNS,
   PLANNER_RESPONSE,
@@ -19,11 +19,11 @@ import {
   type Paths,
   type RewriteCutPlan,
   type Row,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
-import { gateLayout, responseIds, stepResponseIndex, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.gate.js';
-import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
-import { writeChunkStream } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
-import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
+import { gateLayout, responseIds, stepResponseIndex, verifyMetadataPruned } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.gate.js';
+import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.search.js';
+import { writeChunkStream } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
+import { verifyCommitted } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.verify.js';
 
 /**
  * The branch-materialization half of the agy private-store writer (AC-505).

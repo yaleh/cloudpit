@@ -15,12 +15,12 @@ import {
   isAgyTranscriptRow,
   readAgyRowTimestamp,
   readAgyTranscriptMessage,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   isSupportedAgyVersion,
   agySessionHistoryEditService,
   type AgyHistoryEditService,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
 import type { IProviderSessions } from '@/shared/interfaces.js';
 import { prepareTranscriptMessages } from '@/shared/message-unification.js';
 import type {

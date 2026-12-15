@@ -487,6 +487,17 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/providers/list/agy/acp',
   'modules/providers/list/agy/host',
   'modules/providers/list/agy/sessions',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-cluster):
+  // the finding's fix moved the 7 `agy-session-history-edit.*` files plus
+  // `agy-transcript-format.ts` into this subdirectory. Registered under AC-394 (c)'s
+  // escape hatch: the subdirectory imports only node builtins, better-sqlite3 and
+  // `server/shared/**` — never its parent — and the parent legitimately imports it
+  // one-way (sessions root -> history-edit), so no edge runs back, no SCC member is
+  // added and every cycle group is untouched (`sccs=[]`). The parent package's direct
+  // fileCount falls 16 -> 8 and its entity count falls below the minEntities 50
+  // threshold. `directoryManifest`/`nodeCount` rise 130 -> 131.
+  'modules/providers/list/agy/sessions/history-edit',
   'modules/providers/services',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):

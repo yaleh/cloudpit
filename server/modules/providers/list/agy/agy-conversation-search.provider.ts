@@ -19,7 +19,7 @@ import type {
   ProviderConversationSearchSession,
 } from '@/shared/types.js';
 
-import { isAgyTranscriptRow, readAgyTranscriptMessage } from './sessions/agy-transcript-format.js';
+import { isAgyTranscriptRow, readAgyTranscriptMessage } from './sessions/history-edit/agy-transcript-format.js';
 
 type AnyRecord = Record<string, any>;
 
