@@ -183,6 +183,10 @@ async function runProbe(): Promise<ProbeReadings> {
   } = await import('@/modules/providers/services/sessions/session-conversations-search.service.js');
   const { normalizeComparablePath } = await import('@/modules/providers/services/sessions/session-conversations-search-ripgrep.js');
   const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
+  // The registry installs the shared port at module evaluation. The launch and
+  // search arms below read provider-owned facets through that port (the task's
+  // single registration surface), so it must be installed before they run.
+  const { providerRegistry } = await import('@/modules/providers/index.js');
   const { installProviderRegistryPort } = await import('@/shared/ports/provider-registry.port.js');
 
   async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
@@ -208,10 +212,13 @@ async function runProbe(): Promise<ProbeReadings> {
 
   /**
    * A provider whose only exercised facet is the model catalog the session route
-   * validates a selection against. The capability table the route reads is keyed
-   * by provider id, not by this object, which is exactly what arm (c) measures.
+   * validates a selection against. The provider-owned facets (launch metadata,
+   * conversation search) come from the REAL provider object under the same id,
+   * because the route and the search engine now read them there — the fake only
+   * replaces the catalog.
    */
   function createFakeProvider(id: 'agy' | 'claude', models: ProviderModelOption[]): IProvider {
+    const real = providerRegistry.resolveProvider(id);
     return {
       id,
       models: {
@@ -222,6 +229,8 @@ async function runProbe(): Promise<ProbeReadings> {
           return { model: models[0]?.value ?? null };
         },
       },
+      launchMetadata: real.launchMetadata,
+      conversationSearch: real.conversationSearch,
     } as unknown as IProvider;
   }
 
@@ -229,36 +238,42 @@ async function runProbe(): Promise<ProbeReadings> {
     providers: Record<string, IProvider>,
     run: (baseUrl: string) => Promise<void>,
   ): Promise<void> {
-    await withIsolatedDatabase(async () => {
-      installProviderRegistryPort({
-        listProviders: () => Object.values(providers),
-        resolveProvider: (id: string) => {
-          const provider = providers[id];
-          if (provider === undefined) {
-            throw new Error(`Unsupported provider "${id}".`);
-          }
-          return provider;
-        },
-      });
-
-      const app = express().use(express.json()).use('/api/providers', providerRouter);
-      app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-        const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
-        const code = (error as { code?: string }).code ?? 'INTERNAL_ERROR';
-        res.status(statusCode).json({ success: false, error: { code } });
-      });
-      const server = app.listen(0, '127.0.0.1');
-      await once(server, 'listening');
-
-      try {
-        const address = server.address() as AddressInfo;
-        await run(`http://127.0.0.1:${address.port}`);
-      } finally {
-        await new Promise<void>((resolve, reject) => {
-          server.close((error) => error ? reject(error) : resolve());
+    try {
+      await withIsolatedDatabase(async () => {
+        installProviderRegistryPort({
+          listProviders: () => Object.values(providers),
+          resolveProvider: (id: string) => {
+            const provider = providers[id];
+            if (provider === undefined) {
+              throw new Error(`Unsupported provider "${id}".`);
+            }
+            return provider;
+          },
         });
-      }
-    });
+
+        const app = express().use(express.json()).use('/api/providers', providerRouter);
+        app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+          const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
+          const code = (error as { code?: string }).code ?? 'INTERNAL_ERROR';
+          res.status(statusCode).json({ success: false, error: { code } });
+        });
+        const server = app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+
+        try {
+          const address = server.address() as AddressInfo;
+          await run(`http://127.0.0.1:${address.port}`);
+        } finally {
+          await new Promise<void>((resolve, reject) => {
+            server.close((error) => error ? reject(error) : resolve());
+          });
+        }
+      });
+    } finally {
+      // The route arm installs a catalog-only registry; the search arm that
+      // follows reads the real providers' own facets, so restore the real port.
+      installProviderRegistryPort(providerRegistry);
+    }
   }
 
   type CreatedSession = { sessionId: string; provider: string };

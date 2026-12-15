@@ -789,6 +789,12 @@
 # `npx tsx --test` form. The 1 ms row keeps a new file out of the dispatch top-8 probe until a real
 # ledger round re-records it.
 1	server/shared/tests/hook-state-instrument-visibility.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-registration-single-surface.test.ts
+# (gap-provider-registration-single-surface, added 2026-12-15: the single-registration-surface
+# criterion; no green ledger round contains it yet). Locally measured ~5.1 s wall for the bare
+# `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
+# dispatch top-8 probe until a real ledger round re-records it.
+1	server/modules/providers/tests/provider-registration-single-surface.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.test.ts
 # (THSR-007, added 2026-12-15: the Settings → Inference service/route criterion; no green ledger
 # round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
