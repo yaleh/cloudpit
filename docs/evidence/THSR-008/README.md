@@ -82,6 +82,10 @@ re-run on the merged tree: `11 passed (1.2m)`, and `npm run typecheck`, the focu
 (27 passed) and the architecture ratchet (9 passed) were re-run green. The screenshots above come
 from that merged-tree run.
 
+Re-verified once more after a later `develop` advance (`83744318b`, merge `72dc2c2ea`): focused
+vitest 20 passed, `inference-settings` server tests 11 passed, architecture ratchet 9 passed,
+`npm run typecheck` clean (client/server/scripts), and the browser e2e 11 passed (1.1m).
+
 ## Scope guard
 
 - No raw-JSON-first UX: the normal path is the empty state → review → Save; the JSON field is
