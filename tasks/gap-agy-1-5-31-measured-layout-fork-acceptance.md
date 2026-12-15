@@ -1,7 +1,7 @@
 ---
 id: gap-agy-1-5-31-measured-layout-fork-acceptance
 title: agy 1.5.31 实测布局复验：版本门由字面 1.5.30 扩为显式实测集，并在 1.5.31 上重跑 AC-507 真实 fork 验收
-status: todo
+status: ready
 labels:
   - gap
   - defect
