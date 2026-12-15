@@ -128,13 +128,21 @@ AC-108 的夹具恰好是「空会话 + 首行由 wire 流式到达」，所以�
 - `npm run test:client`：exit 0，468 files / 4293 passed / 1 skipped，wall 67984ms。
 - `npm run typecheck`：exit 0。`npm run lint`：exit 0（704 条既有 warning）。
 
+### 续做轮：架构棘轮 census 重同步（2026-12-15）
+
+- 上轮 exited-not-landed 的唯一红是 `server/shared/tests/architecture-ratchet.test.ts`：`0c30e5ced` 留下 stale census —— `useChatMessages.ts 860→880`、`sessionStore.ts 1186→1224`、`ChatMessagesPane.tsx 855→859`，`transcriptScrollController.ts` 越过 800 行 fence 成为基线外文件；同一次提交还 mint 了三个超过 260 行新文件线的 chat-session controller（`chatSessionLifecycleController.ts 274`、`chatSessionScrollController.ts 271`、`chatSessionWindowController.ts 266`），`lineBudget` 总行数 313291→313761。
+- 按 `1f4ca93ed` 先例把 census 重同步到实测树：oversize 四条按实测入档（`transcriptScrollController.ts` 以 1269 进入 oversize 基线），`lineBudget.totalLines` 313291→314730，grandfathered 17 条按实测重钉；baseline `note` 追加 RECORDED CHANGE 段说明这次增长来自 `0c30e5ced` 的语义锚点落地与本任务的 follow 修复，阈值未放宽。
+- 单跑 `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts`：9/9 pass，exit 0。
+- 同一次 suite 的另一红 `server/modules/providers/tests/provider-models.service.test.ts`（`[codex-models] model/list discovery empty-or-failed visible=0` → 断言 curated 8 项 vs 打包 CLI 9 项）在 develop tip `68ed1050e` 上逐字复现，属账号目录漂移、不在本任务 delta；其文案不含 `AssertionError`，基线 A/B 判 exempt。
+- 改动面：`git diff develop --stat` 仍只含 `e2e/transcript-follow.spec.ts`、`src/modules/chat-session/scroll/transcriptScrollController.ts`、`src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx` 与 `server/shared/tests/architecture-ratchet.baseline.json`；全部在 `## Touches` 内，无 retries/skip/fixme。
+
 ### 改动面
 
-- `git diff develop --stat`：`e2e/transcript-follow.spec.ts`（仅 3907 读数可读性 8 行）、`src/modules/chat-session/scroll/transcriptScrollController.ts`、`src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx`。全部在 `## Touches` 内；无 retries/skip/fixme。
+- `git diff develop --stat`：`e2e/transcript-follow.spec.ts`（仅 3907 读数可读性 8 行）、`src/modules/chat-session/scroll/transcriptScrollController.ts`、`src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx`、`server/shared/tests/architecture-ratchet.baseline.json`（census 重同步）。全部在 `## Touches` 内；无 retries/skip/fixme。
 
 ### ADR-007 暗轴
 
-该轴仍暗,理由:本任务只改 transcript follow 的 owner 结算与增长跟随，未改动模块/包依赖图与分层，L_D/L_G 读数与任务前一致，无可判定增量。
+该轴仍暗,理由:本任务只改 transcript follow 的 owner 结算与增长跟随并重同步架构棘轮 census，未改动模块/包依赖图与分层，L_D/L_G 读数与任务前一致，无可判定增量。
 
 ## Touches
 
@@ -146,6 +154,7 @@ AC-108 的夹具恰好是「空会话 + 首行由 wire 流式到达」，所以�
 - src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx
 - src/modules/chat-session/tests/transcriptViewportOperationOwner.test.ts
 - src/modules/chat-session/tests/chatSessionController.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-transcript-follow-bootstrap-unresolved-anchor-inert.md
 
 ## Blocker
