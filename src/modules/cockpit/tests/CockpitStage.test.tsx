@@ -1499,12 +1499,13 @@ describe('AC2: unified in-flight chips', () => {
 /**
  * AC3 — the board's two long lists stay read on first look.
  *
- * Goals: drafts draw before achieved, and an achieved goal draws no full-width progress bar
- * (it has nothing left to complete). Recent tasks: a long id keeps the full value in `title`
+ * Goals: drafts draw before achieved, and no row draws a status-derived progress bar (the
+ * snapshot's goal rows carry no measured completion ratio, so any bar would be a constant
+ * dressed up as a reading). Recent tasks: a long id keeps the full value in `title`
  * and truncates at the TAIL (CSS `truncate`), never by rewriting the string around an ellipsis.
  */
 describe('AC3: stage-goals ordering and tail-truncated task ids', () => {
-  it('puts drafts before achieved, drops achieved bars, and keeps long recent-task ids in full', async () => {
+  it('puts drafts before achieved, draws no status-derived bars, and keeps long recent-task ids in full', async () => {
     const longId = 'gap-warmclientstartup-returns-on-one-dep-200-not-optimizer-quiescence';
     const achieved = Array.from({ length: 5 }, (_, index) => ({
       id: `GOAL-${100 + index}`,
@@ -1539,10 +1540,10 @@ describe('AC3: stage-goals ordering and tail-truncated task ids', () => {
     expect(statuses.slice(0, 2).every((text) => text.includes('draft'))).toBe(true);
     expect(statuses.slice(2).every((text) => text.includes('achieved'))).toBe(true);
 
-    // Achieved rows carry no full-width bar node; drafts still do.
+    // No row carries a status-derived bar node — drafts included: `active` must not be
+    // painted as a constant half-full reading.
     for (const row of rows) {
-      const isAchieved = (row.textContent ?? '').toLowerCase().includes('achieved');
-      expect(row.querySelector('[data-testid="quay-panel-stage-goals-bar"]') === null).toBe(isAchieved);
+      expect(row.querySelector('[data-testid="quay-panel-stage-goals-bar"]')).toBeNull();
     }
 
     // Recent tasks: the long id truncates at the tail and stays reachable in full.

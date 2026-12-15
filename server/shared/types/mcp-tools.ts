@@ -205,6 +205,14 @@ export type QuayListItem = {
    * an `Invalid Date` string.
    */
   updatedAt: string | null;
+  /**
+   * The row kind, when the source verb reports one. Only `goal list --json` does:
+   * its rows are either `goal` or `criterion` (an acceptance criterion stored in the
+   * same store). Criterion rows are never goals and the goal-card payload excludes
+   * them, but a cached snapshot written before that filter can still carry one, so
+   * the card checks this rather than trusting the list.
+   */
+  kind?: string;
 };
 
 export type QuayTaskCounts = {
@@ -217,7 +225,15 @@ export type QuayTaskCounts = {
   recent: QuayListItem[];
 };
 
-/** Goal counts read from `quay goal list --json`; the panel shows the stage breakdown. */
+/**
+ * Goal counts read from `quay goal list --json`; the panel shows the stage breakdown.
+ *
+ * The verb returns the goal store's rows unfiltered — goals AND the acceptance
+ * criteria kept in the same store (`kind: 'criterion'`). These counts are the goal
+ * reading only: criterion rows are dropped before counting, so `total`, `achieved`
+ * and `breakdown` all exclude them. A row from a CLI that predates `kind` is
+ * treated as a goal.
+ */
 export type QuayGoalCounts = {
   total: number;
   achieved: number;
@@ -227,7 +243,8 @@ export type QuayGoalCounts = {
 
 /**
  * Stage-goals card payload: how many goals sit in each status the CLI reports,
- * plus the most recently updated goals as display rows.
+ * plus the most recently updated goals as display rows. Like the counts, the rows
+ * are goal-kind only — criterion rows are filtered out before they reach the card.
  */
 export type QuayGoalBreakdown = {
   /** Counts keyed by the CLI's own status string (`active`/`achieved`/`draft`/`superseded`/…). */

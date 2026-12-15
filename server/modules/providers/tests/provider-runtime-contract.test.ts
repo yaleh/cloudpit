@@ -376,12 +376,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
- * MERGE NOTE (2026-12-15): the two RECORDED CHANGES above are sibling tasks and
- * compose after this merge. Re-pinned 106,129 → 106,294 (+165, which is exactly
- * the artifact-strategy sibling's own addition) — the budget is the union
- * corpus measured on the merged tree, not either branch's stale reading.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
+ * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
+ * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
+ * owner-scope declaration read the registry-mounted `debug` provider (its id
+ * lives outside the `LLMProvider` union) as owner-scoped, so every debug
+ * session creation refused with `SESSION_OWNER_REQUIRED`. The +4 lines are the
+ * criterion's explicit `debug` process-scope arm — the guard that keeps that
+ * regression from returning — not a copy of another provider file and not
+ * shared-helper duplication; only-shrinks still binds the corpus going
+ * forward.
  * RECORDED CHANGE (2026-12-15, gap-provider-registration-single-surface):
- * re-pinned 106,294 → 106,676 (+382). `provider-registration-single-surface.test.ts`
+ * re-pinned 106,660 → 107,042 (+382). `provider-registration-single-surface.test.ts`
  * is this task's focused criterion: every registered provider's launch/search/
  * artifact/driver facet resolves to the object it mounts, a synthetic provider
  * registered through the test seam is served from its own facets and forgotten
@@ -395,7 +401,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * provider file and not shared-helper duplication; the only-shrinks rule still
  * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_676;
+const PROVIDER_TEST_LOC_BUDGET = 107_042;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

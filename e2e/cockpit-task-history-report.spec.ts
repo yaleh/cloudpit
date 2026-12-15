@@ -62,6 +62,15 @@ const generation: Record<'generate' | 'fail', ProjectFixture> = {
   generate: { workspace: '', name: 'thsr-generate', projectId: '' },
   fail: { workspace: '', name: 'thsr-generate-fail', projectId: '' },
 };
+/** THSR-008: a project indexed before the test, so the product-created document can generate. */
+const uiSetup: ProjectFixture = { workspace: '', name: 'thsr-ui-setup', projectId: '' };
+/** THSR-008: a clean project whose unconfigured refusal drives the report panel's deep link. */
+const uiDeepLink: ProjectFixture = { workspace: '', name: 'thsr-ui-deep-link', projectId: '' };
+/** The shared document the e2e server's isolated HOME resolves; it must not exist before Save. */
+const SHARED_INFERENCE_PATH = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.settings.json');
+const INFERENCE_KEY_DIR = path.join(DATA_DIR, '.config', 'cloudpit', 'inference-keys');
+const UI_SECRET_DEFAULT = 'e2e-secret-default-8f3c';
+const UI_SECRET_TASK_HISTORY = 'e2e-secret-task-history-5a91';
 
 const FIXTURE = path.join(process.cwd(), 'scripts', '__fixtures__', 'task-history');
 const RECORDED_PROVIDER = path.join(FIXTURE, 'recorded-model', 'provider.mjs');
@@ -190,11 +199,14 @@ function seedRun(
 }
 
 /**
- * Start the fake completion endpoint and publish the shared inference document under the
- * e2e server's isolated HOME. The server resolves the document per run, so writing it here
- * (after the server booted) is enough — no restart, no environment change.
+ * Start the fake completion endpoint the real server calls over HTTP.
+ *
+ * THSR-008 deliberately does NOT publish the shared inference document here: the real browser
+ * test below starts from an empty Settings → Inference, creates both profiles through the
+ * product, and proves the document appears only after the UI's Save. The endpoint address is
+ * published so the UI test can type it into the profile editor.
  */
-async function startFakeCompletionServer(dataDir: string): Promise<void> {
+async function startFakeCompletionServer(): Promise<void> {
   fakeServer = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk) => { raw += chunk; });
@@ -237,30 +249,6 @@ async function startFakeCompletionServer(dataDir: string): Promise<void> {
   const address = fakeServer.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
   fakeBaseUrl = `http://127.0.0.1:${port}/v1`;
-
-  const configDir = path.join(dataDir, '.config', 'cloudpit');
-  fs.mkdirSync(configDir, { recursive: true });
-  const keyFile = path.join(configDir, 'gateway.key');
-  fs.writeFileSync(keyFile, 'sk-e2e-inference\n', { mode: 0o600 });
-  const profile = (model: string, structuredOutput: string): Record<string, unknown> => ({
-    protocol: 'openai',
-    baseUrl: fakeBaseUrl,
-    model,
-    authScheme: '',
-    apiKeyFile: keyFile,
-    timeoutMs: 120000,
-    maxOutputTokens: 4000,
-    temperature: 0.2,
-    budget: { callsPerMinute: 60, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
-    capabilities: { structuredOutput, maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
-  });
-  fs.writeFileSync(path.join(configDir, 'inference.settings.json'), `${JSON.stringify({
-    schema: 'inference-settings/v1',
-    profiles: {
-      default: profile('fixture:reply-suggestions', 'json-mode'),
-      'task-history': profile(GENERATED_MODEL, 'json-schema'),
-    },
-  }, null, 2)}\n`);
 }
 
 /**
@@ -392,9 +380,13 @@ test.beforeAll(async () => {
 
   generation.generate.workspace = path.join(FIXTURE_HOME, generation.generate.name);
   generation.fail.workspace = path.join(FIXTURE_HOME, generation.fail.name);
-  await startFakeCompletionServer(DATA_DIR);
+  uiSetup.workspace = path.join(FIXTURE_HOME, uiSetup.name);
+  uiDeepLink.workspace = path.join(FIXTURE_HOME, uiDeepLink.name);
+  await startFakeCompletionServer();
   seedGenerationProject(generation.generate.workspace, GENERATED_MODEL);
   seedGenerationProject(generation.fail.workspace, FAILED_MODEL);
+  seedGenerationProject(uiSetup.workspace, GENERATED_MODEL);
+  seedGenerationProject(uiDeepLink.workspace, GENERATED_MODEL);
   seedRun(generation.fail.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
 
   const bootstrap = await request.newContext({ baseURL });
@@ -408,12 +400,16 @@ test.beforeAll(async () => {
   for (const key of ['generate', 'fail'] as const) {
     await armScenario(api, generation[key].workspace, generation[key].name);
   }
+  await armScenario(api, uiSetup.workspace, uiSetup.name);
+  await armScenario(api, uiDeepLink.workspace, uiDeepLink.name);
   for (const key of ['fresh', 'failed', 'stale'] as const) {
     projects[key].projectId = await waitForProject(api, projects[key].workspace);
   }
   for (const key of ['generate', 'fail'] as const) {
     generation[key].projectId = await waitForProject(api, generation[key].workspace);
   }
+  uiSetup.projectId = await waitForProject(api, uiSetup.workspace);
+  uiDeepLink.projectId = await waitForProject(api, uiDeepLink.workspace);
   await api.dispose();
 
   startupEvidence.warmup = await warmClientStartup(baseURL, DATA_DIR);
@@ -569,6 +565,214 @@ test('a stale report is labelled stale while its content stays visible', async (
     await expect(page.locator('[data-testid="task-history-stale"]')).toContainText('Stale report');
     await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-stale interpretation');
     await page.screenshot({ path: path.join(SHOT_DIR, 'stale-report.png'), fullPage: true });
+  } finally {
+    await close();
+  }
+});
+
+/** A signed-in workspace page in a context whose storage already carries the e2e token. */
+async function openWorkspacePage(context: import('@playwright/test').BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await navigateClientBounded(page, '/', '[data-app-shell]', startupEvidence);
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().waitFor({ state: 'visible', timeout: 30_000 });
+  return page;
+}
+
+/** A signed-in workspace page, where the sidebar and command palette are mounted. */
+async function openWorkspace(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(({ authToken }: { authToken: string }) => {
+    window.localStorage.setItem('auth-token', authToken);
+    window.localStorage.setItem('userLanguage', 'en');
+  }, { authToken: token });
+  return { page: await openWorkspacePage(context), close: () => context.close() };
+}
+
+/**
+ * Open Settings → Inference through the command palette.
+ *
+ * The palette entry is `SETTINGS_MAIN_TABS`'s Inference row, so this leg also proves the tab is
+ * reachable from the command palette; the sidebar button is asserted beside it.
+ */
+async function openInferenceSettings(page: Page): Promise<void> {
+  await page.keyboard.press('Control+k');
+  const search = page.getByPlaceholder(/Type to search anything/);
+  await search.waitFor({ state: 'visible', timeout: 15_000 });
+  await search.fill('inference');
+  await page.getByText('Settings: Inference').first().click();
+  const surface = page.locator('[data-inference-settings]').first();
+  await surface.waitFor({ state: 'visible', timeout: 30_000 });
+  // The tab renders its loading branch inside the same container; wait for the reading so a
+  // following edit/fill is not racing the first GET (its inputs are disabled while loading).
+  await expect(surface).not.toHaveAttribute('data-inference-status', 'loading', { timeout: 30_000 });
+}
+
+test('a real browser creates both profiles from an empty document and generates a fresh report', async ({ browser }) => {
+  expect(fs.existsSync(SHARED_INFERENCE_PATH), 'the run starts with no shared inference document').toBe(false);
+  const { page, close } = await openWorkspace(browser);
+  try {
+    await openInferenceSettings(page);
+
+    // The sidebar lists the tab, and the empty state declares source/revision/status.
+    await expect(page.locator('[data-settings-tab="inference"]')).toHaveCount(2); // desktop + mobile
+    const surface = page.locator('[data-inference-settings]');
+    await expect(surface).toHaveAttribute('data-inference-source', 'none');
+    await expect(surface).toHaveAttribute('data-inference-status', 'unconfigured');
+    await expect(page.locator('[data-inference-revision-badge]')).toHaveText('missing');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-empty.png'), fullPage: true });
+
+    // Both drafts are a review: opening and editing them writes nothing.
+    await page.locator('[data-inference-setup-defaults]').click();
+    await expect(page.locator('[data-inference-editor]')).toHaveCount(2);
+    const fill = async (id: string, values: Record<string, string>): Promise<void> => {
+      const editor = page.locator(`[data-inference-editor="${id}"]`);
+      for (const [field, value] of Object.entries(values)) {
+        await editor.locator(`[data-inference-field="${field}"]`).fill(value);
+      }
+    };
+    await fill('default', {
+      baseUrl: fakeBaseUrl,
+      model: 'fixture:reply-suggestions',
+      secret: UI_SECRET_DEFAULT,
+    });
+    await fill('task-history', {
+      baseUrl: fakeBaseUrl,
+      model: GENERATED_MODEL,
+      secret: UI_SECRET_TASK_HISTORY,
+    });
+    expect(fs.existsSync(SHARED_INFERENCE_PATH), 'no document exists before the UI Save').toBe(false);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-editor.png'), fullPage: true });
+
+    await page.locator('[data-inference-save]').click();
+    await expect(page.locator('[data-inference-profile="default"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-inference-profile="task-history"]')).toBeVisible();
+    await expect(surface).toHaveAttribute('data-inference-source', 'file');
+    await expect(surface).toHaveAttribute('data-inference-status', 'configured');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-saved.png'), fullPage: true });
+
+    // The product wrote the document, and the write-only secrets live in their 0600 key files.
+    const sharedDocument = JSON.parse(fs.readFileSync(SHARED_INFERENCE_PATH, 'utf8')) as {
+      schema?: string;
+      profiles?: Record<string, { baseUrl?: string; model?: string }>;
+    };
+    expect(sharedDocument.schema).toBe('inference-settings/v1');
+    expect(sharedDocument.profiles?.['task-history']?.model).toBe(GENERATED_MODEL);
+    expect(sharedDocument.profiles?.default?.model).toBe('fixture:reply-suggestions');
+    for (const [id, secret] of [['default', UI_SECRET_DEFAULT], ['task-history', UI_SECRET_TASK_HISTORY]] as const) {
+      const keyFile = path.join(INFERENCE_KEY_DIR, `${id}.key`);
+      expect(fs.existsSync(keyFile), `${id}.key exists`).toBe(true);
+      expect(fs.readFileSync(keyFile, 'utf8')).toBe(secret);
+      expect(fs.statSync(keyFile).mode & 0o777).toBe(0o600);
+    }
+
+    // No secret value and no settings path are rendered anywhere in the page.
+    const rendered = await page.evaluate(() => document.body.innerText);
+    for (const forbidden of [UI_SECRET_DEFAULT, UI_SECRET_TASK_HISTORY, '.config/cloudpit', 'inference.settings.json', 'inference-keys']) {
+      expect(rendered, `the page never renders ${forbidden}`).not.toContain(forbidden);
+    }
+
+    // Mobile remains usable: the pill bar carries the tab and the same panel renders at 390×844.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileTab = page.locator('[data-settings-tab="inference"]').last();
+    await expect(mobileTab).toBeVisible();
+    await mobileTab.click();
+    await expect(page.locator('[data-inference-settings]')).toBeVisible();
+    await expect(page.locator('[data-inference-profile="default"]')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Close Settings, open the cockpit board, and generate against the deterministic fake
+    // endpoint — all through the product.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-inference-settings]')).toHaveCount(0);
+    await navigateClientBounded(
+      page,
+      `/cockpit?view=board&project=${encodeURIComponent(uiSetup.projectId)}`,
+      '[data-testid="cockpit-task-history-report"]',
+      startupEvidence,
+    );
+    const report = page.locator('[data-testid="cockpit-task-history-report"]');
+    await expect(report).toHaveAttribute('data-report-state', 'none');
+    await page.locator('[data-testid="task-history-generate"]').click();
+    await expect(report).toHaveAttribute('data-report-state', 'fresh', { timeout: 30_000 });
+    await expect(page.locator('[data-testid="task-history-provenance"]')).toContainText(GENERATED_MODEL);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-generated-report.png'), fullPage: true });
+    const dirs = runDirectories(uiSetup.workspace);
+    expect(dirs.length, 'one generated run is installed').toBe(1);
+    const manifest = JSON.parse(fs.readFileSync(
+      path.join(uiSetup.workspace, '.quay', 'task-history-reports', dirs[0] ?? '', 'run.json'), 'utf8',
+    )) as { status?: string; provider?: { profile?: string; model?: string } };
+    expect(manifest.status).toBe('succeeded');
+    expect(manifest.provider?.profile).toBe('task-history');
+    expect(manifest.provider?.model).toBe(GENERATED_MODEL);
+  } finally {
+    await close();
+  }
+});
+
+test('the report panel deep link opens Settings → Inference with the task-history profile ready', async ({ browser }) => {
+  const { page, close } = await openBoard(browser, uiDeepLink.projectId);
+  const backup = `${SHARED_INFERENCE_PATH}.e2e-deep-link-bak`;
+  try {
+    // No document: a real Generate answers `profile-unconfigured` (the panel's own button is
+    // the only entry driven here). The document is restored before the next test.
+    fs.renameSync(SHARED_INFERENCE_PATH, backup);
+    await page.locator('[data-testid="task-history-generate"]').click();
+    await expect(page.locator('[data-testid="task-history-generation-failure"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-testid="task-history-generation-guidance"]')).toContainText('Settings → Inference');
+    const setup = page.locator('[data-testid="task-history-setup-inference"]');
+    await expect(setup).toBeVisible();
+    await setup.click();
+
+    await expect(page.locator('[data-inference-settings]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-inference-settings]')).toHaveAttribute('data-inference-source', 'none');
+    await expect(page.locator('[data-inference-editor="task-history"]')).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-deep-link.png'), fullPage: true });
+  } finally {
+    fs.renameSync(backup, SHARED_INFERENCE_PATH);
+    await close();
+  }
+});
+
+test('a stale Settings editor gets a readable conflict and reloads the latest reading', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { page, close } = await openWorkspace(browser);
+  try {
+    await openInferenceSettings(page);
+    const revisionBefore = await page.locator('[data-inference-revision-badge]').textContent();
+
+    // Another editor saves first. It uses the same product route and the revision it read, so
+    // the page below is genuinely stale — the arm is about the page's reaction, not the writer.
+    const api = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+    try {
+      const readingNow = await (await api.get('/api/settings/inference')).json() as {
+        revision: string;
+        profiles: Array<Record<string, unknown>>;
+      };
+      // A real content change: the revision is the document's content hash, so an identical
+      // save would keep the same revision and no conflict would exist.
+      const profiles = readingNow.profiles.map((profile) => (
+        profile.id === 'default' ? { ...profile, model: 'fixture:reply-suggestions-v2' } : profile
+      ));
+      const bumped = await api.put('/api/settings/inference', {
+        data: { expectedRevision: readingNow.revision, profiles },
+      });
+      expect(bumped.status()).toBe(200);
+    } finally {
+      await api.dispose();
+    }
+
+    // The page's stale revision is refused and reloaded instead of overwriting.
+    await page.locator('[data-inference-edit="default"]').click();
+    const model = page.locator('[data-inference-editor="default"] [data-inference-field="model"]');
+    await expect(model).toBeVisible();
+    await expect(model).toBeEditable();
+    await model.fill('fixture:reply-suggestions-v3');
+    await page.locator('[data-inference-save]').click();
+    await expect(page.locator('[data-inference-conflict]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-inference-revision-badge]')).not.toHaveText(revisionBefore ?? '');
+    await expect(page.locator('[data-inference-profile="default"]')).toContainText('fixture:reply-suggestions-v2');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-conflict.png'), fullPage: true });
   } finally {
     await close();
   }

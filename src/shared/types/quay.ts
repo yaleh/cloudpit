@@ -117,6 +117,14 @@ export type QuayListItem = {
    * renders as the em-dash placeholder, never as `never`.
    */
   updatedAt: string | null;
+  /**
+   * The row kind, when the source verb reports one. Only `goal list --json` does:
+   * its rows are either `goal` or `criterion` (an acceptance criterion stored in the
+   * same store). Criterion rows are never goals and the goal-card payload excludes
+   * them, but a cached snapshot written before that filter can still carry one, so
+   * the card checks this rather than trusting the list.
+   */
+  kind?: string;
 };
 
 /** Task counts read from `quay task list --json`; the panel shows the status breakdown. */
@@ -131,6 +139,15 @@ export type QuayTaskCounts = {
 };
 
 /** Goal counts read from `quay goal list --json`; the panel shows the status breakdown and recent goals. */
+/**
+ * Goal counts read from `quay goal list --json`.
+ *
+ * The verb returns the goal store's rows unfiltered — goals AND the acceptance
+ * criteria kept in the same store (`kind: 'criterion'`). These counts are the goal
+ * reading only: the server drops criterion rows before counting, so `total`,
+ * `achieved` and `breakdown` all exclude them. A row from a CLI that predates
+ * `kind` is treated as a goal.
+ */
 export type QuayGoalCounts = {
   total: number;
   achieved: number;
@@ -138,7 +155,11 @@ export type QuayGoalCounts = {
   breakdown: QuayGoalBreakdown;
 };
 
-/** Stage-goals card payload: goal counts per status, plus the recent goals as display rows. */
+/**
+ * Stage-goals card payload: goal counts per status, plus the recent goals as display
+ * rows. Like the counts, the rows are goal-kind only — criterion rows are filtered
+ * out before they reach the card.
+ */
 export type QuayGoalBreakdown = {
   /** Counts keyed by the CLI's own status string (`active`/`achieved`/`draft`/`superseded`/…). */
   byStatus: Record<string, number>;
@@ -396,6 +417,14 @@ export type QuaySessionMentionGoal = {
   viaTaskCount: number;
   /** Whether the goal's own id appeared in the message text. */
   mentionedDirectly: boolean;
+  /**
+   * How many criteria linked to this goal the store reports (a superseded/retired criterion is
+   * not counted). `null` when the goal list could not be read, so the UI can tell "no criteria"
+   * apart from "the vocabulary was unreadable".
+   */
+  criteriaTotal: number | null;
+  /** How many of {@link criteriaTotal} are achieved; `null` on the same unreadable-read arm. */
+  criteriaAchieved: number | null;
 };
 
 /**

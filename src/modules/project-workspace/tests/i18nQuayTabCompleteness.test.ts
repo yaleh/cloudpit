@@ -233,6 +233,8 @@ describe('every locale carries the title-bar Loop pulse keys', () => {
   );
 
   const EXPECTED_KEYS = [
+    'awaitingAdjudication',
+    'criteriaAchieved',
     'done',
     'empty',
     'goalsCountLabel',
@@ -245,6 +247,7 @@ describe('every locale carries the title-bar Loop pulse keys', () => {
     'loading',
     'mentionedAt',
     'mentionedInMessage',
+    'noAcLinked',
     'notRead',
     'openQuayPanel',
     'projectCounts',
@@ -305,6 +308,14 @@ describe('every locale carries the title-bar Loop pulse keys', () => {
     );
     expect(dropped).toEqual(['quayPulse.mentionedAt interpolates [], expected ["when"]']);
 
+    const droppedCriteria = quayPulseProblems(
+      { quayPulse: { ...reference, criteriaAchieved: 'AC {{achieved}} achieved' } },
+      reference,
+    );
+    expect(droppedCriteria).toEqual([
+      'quayPulse.criteriaAchieved interpolates ["achieved"], expected ["achieved","total"]',
+    ]);
+
     const stale = quayPulseProblems(
       { quayPulse: { ...reference, [RETIRED_MENTION_KEY]: 'Mentioned {{some-unit}} ago' } },
       reference,
@@ -344,11 +355,13 @@ describe('every locale carries the Quay tab status-band and session keys', () =>
   const reference = english.quayTab ?? {};
 
   const EXPECTED_KEYS = [
+    'awaitingAdjudication',
     'blockedReason',
     'chainError',
     'chainUnavailable',
     'createdEmpty',
     'createdHeading',
+    'criteriaAchieved',
     'done',
     'draining',
     'driverIdle',
@@ -368,6 +381,7 @@ describe('every locale carries the Quay tab status-band and session keys', () =>
     'mentionedInMessage',
     'mentionsError',
     'needsHumanCount',
+    'noAcLinked',
     'noMentions',
     'noSession',
     'orphanExpired',
@@ -415,5 +429,9 @@ describe('every locale carries the Quay tab status-band and session keys', () =>
     expect(
       quayTabKeysProblems({ quayTab: { ...reference, orphanMarked: 'Plugin version removed soon' } }, reference),
     ).toEqual(['quayTab.orphanMarked interpolates [], expected ["days"]']);
+
+    expect(
+      quayTabKeysProblems({ quayTab: { ...reference, criteriaAchieved: 'AC {{total}}' } }, reference),
+    ).toEqual(['quayTab.criteriaAchieved interpolates ["total"], expected ["achieved","total"]']);
   });
 });

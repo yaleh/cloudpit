@@ -1,7 +1,7 @@
 ---
 id: gap-goal-row-ac-progress
 title: 会话 goal 行按已达成 AC 比例显示进度：active 不再恒画 50%，0 AC 不画条，AC 全达成标注待裁决
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -56,6 +56,7 @@ depends_on: []
   - 未复现项：原 DoD 的 `Tasks Done · 8` 依赖已消失的会话，无法复读；本任务未改 Tasks 计数逻辑（`Done · N` 折叠组测试仍绿）。
 - 验证进程已停（精确 pid TERM；3171/5199 均已释放），未触碰 develop。
 - 第二轮（suite red 修复）：`src/modules/cockpit/tests/CockpitStage.test.tsx` 的 AC3 用例原断言「draft 行仍画 Stage goals bar」，与 QuayPanel.test 已同步的新行为（Stage goals 不画任何 status 派生 bar）相矛盾；已把该断言同步为「任何 row 都无 `quay-panel-stage-goals-bar`」。单跑 39/39 pass；`session-mentions` 33/33、`SessionPulse + QuayPanel + QuaySessionPanel + i18nQuayTabCompleteness` 99/99 pass。
+- 第三轮（merge develop 冲突修复后的复验，2026-12-15 15:1x）：在 worktree 合入 develop（`957520761`），唯一冲突 `server/modules/quay/tests/session-mentions.test.ts` 按并集解决 —— 保留 develop 新增的两条 goal-cache 用例（carrier identity 失效 / `invalidate()`）与本任务的 criterion 计数断言，收尾用例标题合并为「added sources and the two criterion counts」，merge commit `44b42fbc4`。合并后树上逐条复跑：AC1 `session-mentions` 35/35 pass；AC2/AC3 `SessionPulse` 38/38 pass；AC4 `rg` exit 1（无输出）+ `QuayPanel` 40/40、`QuaySessionPanel` 10/10、i18n 11/11 pass；AC6 `npm run typecheck` exit 0、`npx oxlint src/modules/quay server/modules/quay` exit 0（仅既有 warning）。本轮 develop 的变更只落在 server/modules/quay 读取面（goal carrier identity / capability 表），UI 侧文件无改动，故 DoD 的真实页面读数沿用上一轮；页面会话前提已漂移一事见上。
 
 该轴仍暗,理由:本任务只在既有 Quay 会话读数与 goal 行组件内增删字段，未新增模块或依赖边，L_D/L_G 无可比读数。
 
@@ -76,14 +77,3 @@ depends_on: []
 - src/modules/quay/tests/QuayPanel.test.tsx
 - src/modules/cockpit/tests/CockpitStage.test.tsx
 - tasks/gap-goal-row-ac-progress.md
-
-## Blocker
-
-**2026-12-15T07:03:55.549Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/quay/session-mentions.service.ts
-Auto-merging server/modules/quay/tests/session-mentions.test.ts
-CONFLICT (content): Merge conflict in server/modules/quay/tests/session-mentions.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：89f617ab-b146-4f95-a02a-8048c74970a9

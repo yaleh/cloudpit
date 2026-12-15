@@ -12,7 +12,6 @@ import type {
   QuayViewContract,
 } from '@/shared/types';
 import {
-  QUAY_GOAL_STATUS_PERCENT,
   QUAY_IN_FLIGHT_PHASE_META,
   QUAY_TASK_BADGE_BASE_CLASS,
 } from '@/shared/constants';
@@ -375,7 +374,9 @@ function TaskLedger({ tasks }: { tasks: QuaySnapshot['tasks'] }) {
 /** Stage goals card: a status breakdown plus one row per recent goal, each with a flat progress bar. */
 function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
   const statuses = Object.entries(goals?.breakdown.byStatus ?? {}).sort((a, b) => b[1] - a[1]);
-  const recent = goals?.breakdown.recent ?? [];
+  // The server counts and lists goal-kind rows only. A snapshot cached by a pre-fix
+  // server can still carry criterion rows, and a criterion is never a stage goal.
+  const recent = (goals?.breakdown.recent ?? []).filter((goal) => goal.kind !== 'criterion');
   // DRAFTS BEFORE ACHIEVED. `recent` is ranked by `updatedAt`, so a store with hundreds of
   // achieved goals fills the card with full bars and buries the handful that still need work.
   // A stable sort keeps each group's own recency order.
@@ -423,15 +424,10 @@ function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
                     {goal.title}
                   </div>
                   {/*
-                    An achieved goal has nothing left to complete: a full-width 100% bar is a
-                    wall of colour that says the same thing in every row. Only unfinished
-                    statuses draw a progress bar; the status text still says 「achieved」.
+                    No progress bar here. The snapshot's goal rows carry no measured completion
+                    ratio, so a status-derived bar was a constant dressed up as a reading. The
+                    status text is the only thing this card can honestly say per row.
                   */}
-                  {goal.status !== 'achieved' && (
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-muted" data-testid="quay-panel-stage-goals-bar">
-                      <div className="h-full rounded bg-primary" style={{ width: `${QUAY_GOAL_STATUS_PERCENT[goal.status] ?? 0}%` }} />
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>

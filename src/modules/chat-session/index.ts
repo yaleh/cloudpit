@@ -7,6 +7,7 @@ export type { ActivityDockInput } from '@/modules/chat-session/utils/session/fre
 export type { ActivityDockView } from '@/modules/chat-session/utils/session/freshness/activityDockView';
 export type { ActivityFrame } from '@/modules/chat-session/utils/session/freshness/activityFreshness';
 export type { ActivityLiveness } from '@/modules/chat-session/utils/session/freshness/activityFreshness';
+export type { ChatSessionScroll, ChatSessionScrollArgs } from '@/modules/chat-session/hooks/chatSessionScrollController';
 export type { CreatedChatSession } from '@/modules/chat-session/utils/session/sessionCreation';
 export type { ForegroundTool } from '@/modules/chat-session/hooks/useActivityControls';
 export type { InputOutlineEntry } from '@/modules/chat-session/store/sessionOutline';
@@ -37,6 +38,7 @@ export { buildSessionMessagesUrl } from '@/modules/chat-session/utils/session/hi
 export { collapseMonitorEventRows } from '@/modules/chat-session/hooks/useChatMessages';
 export { createActivityFreshness } from '@/modules/chat-session/utils/session/freshness/activityFreshness';
 export { createChatSession } from '@/modules/chat-session/utils/session/sessionCreation';
+export { createChatSessionScroll } from '@/modules/chat-session/hooks/chatSessionScrollController';
 export { createMessageHistoryRefreshCoordinator } from '@/modules/chat-session/utils/session/delivery/messageHistoryRefreshCoordinator';
 export { createOutlineState } from '@/modules/chat-session/store/sessionOutline';
 export { createSendDelivery, mintDeliveryId } from '@/modules/chat-session/utils/session/delivery/sendDelivery';

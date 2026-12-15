@@ -6,6 +6,8 @@ import type { IProvider, IProviderSessionArtifactStrategy } from '@/shared/inter
 import type { LLMProvider } from '@/shared/types.js';
 import { pathExists } from '@/shared/utils.js';
 
+import { synchronizeProviderArtifactFile } from './provider-artifact-strategy.js';
+
 type SessionSynchronizeResult = {
   processedByProvider: Record<LLMProvider, number>;
   /** Indexed sessions dropped because their transcript file no longer exists. */
@@ -127,9 +129,9 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
         } catch (failure) {
           const reason = failure instanceof Error ? failure.message : String(failure);
           failures.push(
-            scope.ownerUserId === undefined
-              ? `${provider.id}: ${reason}`
-              : `${provider.id} owner ${scope.ownerUserId}: ${reason}`,
+            scope.kind === 'owner'
+              ? `${provider.id} owner ${scope.ownerUserId}: ${reason}`
+              : `${provider.id}: ${reason}`,
           );
         }
       }
@@ -212,7 +214,7 @@ export const sessionSynchronizerService = {
     const artifacts = resolvedProvider.sessionSynchronizer.artifacts;
     const sessionId = await sessionsDb.runSessionIndexExclusion(() =>
       artifacts
-        ? artifacts.synchronizeArtifactFile(ownerUserId, filePath)
+        ? synchronizeProviderArtifactFile(artifacts, ownerUserId, filePath)
         : resolvedProvider.sessionSynchronizer.synchronizeFile(filePath),
     );
     return {

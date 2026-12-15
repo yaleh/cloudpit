@@ -1148,6 +1148,9 @@
     "viaTasks_other": "via {{count}} tâches",
     "mentionedInMessage": "mentionnée dans un message",
     "mentionedAt": "Mentionnée {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} atteints",
+    "awaitingAdjudication": "en attente d’arbitrage",
+    "noAcLinked": "aucun AC lié",
     "openQuayPanel": "Ouvrir le panneau Quay",
     "projectCounts": "Projet",
     "tasksCountLabel": "Tâches",
@@ -1195,7 +1198,10 @@
     "done": "Terminées · {{count}}",
     "viaTasks": "via {{count}} tâche(s)",
     "mentionedInMessage": "mentionnée dans un message",
-    "mentionedAt": "Mentionnée {{when}}"
+    "mentionedAt": "Mentionnée {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} atteints",
+    "awaitingAdjudication": "en attente d’arbitrage",
+    "noAcLinked": "aucun AC lié"
   },
   "logDrawer": {
     "title": "Journaux",

@@ -60,13 +60,16 @@ const SNAPSHOT: QuaySnapshot = {
     ],
   },
   goals: {
-    total: 3,
+    total: 2,
     achieved: 1,
     breakdown: {
-      byStatus: { achieved: 1, active: 2 },
+      byStatus: { active: 1, achieved: 1 },
       recent: [
-        { id: 'GOAL-3', title: 'Third goal', status: 'active', updatedAt: '2026-09-29T10:00:00.000Z' },
-        { id: 'GOAL-1', title: 'First goal', status: 'achieved', updatedAt: '2026-09-28T09:00:00.000Z' },
+        { id: 'GOAL-3', title: 'Third goal', status: 'active', updatedAt: '2026-09-29T10:00:00.000Z', kind: 'goal' },
+        { id: 'GOAL-1', title: 'First goal', status: 'achieved', updatedAt: '2026-09-28T09:00:00.000Z', kind: 'goal' },
+        // A snapshot cached by a pre-fix server can still carry criterion rows here.
+        // The card must never draw one as a stage goal.
+        { id: 'AC-001', title: 'Criterion row', status: 'active', updatedAt: '2026-09-27T08:00:00.000Z', kind: 'criterion' },
       ],
     },
   },
@@ -324,16 +327,28 @@ test('QuayPanel renders a section whose command did not answer as unavailable, n
 test('QuayPanel renders the Stage goals, Tests and Fan-in cards with the snapshot data', () => {
   const { getByTestId, container } = renderView({ status: 'loaded', snapshot: SNAPSHOT }, null);
 
-  // Stage goals: one row per recent goal. Unfinished rows carry a progress bar; the achieved
-  // row has nothing left to complete, so it draws none (a full bar in every achieved row was
-  // the wall of colour that buried the goals still needing work).
-  const goalRows = getByTestId('quay-panel-stage-goals-list').querySelectorAll('[data-testid="quay-panel-stage-goals-row"]');
+  // Stage goals: one row per recent goal, status text only. The snapshot's goal rows carry no
+  // measured completion ratio, so this card draws no progress bar at all — in particular it
+  // must not dress up an `active` status as a 50% reading.
+  const stageGoalsList = getByTestId('quay-panel-stage-goals-list');
+  const goalRows = stageGoalsList.querySelectorAll('[data-testid="quay-panel-stage-goals-row"]');
+  // The fixture's goal payload also carries an `AC-001` criterion row (a pre-fix cached
+  // snapshot): only the two goal-kind rows may be drawn, and no AC id may appear at all.
   assert.equal(goalRows.length, 2);
   assert.match(goalRows[0]?.textContent ?? '', /GOAL-3/);
-  assert.match(getByTestId('quay-panel-stage-goals-counts').textContent ?? '', /active/);
-  const goalBars = getByTestId('quay-panel-stage-goals-list').querySelectorAll('[data-testid="quay-panel-stage-goals-bar"]');
-  assert.equal(goalBars.length, 1);
-  assert.ok(Array.from(goalBars).every((bar) => bar.querySelector('div') !== null));
+  assert.match(goalRows[1]?.textContent ?? '', /GOAL-1/);
+  assert.doesNotMatch(stageGoalsList.textContent ?? '', /AC-/, 'a criterion row is never a stage goal');
+  assert.equal(
+    getByTestId('quay-panel-stage-goals-counts').textContent,
+    '1 active · 1 achieved',
+    'the counts are the goal-only reading',
+  );
+  assert.equal(
+    stageGoalsList.querySelectorAll('[data-testid="quay-panel-stage-goals-bar"]').length,
+    0,
+    'Stage goals draws no status-derived progress bar',
+  );
+  assert.doesNotMatch(stageGoalsList.innerHTML, /width:\s*50%/, 'an active goal is not painted as 50%');
   const achievedRow = Array.from(goalRows).find((row) => (row.textContent ?? '').includes('GOAL-1'));
   assert.ok(achievedRow, 'the achieved goal must still be drawn');
   assert.equal(achievedRow.querySelector('[data-testid="quay-panel-stage-goals-bar"]'), null);

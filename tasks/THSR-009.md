@@ -1,7 +1,7 @@
 ---
 id: THSR-009
 title: "Settings: task-history report feature block (profile, batch, budget)"
-status: todo
+status: ready
 labels:
   - feature
   - cockpit
@@ -52,7 +52,7 @@ Demonstrate from the Settings tab: edit the task-history profile/batch/budget, s
 - server/modules/settings/task-history-feature-settings.service.ts (new)
 - server/modules/settings/tests/task-history-feature-settings.test.ts (new)
 - src/modules/settings/tabs/InferenceSettingsTab.tsx
-- src/modules/settings/tabs/inference-settings/ (new or existing section files)
+- src/modules/settings/tabs/inference-settings/ (new)（new or existing section files）
 - src/modules/settings/hooks/useTaskHistoryFeatureSettings.ts (new)
 - src/modules/settings/tests/InferenceSettingsTab.test.tsx
 - src/shared/i18n/locales/en/settings.json

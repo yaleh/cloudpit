@@ -104,6 +104,9 @@ function summarizeRecentItems(value: unknown): QuayListItem[] {
       // `readUpdatedAtEpochMs` has already refused anything a `Date` cannot hold,
       // so this conversion cannot throw.
       updatedAt: epochMs === null ? null : new Date(epochMs).toISOString(),
+      // Only the goal store reports a row kind (`goal` / `criterion`); every other
+      // list's rows carry none, so the key stays absent rather than reading `unknown`.
+      ...(typeof record.kind === 'string' ? { kind: record.kind } : {}),
     }));
 }
 
@@ -165,16 +168,24 @@ export function summarizeGoals(value: unknown): QuayGoalCounts | null {
     return null;
   }
 
+  // `goal list --json` returns the goal store's rows unfiltered: goals (`kind: 'goal'`)
+  // and the acceptance criteria stored beside them (`kind: 'criterion'`). Only the
+  // former are goals — counting criteria would inflate `total`/`byStatus` and put
+  // `AC-…` rows in the Stage goals card. Rows from a CLI that predates `kind` carry no
+  // discriminator and remain goals (backward compatible); an explicit `criterion` is
+  // the only thing this filter ever removes.
+  const goals = value.filter((row) => asRecord(row)?.kind !== 'criterion');
+
   const byStatus: Record<string, number> = {};
-  for (const goal of value) {
+  for (const goal of goals) {
     const status = typeof asRecord(goal)?.status === 'string' ? (asRecord(goal)?.status as string) : 'unknown';
     byStatus[status] = (byStatus[status] ?? 0) + 1;
   }
 
   return {
-    total: value.length,
+    total: goals.length,
     achieved: byStatus.achieved ?? 0,
-    breakdown: { byStatus, recent: summarizeRecentItems(value) },
+    breakdown: { byStatus, recent: summarizeRecentItems(goals) },
   };
 }
 

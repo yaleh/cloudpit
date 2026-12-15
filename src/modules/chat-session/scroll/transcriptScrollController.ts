@@ -181,7 +181,7 @@ export type TranscriptScrollController = {
   /** The intent as the listeners read it, at the instant they read it. */
   isReaderDetached: () => boolean;
   /** A jump currently owns the viewport. */
-  isJumpActive: () => boolean;
+  isJumpActive: () => boolean; /** The monotone trusted-input sequence; a newer value than an older-page hold's stamp is a new gesture. */ readInputSequence: () => number;
   /** Places the viewport on the bottom and settles the intent as following. */
   placeAtBottom: () => void;
   /** Claims/releases the one-time fresh session-open tail initialization. */
@@ -1244,7 +1244,7 @@ export function transcriptScrollBody(
     isUserScrolledUp,
     setIsUserScrolledUp,
     isReaderDetached,
-    isJumpActive,
+    isJumpActive, readInputSequence: () => gestureRef.current.inputSequence,
     placeAtBottom,
     scrollToBottom,
     handleScroll,
