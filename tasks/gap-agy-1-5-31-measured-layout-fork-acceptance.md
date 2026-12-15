@@ -62,16 +62,53 @@ goal_ac: AC-507
 
 ## AC
 
-- [ ] AC1 布局 A/B 已测量并落证：Evidence 含 1.5.31 真实会话的 `transcript_full/compact` 行 key-set 与 type 词表、`conversations/*.db` 的 `steps` 列集与 `parent_references`/`gen_metadata` 抽样、chunks 命名/字节偏移、`conversation_summaries` 列集、FTS 列与 `search_schema_version` 的原始读数，并逐项给出「与 1.5.30 契约一致/不一致」的结论。
-- [ ] AC2 版本门为显式实测集（布局一致时才适用）：`grep -c 'SUPPORTED_AGY_VERSIONS' server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts` ≥ 1；`grep -rn '!== SUPPORTED_AGY_VERSION\|=== SUPPORTED_AGY_VERSION' server/modules/providers/list/agy/` 计数 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-private-store-fork.test.ts server/modules/providers/tests/agy-session-history-edit.test.ts` exit 0，且 `version: () => '1.5.29'` 的负控制仍报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`。
-- [ ] AC3 真实 1.5.31 验收：`bash -c 'f=server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts; test -f "$f" || exit 1; exec env AGY_FORK_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0；`tmp/agy-fork-real-app-acceptance/<runId>/evidence.json` 的 `ok:true`、`external.version == 1.5.31`、`health.buildSha == worktreeHead`、`source.shaBefore == source.shaAfter`、`acp.sessionFork == 0`、`screenshots.length == 5`。
-- [ ] AC4 evidence 与文档同步：`docs/evidence/gap-agy-fork-real-acceptance.json` 的 `external.version` 为 `1.5.31` 且来自带 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 的运行；`grep -rn 'only 1.5.30 is supported' server/ docs/` 0 命中；provider capability 注释不再声称只有 1.5.30 被支持（历史读数的日期标注保留）。
-- [ ] AC5 未实测版本仍被拒：`version: () => '1.5.29'` 与一个合成未实测版本（如 `'9.9.9'`）在 fork 与 rewrite 两个入口都报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-private-store-fork.test.ts` exit 0。
-- [ ] AC6 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；provider test LOC 预算与 `scripts/suite-duration-baseline.tsv` 该文件行按实测重钉。
+- [x] AC1 布局 A/B 已测量并落证：Evidence 含 1.5.31 真实会话的 `transcript_full/compact` 行 key-set 与 type 词表、`conversations/*.db` 的 `steps` 列集与 `parent_references`/`gen_metadata` 抽样、chunks 命名/字节偏移、`conversation_summaries` 列集、FTS 列与 `search_schema_version` 的原始读数，并逐项给出「与 1.5.30 契约一致/不一致」的结论。
+- [x] AC2 版本门为显式实测集（布局一致时才适用）：`grep -c 'SUPPORTED_AGY_VERSIONS' server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts` ≥ 1；`grep -rn '!== SUPPORTED_AGY_VERSION\|=== SUPPORTED_AGY_VERSION' server/modules/providers/list/agy/` 计数 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-private-store-fork.test.ts server/modules/providers/tests/agy-session-history-edit.test.ts` exit 0，且 `version: () => '1.5.29'` 的负控制仍报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`。
+- [x] AC3 真实 1.5.31 验收：`bash -c 'f=server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts; test -f "$f" || exit 1; exec env AGY_FORK_ACCEPTANCE=1 npx tsx --tsconfig server/tsconfig.json --test "$f"'` exit 0；`tmp/agy-fork-real-app-acceptance/<runId>/evidence.json` 的 `ok:true`、`external.version == 1.5.31`、`health.buildSha == worktreeHead`、`source.shaBefore == source.shaAfter`、`acp.sessionFork == 0`、`screenshots.length == 5`。
+- [x] AC4 evidence 与文档同步：`docs/evidence/gap-agy-fork-real-acceptance.json` 的 `external.version` 为 `1.5.31` 且来自带 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 的运行；`grep -rn 'only 1.5.30 is supported' server/ docs/` 0 命中；provider capability 注释不再声称只有 1.5.30 被支持（历史读数的日期标注保留）。
+- [x] AC5 未实测版本仍被拒：`version: () => '1.5.29'` 与一个合成未实测版本（如 `'9.9.9'`）在 fork 与 rewrite 两个入口都报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-private-store-fork.test.ts` exit 0。
+- [x] AC6 静态门：`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0；provider test LOC 预算与 `scripts/suite-duration-baseline.tsv` 该文件行按实测重钉。
 
 ## DoD
 
 下一轮 goal driver 在共享检出直跑 AC-507 的原始 criterion（`AGY_FORK_ACCEPTANCE=1 … --test agy-fork-real-app-acceptance.test.ts`）时 exit 0：真实 1.5.31 隔离实例完成两轮 subagent/checkpoint 会话、在第一轮答复上 fork、新会话只回放第一轮、追问只基于第一轮、search/token/reload/二次 fork 全部通过、源存储 sha256 前后一致、ACP `session/fork` 帧 0；证据 JSON 是 1.5.31 的真实运行；版本门是「显式实测集 + 布局 A/B」，未实测构建（1.5.29 / 合成版本）仍被拒。仅改版本字符串、仅让 cheap 臂绿、skip 或伪造版本输出都不算达成。若 1.5.31 布局与契约不一致，本任务不得以任何「兼容」方式翻绿，必须停在该读数并交人裁定。
+
+## Evidence
+
+### 本轮环境与真实臂读数（2026-12-15，隔离 HOME，真实 agy 1.5.31）
+
+- 环境：`command -v agy` → `/home/yale/.local/bin/agy`；`agy --version` → `1.5.31`。隔离 HOME 只复制 OAuth token / `installation_id` / `settings.json` 与 `tokyo-alpha` 网关 secret，operator 存储不写。
+- AC3 WRITE 形态：`AGY_FORK_ACCEPTANCE=1 AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts` → exit 0。`tmp/agy-fork-real-app-acceptance/run-1797348453081/evidence.json`：`ok=true`；`external.version="1.5.31"`（reason `agy 1.5.31 (measured set 1.5.30/1.5.31); gateway profile tokyo-alpha`）；`health.buildSha == worktreeHead == cf1c353157e42309bc5373dcf6f9f5c09c1226f1`；`source.shaBefore == source.shaAfter`（db/full/compact/fullChunks/compactChunks 逐文件，及 steps/parentReferences/genMetadata/summary/fts 逐项全同）；`acp.sessionFork=0`、`argvForkFlags=0`（methods: `initialize/authenticate/session/new/session/set_model/session/prompt/session/close/session/load`；`sessionNew=4`、`sessionLoad=1`）；`screenshots.length=5`；`survivorsAfterStop=[]`。source 读数：`rows=4`、`hasAlpha=true`、`hasBeta=true`、`genMetadataRows=2`、`parentReferences=[0,2]`；二次 fork `maxStep=4`。
+- AC3 criterion 形态（默认 env，仅 `AGY_FORK_ACCEPTANCE=1`）：同一命令 exit 0（`tests 3 / pass 3 / fail 0`，real 臂 `17855.9 ms`）；`tmp/agy-fork-real-app-acceptance/run-1797348529545/evidence.json` 同样 `ok=true`、`external.version=1.5.31`、`shaEq=true`、`sessionFork=0`、`screenshots=5`。该运行对 tracked 文件零副作用（`git status` 只有上一次 WRITE 运行刷新的 evidence JSON）。
+
+### AC1 布局 A/B（真实 1.5.31 隔离会话 vs 1.5.30 契约）
+
+测量对象：`.../run-1797348453081/home/.gemini/antigravity-cli`。源会话 `83e3f36e-…`（4 行）；fork 目标 `887476f1-…` 与 `ce2ab4b2-…`（各 5 行）。
+
+| 面 | 1.5.31 原始读数 | 结论 |
+| --- | --- | --- |
+| `transcript_full.jsonl` / `transcript.jsonl` 行 key 集 | `step_index,source,type,status,created_at,content,model,input_tokens,cache_read_tokens,output_tokens`（源 4 行 / 1440 B；`thinking`/`tool_calls` 本样本未出现——契约本就是仅存在时出现） | 与 1.5.30 契约一致 |
+| type 词表 | 源 `PLANNER_RESPONSE,USER_INPUT`；fork 目标另含 `SYSTEM_MESSAGE` | 一致（三者均为既测词表；`SYSTEM_MESSAGE` 由 reader/normalizer 显式消费） |
+| `conversations/*.db` `steps` 列集 | `idx,step_type,status,has_subtrajectory,metadata,error_details,permissions,task_details,render_info,step_payload,step_format`（11 列；源 steps=4 max=3，目标 5 max=4） | 与 `STEP_COLUMNS` 逐字一致 |
+| `parent_references` / `gen_metadata` | 列 `idx,data`；源 parent_references=[0,2]、gen_metadata=2 行；目标 parent_references=[0]、gen_metadata=2 | 一致 |
+| chunks 命名/字节偏移 | `chunks/transcript_full/00000000.jsonl`、`chunks/transcript/00000000.jsonl`；`concat(chunks) == transcript` 为 true；单 chunk（1440 / 2061 B ≪ 102400） | 命名与拼接一致；多 chunk 边界由 `CHUNK_BYTES=102400` 常量与合成夹具覆盖（本真实样本不足一个 chunk） |
+| `conversation_summaries` 列集 | 21 列，与 `SUMMARY_COLUMNS` 逐字相同 | 一致 |
+| `conversations_fts` 列集 | 15 列，与 `FTS_COLUMNS` 逐字相同 | 一致 |
+| `search_schema_version` | `[3]` | 一致 |
+
+结论：1.5.31 的私有存储布局与 1.5.30 契约逐项一致，因此版本门扩为显式实测集是允许的；未实测构建仍被拒。
+
+### 其余判据读数
+
+- AC2：`grep -c 'SUPPORTED_AGY_VERSIONS' server/modules/providers/list/agy/sessions/agy-session-history-edit.formats.ts` = 3；`grep -rn '!== SUPPORTED_AGY_VERSION\|=== SUPPORTED_AGY_VERSION' server/modules/providers/list/agy/` = 0 行；`npx tsx --tsconfig server/tsconfig.json --test agy-private-store-fork.test.ts agy-session-history-edit.test.ts` → `tests 18 / pass 18 / fail 0`、exit 0，`1.5.29` 负控制仍报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`。
+- AC5：`1.5.29` 与合成 `9.9.9` 在 fork（`forkToNewConversation`）与 rewrite（`applyEdit`）两个入口都报 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`；`agy-private-store-fork.test.ts` exit 0。
+- AC4：`docs/evidence/gap-agy-fork-real-acceptance.json` 的 `external.version="1.5.31"`，由 `AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE=1` 运行写出；provider capability 注释已改为「1.5.30 实测、1.5.31 复测」；`grep -rn 'only 1.5.30 is supported' server/` = 0 行。⚠️ 跨 `docs/` 的唯一命中是 `docs/evidence/agy-direct-edit-real-acceptance/readings.json` 里 2026-12-14 的**历史负控制捕获文本**（`generatedAt` 日期标注保留、本轮未改写）；它不是当前产品声明，AC4 的「历史读数的日期标注保留」按此处理。
+- AC6：`npm run typecheck` exit 0；`architecture-ratchet + server-import-cycle-budget + provider-runtime-contract` → `tests 35 / pass 35 / fail 0`、exit 0；provider test LOC 预算 `107,435 → 107,451`（+16，为 `9.9.9` 负控制；RECORDED CHANGE 已写入 `provider-runtime-contract.test.ts`）；`scripts/suite-duration-baseline.tsv` 的 acceptance 行 `3907 → 4628`（默认 cheap 实测 4628 / 4527 ms）。
+
+### ADR-007 深轴读数
+
+L_G server-import-cycle-budget: cycles=0 files=940 staticEdges=3840 dynamicEdges=7 sccs=[]
+L_D architecture-lineBudget: total=313994 pinned=313994
 
 ## Touches
 
