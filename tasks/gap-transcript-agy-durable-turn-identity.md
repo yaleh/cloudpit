@@ -86,8 +86,20 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 
 ## Blocker
 
-**2026-12-15T16:52:42.100Z — worker 未落地（exited-not-landed）**
+**2026-12-15T18:03:23.747Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313993 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：c6bbe3dd-5178-4558-864e-cd831c3ef26d
+- session_id：371d5979-5b96-436f-929a-906237dbe855
