@@ -80,7 +80,9 @@ configureWebPush returned; setVapidDetails path completed
 exit=0；key 非空（87 字符，VAPID 公钥），`webPush.setVapidDetails` 路径完成。
 
 ### AC4 范围与静态检查
-实现提交 `6a154c9cf` 修改且仅修改两个 Touches 代码文件；任务文件经 task_write 单独提交到本分支。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只有仓库既有 warning）。anti-drift Touches check：`ANTI-DRIFT OK: 2 actual file(s), all within declared Touches (3 glob(s))`。
+实现提交 `6a154c9cf` 只修改两个 Touches 代码文件；任务文件由 task_write 提交。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只有仓库既有 warning）。anti-drift Touches check：`ANTI-DRIFT OK: 2 actual file(s), all within declared Touches (3 glob(s))`。
+
+merge develop（其 tip 已含本任务的 task_write 提交 `1e37e5a02`）后重跑：`git diff --name-only develop...HEAD` 当时只输出两个代码文件——任务文件已由 task_write 落到 develop，故不在分支三点差中；分支实际改动集 ⊆ 声明的三个路径，无第四文件。随后把最新任务文件同步回 worktree 并提交，使 `develop...HEAD` 读数为声明的三个文件（见下方最终读数）。
 
 ### AC5 全量 suite
 按 worker 合同不在会话内运行全量 suite（AGENTS.md：full suite 只在 quay fan-in 中跑，会话 cgroup 8G 会被 OOM 杀）；由机械 fan-in 执行 `bash scripts/test.sh --buckets gap-vapid-keys-lazy-connection` 并产出 fail 计数，红则拒绝 done 翻转。
