@@ -22,19 +22,21 @@ import type { NormalizedMessage } from '@/shared/types';
  * states and no text-equality guess is involved.
  *
  * What the old path did — and still does for any frame the server did not name —
- * is reproduced by the `it.fails` cases: the live row was re-stamped with the
- * client's clock on every flush, so its last stamp was newer than the tool row
- * the server had already sent, merged order became `[echo, tool, live]`, and
- * `dedupeAdjacentAssistantEchoes` — which only folds *adjacent* rows — matched
- * nothing. Those cases are kept, marked as failing, so that the day the
- * unkeyed providers (codex / cursor / opencode, and any older server) get a
- * block identity the gap turns red and is not quietly forgotten.
+ * is driven by the cases in "the same shapes on frames the server did not key":
+ * the live row was re-stamped with the client's clock on every flush, so its
+ * last stamp was newer than the tool row the server had already sent, merged
+ * order became `[echo, tool, live]`, and `dedupeAdjacentAssistantEchoes` —
+ * which only folds *adjacent* rows — matched nothing. The reconciliation rule
+ * that covers those providers (`foldUnkeyedAssistantEchoesAcrossToolRows`) has
+ * no `blockKey` to join on, so it uses the narrowest correlation identity left:
+ * one turn (the rows between its opening user row and the next), one live row
+ * and one persisted row of the same trimmed text, with nothing but tool rows
+ * between them, paired one-to-one. The controls at the end are the other half
+ * of that rule — the same words in the adjacent order already collapse, and two
+ * different turns that read the same are two replies.
  *
  * Every case drives the store through its own public methods with `Date` pinned,
  * so each states the one ordering it is about instead of racing a real clock.
- * The two controls at the end must hold before and after any fix: the same
- * words in the adjacent order already collapse, and two different turns that
- * read the same are two replies.
  */
 
 const sessionMessages = vi.fn();
@@ -361,7 +363,7 @@ describe('the same shapes on frames the server did not key', () => {
   /**
    * The pre-fix frame path, verbatim: one live row per session, re-stamped with
    * the client's clock on every flush, settled by `stream_end`. Kept as the
-   * failing baseline for the providers that still publish no block.
+   * baseline for the providers that still publish no block.
    */
   function runSegmentThenTool(view: StoreView, opts: { echoAt: number; toolAt: number; settleAt: number }) {
     const store = view.result.current;
@@ -379,7 +381,7 @@ describe('the same shapes on frames the server did not key', () => {
     act(() => { store.appendRealtime(SID, toolRow('srv-tool1', opts.toolAt)); });
   }
 
-  it.fails('KNOWN GAP: without a block key the segment is still drawn twice', async () => {
+  it('folds the persisted echo into the live row across one intervening tool row', async () => {
     const view = await freshStore();
 
     // Server stamps: text at +640, tool at +641. Client settles at +700, so the
@@ -387,28 +389,54 @@ describe('the same shapes on frames the server did not key', () => {
     runSegmentThenTool(view, { echoAt: 640, toolAt: 641, settleAt: 700 });
 
     const rows = view.result.current.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    // The rule has no block to join on, so the survivor is the client row: its
+    // id is the transcript's React key, and handing that key to the echo would
+    // re-key the turn on the frame it settles. The tool row is a real step and
+    // keeps its own row.
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      1,
+      `the tool row must still draw, got: ${describeOrder(rows)}`,
     );
   });
 
-  it.fails('KNOWN GAP: without a block key the live row still lands between two tool rows', async () => {
+  it('folds the echo when the live row lands between two tool rows', async () => {
     const view = await freshStore();
 
     runSegmentThenTool(view, { echoAt: 640, toolAt: 641, settleAt: 700 });
     act(() => { view.result.current.appendRealtime(SID, toolRow('srv-tool2', 800)); });
 
     const rows = view.result.current.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      2,
+      `both tool rows must still draw, got: ${describeOrder(rows)}`,
     );
   });
 
-  it.fails('KNOWN GAP: without a block key a refresh still brings the echo in beside the live row', async () => {
+  it('folds the echo a refresh brings in beside the live row', async () => {
     const view = await freshStore();
     const store = view.result.current;
 
@@ -430,10 +458,16 @@ describe('the same shapes on frames the server did not key', () => {
     });
 
     const rows = store.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
     );
   });
 });
