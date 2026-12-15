@@ -44,6 +44,8 @@ Real browser network/ledger evidence, commit, typecheck, scoped tests; no page-s
 - src/modules/chat-session/hooks/chatSessionWindowController.ts
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
 - src/modules/chat/transcript/OlderHistoryBar.tsx
+- src/modules/chat/transcript/ChatMessagesPane.tsx
+- src/modules/chat/ChatInterface.tsx
 - src/modules/i18n/locales/*/chat.json
 - src/modules/chat/tests/olderPageRetry.test.tsx (new)
 - e2e/transcript-prefetch.spec.ts
