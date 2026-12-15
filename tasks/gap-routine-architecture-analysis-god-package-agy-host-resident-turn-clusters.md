@@ -137,16 +137,6 @@ ADR-007 暗轴记录：
 - `server/shared/tests/server-import-cycle-budget.test.ts`
 - `tasks/gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters.md`
 
-## Blocker
-
-**2026-12-15T21:22:35.685Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-- run_id：wk-prod-anchor
-- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
-
 ## Needs-Human
 
 **执行 2026-12-15T21:22:36.917Z — 连续修满重试上限仍不合格（标 needs-human）**
@@ -158,3 +148,12 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
 - session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log
+
+## Blocker
+
+**2026-12-15T23:44:41.704Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:   ?? scripts/task-history-generate.ts
+- run_id：wk-prod-anchor
+- session_id：8409e1b9-5905-4758-8a12-9bece59aab31
