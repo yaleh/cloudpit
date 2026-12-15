@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-control-feedback-surface
 title: 旧历史加载后的反馈面：bar 不能是唯一反馈（sticky bar 或 pane-level notice），锚点恢复保持
-status: ready
+status: done
 labels:
   - gap
   - ui
@@ -54,11 +54,3 @@ Real browser evidence at desktop and phone widths, commit, typecheck, scoped tes
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-feedback/ (new)
 - src/modules/i18n/locales/*/chat.json
-
-## Blocker
-
-**2026-12-15T09:43:39.747Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget src/modules/chat/transcript/OlderHistoryBar.tsx 基线外→335 — 新文件不得超过 260 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：104e30b5-3ec2-4db3-b10e-49bd744d649b
