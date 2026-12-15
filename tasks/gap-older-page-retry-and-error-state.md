@@ -25,15 +25,23 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/olderPageRetry.test.tsx` exits 0: fail-once→2 attempts/no error; fail-twice→error+Retry; 401/404→1 attempt; timeout→1 attempt+error; abort→no error; zero-progress→error; load-all→no auto retry+Retry.
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older-page retry"` exits 0: inject 500 twice, bar shows an error and Retry, count preserved; unroute and click Retry loads the page and clears the error.
-- [ ] `prependedCount===0` synthetic shift/overlap shows error+Retry, not a silent page revert; `Load all` 500 shows error+Retry without leaking `allMessagesLoadedRef`.
-- [ ] 12 locales updated; `[data-older-history]` single marker; previous jitter/feedback tests stay green.
-- [ ] Evidence in `docs/evidence/older-page-retry/`.
+- [x] `npx vitest run src/modules/chat/tests/olderPageRetry.test.tsx` exits 0: fail-once→2 attempts/no error; fail-twice→error+Retry; 401/404→1 attempt; timeout→1 attempt+error; abort→no error; zero-progress→error; load-all→no auto retry+Retry.
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older-page retry"` exits 0: inject 500 twice, bar shows an error and Retry, count preserved; unroute and click Retry loads the page and clears the error.
+- [x] `prependedCount===0` synthetic shift/overlap shows error+Retry, not a silent page revert; `Load all` 500 shows error+Retry without leaking `allMessagesLoadedRef`.
+- [x] 12 locales updated; `[data-older-history]` single marker; previous jitter/feedback tests stay green.
+- [x] Evidence in `docs/evidence/older-page-retry/`.
 
 ## DoD
 
 Real browser network/ledger evidence, commit, typecheck, scoped tests; no page-size/store-protocol change.
+
+DoD evidence (this run):
+
+- `olderPageRetry.test.tsx` 10/10; related regressions (`olderHistoryBar`, `sessionStoreWindow`, `chatSessionController`, `transcriptScrollOwnership`) 98/98.
+- Playwright `-g "older-page retry"`: 1 passed; automaticAttempts=2; shown/total 70/4800 preserved; drawn rows 52→90 after manual Retry.
+- `npx tsc --noEmit -p tsconfig.json` exit 0; oxlint on changed files exit 0.
+- Evidence: `docs/evidence/older-page-retry/README.md`, `error.png`, `retry-loaded.png`.
+- 该轴仍暗,理由:本任务只改客户端旧页失败态与有界重试，未触及架构依赖轴，未做 archguard 读数。
 
 ## Touches
 
@@ -44,6 +52,8 @@ Real browser network/ledger evidence, commit, typecheck, scoped tests; no page-s
 - src/modules/chat-session/hooks/chatSessionWindowController.ts
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
 - src/modules/chat/transcript/OlderHistoryBar.tsx
+- src/modules/chat/transcript/ChatMessagesPane.tsx
+- src/modules/chat/ChatInterface.tsx
 - src/modules/i18n/locales/*/chat.json
 - src/modules/chat/tests/olderPageRetry.test.tsx (new)
 - e2e/transcript-prefetch.spec.ts

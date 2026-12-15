@@ -63,3 +63,11 @@ extra:
 - DoD 私有库运行时读数（probe 输出逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","env":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","handleEqualsEnv":true,"underOsTmpdir":true,"tmpdir":"/tmp"}` ⇒ 继承来的是线上路径，但 `getConnection().name` 指向私有 tmp 库且与 `process.env.DATABASE_PATH` 相等。
 
 该轴仍暗,理由:本任务只改测试运行器的环境隔离与一个既有测试文件的私有数据库选择，不新增/移动模块或导入边，架构层 L_D/L_G 无可归属读数。
+
+## Blocker
+
+**2026-12-15T08:04:12.134Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：ae204399-6a68-4249-8d2b-ff5913cccf02
