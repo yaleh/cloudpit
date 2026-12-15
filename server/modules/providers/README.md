@@ -7,7 +7,7 @@ without guessing which files need to move.
 
 ## Current Provider Shape
 
-Every provider wrapper exposes seven facets:
+Every provider wrapper exposes seven required facets:
 
 - `runtime`
 - `models`
@@ -17,7 +17,7 @@ Every provider wrapper exposes seven facets:
 - `sessions`
 - `sessionSynchronizer`
 
-These correspond to the shared interfaces in `server/shared/interfaces.ts`:
+These correspond to the shared interfaces in `server/shared/types/interfaces.ts`:
 
 - `IProviderRuntime`
 - `IProviderModels`
@@ -27,7 +27,24 @@ These correspond to the shared interfaces in `server/shared/interfaces.ts`:
 - `IProviderSessions`
 - `IProviderSessionSynchronizer`
 
-The services that consume them are:
+Optional facets and provider-owned capabilities are declared beside the implementation and are
+what shared callers dispatch through:
+
+| Optional surface | Where it is declared | Who declares it today |
+| --- | --- | --- |
+| `hostDriver` (resident execution) | the provider implementation | claude, codex, agy, codebuddy, dsh |
+| `settings` (a provider panel mounted by the settings module) | the provider implementation | codebuddy |
+| `sessionSynchronizer.artifacts` (transcript roots, owner scope, artifact matching, indexing) | the synchronizer facet | dsh, opencode |
+| launch/profile metadata strategy | `PROVIDER_LAUNCH_METADATA` in `services/resident-launch-options.service.ts` | agy |
+| native transcript search strategy | `PROVIDER_CONVERSATION_SEARCH` in `services/sessions/session-conversations-search.service.ts` | claude, codex, agy |
+
+The typed execution descriptor is the single source for "which lifecycle modes does this provider
+serve": `providerRegistry.resolveProviderDescriptor(id)` pairs the capability row (from
+`providerCapabilitiesService`) with the mounted host driver. `services/provider-descriptor-
+consistency.test.ts` and `services/provider-runtime-contract.test.ts` keep the declaration, the
+registered instance and the runtime in step.
+
+The services that consume the required facets are:
 
 - `providerModelsService`
 - `providerAuthService`
@@ -45,9 +62,33 @@ Current provider ids in this repo are:
 - `codex`
 - `cursor`
 - `opencode`
+- `agy`
+- `codebuddy`
+- `dsh`
 
 Those ids are mirrored in backend unions and frontend provider constants. If
 adding a new provider, update every place that hardcodes this list.
+
+## Dispatch rule: capabilities, not provider names
+
+Shared orchestration must not branch on a provider id. When a behaviour differs per provider,
+declare it as a registered strategy (or an optional facet) and let the shared caller ask the
+registry. The shared files the ownership goal rewrote — `provider.routes.ts`,
+`resident-launch-options.service.ts`, `session-conversations-search.service.ts`,
+`session-synchronizer.service.ts` and `sessions-watcher.service.ts` — carry **no** provider-name
+branch today except the explicit DSH ownership checks (`session.provider !== 'dsh'`,
+`provider === 'dsh'`). Those DSH checks are security/tenant policy and must stay explicit; they are
+not provider variation.
+
+The architecture ratchet pins this: `server/shared/tests/architecture-ratchet.test.ts` reds any
+provider-name branch in a file outside its committed census, and
+`server/shared/tests/provider-session-ownership-architecture.test.ts` asserts both that the five
+files above only fell (13 → 2 pinned branches, both DSH) and that a synthetic branch in a shared
+file is caught while the same text in a provider-owned home is exempt.
+
+Known remaining leak, deliberately deferred: `server/modules/git/git.routes.ts` still selects its
+commit-message backend with `provider === 'claude' | 'cursor'`; moving it needs its own capability
+family. `mcp-gateway`'s session-search tool also allow-lists the `provider` argument.
 
 ## Current File Layout
 
@@ -65,7 +106,10 @@ server/modules/providers/list/<provider>/
   <provider>-session-synchronizer.provider.ts
 ```
 
-The existing provider folders are `claude`, `codex`, `cursor`, and `opencode`.
+Large providers keep their facets in subpackages behind the package's compatibility barrels, e.g.
+`list/claude/{runtime,sessions,host-driver,lifecycle,transcript}`, `list/codex/{app-server,host,
+sessions}`, `list/codebuddy/{sessions,acp,host,settings}`, `list/dsh/{sessions,acp}` and
+`list/agy/{sessions,acp,host}`. Shared provider leaves live in `providers/shared/{base,mcp,skills}`.
 
 Each provider wrapper owns its SDK/CLI runtime alongside its auth, model, and
 session facets. Runtime adapters receive registry-backed model and session
@@ -85,11 +129,17 @@ import the service from `server/modules/providers/index.ts`.
 | `skills` | Discover provider-native skill markdown files | `SkillsProvider` -> `providerSkillsService` |
 | `sessions` | Normalize live events and fetch session history | `IProviderSessions` -> `sessionsService` |
 | `sessionSynchronizer` | Scan transcript artifacts and upsert session metadata | `IProviderSessionSynchronizer` -> `sessionSynchronizerService` |
+| `hostDriver` (optional) | Run one resident process per session and own its lifecycle | `IProviderHostDriver` |
+| `settings` (optional) | Mount a provider settings surface at its declared path | `IProviderSettingsSurface` -> the settings module iterates the registry |
+| `sessionSynchronizer.artifacts` (optional) | Declare transcript roots, owner scope, artifact matching and per-file indexing | `IProviderSessionArtifactStrategy`, read by `provider-artifact-strategy.ts` |
 
 `sessions` and `sessionSynchronizer` are separate concerns:
 
 - `sessions` handles runtime event normalization and history fetches.
 - `sessionSynchronizer` handles file-backed session indexing into `sessionsDb`.
+- `sessionSynchronizer.artifacts` is the provider's *declaration* of where its transcripts live and
+  which files are its own; the shared synchronizer and watcher do the scheduling, persistence and
+  broadcast without naming a provider.
 
 ## Resident Permissions (Claude)
 
@@ -179,26 +229,38 @@ Remote Control on through one of those tiers is not caught by this gate.
 
 1. Add the provider id everywhere it is part of the contract.
 
-- Update `server/shared/types.ts` `LLMProvider`.
-- Update `src/types/app.ts` `LLMProvider` if the frontend should know about it.
-- Update `server/modules/providers/provider.routes.ts`.
+- Update `server/shared/types/provider-message.ts` `LLMProvider` (the derived id set every
+  criterion reads).
+- Update `src/shared/types/providerModels.ts` `LLMProvider` if the frontend should know about it.
+- Update `server/modules/providers/provider.routes.ts` if the provider is accepted by the session route.
+- Add the capability row / descriptor facts in `server/modules/providers/services/provider-capabilities.service.ts`.
 - Update `server/modules/agent/agent.routes.ts` if the provider is launchable from the agent runtime.
 - Update `server/index.ts` if the provider needs runtime boot or shutdown wiring.
 - Update the `PROVIDER_ORDER` list in `public/api-docs.html` if the provider should appear in the public API docs.
-- Update `src/components/chat/hooks/useChatProviderState.ts` and
-  `src/components/chat/view/subcomponents/ProviderSelectionEmptyState.tsx` if
+- Update `src/modules/chat-session/hooks/useChatProviderState.ts` and
+  `src/modules/chat/transcript/ProviderSelectionEmptyState.tsx` if
   the provider should be selectable in chat.
-- Update `src/components/provider-auth/view/ProviderLoginModal.tsx` if the
+- Update `src/modules/provider-auth/ProviderLoginModal.tsx` if the
   provider has a login/setup flow.
 
 2. Create the wrapper class.
 
 - Add `server/modules/providers/list/<provider>/<provider>.provider.ts`.
-- Add `server/modules/providers/list/<provider>/<provider>-runtime.provider.js`
-  when the provider supports live SDK/CLI execution.
+- Add a runtime that drives the CLI/SDK (`<provider>-runtime.provider.js`) or a resident ACP host
+  when the provider supports live execution — the resident driver is the `hostDriver` facet.
 - Extend `AbstractProvider`.
 - Expose readonly `auth`, `mcp`, `skills`, `sessions`, and `sessionSynchronizer`.
 - Call `super('<provider>')`.
+
+2b. Declare only the optional surfaces the provider really has.
+
+- Add `sessionSynchronizer.artifacts` when the provider owns transcript roots/owner scope/artifact
+  matching (the shared watcher and synchronizer read it through
+  `services/sessions/provider-artifact-strategy.ts`; do not add a provider branch to them).
+- Register a launch-metadata strategy in `services/resident-launch-options.service.ts` only if the
+  provider records provider-specific launch/profile identity.
+- Register a conversation-search parser only if the provider's native transcript can be searched;
+  an unregistered provider is explicitly unsearchable, which is the correct fail-closed answer.
 
 3. Implement auth.
 
@@ -274,6 +336,9 @@ Command forms currently used by the providers are:
 - Implement `synchronize(since?: Date)` to scan provider artifacts and upsert
   sessions into `sessionsDb`.
 - Implement `synchronizeFile(filePath)` for single-file watcher updates.
+- Declare `sessionSynchronizer.artifacts` (`listScopes()`, `isArtifactFile()`, `index()`) instead of
+  adding a provider branch to the shared watcher/synchronizer. Ownership scoping belongs inside the
+  strategy, because that is where the provider's tenant policy lives.
 - Use the existing helpers when they fit:
   - `buildLookupMap(...)`
   - `extractFirstValidJsonlData(...)`
@@ -414,12 +479,14 @@ Requirements:
 2) Register in:
     - server/modules/providers/provider.registry.ts
     - server/modules/providers/provider.routes.ts
-   - server/shared/types.ts LLMProvider
-   - src/types/app.ts LLMProvider
+   - server/shared/types/provider-message.ts LLMProvider
+   - src/shared/types/providerModels.ts LLMProvider
+   - server/modules/providers/services/provider-capabilities.service.ts (capability row)
 3) Mirror the nearest existing provider implementation for file naming, style,
    and error handling.
 4) Implement skills support with SkillsProvider and the current skill roots.
-5) Implement session synchronization if the provider stores transcript files.
+5) Implement session synchronization if the provider stores transcript files, and declare
+   `sessionSynchronizer.artifacts` instead of branching in the shared watcher/synchronizer.
 6) Ensure sessions use unique ids, safe path handling, and correct pagination.
 7) Keep `sessions` and `sessionSynchronizer` separate.
 8) Run:
@@ -436,11 +503,26 @@ npx eslint server/modules/providers/**/*.ts server/shared/types.ts server/shared
 npx tsc --noEmit -p server/tsconfig.json
 ```
 
+Structural checks that must stay green (they pin the dispatch rule above):
+
+```bash
+npx tsx --test server/shared/tests/provider-session-ownership-architecture.test.ts
+npx tsx --test server/shared/tests/architecture-ratchet.test.ts
+npx tsx --test server/shared/tests/server-import-cycle-budget.test.ts
+```
+
 Useful tests in this repo:
 
 - `server/modules/providers/tests/mcp.test.ts`
 - `server/modules/providers/tests/skills.test.ts`
 - `server/modules/providers/tests/opencode-sessions.test.ts`
+- `server/modules/providers/tests/provider-descriptor-consistency.test.ts` (descriptor/capability
+  agreement, host-driver injection)
+- `server/modules/providers/tests/provider-launch-search-owner.test.ts` (launch metadata +
+  conversation-search capabilities)
+- `server/modules/providers/tests/provider-session-artifact-owner.test.ts` (artifact strategy;
+  DSH owner-scope positives and negatives)
+- `server/modules/providers/tests/session-disposal-coordinator.test.ts` (single/bulk disposal)
 
 If you touch sessions or session synchronization, add or update focused tests
 alongside the implementation.
@@ -450,8 +532,10 @@ alongside the implementation.
 - Adding provider files but forgetting `provider.registry.ts` or
   `provider.routes.ts`.
 - Adding a live runtime without exposing it from the provider wrapper.
-- Updating backend provider ids but not `src/types/app.ts` or the frontend
-  provider constants.
+- Updating backend provider ids but not `server/shared/types/provider-message.ts`,
+  `src/shared/types/providerModels.ts` or the frontend provider constants.
+- Adding a provider-name branch to shared orchestration instead of declaring a capability/facet.
+  The only sanctioned shared branch is DSH ownership/authorization policy.
 - Omitting `runtime`, `skills`, or `sessionSynchronizer` from the wrapper.
 - Returning duplicate normalized message ids for split content.
 - Treating `limit === 0` as unbounded history.

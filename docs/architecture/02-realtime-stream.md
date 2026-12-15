@@ -8,17 +8,20 @@ fast reply from re-rendering the transcript on every token. The socket itself is
 
 ## In one paragraph
 
-Four provider CLIs speak four dialects. Each provider's runtime translates its output
+Four provider CLIs speak four dialects, and the newer resident providers (agy, codebuddy, dsh)
+normalize their turns into the same rows. Each provider's runtime translates its output
 into one shape — `NormalizedMessage`, discriminated by a `kind` field — and hands it to a
 gateway writer that rewrites the session id, stamps a per-run `seq`, buffers it for
 replay, and fans it out to every socket watching that run. On the client there is exactly
-one listener for all of it: `useChatRealtimeHandlers` switches on `kind` and, for almost
-every kind, appends the frame to the viewed session's slot in `useSessionStore`. The one
-exception is `stream_delta`. Deltas do not reach the store directly; they pile up in a
-ref and a 100 ms timer publishes the whole accumulated string into a single synthetic row
-with a well-known id, so a reply that streams for thirty seconds is one row whose content
-grows rather than a thousand rows. Everything a newcomer finds confusing here comes from
-that one exception and from the fact that **only two of the four providers ever send a
+one listener for the app's socket, and it feeds one session-keyed owner: the frames are
+ingested into the `SessionWorkspace` (`src/modules/chat-session/store/sessionWorkspaceFrames.ts`),
+which writes each frame into its own app session's slot in the session store.
+`stream_delta` is the exception that shapes the rest of the design: deltas do not reach the
+store directly; they accumulate in the workspace's per-session (and per-block, when the frame
+carries one) buffer, and a 100 ms timer publishes the whole accumulated string into a single
+synthetic row with a well-known id, so a reply that streams for thirty seconds is one row whose
+content grows rather than a thousand rows. Everything a newcomer finds confusing here comes from
+that one exception and from the fact that **only two of the four SDK/CLI runtimes ever send a
 `stream_delta` at all.**
 
 ## Mental model
@@ -26,24 +29,27 @@ that one exception and from the fact that **only two of the four providers ever 
 Eight rules. If you can apply these, you can predict what the code does without reading
 it.
 
-1. **Every server-to-client frame carries a `kind`, and one function reads it.**
-   `src/modules/chat/hooks/useChatRealtimeHandlers.ts` is the only place in chat that
-   touches a raw frame. It does not branch on provider, does not navigate, and does not
-   translate session ids — the backend has already done all three. A frame with no `kind`
-   is dropped on the first line, which is what makes Task Master's `type`-keyed
-   broadcasts invisible to chat.
+1. **Every server-to-client frame carries a `kind`, and one ingest path reads it.**
+   `src/modules/chat-session/store/sessionWorkspaceFrames.ts` is the one place that writes
+   session facts off a raw frame. It does not branch on provider, does not navigate, and does
+   not translate session ids — the backend has already done all three. A frame with no `kind`
+   is dropped there, which is what makes Task Master's `type`-keyed broadcasts invisible to
+   chat. `useChatRealtimeHandlers` no longer writes facts: it attaches the app's one socket to
+   the workspace and registers UI-only effects (sounds, title indicator, permission prompts,
+   the token-budget frame, the post-turn refresh).
 2. **The default action is "append to the store".** Read the switch as a filter, not a
    dispatcher: gateway kinds and the two streaming kinds are handled specially, five
    kinds are control events that are deliberately *not* stored, and everything else —
    `text`, `tool_use`, `tool_result`, `thinking`, `error`, `task_notification` — just
    becomes a row.
-3. **A streaming reply is one row, not many.** `updateStreaming` mints the row an id
-   (`live:<sessionId>:<n>`, one per turn, in
-   `src/modules/chat/utils/liveRowIdentity.ts`) and replaces the row in place on every
-   flush. The transcript's row count stays flat while the text grows. `finalizeStreaming`
-   rewrites that same array slot — `kind: 'text'`, `role: 'assistant'` — and keeps the id,
-   so React reconciles instead of remounting. That id is also carried onto the rendered
-   row (`useChatMessages`), which is what makes it the transcript's React key: a reply
+3. **A streaming reply is one row, not many.** The workspace's stream buffers
+   (`src/modules/chat-session/store/sessionWorkspaceStreams.ts`) mint the row an id
+   (`live:<sessionId>:<n>`, one per turn, via `isLiveRowId` in
+   `src/modules/chat-transcript/utils/transcript/grouping/liveRowIdentity.ts`) and replace the
+   row in place on every flush. The transcript's row count stays flat while the text grows.
+   `finalizeStreaming` rewrites that same array slot — `kind: 'text'`, `role: 'assistant'` — and
+   keeps the id, so React reconciles instead of remounting. That id is also carried onto the
+   rendered row (`useChatMessages`), which is what makes it the transcript's React key: a reply
    whose key changes under it is unmounted and mounted, and a freshly mounted
    `content-visibility: auto` row is laid out at its intrinsic height for that frame.
 4. **Whether you see deltas at all depends on the provider.** Cursor and OpenCode stream;
@@ -62,32 +68,37 @@ it.
    from them. `complete` triggers a REST refresh of the persisted tail; the live copy of
    the reply survives until the persisted copy demonstrably supersedes it. Details in
    [the message store](./04-message-store-and-lazy-loading.md).
-8. **The delta buffer belongs to the chat pane, not to a session.** There is one
-   `accumulatedStreamRef` and one `streamTimerRef` for the whole `ChatInterface`. Two
-   sessions streaming at once share them. This is a real limitation, not a subtlety —
-   see [Cross-session behaviour](#cross-session-behaviour).
+8. **The delta buffer belongs to the session workspace, keyed by app session id.** The
+   workspace keeps one bucket per session (and per block when the provider keys its frames),
+   so two sessions streaming at once cannot publish into one another's row. The
+   `streamTimerRef`/`accumulatedStreamRef` on the chat pane are mirrors of the *viewed*
+   session's bucket, supplied to the workspace as runtime refs — they are not the storage.
+   See [Cross-session behaviour](#cross-session-behaviour).
 
 ## The pieces
 
 | File | Role |
 | --- | --- |
-| `src/shared/context/WebSocketContext.tsx` | The one socket. Parses each frame and calls every registered listener synchronously. Synthesises the client-only `websocket_reconnected` frame on a re-open, and retries a dropped socket after 3 s. |
-| `src/modules/chat/hooks/useChatRealtimeHandlers.ts` | The whole client-side protocol. One switch on `kind`; the streaming buffer; the `seq` bookkeeping. |
-| `src/modules/chat/ChatInterface.tsx` | Owns the four refs the handler mutates — `accumulatedStreamRef`, `streamTimerRef`, `lastSeqRef`, `statusCheckSentAtRef` — and clears the first two on unmount. |
-| `src/modules/chat/hooks/useSessionStore.ts` | Per-session slots. `appendRealtime`, `updateStreaming`, `finalizeStreaming`, `truncateAt`, and the merge of live and persisted rows. |
-| `src/modules/chat/hooks/useChatMessages.ts` | `normalizedToChatMessages` — the projection from store records to UI objects. Pairs `tool_use` with `tool_result`, folds subagent rows into their container, and memoises through a `WeakMap`. |
-| `src/modules/chat/hooks/useChatSessionState.ts` | Sends `chat.subscribe` on session open and on reconnect, owns `requestLatestMessages` and `resetStreamingState`, and memoises `chatMessages`. |
-| `src/modules/chat/hooks/useChatComposerState.ts` | The outbound side: `chat.send`, `chat.edit-send`, `chat.abort`, `chat.permission-response`, plus the optimistic user echo. |
+| `src/shared/context/WebSocketContext.tsx` | The one app-scoped socket. Parses each frame and calls every registered listener synchronously. Synthesises the client-only `websocket_reconnected` frame on a re-open, and retries a dropped socket after 3 s. Never opens per session. |
+| `src/modules/chat-session/store/sessionWorkspaceStore.ts` | The session-keyed owner. Holds the transcript projection (through `sessionStore`) and owns the replay cursor / sequenced-frame identity, live stream buffers, activity transitions, selection and pending-delivery writes. `attachConnection` registers the app's one subscription exactly once. Exposes no scroll method. |
+| `src/modules/chat-session/store/sessionWorkspaceFrames.ts` | The one ordered frame ingest: app session resolution, sequenced-frame identity, replay-cursor recording, command-lifecycle folding, delivery snapshots, stream accumulate/settle, and the activity transitions a frame states. |
+| `src/modules/chat-session/store/sessionWorkspaceStreams.ts` | Per-session (and per-block) live stream buckets, the 100 ms coalescing flush, and the `updateStreaming` / `finalizeStreaming` row writes. |
+| `src/modules/chat/ChatInterface.tsx` | Holds the pane's refs (`accumulatedStreamRef`, `streamTimerRef`, `lastSeqRef`, `statusCheckSentAtRef`) and mirrors them into the workspace on every render; `resetStreamingState` clears only those viewed-session mirrors (the workspace keeps each session's buckets). |
+| `src/modules/chat-session/hooks/useSessionStore.ts` | Hands the `SessionWorkspace` out and keeps the per-session transcript slots: `appendRealtime`, `truncateAt`, and the merge of live and persisted rows. |
+| `src/modules/chat-session/hooks/useChatRealtimeHandlers.ts` | Attaches the app's socket to the workspace and registers UI-only effects: permission prompts, sounds, the title indicator, model/permission notices, the live token-budget frame, and the post-turn history refresh. Writes no session facts. |
+| `src/modules/chat-session/hooks/useChatMessages.ts` | `normalizedToChatMessages` — the projection from store records to UI objects. Pairs `tool_use` with `tool_result`, folds subagent rows into their container, and memoises through a `WeakMap`. |
+| `src/modules/chat-session/hooks/useChatSessionState.ts` | Sends `chat.subscribe` on session open and on reconnect, owns `requestLatestMessages`, and memoises `chatMessages`. |
+| `src/modules/chat-composer/hooks/useChatComposerState.ts` | The outbound side: `chat.send`, `chat.edit-send`, `chat.abort`, `chat.permission-response`, plus the optimistic user echo. |
 | `src/shared/hooks/useSessionProtection.ts` | The per-session activity map that the indicator and the abort button derive from. |
 | `src/modules/chat/transcript/StreamingMarkdown.tsx` | Renders an assistant reply, streaming or finished, as a settled half plus a pending half. |
-| `src/modules/chat/utils/streamingMarkdown.ts` | `splitStreamingMarkdown` — where it is safe to cut a partially-written markdown document in two. |
-| `src/shared/types.ts` | `ServerEvent` at `:204`, the client's view of a frame. Every field the handler reads is optional here. |
-| `server/modules/websocket/services/chat-websocket.service.ts` | Handles `chat.send`, `chat.edit-send`, `chat.abort`, `chat.subscribe`, `chat.permission-response`. Registers the run, then hands the turn to the provider runtime. |
-| `server/modules/websocket/services/chat-run-registry.service.ts` | One entry per app session. `decorateAndRecordEvent` at `:84` is the choke point: session-id rewrite, `seq` assignment, replay buffering, terminal-`complete` de-duplication. |
-| `server/modules/websocket/services/chat-session-writer.service.ts` | The object provider runtimes think is their socket. Swallows `session_created`; `forward` at `:160` fans out to every watching connection and collects dead ones. |
-| `server/shared/utils.ts` | `createNormalizedMessage` at `:348` and `createCompleteMessage` — the envelope every provider event is built with. **Not** `message-unification.ts`; that file exports only `prepareTranscriptMessages`, which runs on REST history reads and never on the live path. |
-| `server/shared/types.ts` | `MessageKind` at `:178` — the fifteen kinds a provider can emit. `GatewayEventKind` at `:204` — the four the gateway adds. |
-| `server/modules/providers/list/*/` | Per provider, a `*-runtime.provider.js` that drives the CLI or SDK and a `*-sessions.provider.ts` whose `normalizeMessage` converts one raw event into `NormalizedMessage[]`. |
+| `src/modules/chat-transcript/utils/transcript/formatting/streamingMarkdown.ts` | `splitStreamingMarkdown` — where it is safe to cut a partially-written markdown document in two. |
+| `src/shared/types/uiFrames.ts` | `ServerEvent`, the client's view of a frame. Every field the ingest path reads is optional here. |
+| `server/modules/websocket/services/dispatch/chat-websocket.service.ts` | Handles `chat.send`, `chat.edit-send`, `chat.abort`, `chat.subscribe`, `chat.permission-response`. Registers the run, then hands the turn to the provider runtime. |
+| `server/modules/websocket/services/dispatch/chat-run-registry.service.ts` | One entry per app session. `decorateAndRecordEvent` is the choke point: session-id rewrite to the app id, `seq` assignment, replay buffering, terminal-`complete` de-duplication. |
+| `server/modules/websocket/services/dispatch/chat-session-writer.service.ts` | The object provider runtimes think is their socket. Swallows `session_created` (recording the native id as a mapping); `forward` fans out to every watching connection and collects dead ones. |
+| `server/shared/utils.ts` | `createNormalizedMessage` and `createCompleteMessage` — the envelope every provider event is built with. **Not** `message-unification.ts`; that file exports only `prepareTranscriptMessages`, which runs on REST history reads and never on the live path. |
+| `server/shared/types.ts` | `MessageKind` — the kinds a provider can emit. `GatewayEventKind` — the ones the gateway adds. |
+| `server/modules/providers/list/*/` | Per provider, a runtime that drives the CLI/SDK (or the resident ACP host) and a sessions provider whose `normalizeMessage` converts one raw event into `NormalizedMessage[]`. |
 
 Tests worth knowing about: `streamingMarkdown.test.ts` and
 `streamingMarkdownRenderEquivalence.test.tsx` pin the split; `messageStreamEnd.test.tsx`
@@ -238,23 +249,24 @@ emitted in buffer order.
 ## Text streaming
 
 A provider that streams emits deltas far faster than a transcript can usefully re-render.
-The handler's answer is a leading-edge-armed, trailing-edge-fired timer:
+The workspace's stream owner (`sessionWorkspaceStreams.ts`) answers with a
+leading-edge-armed, trailing-edge-fired timer **per session**:
 
-- The **first** delta appends to `accumulatedStreamRef` and arms a 100 ms `setTimeout`.
-- Every delta inside that window only appends to the ref. The timer is not re-armed and
+- The **first** delta appends to that session's bucket and arms a 100 ms `setTimeout`.
+- Every delta inside that window only appends to the bucket. The timer is not re-armed and
   not extended.
-- When it fires, it clears itself and calls `updateStreaming(sid, wholeAccumulatedText)`.
-  The next delta arms a fresh timer.
+- When it fires, it clears itself and calls `updateStreaming(sid, wholeAccumulatedText)`
+  for each block the session touched. The next delta arms a fresh timer.
 
-So the store is written at most ten times a second, and each write carries the entire
-reply so far — not the increment. That is the detail that makes the rest of the design
-make sense: the row is idempotent, so a missed flush costs nothing, and
+So the store is written at most ten times a second per streaming session, and each write
+carries the entire reply so far — not the increment. That is the detail that makes the rest
+of the design make sense: the row is idempotent, so a missed flush costs nothing, and
 `finalizeStreaming` has nothing to concatenate.
 
-Two flushes are defensive rather than routine. `stream_end` clears the timer, flushes if
-the ref is non-empty, finalises and resets the ref. The `complete` branch does the same
-thing again, which is what carries Cursor — where `stream_end` never arrives — and any
-provider whose run dies mid-reply.
+Two flushes are defensive rather than routine. `stream_end` flushes and settles that block,
+finalises it and resets the bucket. The `complete` transition does the same thing again, which
+is what carries Cursor — where `stream_end` never arrives — and any provider whose run dies
+mid-reply.
 
 ```mermaid
 stateDiagram-v2
@@ -357,7 +369,8 @@ stays in the transcript as an ordinary assistant row.
 > 'error' is an informational message row, not a terminal event — providers emit it for
 > mid-run stderr output too. Run teardown is always signalled by the unified 'complete'
 > that follows.
-> — `useChatRealtimeHandlers.ts:281-283`
+> — `useChatRealtimeHandlers.ts` (the UI effects layer; the frame itself is appended by
+> `sessionWorkspaceFrames.ts`)
 
 The token counter deserves one line here because it travels as a `status` frame:
 `status` with `text === 'token_budget'` sets the counter, **but only when the frame's
@@ -403,29 +416,30 @@ kinds are among the five that are never persisted as rows. The rules:
 
 ## Cross-session behaviour
 
-The store is session-keyed and correct for any number of sessions. The streaming buffer is
-not, and this is the sharpest edge in the subsystem.
+The session workspace keys every fact by app session id, including the streaming buffers.
 
-`accumulatedStreamRef` and `streamTimerRef` are single refs on `ChatInterface`. When a
-delta arrives:
+`accumulatedStreamRef` and `streamTimerRef` on `ChatInterface` are **mirrors of the viewed
+session**, not the storage. The real state is in `sessionWorkspaceStreams.ts`: one bucket per
+session, and one per block when the provider keys its frames, plus a per-session 100 ms timer.
+When a delta arrives:
 
-- It is appended to that one ref, **whatever session it belongs to.**
-- The timer, if not already armed, is armed with a closure over *that* frame's session id.
-  The flush writes the ref's entire contents to *that* session.
-- Additionally, if the frame's session is **not** the one on screen, the raw delta is
-  appended to that session's slot as its own row.
+- It is appended to **its own session's** bucket, whether or not that session is on screen.
+- That session's timer — not a shared one — publishes the accumulated text into that session's
+  row through `updateStreaming`. A background session therefore coalesces into one row per
+  block, exactly like the foreground one; it does not accumulate one row per delta.
+- Only when the session is the viewed one are the pane's refs updated, so the composer and the
+  markdown splitter keep reading the text of the reply on screen.
 
-So two sessions streaming at once share one buffer, and the background session's prose can
-be published into the foreground session's placeholder. Nothing repairs this except a
-session switch, which calls `resetStreamingState` and clears both refs. The background
-session, meanwhile, accumulates one store row per delta rather than one coalesced row;
-those rows only disappear on a server refresh whose persisted assistant text matches them
-exactly, and they count against the 500-row realtime cap.
+Two sessions streaming at once therefore cannot publish into one another's row. A session
+switch only changes which bucket the refs mirror; the workspace keeps each session's buckets,
+so returning to a background session renders the text that arrived while it was away. The
+New Session click clears the viewed-session mirrors (`resetStreamingState`), not the
+workspace's per-session state.
 
-Everything else is per-session and behaves: `lastSeqRef` and `statusCheckSentAtRef` are
-`Map`s keyed by session id, the busy map is keyed by session id, the token counter is
-scoped to the viewed session, and `appendRealtime` targets the frame's own slot regardless
-of what is on screen.
+Everything else is per-session by the same rule: the replay cursor and subscribe timestamps are
+maps keyed by app session id inside the workspace, the busy map is keyed by session id, the
+token counter is scoped to the viewed session, and `appendRealtime` targets the frame's own slot
+regardless of what is on screen.
 
 The multi-*client* story is the opposite — deliberately shared. A run's writer holds every
 subscribed connection, so a second tab or a phone gets the same live stream, and
@@ -513,10 +527,10 @@ question rendered twice in another.
 | `finalizeStreaming` | It must keep the array position, must not append, and must keep the id. `messageStreamEnd.test.tsx` covers the DOM-identity half; the duplicate-bubble half and the identity half are covered by the store's dedupe and by `liveRowIdentity.test.tsx`. |
 | The `shouldPersist` filter | Adding a kind to it makes that kind renderable, which means `normalizedToChatMessages` needs a case for it or it silently disappears. |
 | Anything in `splitStreamingMarkdown` | `streamingMarkdown.test.ts` for the boundary rules and `streamingMarkdownRenderEquivalence.test.tsx` for split-equals-unsplit on every prefix. Both must pass on the fenced and list fixtures. |
-| A provider's `normalizeMessage` | The kind table above. Adding `stream_delta` to a provider that had none makes the shared buffer and the missing `stream_end` suddenly matter for it. |
+| A provider's `normalizeMessage` | The kind table above. Adding `stream_delta` to a provider that had none makes that session's bucket and the missing `stream_end` suddenly matter for it. |
 | `decorateAndRecordEvent` or `seq` assignment | Reconnect replay is `seq > lastSeq` with no gap detection, and `lastSeqRef` only moves forward. Any non-monotonic `seq` silently loses events. |
 | The `status` branch | Both arms. The `token_budget` arm is scoped to the viewed session on purpose, and the other arm currently has no producer — a new producer will start writing status text into the activity map for the first time. |
-| Session-switch cleanup in `useChatSessionState` | `resetStreamingState` is the only thing that unwinds a shared buffer mid-stream. Removing that call re-introduces cross-session text bleed. |
+| Session switching in `useChatSessionState` / `sessionWorkspaceStore.bindRuntime` | A switch only re-points which session the pane's refs mirror; the workspace keeps every session's buckets. `resetStreamingState` on an explicit New Session clears the viewed mirrors, not the workspace's stored streams. |
 
 Related: [the websocket layer](./01-websocket-transport.md) for the transport and the replay
 contract, [the message store](./04-message-store-and-lazy-loading.md) for what happens to

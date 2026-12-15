@@ -1,37 +1,58 @@
 @startuml
-title Provider and session object ownership
+title Provider and session object ownership (shipped by GOAL-063)
 left to right direction
 skinparam packageStyle rectangle
 skinparam shadowing false
 
 package "Composition and provider variation" {
   class ProviderRegistry <<composition>> {
-    +resolve(providerId): ProviderAdapter
+    +resolveProvider(id): IProvider
+    +resolveProviderDescriptor(id): ProviderDescriptor
+    +listProviders(): IProvider[]
   }
 
-  class ProviderAdapter <<strategy>> {
+  class ProviderAdapter <<per-provider implementation>> {
     +runtime
+    +models
+    +auth
+    +mcp
+    +skills
     +sessions
-    +sessionArtifacts?
-    +conversationSearch?
-    +launchPolicy?
-    +hostDriver?
+    +sessionSynchronizer
+    +hostDriver? (resident providers)
+    +settings? (where a panel is mounted)
   }
 
   interface IProviderRuntime
   interface IProviderSessions
-  interface IProviderSessionArtifacts
-  interface IProviderConversationSearch
-  interface IProviderLaunchPolicy
+  interface IProviderSessionArtifactStrategy <<capability>> {
+    +listScopes(): ProviderSessionArtifactScope[]
+    +isArtifactFile(path): boolean
+    +index(scope): number
+  }
+  interface IProviderLaunchMetadata <<capability>> {
+    +bindSessionMetadata(provider, sessionId, selection)
+    +recordedServiceProfileId(sessionId)
+  }
+  interface IProviderConversationSearch <<capability>> {
+    +parseMatches(transcript, needle)
+  }
   interface IProviderHostDriver
 
   ProviderRegistry --> ProviderAdapter : resolves
   ProviderAdapter ..|> IProviderRuntime
   ProviderAdapter ..|> IProviderSessions
-  ProviderAdapter ..> IProviderSessionArtifacts : optional strategy
-  ProviderAdapter ..> IProviderConversationSearch : optional strategy
-  ProviderAdapter ..> IProviderLaunchPolicy : optional strategy
-  ProviderAdapter ..> IProviderHostDriver : optional driver
+  ProviderAdapter ..> IProviderSessionArtifactStrategy : dsh, opencode
+  ProviderAdapter ..> IProviderLaunchMetadata : agy
+  ProviderAdapter ..> IProviderConversationSearch : claude, codex, agy
+  ProviderAdapter ..> IProviderHostDriver : resident lifecycle
+
+  class ArtifactStrategyDoor <<shared door>> {
+    +readProviderArtifactStrategy(id)
+    +listProviderArtifactWatchRoots()
+    +isProviderArtifactFile(provider, path)
+  }
+  ArtifactStrategyDoor --> IProviderSessionArtifactStrategy : reads through the registry port
 }
 
 package "Durable session and execution" {
@@ -40,15 +61,20 @@ package "Durable session and execution" {
     -providerId
     -providerSessionId?
     -lifecyclePreference
+    -archivedAt?
   }
 
   interface SessionRepository
-  class SessionExecution <<policy owner>> {
-    +start()
-    +send()
-    +interrupt()
-    +changeMode()
-    +dispose(policy)
+
+  class SessionBindingService <<provider-id mapping owner>> {
+    +recordRunDiscoveredBinding(input)
+    +assignProviderSessionId(...)
+    +detachProviderSession(...)
+    +repointSessionToProviderSession(...)
+  }
+
+  class SessionDisposalCoordinator <<one session-level policy>> {
+    +dispose(command): SessionDisposalOutcome
   }
 
   class Run <<one turn>> {
@@ -59,14 +85,21 @@ package "Durable session and execution" {
   }
 
   class RunRegistry <<index and delivery>> {
-    +index(run)
-    +replay(runId, lastSequence)
-    +fanOut(event)
+    +startRun(input): ChatRun
+    +getRun(appSessionId)
+    +completeRun(run, outcome)
+    +replayEvents(run, lastSeq)
+  }
+
+  class ChatSessionWriter <<gateway writer>> {
+    +send(message)
+    +updateWebSocket(connection)
+    +setSessionId(providerSessionId)
   }
 
   class HostFleet <<process allocation>> {
     +acquire(sessionId, driver)
-    +release(lease)
+    +release(sessionId)
   }
 
   class ProcessHost <<process lifecycle>> {
@@ -79,36 +112,51 @@ package "Durable session and execution" {
   }
 
   SessionRepository --> Session : loads and saves
-  SessionExecution --> Session : owns transitions for
-  SessionExecution --> ProviderRegistry : resolves behavior
-  SessionExecution --> RunRegistry : indexes and routes
-  SessionExecution --> Run : coordinates one turn
-  SessionExecution --> HostFleet : acquires/releases lease
-  RunRegistry ..> "0..*" Run : indexes
+  SessionBindingService --> Session : owns the provider-native id column
+  SessionDisposalCoordinator --> Session : resolves the durable row
+  SessionDisposalCoordinator --> RunRegistry : isProcessing (an owed run refuses)
+  SessionDisposalCoordinator --> HostFleet : release host before mutation
+  RunRegistry --> ChatSessionWriter : builds one per run
+  RunRegistry --> Run : indexes and sequences
   HostFleet o--> "0..*" ProcessHost : manages
 }
 
 package "Client session workspace" {
   class WebSocketContext <<app-scoped transport>> {
-    +subscribe(sessionId)
+    +subscribe(listener)
     +route(frame)
   }
 
-  class SessionWorkspaceController <<session-keyed state>> {
-    -transcriptProjection
-    -activity
-    -replayCursor
-    -pendingDelivery
+  class SessionWorkspace <<session-keyed owner>> {
+    +attachConnection(subscribe)
+    +bindRuntime(refs and callbacks)
+    -transcript projection (sessionStore)
+    -replay cursor and sequenced-frame identity
+    -activity transitions
+    -selection
+    -pending delivery writes
   }
 
-  class TranscriptViewportController <<view state>> {
+  class SessionWorkspaceFrames <<frame ingestion>> {
+    +ingest(event)
+  }
+
+  class SessionWorkspaceStreams <<per-session and per-block buffers>> {
+    +accumulateDelta(sessionId, text, blockKey?)
+    +flush(sessionId?)
+    +settle(sessionId, blockKey?)
+  }
+
+  class TranscriptViewportOperationOwner <<view state>> {
     -anchor
     -scrollIntent
     -viewportMeasurements
   }
 
-  WebSocketContext --> SessionWorkspaceController : routes by appSessionId
-  TranscriptViewportController --> SessionWorkspaceController : observes projection
+  WebSocketContext --> SessionWorkspace : routes by appSessionId
+  SessionWorkspace --> SessionWorkspaceFrames : one ordered write path
+  SessionWorkspace --> SessionWorkspaceStreams : live text, per session
+  TranscriptViewportOperationOwner --> SessionWorkspace : observes the projection
 }
 
 note bottom of Session
@@ -116,13 +164,26 @@ note bottom of Session
   providerSessionId remains a server-side mapping.
 end note
 
-note bottom of SessionExecution
-  One session-level policy coordinates Run and host operations.
-  It does not copy Run or ProcessHost mutable state.
+note bottom of ChatSessionWriter
+  session_created is swallowed and recorded as the mapping;
+  every other frame leaves with sessionId rewritten to the app id
+  plus a per-run seq.
+end note
+
+note bottom of SessionDisposalCoordinator
+  Single and bulk archive/delete call this one policy:
+  interruption -> host release -> transcript removal -> row mutation -> session.closed.
+  A failed host close retains the durable identity and reports the failure.
 end note
 
 note bottom of ProviderAdapter
-  Implement only supported capabilities.
-  Shared callers dispatch by capability, not provider-name branches.
+  Implement only supported capabilities; a shared caller dispatches by
+  capability, not by provider name. DSH ownership/authorization is the explicit
+  exception and stays a provider-name security check.
+end note
+
+note bottom of SessionWorkspace
+  The socket stays app-scoped and is attached once.
+  Scrolling and viewport geometry stay in the separate view owner.
 end note
 @enduml
