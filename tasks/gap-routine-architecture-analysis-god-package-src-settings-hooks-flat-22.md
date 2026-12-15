@@ -82,10 +82,10 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 
 ## Blocker
 
-**2026-12-15T21:04:34.687Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:16:00.452Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313998 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
-- session_id：9ecb7c59-0856-479e-a7f5-ef505a1947bf
-
-**2026-12-16 — 本轮处置（已解除）**：定位到该红是 develop 上既有的 `6b67ebfec`（llm-protocols +4 行截断守卫）未重录 lineBudget 所致，与本重构无关；按 instrument 的 RECORDED CHANGE 程序重录基线（llm-protocols 363→367、total 313994→313998），两个 ratchet 判据在本分支 13/13 通过。
+- session_id：8f48d730-29f1-41f2-9271-e44c73784f10
