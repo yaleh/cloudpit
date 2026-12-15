@@ -59,7 +59,7 @@ Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules' imported from /dat
 ## AC
 
 - [ ] AC1 判据字面命令转绿：`env -u TSX_TSCONFIG_PATH npx tsx --test server/modules/providers/tests/provider-launch-search-owner.test.ts`（cwd=仓库根，不带 `--tsconfig`、不设 `TSX_TSCONFIG_PATH`）exit 0，stdout 含 `ℹ tests 4`、`ℹ pass 4`、`ℹ fail 0`。
-- [ ] AC2 文件模块求值期无 `@/` 值别名：`grep -c "from '@/" server/modules/providers/tests/provider-launch-search-owner.test.ts` == 0；`grep -c "await import('@/" server/modules/providers/tests/provider-launch-search-owner.test.ts` == 0（顶层与分支外）；子进程 spawn 参数逐字含 `--tsconfig` 与 `server/tsconfig.json`；四条 test 名称仍在（`grep -c "^test('"` == 4）。
+- [ ] AC2 文件模块求值期无 `@/` 值别名：`grep -c "from '@/" server/modules/providers/tests/provider-launch-search-owner.test.ts` == 0；`grep -n "await import('@/" <file>` 的每一处命中都位于 `async function runProbe` 函数体内（命中行号 > `grep -n "async function runProbe"` 的行号），父进程 test 区不含 `@/` 字面量；子进程 spawn 参数逐字含 `--tsconfig` 与 `server/tsconfig.json`；四条 test 名称仍在（`grep -c "^test('"` == 4）。
 - [ ] AC3 断言承重（负控制）：临时把父进程里 `totalMatches` 的期望从 3 改成 4（或把 parsedProviders 期望加入 `opencode`），重跑 AC1 命令 ⇒ exit ≠ 0 且失败用例名含 `conversation search parses each provider through its registered capability`；`git checkout` 还原后同一命令 exit 0，`git status --porcelain -- server/modules/providers/tests/provider-launch-search-owner.test.ts` 为空。
 - [ ] AC4 连带门：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-launch-search-owner.test.ts` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0（若 provider 测试语料行数增长，已按 RECORDED CHANGE 重钉 `PROVIDER_TEST_LOC_BUDGET` 并记录 old→new）；`npm run typecheck` exit 0。
 
