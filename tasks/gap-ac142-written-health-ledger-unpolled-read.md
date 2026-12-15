@@ -114,3 +114,12 @@ L_G 该轴仍暗,理由:读数是退出码与页面文案，不是生成质量�
 
 - e2e/voice-dashscope-written.spec.ts
 - tasks/gap-ac142-written-health-ledger-unpolled-read.md
+
+## Blocker
+
+**2026-12-15T14:49:54.150Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:   ?? src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
+- run_id：wk-prod-anchor
+- session_id：c1ee544d-8e7d-442e-8101-1923f50531b4
