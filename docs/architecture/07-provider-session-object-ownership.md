@@ -170,7 +170,7 @@ Neither required a baseline raise.
 ## Remaining ownership gaps (GOAL-064)
 
 The boundaries above answer "who owns provider variation and disposal". A read-only review of the
-merged tree (2026-12-15, after the closeout fan-in) found seven ownership gaps that sit outside
+merged tree (2026-12-15, after the closeout fan-in) found six ownership gaps that sit outside
 GOAL-063's six criteria but decide how many places a new provider or a new session transition must
 touch. They are recorded as GOAL-064 with executable criteria AC-515..AC-521; the table names the
 current evidence, the chosen owner and the trade-off.
