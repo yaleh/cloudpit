@@ -31,13 +31,13 @@ THSR-006 built the shared inference profile layer (`InferenceProfile`, `Inferenc
 
 ## AC
 
-- [ ] `GET /api/settings/inference` returns source, revision, profiles, warnings and the legacy reading; every credential is `{ set, masked }` and no plaintext key appears anywhere in the response.
-- [ ] `PUT /api/settings/inference` validates every profile with the runtime's own `InferenceProfile` rules, rejects unknown/invalid fields, proves `expectedRevision`/`If-Match`, writes atomically (directory 0700, file 0600), returns the new reading + revision, and answers 409 on a stale revision without touching the file.
-- [ ] `POST /initial-draft` with `source: "defaults"` returns `default` + `task-history` drafts with the intended timeout/output/budget/capability differences; with `source: "legacy"` it maps a complete legacy reply-suggestions gateway to `default`; neither call writes the document.
-- [ ] `POST /test` performs exactly one completion through the shared `GatewayInferenceClient`, returns profile/model/protocol/latency/stop/usage, and returns a stable typed code on failure; it never returns the key or a settings/key-file path and writes no report, task or session.
-- [ ] A non-blank write-only `secret` creates a 0600 key file and records its path; a blank save keeps the existing secret; a GET never reveals the secret and reports only whether one is set.
-- [ ] The service reuses the runtime profile validator and registry; there is no second copy of profile parsing/validation logic.
-- [ ] Focused service/route tests pass; typecheck and the relevant architecture/import-cycle ratchets pass; a new server test file is present in `scripts/suite-duration-baseline.tsv`.
+- [x] `GET /api/settings/inference` returns source, revision, profiles, warnings and the legacy reading; every credential is `{ set, masked }` and no plaintext key appears anywhere in the response.
+- [x] `PUT /api/settings/inference` validates every profile with the runtime's own `InferenceProfile` rules, rejects unknown/invalid fields, proves `expectedRevision`/`If-Match`, writes atomically (directory 0700, file 0600), returns the new reading + revision, and answers 409 on a stale revision without touching the file.
+- [x] `POST /initial-draft` with `source: "defaults"` returns `default` + `task-history` drafts with the intended timeout/output/budget/capability differences; with `source: "legacy"` it maps a complete legacy reply-suggestions gateway to `default`; neither call writes the document.
+- [x] `POST /test` performs exactly one completion through the shared `GatewayInferenceClient`, returns profile/model/protocol/latency/stop/usage, and returns a stable typed code on failure; it never returns the key or a settings/key-file path and writes no report, task or session.
+- [x] A non-blank write-only `secret` creates a 0600 key file and records its path; a blank save keeps the existing secret; a GET never reveals the secret and reports only whether one is set.
+- [x] The service reuses the runtime profile validator and registry; there is no second copy of profile parsing/validation logic.
+- [x] Focused service/route tests pass; typecheck and the relevant architecture/import-cycle ratchets pass; a new server test file is present in `scripts/suite-duration-baseline.tsv`.
 
 ## DoD
 
@@ -51,8 +51,17 @@ Against a temporary HOME with an explicit `INFERENCE_SETTINGS_PATH`, demonstrate
 - scripts/suite-duration-baseline.tsv
 - server/modules/llm-gateway/index.ts
 - server/modules/llm-gateway/inference-settings.service.ts (new)
+- server/modules/llm-gateway/inference-settings.profiles.ts (new)
+- server/modules/llm-gateway/inference-settings.types.ts (new)
 - server/modules/llm-gateway/inference-settings.routes.ts (new)
 - server/modules/llm-gateway/inference-settings.secrets.ts (new)
 - server/modules/llm-gateway/tests/inference-settings.test.ts (new)
 - server/modules/settings/settings.routes.ts
 - server/shared/settings-file.ts
+
+## ADR-007 暗轴记录
+
+The dependency-direction axes are measured by the committed `server-import-cycle-budget` and `architecture-ratchet` criteria, both green on this tree.
+
+- L_G directorySccs=0
+- L_D sharedToModuleEdges=0
