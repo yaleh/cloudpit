@@ -69,3 +69,11 @@ Record a real browser run starting from an empty inference document: open Settin
 ## ADR-007
 
 该轴仍暗,理由:本任务只做 Settings 推理面板与报告面板接线，未新增或改变架构层级关系，未产生 archguard L_D/L_G 读数（已跑仓库 architecture-ratchet 且全绿）。
+
+## Blocker
+
+**2026-12-15T08:04:13.525Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：b0a85b97-6982-4ab7-b303-33d8d4ad8295
