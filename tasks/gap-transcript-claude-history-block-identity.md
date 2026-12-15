@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-claude-history-block-identity
 title: "Transcript: stamp Claude history rows with the live block identity"
-status: done
+status: ready
 labels:
   - gap
   - defect
