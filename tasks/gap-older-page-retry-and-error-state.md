@@ -58,6 +58,10 @@ DoD evidence (this run):
 - src/modules/chat/tests/olderPageRetry.test.tsx (new)
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-page-retry/ (new)
+- src/modules/chat-session/store/sessionOlderPageRead.ts (new)
+- src/modules/chat/transcript/rowMessageCount.ts (new)
+- src/modules/chat/utils/controlRequestId.ts (new)
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 
 ## Blocker
 
