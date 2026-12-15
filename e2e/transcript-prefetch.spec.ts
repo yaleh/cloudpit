@@ -474,7 +474,7 @@ test.describe('transcript prefetch before the edge', () => {
    * gesture up is read as the same arrival. The reading below is the reader's own path — wheel up
    * until the loaded rows' top, wait out the gesture quiet window, then one more wheel-up from
    * `scrollTop = 0` — with no down-scroll anywhere. It must issue the next older page and grow the
-   * bar's `shown`.
+   * bar's `loaded` (raw persisted rows).
    *
    * The same case then holds the viewport after an explicit `Load earlier` press and presses
    * PageDown/PageUp: the jitter fix (the gesture owns the viewport; no correction hold over input)
@@ -494,10 +494,10 @@ test.describe('transcript prefetch before the edge', () => {
     await page.evaluate(installPaneWriteRecorder);
     await pointAtPane(page);
 
-    /** The bar's own `shown` reading, whether the control is in `page` or `exhausted` state. */
-    const readShown = () => page.evaluate(() => {
-      const marker = document.querySelector('[data-older-history-shown]');
-      return marker ? Number(marker.getAttribute('data-older-history-shown')) : null;
+    /** The bar's own `loaded` (raw persisted rows) reading, whatever its state. */
+    const readLoaded = () => page.evaluate(() => {
+      const marker = document.querySelector('[data-older-history-loaded]');
+      return marker ? Number(marker.getAttribute('data-older-history-loaded')) : null;
     });
     const readMarkerCount = () => page.evaluate(
       () => document.querySelectorAll('[data-older-history]').length,
@@ -532,8 +532,8 @@ test.describe('transcript prefetch before the edge', () => {
       requestsAtTop.length,
       `scrolling up to the top must have issued an older-page request (${JSON.stringify(requestsAtTop)})`,
     ).toBeGreaterThan(0);
-    const shownAtTop = await readShown();
-    expect(shownAtTop, 'the older-history bar has to report the loaded share').not.toBeNull();
+    const loadedAtTop = await readLoaded();
+    expect(loadedAtTop, 'the older-history bar has to report the loaded share').not.toBeNull();
     const top = await readGeometry(page);
     expect(top.scrollTop, 'the quiet pane has to be at the top before the new gesture').toBeLessThan(1);
 
@@ -550,7 +550,7 @@ test.describe('transcript prefetch before the edge', () => {
     console.log(`top older-page release readings ${JSON.stringify({
       viewport: VIEWPORT,
       opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight) },
-      atTop: { scrollTop: Math.round(top.scrollTop), shown: shownAtTop },
+      atTop: { scrollTop: Math.round(top.scrollTop), loaded: loadedAtTop },
       firstAuto: requestsAtTop.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
       next: nextPage.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
     })}`);
@@ -564,16 +564,16 @@ test.describe('transcript prefetch before the edge', () => {
     ).toBeLessThan(1);
     expect(nextPage[0].offset, 'the new page must be the next older page').not.toBe(requestsAtTop[requestsAtTop.length - 1].offset);
 
-    let shownAfter = shownAtTop!;
+    let loadedAfter = loadedAtTop!;
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      shownAfter = (await readShown()) ?? shownAfter;
-      if (shownAfter > shownAtTop!) break;
+      loadedAfter = (await readLoaded()) ?? loadedAfter;
+      if (loadedAfter > loadedAtTop!) break;
       await page.waitForTimeout(100);
     }
     expect(
-      shownAfter,
-      `the released page must grow the loaded share (shown ${shownAtTop} → ${shownAfter})`,
-    ).toBeGreaterThan(shownAtTop!);
+      loadedAfter,
+      `the released page must grow the loaded share (loaded ${loadedAtTop} → ${loadedAfter})`,
+    ).toBeGreaterThan(loadedAtTop!);
     await waitForSettledPane(page);
 
     // The jitter fix, after an explicit older page. The control sits over the loaded rows, so

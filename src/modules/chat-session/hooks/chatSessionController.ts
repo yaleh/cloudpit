@@ -245,6 +245,18 @@ function chatSessionBody(
 
   const storeMessages = activeSessionId ? sessionStore.getMessages(activeSessionId) : NO_MESSAGES;
 
+  /**
+   * Raw persisted rows the store window holds, before thinking bursts and
+   * Monitor runs fold them into `chatMessages`. This is the older-history bar's
+   * progress numerator: folding is a rendering detail, and a count of drawn rows
+   * can never reach the server's persisted total (a 319-row session drew 222).
+   * Read from the slot on every render, so a prepended older page moves it by
+   * exactly that page's raw length.
+   */
+  const loadedMessageCount = activeSessionId
+    ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages.length ?? 0
+    : 0;
+
   // A row whose send was never delivered is withheld from the transcript — it is
   // not a turn the conversation has. The store keeps it so a retry can re-show
   // the same row; this is the only place it is hidden.
@@ -676,6 +688,7 @@ function chatSessionBody(
     isLoadingMoreMessages,
     hasMoreMessages,
     totalMessages,
+    loadedMessageCount,
     isUserScrolledUp,
     setIsUserScrolledUp,
     liveFrame, setLiveFrame,

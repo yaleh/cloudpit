@@ -256,7 +256,7 @@
       "sessionMessages": "正在加载会话消息..."
     },
     "messages": {
-      "showingOf": "显示 {{shown}} / {{total}} 条消息",
+      "loadedOf": "已加载 {{loaded}} / {{total}} 条消息",
       "loadEarlier": "加载更早的消息",
       "loadAll": "加载全部消息",
       "loadingAll": "正在加载全部消息...",

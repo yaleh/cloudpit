@@ -253,7 +253,7 @@
       "sessionMessages": "세션 메시지 로딩 중..."
     },
     "messages": {
-      "showingOf": "{{total}}개 중 {{shown}}개 표시",
+      "loadedOf": "{{total}}개 중 {{loaded}}개 로드됨",
       "loadEarlier": "이전 메시지 로드",
       "loadAll": "모든 메시지 로드",
       "loadingAll": "모든 메시지 로딩 중...",

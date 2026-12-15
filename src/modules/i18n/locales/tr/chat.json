@@ -240,7 +240,7 @@
       "sessionMessages": "Oturum mesajları yükleniyor..."
     },
     "messages": {
-      "showingOf": "{{total}} mesajdan {{shown}} tanesi gösteriliyor",
+      "loadedOf": "{{total}} mesajdan {{loaded}} tanesi yüklendi",
       "loadEarlier": "Önceki mesajları yükle",
       "loadAll": "Tüm mesajları yükle",
       "loadingAll": "Tüm mesajlar yükleniyor...",

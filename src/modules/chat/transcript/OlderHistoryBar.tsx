@@ -23,9 +23,15 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  *   instrument (the AC-110 e2e case) assert it directly.
  *
  * Visually it is a quiet History capsule: a count chip with a History icon, a
- * tabular `{shown} / {total}` reading and a thin progress track, then an
+ * tabular `{loaded} / {total}` reading and a thin progress track, then an
  * outlined primary pill with an up-arrow and a ghost secondary action. Every
  * colour is a design token, so light and dark read from the same classes.
+ *
+ * The progress numerator is `loaded` — raw persisted rows held — not `shown`,
+ * the folded rows the transcript draws. Folding (thinking bursts, Monitor runs)
+ * is a rendering detail: a 319-row session can draw 222 rows, and a progress
+ * reading off `shown` would never reach its total. `shown` stays on the marker
+ * as `data-older-history-shown` for readers that need the drawn count.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -70,28 +76,31 @@ export default function OlderHistoryBar({
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, shown, total } = olderHistory;
+  const { state, loaded, shown, total } = olderHistory;
 
-  const showing = t('session.messages.showingOf', { shown, total });
-  const progressPercent = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
+  const loadedOf = t('session.messages.loadedOf', { loaded, total });
+  const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
   // `exhausted` is a zero-height marker unless the completed-read notice needs
-  // to be drawn; nothing about the marker itself is visible.
-  const markerOnly = state === 'exhausted' && !loadAllJustFinished;
+  // to be drawn; nothing about the marker itself is visible. The notice is a
+  // claim about the *read*, so it is drawn only once every persisted row is
+  // held — never while a network page is still outstanding.
+  const allLoaded = total > 0 && loaded >= total;
+  const markerOnly = state === 'exhausted' && !(loadAllJustFinished && allLoaded);
 
   const countChip = total > 0 ? (
     <span data-older-history-count className={countChipClass}>
       <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="sr-only">{showing}</span>
+      <span className="sr-only">{loadedOf}</span>
       <span className="tabular-nums">
-        <span className="font-semibold text-foreground">{shown}</span> / {total}
+        <span className="font-semibold text-foreground">{loaded}</span> / {total}
       </span>
       <span
         data-older-history-progress
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={shown}
-        aria-label={showing}
+        aria-valuenow={loaded}
+        aria-label={loadedOf}
         className="h-[3px] w-[34px] shrink-0 overflow-hidden rounded-full bg-border/70"
       >
         <span
@@ -114,6 +123,7 @@ export default function OlderHistoryBar({
   return (
     <div
       data-older-history={state}
+      data-older-history-loaded={loaded}
       data-older-history-shown={shown}
       data-older-history-total={total}
       className={markerOnly ? undefined : rootClass}
@@ -121,7 +131,7 @@ export default function OlderHistoryBar({
       {!markerOnly && (
         <div className={capsuleClass}>
           <div className={metaRowClass}>
-            {loadAllJustFinished && (
+            {loadAllJustFinished && allLoaded && (
               <span className={doneChipClass}>
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {t('session.messages.allLoaded')}

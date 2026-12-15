@@ -227,6 +227,8 @@ type ChatMessagesPaneProps = {
   hasMoreMessages: boolean;
   totalMessages: number;
   sessionMessagesCount: number;
+  /** Raw persisted rows held (`serverMessages.length`); absent falls back to the folded count. */
+  loadedMessagesCount?: number;
   visibleMessages: ChatMessage[];
   /**
    * Loads one older page through the session layer's guarded dispatcher — the
@@ -314,6 +316,7 @@ function ChatMessagesPane({
   hasMoreMessages,
   totalMessages,
   sessionMessagesCount,
+  loadedMessagesCount,
   visibleMessages,
   onLoadOlderPage,
   onShowEarlierMessages,
@@ -460,11 +463,7 @@ function ChatMessagesPane({
     });
   }, []);
 
-  /**
-   * The older-history reading for this render: one selector over the store's
-   * pagination flags and the two counts (held rows, drawn rows). The bar is the
-   * only surface that renders it, and it renders it once.
-   */
+  /** One selector over raw held, folded held and drawn rows; the bar renders it once. */
   const olderHistory = useMemo(
     () => selectOlderHistory({
       isLoadingMoreMessages,
@@ -473,6 +472,7 @@ function ChatMessagesPane({
       allMessagesLoaded,
       heldMessageCount: sessionMessagesCount,
       drawnMessageCount: visibleMessages.length,
+      loadedMessageCount: loadedMessagesCount,
       totalMessages,
     }),
     [
@@ -480,7 +480,7 @@ function ChatMessagesPane({
       hasMoreMessages,
       isLoadingAllMessages,
       isLoadingMoreMessages,
-      sessionMessagesCount,
+      sessionMessagesCount, loadedMessagesCount,
       totalMessages,
       visibleMessages.length,
     ],
