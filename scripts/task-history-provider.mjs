@@ -29,8 +29,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const EXTRACTION_SHAPE = '{"schema":"task-history-semantic-extraction/v1","batchId":<request batchId>,"tasks":[{"taskId":<string>,"themeKeys":[<string>],"claimedStatus":<string|null>,"development":{"expectation":<string>,"interpretation":<string>,"currentBoundary":<string>,"evidenceRefs":[{"taskId":<string>,"section":<string>}]},"claims":[],"openItems":[]}]}';
-export const SYNTHESIS_SHAPE = '{"schema":"task-history-theme-synthesis/v1","themes":[{"key":<string>,"title":<string>,"summary":<string>,"taskIds":[<string>],"relationship":<string>,"domainCompletion":"complete"|"incomplete","domainCompletionReason":<string>,"mechanicalBasis":{"kind":"label"|"dependency-edge"|"none","value":<string|null>},"evidenceRefs":[{"taskId":<string>,"section":<string>}]}],"timeline":[{"taskId":<string>,"themeKey":<string>,"expectation":<string>,"interpretation":<string>,"currentBoundary":<string>,"evidenceRefs":[{"taskId":<string>,"section":<string>}]}]}';
+import { extractJsonObject } from '../shared/task-history/extract-json.js';
+import {
+  EXTRACTION_RESPONSE_SHAPE,
+  SYNTHESIS_RESPONSE_SHAPE,
+} from '../shared/task-history/response-shapes.js';
+
+export const EXTRACTION_SHAPE = EXTRACTION_RESPONSE_SHAPE;
+export const SYNTHESIS_SHAPE = SYNTHESIS_RESPONSE_SHAPE;
 
 /**
  * @param {unknown} value
@@ -41,30 +47,12 @@ function isRecord(value) {
 }
 
 /**
- * Pulls the first JSON object out of a model's text. Whole output, a fenced block and the first
- * balanced `{…}` span are tried in that order; anything else is `null`.
+ * Compatibility export for the offline command-provider tests; production and replay share the
+ * same pure extraction implementation.
  * @param {string} raw
  * @returns {string | null}
  */
-export function extractJson(raw) {
-  const text = raw.trim();
-  /** @type {string[]} */
-  const candidates = [text];
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  if (fenced !== null && typeof fenced[1] === 'string') candidates.push(fenced[1].trim());
-  const first = text.indexOf('{');
-  const last = text.lastIndexOf('}');
-  if (first !== -1 && last > first) candidates.push(text.slice(first, last + 1));
-  for (const candidate of candidates) {
-    try {
-      const parsed = JSON.parse(candidate);
-      if (isRecord(parsed)) return JSON.stringify(parsed);
-    } catch {
-      /* try the next candidate */
-    }
-  }
-  return null;
-}
+export const extractJson = extractJsonObject;
 
 /**
  * The instruction the CLI receives. The request itself is embedded so the model sees the exact
@@ -98,7 +86,7 @@ export function providerCommand(lastMessagePath) {
     if (!Array.isArray(parsed) || parsed.length === 0 || parsed.some((entry) => typeof entry !== 'string')) {
       throw new Error('TASK_HISTORY_PROVIDER_COMMAND must be a non-empty JSON string array');
     }
-    return /** @type {string[]} */ (parsed);
+    return parsed;
   }
   const cli = process.env.TASK_HISTORY_PROVIDER_CLI ?? '/home/yale/.nvm/versions/node/v24.21.0/bin/codex';
   const model = process.env.TASK_HISTORY_PROVIDER_MODEL;

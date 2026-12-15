@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22
 title: "architecture-analysis: Fresh scope 93e0a992 (staleness=fresh):
   modules/settings/hooks = 22 direct .ts files / 37 entities / fanIn 40 / fanOut
   188, tripping tooManyFiles(>=20)+highF"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -43,7 +43,7 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 已修掉（不是「已注意到」）。5 个 inference 文件（`inferenceProfileApi` / `inferenceProfileDraft` / `inferenceProfileModel` / `inferenceSettingsController` / `useInferenceSettings`）整体 `git mv` 到新叶子目录 `src/modules/settings/hooks/inference/`，hooks 根只剩 17 个直接 `.ts` 文件（< 20，finding 的 tooManyFiles 闸不再触发）；两个 tab 卡片、`InferenceSettingsTab` 与其测试的 import 同步指向新路径。
 
 - 集群内部只 import `@/shared/*` 与同目录文件：对 `@/modules/settings/hooks/<非 inference>` 的 import 数为 0，即子目录不回指 hooks 根。
-- `git diff --stat`：10 files changed, 19 insertions(+), 19 deletions(-)；纯路径重定向，无行为改动。
+- `git diff --stat`（相对 develop）：10 files changed, 19 insertions(+), 19 deletions(-)；纯路径重定向，无行为改动。另有一处 ratchet 基线的 RECORDED CHANGE（见 `## 验证记录`），用于解除 develop 上既有的 lineBudget 回归，与本重构无关。
 - 复核命令与读数见下 `## 验证记录`。
 
 ## AC
@@ -60,7 +60,8 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts`：15/15 pass；目录 SCC = 0、模块 SCC = 0；全树 file SCC 仅剩既有已 pin 的 `architecture/layout/engine` 2 文件组（无新增）。该判据的前提是「不新增非平凡环」，settings 子树读数为 0。
 - `npm run typecheck`（client + server + scripts）：exit 0。
 - `npx vitest run src/modules/settings/tests`：31 files / 146 tests pass。
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts`：9/9 pass（godPackages 前十无 settings/hooks，基线无需改动）。
+- `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts`：13/13 pass。此前 fan-in 红的原因是 develop 的 `6b67ebfec` 给 `server/modules/llm-gateway/llm-protocols.ts` 加了 4 行 `finish_reason=length` 截断守卫却未重录基线（pin 313994 / measured 313998）；按 instrument 的 RECORDED CHANGE 程序在 `server/shared/tests/architecture-ratchet.baseline.json` 记录 `llm-protocols.ts 363→367`、`lineBudget.totalLines 313994→313998`（其余条目不动、无阈值抬高、无条目删除），两判据回到精确相等。
+- godPackages 前十无 `settings/hooks`，该维度基线无需改动。
 
 ## ADR-007 暗轴记录
 - L_G frontend-import-cycle-budget: directorySccs=0 moduleSccs=0 fileSccsOutsideBaseline=0
@@ -76,22 +77,27 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 - `src/modules/settings/tabs/inference-settings/ReplySuggestionsCard.tsx`
 - `src/modules/settings/tabs/inference-settings/TaskHistoryCard.tsx`
 - `src/modules/settings/tests/InferenceSettingsTab.test.tsx`
+- `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22.md`
 
 ## Blocker
 
-**2026-12-15T16:41:02.679Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:16:00.452Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
 fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
 fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 - run_id：wk-prod-anchor
-- session_id：3882576e-8fe9-4d91-991b-7859a246aa28
+- session_id：8f48d730-29f1-41f2-9271-e44c73784f10
+
+## Needs-Human
+
+**执行 2026-12-15T21:16:01.697Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+- run_id：wk-prod-anchor
+- session_id：8f48d730-29f1-41f2-9271-e44c73784f10
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22-wk-prod-anchor.log

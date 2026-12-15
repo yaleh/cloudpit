@@ -215,7 +215,22 @@ test('(f) an openai response carrying reasoning_content yields only content', as
   assert.equal(completion.text, 'only the answer');
 });
 
-test('(g) the wire hints send no system turn, a text-block user message and extra body fields', async (t) => {
+test('(g) a length-limited OpenAI reasoning response without answer content reports truncation clearly', async (t) => {
+  const loopback = await listen(t, (_request, response) => replyJson(response, 200, {
+    choices: [{ finish_reason: 'length', message: { content: null, reasoning_content: 'internal reasoning' } }],
+  }));
+  await assert.rejects(
+    () => completeLlm(request({ baseUrl: loopback.baseUrl, protocol: 'openai' })),
+    (failure: unknown) => {
+      assert.ok(failure instanceof LlmClientError);
+      assert.equal(failure.category, 'shape');
+      assert.match(failure.message, /truncated before answer content/);
+      return true;
+    },
+  );
+});
+
+test('(h) the wire hints send no system turn, a text-block user message and extra body fields', async (t) => {
   const loopback = await listen(t, (_request, response) => replyJson(response, 200, openAiAnswer('已完成。')));
   await completeLlm({
     config: config({
@@ -293,7 +308,25 @@ test('(i) a slow upstream fails as a timeout within the configured bound', async
   assert.ok(elapsed < 400, `it failed before the slow response arrived (${elapsed} ms)`);
 });
 
-test('(j) both dialects read the completion stop/finish reason and flag truncation', async (t) => {
+test('(j) the request deadline also covers a response body that stalls after headers', async (t) => {
+  const loopback = await listen(t, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.write('{"content":[');
+  });
+  const started = Date.now();
+  await assert.rejects(
+    () => completeLlm(request({ baseUrl: loopback.baseUrl, timeoutMs: 80 })),
+    (failure: unknown) => {
+      assert.ok(failure instanceof LlmClientError);
+      assert.equal(failure.category, 'timeout');
+      assert.match(failure.message, /timed out/);
+      return true;
+    },
+  );
+  assert.ok(Date.now() - started < 400, 'body stall must remain under the same request deadline');
+});
+
+test('(k) both dialects read the completion stop/finish reason and flag truncation', async (t) => {
   // Anthropic: `stop_reason` is top-level. A finished answer is `end_turn`; the output-token
   // ceiling is `max_tokens` and MUST read as truncated so a caller cannot apply a cut answer.
   let anthropicStop = 'end_turn';
