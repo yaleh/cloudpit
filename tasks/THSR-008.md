@@ -1,7 +1,7 @@
 ---
 id: THSR-008
 title: "Settings -> Inference: create/edit profiles and deep-link the report panel"
-status: ready
+status: done
 labels:
   - feature
   - cockpit
