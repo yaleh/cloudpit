@@ -1,0 +1,129 @@
+@startuml
+title Provider and session object ownership
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+package "Composition and provider variation" {
+  class ProviderRegistry <<composition>> {
+    +resolve(providerId): ProviderAdapter
+  }
+
+  class ProviderAdapter <<strategy>> {
+    +runtime
+    +sessions
+    +sessionArtifacts?
+    +conversationSearch?
+    +launchPolicy?
+    +hostDriver?
+  }
+
+  interface IProviderRuntime
+  interface IProviderSessions
+  interface IProviderSessionArtifacts
+  interface IProviderConversationSearch
+  interface IProviderLaunchPolicy
+  interface IProviderHostDriver
+
+  ProviderRegistry --> ProviderAdapter : resolves
+  ProviderAdapter ..|> IProviderRuntime
+  ProviderAdapter ..|> IProviderSessions
+  ProviderAdapter ..|> IProviderSessionArtifacts
+  ProviderAdapter ..|> IProviderConversationSearch
+  ProviderAdapter ..|> IProviderLaunchPolicy
+  ProviderAdapter ..|> IProviderHostDriver
+}
+
+package "Durable session and execution" {
+  class Session <<aggregate>> {
+    -appSessionId
+    -providerId
+    -providerSessionId?
+    -lifecyclePreference
+  }
+
+  interface SessionRepository
+  class SessionExecution <<policy owner>> {
+    +start()
+    +send()
+    +interrupt()
+    +changeMode()
+    +dispose(policy)
+  }
+
+  class Run <<one turn>> {
+    -status
+    -sequence
+    -terminalResult
+    -replayBuffer
+  }
+
+  class RunRegistry <<index and delivery>> {
+    +index(run)
+    +replay(runId, lastSequence)
+    +fanOut(event)
+  }
+
+  class HostFleet <<process allocation>> {
+    +acquire(sessionId, driver)
+    +release(lease)
+  }
+
+  class ProcessHost <<process lifecycle>> {
+    -process
+    -bindings
+    -leases
+    +bind(sessionId)
+    +unbind(sessionId)
+    +close()
+  }
+
+  SessionRepository --> Session : loads and saves
+  SessionExecution --> Session : owns transitions for
+  SessionExecution --> ProviderRegistry : resolves behavior
+  SessionExecution --> RunRegistry : indexes and routes
+  SessionExecution --> Run : coordinates one turn
+  SessionExecution --> HostFleet : acquires/releases lease
+  RunRegistry o--> "0..*" Run : indexes
+  HostFleet o--> "0..*" ProcessHost : manages
+  ProviderAdapter --> IProviderHostDriver : supplies when supported
+}
+
+package "Client session workspace" {
+  class WebSocketContext <<app-scoped transport>> {
+    +subscribe(sessionId)
+    +route(frame)
+  }
+
+  class SessionWorkspaceController <<session-keyed state>> {
+    -transcriptProjection
+    -activity
+    -replayCursor
+    -pendingDelivery
+  }
+
+  class TranscriptViewportController <<view state>> {
+    -anchor
+    -scrollIntent
+    -viewportMeasurements
+  }
+
+  WebSocketContext --> SessionWorkspaceController : routes by appSessionId
+  TranscriptViewportController --> SessionWorkspaceController : observes projection
+}
+
+note bottom of Session
+  appSessionId is the stable URL/store/frame identity.
+  providerSessionId remains a server-side mapping.
+end note
+
+note bottom of SessionExecution
+  One session-level policy coordinates Run and host operations.
+  It does not copy Run or ProcessHost mutable state.
+end note
+
+note bottom of ProviderAdapter
+  Implement only supported capabilities.
+  Shared callers dispatch by capability, not provider-name branches.
+end note
+@enduml
