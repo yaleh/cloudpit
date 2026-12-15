@@ -57,6 +57,7 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - `npx tsc --noEmit -p server/tsconfig.json`, `npm run typecheck` (frontend/server/scripts) **exit 0**.
 - `architecture-ratchet.test.ts` **9 pass**, `server-import-cycle-budget.test.ts` **16 pass** — the new file stays a 154-line leaf; host→acp already existed, so no SCC/cycle group changed; `agy-host-update-router.ts` is 260 lines (new-file ceiling 260).
 - oxlint on every changed file exit 0. No new server test file was added, so no `scripts/suite-duration-baseline.tsv` row is required.
+- **Round-2 ratchet repair (after merging develop).** The first exited-not-landed round left two stale global pins that the full suite red-ed: `architecture-ratchet-pin-freshness.test.ts` reported `lineBudget <total> pin=313994 measured=313993` (the reader's 641→640 had landed without re-pinning), and `provider-runtime-contract.test.ts` reported provider test LOC 107599 over the 107451 budget (the restart arms added 148 net lines). Re-pinned to the measured merged tree: baseline `lineBudget.totalLines` 313994→313993 with the grandfathered reader entry 641→640 (so the sum invariant holds), and the provider test budget 107451→107599 with a RECORDED CHANGE note. Re-run on the merged tree: `architecture-ratchet-pin-freshness.test.ts` **4 pass**, `architecture-ratchet.test.ts` **9 pass**, `provider-runtime-contract.test.ts` **10 pass**.
 
 **Real restart evidence (agy 1.5.31, gateway profile `tokyo-alpha`, model `v4.1flash`).** `docs/evidence/gap-transcript-agy-durable-turn-identity/` carries `README.md`, `readings.json` and the sanitized transcript screenshot (SHA-256 `545b937f…3421343`; project/conversation chrome cropped out). Server pid 2189582 ran turn 1 (live key `agy-ae6c6c74-…-0-1`, complete exitCode 0); the server was stopped and a new one started on the same DB/settings/HOME (pid 3144207, new agy child 3278563); turn 2 with the SAME reply text streamed live key `agy-ae6c6c74-…-2-1` while its persisted row `agy-assistant-4` carries exactly `agy-ae6c6c74-…-2-1` (the fresh process's serial would have minted `…-1-1`, naming no persisted turn). The persisted turn-1 reply keeps `…-0-1`; two turns with identical prose remain two rows. The real page draws two assistant leaves for the two turns and no third copy.
 
@@ -80,6 +81,8 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
 - src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
 - docs/evidence/gap-transcript-agy-durable-turn-identity/ (new)
+- server/shared/tests/architecture-ratchet.baseline.json
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 
 ## Blocker
 
