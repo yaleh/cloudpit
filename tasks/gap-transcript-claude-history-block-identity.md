@@ -1,0 +1,52 @@
+---
+id: gap-transcript-claude-history-block-identity
+title: "Transcript: stamp Claude history rows with the live block identity"
+status: todo
+labels:
+  - gap
+  - defect
+  - P0
+parent: null
+children: []
+extra:
+  schema: execution
+depends_on: []
+---
+## Proposal
+
+Claude's live transcript frames carry a block identity from `trackStreamBlock` (`<message.id>:<content block index>`), but the persisted history normalizer emits assistant rows with `id = <row uuid>_<partIndex>` and NO `blockKey`. The live/persisted merge therefore falls back to a same-turn text search. That fallback needs the turn-opening user row in the page and a row-shape the adjacency collapse can reach; a mid-turn tail window (or any non-assistant row between the live row and its echo) makes it miss, and the same reply is drawn twice. The current Claude resident session (provider `claude`, provider session `2e80df4e-…`) is the immediate case: its JSONL persists the assistant reply once, yet the affected tab rendered it twice. This task stamps the live block identity onto history rows so the join is by identity, never by text or adjacency.
+
+<!-- dedup-ref --> Related, distinct, kept separate: `gap-claude-stream-frames-carry-block-key` (done) minted the live `blockKey` in `forwardNormalizedFrames` and its AC3 forbade the history read path from stamping one; this task deliberately supersedes that constraint for the Claude history side, because here the key is derived statelessly from `message.id` + partIndex rather than from an open-block tracker, so a concurrent history read cannot pick up another session's open block. `gap-chat-stream-block-join-by-key` (done) consumes the key client-side in `echoSeparatedByToolRow.test.tsx` and left the unkeyed shapes as `it.fails`; this task supplies the history half those shapes need. `gap-chat-unkeyed-assistant-echo-across-tool-row` (done) reconciled unkeyed echoes across a tool row and is the fallback this task narrows. Open-task dedup: `task_list` over `todo`/`ready` for `blockKey`, `claude-sessions.provider`, `transcript` and `idempotent` found no task claiming this mechanism.
+
+## Plan
+
+1. In `server/modules/providers/list/claude/sessions/claude-sessions.provider.ts`, stamp `blockKey: \`${raw.message.id}:${partIndex}\`` on every block-keyed assistant row emitted from an assistant message: `text`, `thinking`, `tool_use`. For a string `message.content`, use `:0`. This must equal the key `trackStreamBlock` mints for the same block (`server/modules/providers/list/claude/runtime/stream-blocks.ts`).
+2. Make a `tool_use` row and the `tool_result` row for the same `tool_use_id` share one block key. Decide and document the map (per message vs session-scoped); an unpaired result must not invent a key that collides with another call.
+3. Add focused provider tests in `server/modules/providers/tests/claude-sessions.test.ts` and/or a new sibling: history row key equals the live frame key for the same message; a mid-turn tail window that omits the user row retires the live copy; two distinct blocks that read the same text stay two; a tool_use/tool_result pair share the key.
+4. Turn the Claude-shaped cases in `src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts` into real assertions: remove the `it.fails` marker for the mid-turn-window case and keep the aligned and distinct-block controls.
+5. Real browser evidence: open the current Claude resident session in Cloudpit, force a mid-turn refresh (or a replay), confirm the reply draws once, and commit a sanitized screenshot under `docs/evidence/gap-transcript-claude-history-block-identity/`.
+6. Run typecheck, the focused server/frontend tests, and the architecture/import-cycle ratchets. If a new server test file is added, add its row to `scripts/suite-duration-baseline.tsv`.
+
+## AC
+
+- [ ] Every Claude history assistant row (`text`, `thinking`, `tool_use`) carries the same `blockKey` as the live frame for that block: `<message.id>:<partIndex>`, with string content at `:0`. A focused test asserts equality with `trackStreamBlock` for the same message.
+- [ ] A `tool_use` row and its `tool_result` row for the same call share one block key, so the pair joins by identity rather than text or adjacency.
+- [ ] A mid-turn tail window that omits the turn-opening user row no longer draws the reply twice; the diagnostic case is a real passing assertion and its `it.fails` marker is gone.
+- [ ] Two distinct Claude blocks that read the same text remain two rows (negative control).
+- [ ] A real Claude resident session refreshed mid-turn (or replayed) draws the reply exactly once; the browser evidence is committed.
+- [ ] Focused server/frontend tests, `npm run typecheck`, and the architecture/import-cycle ratchets pass. No new server test file is left without a `scripts/suite-duration-baseline.tsv` row.
+- [ ] The identity is stamped in the Claude normalizer only; no downstream provider-name branch is added.
+
+## DoD
+
+Demonstrate the identity on a real Claude resident session: the history row and the live frame carry the same block key, and a mid-turn refresh renders one copy. Run the focused provider test, the frontend diagnostic suite, typecheck and the ratchets; record exit codes and pass counts. Keep the two negative controls green (aligned identity retires; two named blocks with identical text stay two). No change to the report/Task history surface and no task/session write from the transcript path.
+
+## Touches
+
+- tasks/gap-transcript-claude-history-block-identity.md
+- server/modules/providers/list/claude/sessions/claude-sessions.provider.ts
+- server/modules/providers/tests/claude-sessions.test.ts
+- server/modules/providers/tests/claude-stream-block-key.test.ts
+- src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
+- scripts/suite-duration-baseline.tsv (only if a new server test file is added)
+- docs/evidence/gap-transcript-claude-history-block-identity/ (new)
