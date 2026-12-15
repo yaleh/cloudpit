@@ -59,14 +59,13 @@ function profile(): InferenceProfile {
       protocol: 'openai',
       baseUrl: 'http://gateway.invalid',
       model: 'fixture:task-history',
-      apiKeyFile: 'unused',
-      apiKeyVar: '',
       authScheme: '',
       timeoutMs: 5000,
       maxOutputTokens: 2000,
       temperature: 0.3,
       budget: { callsPerMinute: 30, callsPerDay: 3000, maxOutputTokensPerRun: 200000 },
-      capabilities: { structuredOutput: 'json-mode', maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
+      batchSize: 4,
+      maxSectionChars: 4000,
     },
     new ApiCredential('sk-fixture'),
   );
@@ -141,7 +140,6 @@ test('generation runs in-process, records profile provenance and installs the ru
     since: SINCE,
     until: UNTIL,
     runsRoot,
-    settingsPath: null,
   });
   assert.equal(result.ok, true, result.message ?? '');
   const runDir = path.join(runsRoot, 'run-in-process');
@@ -188,7 +186,6 @@ test('an unconfigured profile fails closed with a typed code and a failed run ma
     since: SINCE,
     until: UNTIL,
     runsRoot,
-    settingsPath: null,
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'profile-unconfigured');

@@ -4,151 +4,136 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import {
-  InferenceError,
-  InferenceProfileRegistry,
-} from '@/modules/llm-gateway/index.js';
+import { InferenceError, InferenceSettingsReader } from '@/modules/llm-gateway/index.js';
 
 /**
- * The shared inference profile layer: document validation, precedence, capability
- * declarations and credential opacity (THSR-006 AC1).
+ * The v2 settings reader: exactly two fixed profiles, protocol-derived capabilities,
+ * the token gate and credential opacity (THSR-010).
  */
 
-function tempDir(t: { after: (fn: () => void) => void }): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'inference-profile-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return root;
+function tempHome(t: { after: (fn: () => void) => void }): string {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'inference-profile-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  return home;
 }
 
-function profileDocument(home: string): Record<string, unknown> {
-  fs.writeFileSync(path.join(home, 'key.txt'), 'sk-shared-key\n', { mode: 0o600 });
-  return {
-    schema: 'inference-settings/v1',
+function documentText(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    schema: 'inference-settings/v2',
+    provider: { protocol: 'openai', baseUrl: 'http://gateway.invalid' },
     profiles: {
       default: {
-        protocol: 'anthropic',
-        baseUrl: 'http://gateway.invalid',
-        model: 'model-default',
-        apiKeyFile: '~/key.txt',
-        authScheme: '',
-        timeoutMs: 5000,
-        maxOutputTokens: 2000,
-        temperature: 0.3,
-        budget: { callsPerMinute: 30, callsPerDay: 3000, maxOutputTokensPerRun: 100000 },
-        capabilities: { structuredOutput: 'json-mode', maxContextTokens: 1000, maxOutputTokens: 2048, longInput: false },
+        model: 'model-default', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3,
+        budget: { callsPerMinute: 30, callsPerDay: 3000 },
       },
       'task-history': {
-        protocol: 'openai',
-        baseUrl: 'http://gateway.invalid/v1',
-        model: 'model-task-history',
-        apiKeyFile: '~/key.txt',
+        model: 'model-task-history', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+        batchSize: 4, maxSectionChars: 4000,
         budget: { callsPerMinute: 10, callsPerDay: 100, maxOutputTokensPerRun: 50000 },
-        capabilities: { structuredOutput: 'json-schema', maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
-      },
-      'prompt-only': {
-        protocol: 'anthropic',
-        baseUrl: 'http://gateway.invalid',
-        model: 'model-prompt-only',
-        apiKeyFile: '~/key.txt',
-        capabilities: { structuredOutput: 'prompt-only', maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
       },
     },
-  };
+    ...overrides,
+  });
 }
 
-/** Write the document at the path the registry reads (explicit env entry). */
-function armedRegistry(t: { after: (fn: () => void) => void }, document: unknown): InferenceProfileRegistry {
-  const home = tempDir(t);
-  fs.writeFileSync(path.join(home, 'key.txt'), 'sk-shared-key\n', { mode: 0o600 });
+function writeToken(home: string): void {
+  const tokenPath = path.join(home, '.config', 'cloudpit', 'inference.token');
+  fs.mkdirSync(path.dirname(tokenPath), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(tokenPath, 'sk-shared-token', { mode: 0o600 });
+}
+
+function armedReader(
+  t: { after: (fn: () => void) => void },
+  text: string = documentText(),
+  options: { token?: boolean } = {},
+): InferenceSettingsReader {
+  const home = tempHome(t);
+  if (options.token !== false) writeToken(home);
   const file = path.join(home, 'inference.settings.json');
-  fs.writeFileSync(file, typeof document === 'string' ? document : JSON.stringify(document));
-  return new InferenceProfileRegistry({ homeDir: home, settingsPath: file, env: {}, legacySettingsPath: null });
+  fs.writeFileSync(file, text);
+  return new InferenceSettingsReader({ homeDir: home, settingsPath: file, env: {} });
 }
 
-test('the registry resolves default and task-history and never reveals the key', (t) => {
-  const home = tempDir(t);
-  const registry = new InferenceProfileRegistry({ homeDir: home, env: { INFERENCE_SETTINGS_PATH: path.join(home, 'inference.settings.json') } });
-  fs.writeFileSync(path.join(home, 'inference.settings.json'), JSON.stringify(profileDocument(home)));
-  const taskHistory = registry.resolve('task-history');
+test('the reader resolves exactly default and task-history and never reveals the token', (t) => {
+  const reader = armedReader(t);
+  assert.deepEqual(reader.profileIds(), ['default', 'task-history']);
+
+  const taskHistory = reader.resolve('task-history');
   assert.equal(taskHistory.id, 'task-history');
   assert.equal(taskHistory.protocol, 'openai');
   assert.equal(taskHistory.model, 'model-task-history');
-  assert.equal(taskHistory.hasCapability('json-schema'), true);
-  assert.equal(taskHistory.hasCapability('long-input'), true);
-  const defaultProfile = registry.resolve('default');
-  assert.equal(defaultProfile.protocol, 'anthropic');
-  assert.equal(defaultProfile.hasCapability('json-schema'), false);
-  assert.equal(defaultProfile.hasCapability('long-input'), false);
+  assert.equal(taskHistory.batchSize, 4);
+  assert.equal(taskHistory.maxSectionChars, 4000);
+  assert.equal(taskHistory.hasCapability('json-schema'), false, 'OpenAI gets the json-mode hint, not json-schema');
+  assert.equal(taskHistory.hasCapability('structured-output'), true);
+
+  const defaultProfile = reader.resolve('default');
+  assert.equal(defaultProfile.model, 'model-default');
+  assert.equal(defaultProfile.batchSize, undefined, 'the batch plan belongs to the report profile only');
 
   const provenance = taskHistory.toProvenance({ promptVersion: 'p1', schemaVersion: 's1' });
-  assert.deepEqual(provenance, { profileId: 'task-history', protocol: 'openai', model: 'model-task-history', promptVersion: 'p1', schemaVersion: 's1' });
+  assert.deepEqual(provenance, {
+    profileId: 'task-history', protocol: 'openai', model: 'model-task-history', promptVersion: 'p1', schemaVersion: 's1',
+  });
   const printed = JSON.stringify(provenance);
-  assert.equal(printed.includes('sk-shared-key'), false);
-  assert.equal(printed.includes('key.txt'), false);
-  assert.equal(JSON.stringify(taskHistory).includes('sk-shared-key'), false);
+  assert.equal(printed.includes('sk-shared-token'), false);
+  assert.equal(JSON.stringify(taskHistory).includes('sk-shared-token'), false);
+});
+
+test('an Anthropic provider derives prompt-only structured output', (t) => {
+  const text = documentText({ provider: { protocol: 'anthropic', baseUrl: 'http://gateway.invalid' } });
+  const reader = armedReader(t, text);
+  assert.equal(reader.resolve('default').structuredOutputMode, 'prompt-only');
+  assert.equal(reader.resolve('default').hasCapability('json-schema'), false);
 });
 
 test('an unknown id and a malformed document fail closed with stable codes', (t) => {
-  const registry = armedRegistry(t, profileDocument(tempDir(t)));
-  assert.throws(() => registry.resolve('missing'), (error: unknown) =>
+  const reader = armedReader(t);
+  assert.throws(() => reader.resolve('third'), (error: unknown) =>
     error instanceof InferenceError && error.code === 'profile-not-found');
 
-  const malformed = armedRegistry(t, { schema: 'inference-settings/v1', profiles: { default: { protocol: 'anthropic' } } });
+  const malformed = armedReader(t, JSON.stringify({ schema: 'inference-settings/v2', provider: { protocol: 'anthropic' } }));
   assert.throws(() => malformed.resolve('default'), (error: unknown) =>
     error instanceof InferenceError && error.code === 'profile-invalid');
 
-  const notJson = armedRegistry(t, '{ not json');
+  const notJson = armedReader(t, '{ not json');
   assert.throws(() => notJson.resolve('default'), (error: unknown) =>
     error instanceof InferenceError && error.code === 'profile-invalid');
+
+  const thirdProfile = JSON.parse(documentText()) as Record<string, any>;
+  thirdProfile.profiles.third = thirdProfile.profiles.default;
+  const extra = armedReader(t, JSON.stringify(thirdProfile));
+  assert.throws(() => extra.resolve('default'), (error: unknown) =>
+    error instanceof InferenceError && error.code === 'profile-invalid', 'a third profile id is refused');
 });
 
-test('with no document, the legacy reply-suggestions file is the default profile and other ids are unconfigured', (t) => {
-  const home = tempDir(t);
-  const key = path.join(home, 'legacy.key');
-  fs.writeFileSync(key, 'sk-legacy\n', { mode: 0o600 });
-  const legacy = path.join(home, 'reply-suggestions.settings.json');
-  fs.writeFileSync(legacy, JSON.stringify({
-    protocol: 'openai',
-    baseUrl: 'http://legacy.invalid',
-    model: 'legacy-model',
-    apiKeyFile: key,
-    maxOutputTokens: 1500,
-  }));
-  const registry = new InferenceProfileRegistry({ homeDir: home, settingsPath: null, env: {}, legacySettingsPath: legacy });
-  const profile = registry.resolve('default');
-  assert.equal(profile.protocol, 'openai');
-  assert.equal(profile.baseUrl, 'http://legacy.invalid');
-  assert.equal(profile.model, 'legacy-model');
-  assert.equal(profile.structuredOutputMode, 'prompt-only');
-  assert.throws(() => registry.resolve('task-history'), (error: unknown) =>
+test('no document and no token are both profile-unconfigured', (t) => {
+  const home = tempHome(t);
+  const missing = new InferenceSettingsReader({ homeDir: home, settingsPath: path.join(home, 'absent.json'), env: {} });
+  assert.throws(() => missing.resolve('default'), (error: unknown) =>
     error instanceof InferenceError && error.code === 'profile-unconfigured');
+  const snapshot = missing.readSettings();
+  assert.equal(snapshot.configured, false);
+  assert.equal(snapshot.revision, 'missing');
+  assert.equal(snapshot.tokenSet, false);
+  assert.deepEqual(Object.keys(snapshot.profiles).sort(), ['default', 'task-history']);
 
-  const empty = new InferenceProfileRegistry({ homeDir: tempDir(t), settingsPath: null, env: {}, legacySettingsPath: null });
-  assert.throws(() => empty.resolve('default'), (error: unknown) =>
-    error instanceof InferenceError && error.code === 'profile-unconfigured');
+  const reader = armedReader(t, documentText(), { token: false });
+  assert.throws(() => reader.resolve('default'), (error: unknown) =>
+    error instanceof InferenceError && error.code === 'profile-unconfigured', 'a document without a token cannot resolve');
+  assert.equal(reader.readSettings().tokenSet, false, 'the reading still reports the token state');
 });
 
-test('the explicit inference document wins over the legacy gateway fields', (t) => {
-  const home = tempDir(t);
-  const document = profileDocument(home);
-  const file = path.join(home, 'inference.settings.json');
-  fs.writeFileSync(file, JSON.stringify(document));
-  const legacy = path.join(home, 'reply-suggestions.settings.json');
-  fs.writeFileSync(legacy, JSON.stringify({ protocol: 'anthropic', baseUrl: 'http://legacy.invalid', model: 'legacy-model', apiKeyFile: '~/key.txt' }));
-  const registry = new InferenceProfileRegistry({ homeDir: home, settingsPath: file, env: {}, legacySettingsPath: legacy });
-  assert.equal(registry.resolve('default').model, 'model-default');
-});
-
-test('capability checks refuse over-ceiling output, over-window input and schema-only requests', (t) => {
-  const registry = armedRegistry(t, profileDocument(tempDir(t)));
-  const defaultProfile = registry.resolve('default');
-  assert.throws(() => defaultProfile.checkRequest({ system: '', user: 'x', maxOutputTokens: 4096 }), (error: unknown) =>
+test('capability checks refuse over-ceiling output and over-window input', (t) => {
+  const reader = armedReader(t, documentText({ provider: { protocol: 'anthropic', baseUrl: 'http://gateway.invalid' } }));
+  const defaultProfile = reader.resolve('default');
+  assert.throws(() => defaultProfile.checkRequest({ system: '', user: 'x', maxOutputTokens: 9000 }), (error: unknown) =>
     error instanceof InferenceError && error.code === 'capability-missing');
-  assert.throws(() => defaultProfile.checkRequest({ system: 'x'.repeat(5000), user: '' }), (error: unknown) =>
-    error instanceof InferenceError && error.code === 'capability-missing');
-  const promptOnly = registry.resolve('prompt-only');
-  assert.throws(() => promptOnly.checkRequest({ system: '', user: 'x', responseFormat: 'json-schema' }), (error: unknown) =>
+  assert.throws(() => defaultProfile.checkRequest({ system: 'x'.repeat(900_000), user: '' }), (error: unknown) =>
     error instanceof InferenceError && error.code === 'capability-missing');
   // `json` on a prompt-only profile is allowed: the client falls back to the prompt.
-  assert.doesNotThrow(() => promptOnly.checkRequest({ system: '', user: 'x', responseFormat: 'json' }));
+  assert.doesNotThrow(() => defaultProfile.checkRequest({ system: '', user: 'x', responseFormat: 'json' }));
+  // The OpenAI table has a higher output ceiling than the Anthropic one.
+  const openai = armedReader(t).resolve('default');
+  assert.doesNotThrow(() => openai.checkRequest({ system: '', user: 'x', maxOutputTokens: 9000 }));
 });

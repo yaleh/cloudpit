@@ -11,7 +11,7 @@
  *     server/modules/reply-suggestions/tests/reply-suggestions-failure-reading.test.ts
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -46,6 +46,8 @@ function makeHarness(
     settings?: Record<string, unknown>;
     keyFile?: 'valid' | 'missing';
     responder?: () => string;
+    /** `null` leaves no shared v2 document, so the feature reads as unconfigured. */
+    gateway?: null;
   } = {},
 ): Harness {
   const directory = mkdtempSync(path.join(tmpdir(), 'reply-failure-reading-'));
@@ -58,12 +60,29 @@ function makeHarness(
   const settingsFile = path.join(directory, 'settings.json');
   writeFileSync(settingsFile, JSON.stringify({
     enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
-    apiKeyFile: keyPath,
     usageLog: false,
     ...options.settings,
   }), { mode: 0o600 });
+  // The shared v2 document + token are the ONLY gateway source (flat fields are ignored).
+  if (options.gateway !== null) {
+    const cloudpit = path.join(directory, '.config', 'cloudpit');
+    mkdirSync(cloudpit, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(cloudpit, 'inference.settings.json'), JSON.stringify({
+      schema: 'inference-settings/v2',
+      provider: { protocol: 'anthropic', baseUrl: 'http://gateway.invalid' },
+      profiles: {
+        default: { model: 'test-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+        'task-history': {
+          model: 'test-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+          batchSize: 4, maxSectionChars: 4000,
+          budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+        },
+      },
+    }));
+    if ((options.keyFile ?? 'valid') === 'valid') {
+      writeFileSync(path.join(cloudpit, 'inference.token'), API_KEY, { mode: 0o600 });
+    }
+  }
 
   const settings = createReplySuggestionsSettingsSource({ settingsPath: settingsFile, homeDir: directory });
   const failures = createReplySuggestionsFailureState();
@@ -85,13 +104,13 @@ function makeHarness(
 }
 
 test('(a) a settings file that asks for the feature but lacks model or key reads as misconfigured and names the missing item', (t) => {
-  const missingModel = makeHarness(t, { settings: { model: '' } });
+  const missingModel = makeHarness(t, { gateway: null });
   const modelStatus = missingModel.service.status();
-  assert.equal(modelStatus.state, 'misconfigured', 'an enabled file with no model cannot draw');
+  assert.equal(modelStatus.state, 'misconfigured', 'an enabled file with no shared provider cannot draw');
   assert.equal(modelStatus.enabled, false);
   assert.ok(
-    modelStatus.problems.some((problem) => problem.includes('`model`')),
-    `the missing model is named: ${JSON.stringify(modelStatus.problems)}`,
+    modelStatus.problems.some((problem) => problem.includes('no shared inference profile')),
+    `the missing provider is named: ${JSON.stringify(modelStatus.problems)}`,
   );
   assert.ok(!JSON.stringify(modelStatus).includes(API_KEY), 'the status reading never carries the key');
 
@@ -99,7 +118,7 @@ test('(a) a settings file that asks for the feature but lacks model or key reads
   const keyStatus = missingKey.service.status();
   assert.equal(keyStatus.state, 'misconfigured');
   assert.ok(
-    keyStatus.problems.some((problem) => problem.includes('API key file') || problem.includes('apiKeyFile')),
+    keyStatus.problems.some((problem) => problem.includes('access token')),
     `the missing key is named: ${JSON.stringify(keyStatus.problems)}`,
   );
   assert.ok(!JSON.stringify(keyStatus).includes(API_KEY), 'the status reading never carries the key');

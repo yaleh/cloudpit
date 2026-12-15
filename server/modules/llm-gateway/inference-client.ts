@@ -1,40 +1,41 @@
 /**
- * `GatewayInferenceClient` — the one implementation of the `InferenceClient`
- * interface. It composes the registry, the budget guard and the existing
- * `completeLlm` transport; it owns no process, session or transcript.
+ * `GatewayInferenceClient` — the one implementation of the `InferenceClient` interface.
+ * It composes the v2 settings reader, the budget guard and the existing `completeLlm`
+ * transport; it owns no process, session or transcript.
  *
  * ORDER IS THE CONTRACT: resolve → capability check → budget check → record the
  * attempt → one HTTP completion → record the reported output tokens. A refusal
  * happens before the upstream call, which is what makes "over budget makes no
  * upstream call" a real reading rather than a promise.
  *
- * STRUCTURED OUTPUT IS A CAPABILITY DECISION, not a dialect branch in the feature:
- * `json-mode`/`json-schema` set the wire hint (each protocol emits its supported
- * form), `prompt-only` appends the JSON instruction and leaves the caller's
- * validator as the gate.
+ * STRUCTURED OUTPUT IS A PROTOCOL DECISION, not a document field: an OpenAI provider
+ * emits its `response_format` hint, an Anthropic provider has no such switch, so the
+ * JSON instruction is appended and the caller's validator remains the gate.
  */
 import { completeLlm, LlmClientError } from './llm-client.js';
 import type { LlmCompletion, LlmCompletionRequest, LlmWireOptions } from './llm-protocols.js';
 import { InferenceBudgetGuard } from './inference-budget-guard.js';
+import type { InferenceBudgetGuardOptions } from './inference-budget-guard.js';
 import { InferenceError, inferenceError } from './inference-errors.js';
 import { InferenceProfile } from './inference-profile.js';
-import { InferenceProfileRegistry } from './inference-profile-registry.js';
-import type { InferenceProfileRegistryOptions } from './inference-profile-registry.js';
+import { InferenceSettingsReader } from './inference-profile-registry.js';
+import type { InferenceSettingsReaderOptions } from './inference-profile-registry.js';
 import type {
   InferenceClient,
   InferenceCompletion,
   InferenceProfileOverrides,
   InferenceRequest,
 } from './inference-types.js';
+import type { InferenceCompletionSeam } from './inference-settings.types.js';
 
 const JSON_INSTRUCTION = 'Respond with one JSON object and nothing else, with no prose and no markdown fence.';
 
 /** What the client may be composed over; every collaborator is injectable for a criterion. */
 export type GatewayInferenceClientOptions = {
-  registry: InferenceProfileRegistry;
+  reader: InferenceSettingsReader;
   budget?: InferenceBudgetGuard;
   /** The one transport seam; defaults to `completeLlm`. */
-  complete?: (request: LlmCompletionRequest, dependencies?: { fetchImpl?: typeof fetch }) => Promise<LlmCompletion>;
+  complete?: InferenceCompletionSeam;
   fetchImpl?: typeof fetch;
   /** The gateway's default thinking switch; the profile does not declare it. */
   disableThinking?: boolean;
@@ -60,14 +61,14 @@ function fromLlmError(error: unknown): InferenceError {
 }
 
 export class GatewayInferenceClient implements InferenceClient {
-  readonly #registry: InferenceProfileRegistry;
+  readonly #reader: InferenceSettingsReader;
   readonly #budget: InferenceBudgetGuard;
   readonly #complete: NonNullable<GatewayInferenceClientOptions['complete']>;
   readonly #fetchImpl: typeof fetch | undefined;
   readonly #disableThinking: boolean;
 
   constructor(options: GatewayInferenceClientOptions) {
-    this.#registry = options.registry;
+    this.#reader = options.reader;
     this.#budget = options.budget ?? new InferenceBudgetGuard();
     this.#complete = options.complete ?? completeLlm;
     this.#fetchImpl = options.fetchImpl;
@@ -75,7 +76,7 @@ export class GatewayInferenceClient implements InferenceClient {
   }
 
   resolve(profileId: string, overrides: InferenceProfileOverrides = {}): InferenceProfile {
-    return this.#registry.resolve(profileId).withOverrides(overrides);
+    return this.#reader.resolve(profileId).withOverrides(overrides);
   }
 
   async complete(
@@ -129,17 +130,17 @@ export class GatewayInferenceClient implements InferenceClient {
   }
 }
 
-/** Compose the production client from the shipped registry and a fresh budget guard. */
+/** Compose the production client from the shipped reader and a fresh budget guard. */
 export function createInferenceClient(
-  options: InferenceProfileRegistryOptions & {
-    budget?: InferenceBudgetGuard;
+  options: InferenceSettingsReaderOptions & {
+    budget?: InferenceBudgetGuardOptions;
     complete?: GatewayInferenceClientOptions['complete'];
     fetchImpl?: typeof fetch;
   } = {},
 ): InferenceClient {
   return new GatewayInferenceClient({
-    registry: new InferenceProfileRegistry(options),
-    ...(options.budget === undefined ? {} : { budget: options.budget }),
+    reader: new InferenceSettingsReader(options),
+    ...(options.budget === undefined ? {} : { budget: new InferenceBudgetGuard(options.budget) }),
     ...(options.complete === undefined ? {} : { complete: options.complete }),
     ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
   });

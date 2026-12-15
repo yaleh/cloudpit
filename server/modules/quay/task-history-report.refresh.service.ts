@@ -3,7 +3,6 @@ import path from 'node:path';
 import { createInferenceClient } from '@/modules/llm-gateway/index.js';
 
 import { createTaskHistoryInProcessRunner, type TaskHistoryGenerationResult } from './task-history-generation.service.js';
-import { resolveTaskHistoryFeatureSettingsPath } from './task-history-generation.settings.js';
 import { REPORT_RUNS_DIRNAME } from './task-history-report.service.js';
 import {
   acquireLock,
@@ -56,7 +55,6 @@ export type GenerationPlan = {
   since: string;
   until: string;
   runsRoot: string;
-  settingsPath: string | null;
 };
 
 export type GenerationOutcome = Pick<TaskHistoryGenerationResult, 'ok' | 'code' | 'message' | 'finishedAt'>;
@@ -65,7 +63,6 @@ export type GenerationRunner = (plan: GenerationPlan) => Promise<GenerationOutco
 export type TaskHistoryRefreshDeps = {
   now?: () => number;
   runsRoot?: (projectPath: string) => string;
-  settingsPath?: (projectPath: string) => string | null;
   /** Absent composes the production in-process runner over the shared inference client. */
   generate?: GenerationRunner;
   lockStaleMs?: number;
@@ -92,15 +89,6 @@ function defaultRunsRoot(projectPath: string): string {
   return process.env.CLOUDPIT_TASK_HISTORY_REPORT_DIR?.trim() || path.join(projectPath, REPORT_RUNS_DIRNAME);
 }
 
-/**
- * The file a run reads, by the shared precedence: the environment's named path, the
- * project's `.quay` override, the server-level document Settings edits, then shipped
- * defaults. `null` is the shipped-default state, never an error.
- */
-export function defaultSettingsPath(projectPath: string): string | null {
-  return resolveTaskHistoryFeatureSettingsPath({ projectPath }).path;
-}
-
 function defaultWindowMs(): number {
   const raw = process.env.CLOUDPIT_TASK_HISTORY_REPORT_WINDOW_HOURS;
   const hours = raw === undefined ? Number.NaN : Number(raw);
@@ -122,7 +110,6 @@ export function createTaskHistoryRefreshService(
 ): TaskHistoryRefreshService {
   const now = deps.now ?? (() => Date.now());
   const runsRoot = deps.runsRoot ?? defaultRunsRoot;
-  const settingsPath = deps.settingsPath ?? defaultSettingsPath;
   const windowMs = deps.windowMs ?? defaultWindowMs;
   const makeRunId = deps.makeRunId ?? defaultRunId;
   const isProcessAlive = deps.isProcessAlive ?? processAlive;
@@ -176,7 +163,6 @@ export function createTaskHistoryRefreshService(
       since: new Date(nowMs - windowMs()).toISOString(),
       until: startedAt,
       runsRoot: root,
-      settingsPath: settingsPath(input.projectPath),
     };
     void writeLock(file, record, false).catch(() => undefined);
     void run(plan);

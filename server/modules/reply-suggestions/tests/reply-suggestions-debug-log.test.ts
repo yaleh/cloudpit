@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -85,6 +85,23 @@ async function start(
     usageLog: false,
     debugLog: options.debugLog,
   }), { mode: 0o600 });
+
+  // The shared v2 document + token are the ONLY gateway source (flat fields are ignored).
+  const cloudpitDir = path.join(directory, '.config', 'cloudpit');
+  mkdirSync(cloudpitDir, { recursive: true, mode: 0o700 });
+  writeFileSync(path.join(cloudpitDir, 'inference.settings.json'), JSON.stringify({
+    schema: 'inference-settings/v2',
+    provider: { protocol: 'anthropic', baseUrl: BASE_URL },
+    profiles: {
+      default: { model: 'debug-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+      'task-history': {
+        model: 'debug-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+        batchSize: 4, maxSectionChars: 4000,
+        budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+      },
+    },
+  }));
+  writeFileSync(path.join(cloudpitDir, 'inference.token'), API_KEY, { mode: 0o600 });
   const debugLogPath = path.join(directory, 'cloudpit', 'reply-suggestions-debug.jsonl');
 
   const app = express();

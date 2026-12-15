@@ -1,66 +1,60 @@
 /**
- * The filesystem and credential primitives behind Settings → Inference.
+ * The filesystem primitives behind Settings → Inference (v2).
  *
- * WHY A SIBLING FILE. `inference-profile-registry.ts` is the runtime READER: it fails closed,
- * never throws from import time and knows the resolution precedence. The settings surface also
- * has to READ the same document for display, PROVE a revision before replacing it, and WRITE it
- * (plus one write-only key file per profile) atomically. Those are byte-level concerns, so they
- * live here and the service above composes them.
+ * TWO FILES, ONE SECRET.
+ *   · `~/.config/cloudpit/inference.settings.json` holds the provider and the two profiles.
+ *   · `~/.config/cloudpit/inference.token` holds the write-only access token.
+ * Both live in a directory created `0700`; the document and the token are written `0600`
+ * through a sibling temp file and a rename, so a reader never observes half a document.
  *
- * THE RUNTIME VALIDATOR IS REUSED, NEVER COPIED. `validateInferenceDocumentFile` builds an
- * `InferenceProfileRegistry` over the file and calls its `profileIds()`, so a candidate document
- * is parsed by exactly the code the runtime uses. `assertValidInferenceDocument` writes the
- * candidate to a temporary directory (keys included) so a refusal leaves the real document and
- * the real key directory untouched.
+ * THE TOKEN NEVER LEAVES THIS FILE. Nothing here returns it except `readInferenceToken`,
+ * whose only caller is the profile reader that wraps it in the opaque `ApiCredential`.
+ * `tokenSet` is a boolean; no reading, log line or error carries the value or a path.
  *
- * NO SECRET LEAVES THIS FILE. `readCredentialState` answers only `{ set, masked }`; the mask is a
- * fixed string, never a prefix or suffix of the value.
+ * NO KEY FILE, NO ENVIRONMENT VARIABLE. The old per-profile `apiKeyFile`/`apiKeyVar`
+ * selection is gone: one token authenticates every profile of the one provider.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import {
-  resolveApiKey,
-  resolveSettingsPath,
-  writeSettingsFileAtomically,
-} from '@/shared/settings-file.js';
-import { AppError, isRecord } from '@/shared/utils.js';
+import { resolveSettingsPath, writeSettingsFileAtomically } from '@/shared/settings-file.js';
 
-import {
-  defaultInferenceSettingsPath,
-  INFERENCE_SETTINGS_PATH_ENV,
-  InferenceProfileRegistry,
-} from './inference-profile-registry.js';
+import { inferenceError } from './inference-errors.js';
 
-/** The version reported for a document that does not exist yet (a first save creates it). */
-export const MISSING_INFERENCE_REVISION = 'missing';
+/** The only environment entry that names the shared inference document. */
+export const INFERENCE_SETTINGS_PATH_ENV = 'INFERENCE_SETTINGS_PATH';
 
 /** The schema tag every shared inference document must carry. */
-export const INFERENCE_DOCUMENT_SCHEMA = 'inference-settings/v1';
+export const INFERENCE_DOCUMENT_SCHEMA = 'inference-settings/v2';
 
-/** The fixed mask; deliberately not derived from the value. */
-export const INFERENCE_SECRET_MASK = '••••••';
+/** The revision reported for a document that does not exist yet (a first save creates it). */
+export const MISSING_INFERENCE_REVISION = 'missing';
 
-/** The document path, the directory key files live under, and the home `~` expands against. */
+/** The document has no directory of its own; this is the one shipped location. */
+export function defaultInferenceSettingsPath(homeDir: string): string {
+  return path.join(homeDir, '.config', 'cloudpit', 'inference.settings.json');
+}
+
+/** The fixed token location; v2 has no per-profile key file and no override. */
+export function defaultInferenceTokenPath(homeDir: string): string {
+  return path.join(homeDir, '.config', 'cloudpit', 'inference.token');
+}
+
+/** The document path and the token path, plus the home `~` expands against. */
 export type InferenceSettingsPaths = {
   settingsPath: string;
-  keysDir: string;
+  tokenPath: string;
   homeDir: string;
-  /**
-   * True when a path was NAMED (option or `INFERENCE_SETTINGS_PATH`). An explicitly named but
-   * absent document is the runtime's fail-closed `profile-invalid`, so the legacy fallback must
-   * NOT stand in for it; only the default location falls back.
-   */
-  explicit: boolean;
 };
 
-/** Resolves the shared document: an explicit path, then `INFERENCE_SETTINGS_PATH`, then default. */
+/** Resolves both files: an explicit option, then `INFERENCE_SETTINGS_PATH`, then the default. */
 export function resolveInferenceSettingsPaths(options: {
   env?: NodeJS.ProcessEnv;
   homeDir?: string;
   settingsPath?: string;
+  tokenPath?: string;
 } = {}): InferenceSettingsPaths {
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? os.homedir();
@@ -73,9 +67,10 @@ export function resolveInferenceSettingsPaths(options: {
   });
   return {
     settingsPath: resolved.filePath ?? defaultInferenceSettingsPath(homeDir),
-    keysDir: path.join(homeDir, '.config', 'cloudpit', 'inference-keys'),
+    tokenPath: options.tokenPath === undefined
+      ? defaultInferenceTokenPath(homeDir)
+      : path.resolve(options.tokenPath.replace(/^~(?=\/|$)/, homeDir)),
     homeDir,
-    explicit: resolved.explicit,
   };
 }
 
@@ -84,42 +79,40 @@ export function contentRevision(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** One read of the document: the exact bytes, the parsed object and their revision. */
-export type InferenceDocument = {
+/** The one serialized form; a save's revision is the hash of exactly these bytes. */
+export function serializeInferenceDocument(document: Record<string, unknown>): string {
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+/** One read of the document bytes: the text, its unvalidated parse and the revision. */
+export type InferenceDocumentBytes = {
   text: string;
-  document: Record<string, unknown>;
+  parsed: unknown;
   revision: string;
 };
 
-/** Reads the document. A missing file is the caller's ordinary "not configured" state. */
-export function readInferenceDocument(filePath: string): InferenceDocument {
+/** Reads the document bytes. A missing file is the ordinary "not configured" state. */
+export function readInferenceDocumentIfPresent(filePath: string): InferenceDocumentBytes | null {
   let text: string;
   try {
     text = readFileSync(filePath, 'utf8');
-  } catch {
-    throw new AppError('the inference settings document could not be read', {
-      code: 'profile-invalid',
-      statusCode: 400,
-    });
+  } catch (failure) {
+    if ((failure as NodeJS.ErrnoException | null)?.code === 'ENOENT') return null;
+    throw inferenceError('profile-invalid', 'the inference settings document could not be read');
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    parsed = null;
+    parsed = undefined;
   }
-  if (!isRecord(parsed)) {
-    throw new AppError('the inference settings document must be a JSON object', {
-      code: 'profile-invalid',
-      statusCode: 400,
-    });
-  }
-  return { text, document: parsed, revision: contentRevision(text) };
+  return { text, parsed, revision: contentRevision(text) };
 }
 
-/** The one serialized form; a save's revision is the hash of exactly these bytes. */
-export function serializeInferenceDocument(document: Record<string, unknown>): string {
-  return `${JSON.stringify(document, null, 2)}\n`;
+/** The revision of the current bytes, without validating them (a save's stale proof). */
+export function currentInferenceRevision(filePath: string): string {
+  const document = readInferenceDocumentIfPresent(filePath);
+  return document === null ? MISSING_INFERENCE_REVISION : document.revision;
 }
 
 /** Creates a directory and every missing parent `0700` (they hold credentials). */
@@ -127,114 +120,28 @@ function ensurePrivateDirectory(directory: string): void {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
 }
 
-/** Replaces the document atomically: directory `0700`, file `0600`. Returns the new revision. */
-export function writeInferenceDocument(filePath: string, text: string): { revision: string } {
+/** Replaces the document atomically: directory `0700`, file `0600`. */
+export function writeInferenceDocumentAtomically(filePath: string, text: string): void {
   ensurePrivateDirectory(path.dirname(filePath));
   writeSettingsFileAtomically(filePath, text, { mode: 0o600 });
-  return { revision: contentRevision(text) };
 }
 
-/** Writes one write-only key file atomically, `0600`. */
-export function writeInferenceSecret(filePath: string, secret: string): void {
+/** Reads the token, or the empty string when none is stored. A read failure reads as absent. */
+export function readInferenceToken(filePath: string): string {
+  try {
+    return readFileSync(filePath, 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+/** Reports only whether a non-blank token is stored; the value stays here. */
+export function readInferenceTokenSet(filePath: string): boolean {
+  return readInferenceToken(filePath) !== '';
+}
+
+/** Writes a non-blank token atomically: directory `0700`, file `0600`. */
+export function writeInferenceToken(filePath: string, token: string): void {
   ensurePrivateDirectory(path.dirname(filePath));
-  writeSettingsFileAtomically(filePath, secret, { mode: 0o600 });
-}
-
-/** The `{ set, masked }` credential reading; the value itself never leaves this call. */
-export type InferenceCredentialState = { set: boolean; masked: string };
-
-/** Resolves the credential through the same helper the runtime uses and reports only its state. */
-export function readCredentialState(
-  apiKeyFile: string,
-  apiKeyVar: string,
-  homeDir: string,
-): InferenceCredentialState {
-  const problems: string[] = [];
-  const key = resolveApiKey(apiKeyFile, homeDir, problems, { apiKeyVar });
-  return { set: key !== '', masked: INFERENCE_SECRET_MASK };
-}
-
-/** The path a save STORES for a secret it just wrote: the documented `~/.config/cloudpit` one. */
-export function storedKeyFile(id: string): string {
-  return `~/.config/cloudpit/inference-keys/${id}.key`;
-}
-
-/** The absolute path of that same key file against the effective home. */
-export function resolvedKeyFile(homeDir: string, id: string): string {
-  return path.join(homeDir, '.config', 'cloudpit', 'inference-keys', `${id}.key`);
-}
-
-/** True when the legacy reply-suggestions gateway file exists (the documented fallback source). */
-export function legacyFileExists(filePath: string | null): filePath is string {
-  return filePath !== null && existsSync(filePath);
-}
-
-/**
- * Validates a candidate document with the RUNTIME registry. Returns the profile ids; throws the
- * registry's own typed `InferenceError` (`profile-invalid`) when any profile is refused.
- */
-export function validateInferenceDocumentFile(
-  filePath: string,
-  options: { env?: NodeJS.ProcessEnv; homeDir?: string },
-): string[] {
-  const registry = new InferenceProfileRegistry({
-    env: options.env,
-    homeDir: options.homeDir,
-    settingsPath: filePath,
-    legacySettingsPath: null,
-  });
-  return registry.profileIds();
-}
-
-/** One write-only secret a candidate save carries; `id` names the profile it belongs to. */
-export type CandidateSecret = { id: string; secret: string };
-
-/**
- * Stages a candidate document in a private temporary directory: each write-only secret becomes a
- * `0600` key file there and the candidate profile points at that temporary path. The caller owns
- * `dispose()`; nothing under the real home is touched.
- */
-export function stageInferenceCandidate(
-  document: Record<string, unknown>,
-  secrets: readonly CandidateSecret[],
-): { settingsPath: string; dispose: () => void } {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'inference-settings-'));
-  const dispose = (): void => { rmSync(directory, { recursive: true, force: true }); };
-  try {
-    const candidate = JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
-    const profiles = isRecord(candidate.profiles)
-      ? (candidate.profiles as Record<string, Record<string, unknown>>)
-      : {};
-    for (const entry of secrets) {
-      const keyPath = path.join(directory, `${entry.id}.key`);
-      writeFileSync(keyPath, entry.secret, { encoding: 'utf8', mode: 0o600 });
-      const profile = profiles[entry.id];
-      if (profile !== undefined) profile.apiKeyFile = keyPath;
-    }
-    const settingsPath = path.join(directory, 'inference.settings.json');
-    writeFileSync(settingsPath, serializeInferenceDocument(candidate), { encoding: 'utf8', mode: 0o600 });
-    return { settingsPath, dispose };
-  } catch (failure) {
-    dispose();
-    throw failure;
-  }
-}
-
-/**
- * Proves a candidate document through the runtime registry WITHOUT touching the real files.
- *
- * A refusal leaves both the real document and the real key directory unchanged; on success the
- * caller writes the real key files and the document.
- */
-export function assertValidInferenceDocument(
-  document: Record<string, unknown>,
-  secrets: readonly CandidateSecret[],
-  options: { env?: NodeJS.ProcessEnv; homeDir?: string },
-): void {
-  const staged = stageInferenceCandidate(document, secrets);
-  try {
-    validateInferenceDocumentFile(staged.settingsPath, options);
-  } finally {
-    staged.dispose();
-  }
+  writeSettingsFileAtomically(filePath, token.trim(), { mode: 0o600 });
 }

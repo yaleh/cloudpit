@@ -132,7 +132,6 @@ test('POST starts one job (202), a second trigger is refused (409) without a sec
   const refresh = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
-    settingsPath: () => null,
     makeRunId: () => 'run-2026-12-14',
     generate: (plan) => {
       plans.push(plan);
@@ -161,7 +160,6 @@ test('POST starts one job (202), a second trigger is refused (409) without a sec
     assert.equal(second.status, 409);
     assert.deepEqual(second.body, { ok: false, reason: 'generation-in-flight', projectId: PROJECT_ID });
     assert.equal(plans.length, 1, 'the refusal must not launch a second run');
-    assert.equal(plans[0]?.settingsPath, null, 'the in-process plan carries the feature settings path');
 
     // The run publishes a succeeded directory and reports its outcome.
     writeRun(store, 'run-2026-12-14', {
@@ -202,7 +200,6 @@ test('a failed run is reported beside the preserved success and names its code/m
   const refresh = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
-    settingsPath: () => '/tmp/configured.json',
     makeRunId: () => 'run-bad',
     generate: async () => ({ ok: false, code: 'profile-unconfigured', message: 'no shared inference profile is configured for this feature', finishedAt: '2026-12-13T00:00:00.000Z' }),
   });
@@ -252,7 +249,6 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
   const refresh = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
-    settingsPath: () => null,
     isProcessAlive: () => false,
     generate: success,
   });
@@ -266,7 +262,6 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
   const second = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
-    settingsPath: () => null,
     isProcessAlive: () => true,
     generate: success,
   });
@@ -280,62 +275,9 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
   const stale = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
-    settingsPath: () => null,
     isProcessAlive: () => true,
     generate: success,
   });
   const superseded = await stale.start({ projectId: PROJECT_ID, projectPath: project });
   assert.equal(superseded.ok, true, 'an owner past the stale ceiling is superseded');
 });
-
-test('a run reads the feature block by the shared precedence: env > project > server-level > defaults', async (t) => {
-  const { project, store } = tempProject(t);
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'thsr-feature-home-'));
-  const serverFile = path.join(home, '.config', 'cloudpit', 'task-history-report.settings.json');
-  const localFile = path.join(project, '.quay', 'task-history-report.settings.json');
-  const envFile = path.join(home, 'named.settings.json');
-  fs.mkdirSync(path.dirname(serverFile), { recursive: true });
-  for (const file of [serverFile, localFile, envFile]) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify({ schema: 'task-history-report-settings/v2', profile: 'task-history', batchSize: 4 })}\n`);
-  }
-  const previousHome = process.env.HOME;
-  const previousEnv = process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS;
-  t.after(() => {
-    if (previousHome === undefined) delete process.env.HOME; else process.env.HOME = previousHome;
-    if (previousEnv === undefined) delete process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS;
-    else process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS = previousEnv;
-    fs.rmSync(home, { recursive: true, force: true });
-  });
-  process.env.HOME = home;
-  delete process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS;
-
-  const plans: GenerationPlan[] = [];
-  const refresh = createTaskHistoryRefreshService({
-    now: () => NOW,
-    runsRoot: () => store,
-    // A leftover lock from the previous start is superseded, so each leg exercises only the
-    // settings-path resolution this case is about.
-    isProcessAlive: () => false,
-    generate: (plan) => {
-      plans.push(plan);
-      return Promise.resolve({ ok: true, code: null, message: null, finishedAt: new Date(NOW).toISOString() });
-    },
-  });
-  const start = async (): Promise<string | null> => {
-    plans.length = 0;
-    await refresh.start({ projectId: PROJECT_ID, projectPath: project });
-    await settle();
-    return plans[0]?.settingsPath ?? null;
-  };
-
-  assert.equal(await start(), localFile, 'the project override wins over the server-level file');
-  fs.rmSync(localFile);
-  assert.equal(await start(), serverFile, 'with no project override the server-level Settings file is read');
-  process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS = envFile;
-  assert.equal(await start(), envFile, 'the explicitly named path wins over both');
-  fs.rmSync(serverFile);
-  delete process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS;
-  assert.equal(await start(), null, 'no file at all is the shipped-default state');
-});
-
