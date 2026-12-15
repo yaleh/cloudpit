@@ -738,4 +738,20 @@
 # APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-report.refresh.test.ts
 # (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
 # so the probe keeps a real reading rather than a placeholder.
-1046	server/modules/quay/tests/task-history-report.refresh.test.ts
+1183	server/modules/quay/tests/task-history-report.refresh.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-profile.test.ts
+# (THSR-006 shared inference profile/registry/precedence/capability criteria, added 2026-12-15): the file's own isolated run measured
+# 987 ms (tsx startup included), so the probe keeps a real reading.
+987	server/modules/llm-gateway/tests/inference-profile.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-client.test.ts
+# (THSR-006 InferenceClient capability/budget/provenance criteria, added 2026-12-15): the file's own isolated run measured
+# 1057 ms (tsx startup included), so the probe keeps a real reading.
+1057	server/modules/llm-gateway/tests/inference-client.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-budget-guard.test.ts
+# (THSR-006 budget guard criteria, added 2026-12-15): the file's own isolated run measured
+# 1064 ms (tsx startup included), so the probe keeps a real reading.
+1064	server/modules/llm-gateway/tests/inference-budget-guard.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-generation.test.ts
+# (THSR-006 in-process generation criteria, added 2026-12-15): the file's own isolated run measured
+# 1077 ms (tsx startup included), so the probe keeps a real reading.
+1077	server/modules/quay/tests/task-history-generation.test.ts

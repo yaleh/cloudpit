@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 /**
- * task-history-provider.mjs — the production command-provider adapter for THSR-005.
+ * task-history-provider.mjs — the OFFLINE command-provider adapter (test/replay only).
+ *
+ * THSR-006 retired this adapter from production: report generation now runs in the server
+ * process through the shared inference layer. The command-provider contract remains because
+ * the offline replay fixtures (`scripts/__fixtures__/task-history/recorded-model`) and the
+ * script tests drive it; nothing in the server spawns this file.
  *
  * The report generator (`scripts/task-history-report.mjs`) spawns a provider command with the
  * JSON prompt on stdin and requires ONE JSON object on stdout. This adapter is that command for

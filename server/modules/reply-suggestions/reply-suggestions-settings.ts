@@ -1,50 +1,22 @@
 /**
- * The reply-suggestions settings file: the shipped defaults, the ONE environment
- * entry ({@link REPLY_SUGGESTIONS_SETTINGS_PATH_ENV}), and a reader that re-reads
- * the file whenever its modification time changes.
+ * reply-suggestions' settings reader: shipped defaults, its ONE environment entry and an
+ * mtime-cached reading grouped by responsibility. The file format is flat; grouping is in
+ * memory only, so every existing settings file keeps working unchanged.
  *
- * WHY A FILE AND NOT ENVIRONMENT KNOBS. The model, gateway, temperatures and caps
- * are the things an operator tunes while trying this feature out. They live behind
- * a named file so that an edit reaches the NEXT request without a restart or a
- * rebuild; the environment carries only the file's LOCATION. There is deliberately
- * no second spelling of any knob in the environment. The FILE FORMAT is flat (see
- * `config/reply-suggestions.settings.example.json`); the grouping below happens
- * only in memory, so every existing settings file keeps working unchanged.
+ * THE GATEWAY COMES FROM THE SHARED INFERENCE LAYER. When `inference.settings.json` exists,
+ * its `default` profile supplies protocol/baseUrl/model/authScheme/timeout/key; this file's
+ * flat gateway fields remain the documented legacy fallback. The key stays the opaque
+ * `ApiCredential`, and nothing here throws: a bad knob must never stop the server.
  *
- * GROUPED BY RESPONSIBILITY. `upstream` is what a client needs to reach the
- * gateway, `generation` is what shapes the answer, `limits` is the call budget,
- * `usageLog` is the ledger switch and `diagnostics` is what the reader observed
- * (source, path, problems, the configured switch and where the key was named).
- * A consumer takes the one group it needs instead of picking fields out of a
- * flat 27-field object.
- *
- * THE KEY IS AN OPAQUE VALUE. `upstream.credential` is an {@link ApiCredential}:
- * its private field holds the secret, only `reveal()` returns it, and `toString`,
- * `toJSON` and `util.inspect` all answer `[redacted]`. A stray `JSON.stringify`,
- * log or `util.inspect` of the whole reading therefore cannot leak it. The key
- * file itself is read while the file is (re)parsed; the value is never echoed
- * into `problems`, logs, status objects or error messages. A key file wider than
- * mode 600 is reported as a problem but is NOT fatal. The file machinery (the `~`
- * expansion, the typed field readers, the key-file grammar and the mtime cache)
- * is `server/shared/settings-file.ts`; this module keeps only the file's schema.
- *
- * THE READING IS NEVER FATAL. A missing file is the normal "feature off" state; a
- * malformed known key falls back to its shipped default and is named in
- * `problems`; an unknown key is ignored. Nothing here throws, because the server
- * must start and serve every other route whatever this file says.
- *
- * Consumers: `reply-suggestions.service.ts` (through `readSettings`),
- * `reply-suggestions.module.ts` (which owns the one source instance),
- * `server/modules/observation/session-digest-llm-settings.ts` (the gateway
- * reading it merges under its own `observation.sessionDigest` block) and the
- * settings criterion in `tests/reply-suggestions-settings.test.ts`.
+ * Consumers: `reply-suggestions.service.ts`, `reply-suggestions.module.ts`,
+ * `server/modules/observation/session-digest-llm-settings.ts` and the settings criterion.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { ApiCredential } from '@/modules/llm-gateway/index.js';
-import type { LlmAuthScheme, LlmProtocolName } from '@/modules/llm-gateway/index.js';
+import { ApiCredential, InferenceProfileRegistry } from '@/modules/llm-gateway/index.js';
+import type { InferenceProfile, LlmAuthScheme, LlmProtocolName } from '@/modules/llm-gateway/index.js';
 import {
   createSettingsBlockSource,
   readBoolean,
@@ -58,51 +30,24 @@ import {
 } from '@/shared/settings-file.js';
 import { AppError } from '@/shared/utils.js';
 
-/**
- * The only environment variable this module reads. It names the settings file.
- *
- * Consumers: the settings criterion in `tests/reply-suggestions-settings.test.ts`
- * (its environment leg) and this reader's own resolution below.
- */
+/** The only environment variable this module reads (the criterion's environment leg). */
 export const REPLY_SUGGESTIONS_SETTINGS_PATH_ENV = 'REPLY_SUGGESTIONS_SETTINGS_PATH';
 
-/**
- * The two upstream wire dialects the client supports. The vocabulary lives on the
- * gateway leaf now; this alias keeps the feature's settings type readable.
- *
- * Consumers: `reply-suggestions-usage-log.ts` (the shown row's `protocol`) and
- * `reply-suggestions-client.ts` (through the gateway's `LlmClientConfig`).
- */
+/** Wire-dialect / auth-scheme aliases over the gateway leaf's vocabulary. */
 export type ReplySuggestionsProtocol = LlmProtocolName;
 
-/**
- * How the API key travels. The empty string means "the protocol's default":
- * `x-api-key` for anthropic, `bearer` for openai.
- *
- * Consumers: `reply-suggestions-client.ts`'s request type (through the gateway's
- * `LlmClientConfig`).
- */
 export type ReplySuggestionsAuthScheme = LlmAuthScheme;
 
 /** The experimental expansion switch; `vary` is parsed and surfaced, not implemented here. */
 type ReplySuggestionsExpansion = 'off' | 'vary';
 
 /**
- * The opaque key value object, re-exported under its historical path so the rest of
- * this module and its criterion keep importing it from here. Its implementation —
- * `reveal()` as the only accessor, `[redacted]` for `toString`/`toJSON`/`inspect` —
+ * The opaque key value object, re-exported under its historical path; its implementation
  * lives on the gateway leaf.
- *
- * Consumers: the settings criterion (`new ApiCredential('sk-standalone')`) and
- * `reply-suggestions-client.ts`'s config type.
  */
 export { ApiCredential };
 
-/** Everything a client needs to reach the gateway; the client receives exactly this group.
- *
- * Consumers: `reply-suggestions-client.ts` (its `ReplySuggestionsClientConfig`
- * alias) and `reply-suggestions-draw.ts` (the completion request's `config`).
- */
+/** Everything a client needs to reach the gateway; the client receives exactly this group. */
 export type ReplySuggestionsUpstream = {
   protocol: ReplySuggestionsProtocol;
   baseUrl: string;
@@ -126,11 +71,7 @@ type ReplySuggestionsGeneration = {
   expansion: ReplySuggestionsExpansion;
 };
 
-/** The sliding-window call budget the upstream guard enforces.
- *
- * Consumers: `reply-suggestions-guard.ts` (the `run` signature) and, through the
- * settings reading, `reply-suggestions.service.ts`.
- */
+/** The sliding-window call budget the upstream guard enforces. */
 export type ReplySuggestionsLimits = {
   maxCallsPerMinute: number;
   maxCallsPerDay: number;
@@ -148,15 +89,9 @@ type ReplySuggestionsDiagnostics = {
 };
 
 /**
- * One reading of the settings file, grouped by responsibility and with every
- * known key resolved to a value (the shipped default when the file omitted or
- * invalidated it). `enabled` is the EFFECTIVE switch: a file that says true but
- * leaves `baseUrl`, `model` or the credential unresolved reads as disabled and
- * names the missing item in `diagnostics.problems`.
- *
- * Consumers: `reply-suggestions.service.ts`, `reply-suggestions-draw.ts` (the
- * `upstream`/`generation` groups), the observation settings reader (through the
- * source's return type), the settings criterion and the service criterion.
+ * One reading of the settings file, grouped by responsibility. `enabled` is the EFFECTIVE
+ * switch: a file that says true but leaves the gateway/model/credential unresolved reads as
+ * disabled and names the missing item in `diagnostics.problems`.
  */
 export type ReplySuggestionsSettings = {
   version: string;
@@ -244,22 +179,46 @@ function parseSettings(
   block: Record<string, unknown> | null,
   context: SettingsBlockContext,
   homeDir: string,
+  registry: InferenceProfileRegistry | null,
 ): ReplySuggestionsSettings {
   const record = block ?? {};
   const problems = context.problems;
+  // THSR-006: when the shared inference document exists it is the ONE gateway source. The flat
+  // fields below stay the documented legacy fallback when no document is configured.
+  let sharedProfile: InferenceProfile | null = null;
+  let sharedConfigured = false;
+  if (registry !== null && registry.read().configured) {
+    sharedConfigured = true;
+    try {
+      sharedProfile = registry.resolve('default');
+    } catch (failure) {
+      problems.push(failure instanceof Error ? failure.message : 'the shared inference profile is invalid');
+    }
+  }
+  const disableThinking = readBoolean(record, 'disableThinking', DEFAULT_SETTINGS.disableThinking, problems);
 
   const settings: ReplySuggestionsSettings = {
     version: readString(record, 'version', DEFAULT_SETTINGS.version, problems),
     enabled: false,
-    upstream: {
-      protocol: readEnum(record, 'protocol', PROTOCOLS, DEFAULT_SETTINGS.protocol, problems),
-      baseUrl: readString(record, 'baseUrl', DEFAULT_SETTINGS.baseUrl, problems),
-      model: readString(record, 'model', DEFAULT_SETTINGS.model, problems),
-      authScheme: readEnum(record, 'authScheme', AUTH_SCHEMES, DEFAULT_SETTINGS.authScheme, problems),
-      credential: new ApiCredential(''),
-      disableThinking: readBoolean(record, 'disableThinking', DEFAULT_SETTINGS.disableThinking, problems),
-      timeoutMs: readNumber(record, 'timeoutMs', DEFAULT_SETTINGS.timeoutMs, { minimum: 1, maximum: 120000, integer: true }, problems),
-    },
+    upstream: sharedProfile === null
+      ? {
+        protocol: readEnum(record, 'protocol', PROTOCOLS, DEFAULT_SETTINGS.protocol, problems),
+        baseUrl: readString(record, 'baseUrl', DEFAULT_SETTINGS.baseUrl, problems),
+        model: readString(record, 'model', DEFAULT_SETTINGS.model, problems),
+        authScheme: readEnum(record, 'authScheme', AUTH_SCHEMES, DEFAULT_SETTINGS.authScheme, problems),
+        credential: new ApiCredential(''),
+        disableThinking,
+        timeoutMs: readNumber(record, 'timeoutMs', DEFAULT_SETTINGS.timeoutMs, { minimum: 1, maximum: 120000, integer: true }, problems),
+      }
+      : {
+        protocol: sharedProfile.protocol,
+        baseUrl: sharedProfile.baseUrl,
+        model: sharedProfile.model,
+        authScheme: sharedProfile.authScheme,
+        credential: sharedProfile.toLlmConfig(disableThinking).credential,
+        disableThinking,
+        timeoutMs: sharedProfile.timeoutMs,
+      },
     generation: {
       temperature: readNumber(record, 'temperature', DEFAULT_SETTINGS.temperature, { minimum: 0, maximum: 2, integer: false }, problems),
       redrawTemperature: readNumber(record, 'redrawTemperature', DEFAULT_SETTINGS.redrawTemperature, { minimum: 0, maximum: 2, integer: false }, problems),
@@ -294,16 +253,22 @@ function parseSettings(
     settings.version = DEFAULT_SETTINGS.version;
   }
 
-  const apiKey = resolveApiKey(settings.diagnostics.apiKeyFile, homeDir, problems, {
-    apiKeyVar: settings.diagnostics.apiKeyVar,
-    warnOnWideMode: true,
-  });
-  settings.upstream.credential = new ApiCredential(apiKey);
+  let apiKey = '';
+  if (!sharedConfigured) {
+    apiKey = resolveApiKey(settings.diagnostics.apiKeyFile, homeDir, problems, {
+      apiKeyVar: settings.diagnostics.apiKeyVar,
+      warnOnWideMode: true,
+    });
+    settings.upstream.credential = new ApiCredential(apiKey);
+  }
 
-  // The effective switch. A file that asks for the feature but cannot name a
-  // gateway, a model or a key is treated as OFF, with the missing item named.
+  // The effective switch. A file that asks for the feature but cannot name a gateway,
+  // a model or a key is OFF; an invalid shared document is OFF too (fail closed).
   let enabled = settings.diagnostics.configuredEnabled;
   if (enabled) {
+    if (sharedConfigured && sharedProfile === null) {
+      enabled = false;
+    }
     if (settings.upstream.baseUrl.trim() === '') {
       problems.push('`baseUrl` is required when `enabled` is true');
       enabled = false;
@@ -312,7 +277,7 @@ function parseSettings(
       problems.push('`model` is required when `enabled` is true');
       enabled = false;
     }
-    if (apiKey === '') {
+    if (!sharedConfigured && apiKey === '') {
       problems.push('`apiKeyFile` (with `apiKeyVar`) must resolve to a key when `enabled` is true');
       enabled = false;
     }
@@ -379,11 +344,19 @@ export function createReplySuggestionsSettingsSource(
   // path, so a read-only migration never recreates the old file.
   const readPath = resolveReadPath(primaryPath, explicit, homeDir);
 
+  // One shared-inference reader per source instance. The document, when present, supplies the
+  // gateway; this file's flat fields remain the documented `default` fallback when it is absent.
+  const inferenceRegistry = new InferenceProfileRegistry({
+    homeDir,
+    env,
+    legacySettingsPath: readPath,
+  });
+
   const source = createSettingsBlockSource({
     settingsPath: readPath,
     homeDir,
     explicit,
-    parse: (block, context) => parseSettings(block, context, homeDir),
+    parse: (block, context) => parseSettings(block, context, homeDir, inferenceRegistry),
   });
 
   return {
