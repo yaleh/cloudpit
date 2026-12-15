@@ -1,7 +1,7 @@
 ---
 id: gap-suite-live-database-write
 title: suite 全量测试写线上 auth.db：test.sh unset DATABASE_PATH + codebuddy 验收测试改文件级私有库（同一提交）
-status: todo
+status: ready
 labels:
   - gap
   - defect
