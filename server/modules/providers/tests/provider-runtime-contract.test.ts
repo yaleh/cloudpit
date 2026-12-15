@@ -366,8 +366,22 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
+ * RECORDED CHANGE (2026-12-15, gap-provider-registration-single-surface):
+ * re-pinned 106,069 → 106,451 (+382). `provider-registration-single-surface.test.ts`
+ * is this task's focused criterion: every registered provider's launch/search/
+ * artifact/driver facet resolves to the object it mounts, a synthetic provider
+ * registered through the test seam is served from its own facets and forgotten
+ * once unregistered, the two shared callers carry no provider-keyed table (with
+ * the scanner's own positive and unrelated-literal controls), and the
+ * capability union names exactly the registered set. `provider-launch-search-owner.test.ts`
+ * now reads the moved facets through the registry door, and the
+ * `agy-profile-launch-restore.test.ts` stand-in mounts the real provider-owned
+ * launch-metadata strategy instead of relying on the deleted shared table. These
+ * are new real-behaviour asserts for this surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_069;
+const PROVIDER_TEST_LOC_BUDGET = 106_451;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

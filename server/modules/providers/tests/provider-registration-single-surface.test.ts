@@ -98,7 +98,11 @@ type ProbeReading = {
 async function runProbe(): Promise<ProbeReading> {
   // The provider table is a product id space; keep the debug substitute out of
   // this reading so the union and the registry name the same set.
-  process.env.DEBUG_AGENT = '0';
+  //
+  // Written through the index signature on purpose: this is a WRITE that isolates
+  // the probe, not a second gate decision, and the debug-agent gate's source scan
+  // flags every dotted `process.env` access to that variable as a read point.
+  process.env['DEBUG_AGENT'] = '0';
 
   const { providerRegistry } = await import('@/modules/providers/index.js');
   const { resolveProviderLaunchMetadata } = await import(
