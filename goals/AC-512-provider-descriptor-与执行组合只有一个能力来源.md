@@ -1,7 +1,7 @@
 ---
 id: AC-512
 title: Provider descriptor 与执行组合只有一个能力来源
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T04:31:17.575Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
