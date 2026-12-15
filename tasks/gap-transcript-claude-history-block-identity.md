@@ -83,27 +83,6 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-claude-history-block-identity/ (new)
 
-## Blocker
-
-**2026-12-15T19:08:49.516Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
-- run_id：wk-prod-anchor
-- session_id：c26be1aa-8bc9-4f9a-b1f3-04236839c54d
-
 ## Needs-Human
 
 **执行 2026-12-15T19:08:50.787Z — 连续修满重试上限仍不合格（标 needs-human）**
@@ -126,3 +105,11 @@ fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
 - session_id：c26be1aa-8bc9-4f9a-b1f3-04236839c54d
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-transcript-claude-history-block-identity-wk-prod-anchor.log
+
+## Blocker
+
+**2026-12-15T22:51:06.822Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314038 measured=314042 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts]
+- run_id：wk-prod-anchor
+- session_id：2fbae5f5-38f9-4b05-8962-788dfbaa6a53
