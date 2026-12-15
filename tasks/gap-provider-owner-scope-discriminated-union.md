@@ -63,10 +63,15 @@ Round 2026-12-15 (worktree `gap-provider-owner-scope-discriminated-union`, branc
 - Ratchets after the develop merge: `architecture-ratchet.test.ts` → tests 9, pass 9, fail 0; `sessions.db.ts` 1764, `provider-runtime.service.ts` 1284, `interfaces.ts` 845 (the DB owner-filter branches fall: `session-binding.db.ts` 3→0, `sessions.db.ts` 6→0, `sessions.service.ts` 3→1, `provider-runtime.service.ts` 1→0). `provider-runtime-contract.test.ts` LOC ratchet re-pinned 106,294 → 106,487 for the new criterion file. `server-import-cycle-budget.test.ts` green.
 - Other consumers re-run green: `provider-runtime.service`, `provider-artifact-strategy-failure`, `session-binding-consistency`, `sessions.service`, `sessions-provider-mapping`, `opencode-sessions`, `session-synchronizer-coalescing`, `session-synchronizer-exclusions`, `sessions-watcher-failure-guard`, `sessions-watcher-mode`, `sessions.db.integration` — 106 pass, 0 fail.
 
+Re-verify round 2026-12-15 (after `git merge develop`, merge commit `f4d98a211`; `provider-runtime-contract.test.ts` conflict resolved as the semantic union of both recorded-change notes):
+
+- AC1 re-run from the worktree root → tests 4, pass 4, fail 0.
+- AC2 re-run → tests 4, pass 4, fail 0.
+- AC3 re-run → `npm run typecheck` exits 0 (root + server + scripts).
+- Ratchet re-run with `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → tests 10, pass 10, fail 0. The union pin is the measured merged corpus: 106,633 = 106,129 (capability-lookup base) + 165 (artifact-strategy sibling) + 193 (this task) + 146 (claude-fork-anchor sibling); `measureProviderTestLoc` on the merged tree reads 106,633.
+- anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+- `bash scripts/test.sh --list-files` → `suite-scope-check: PASS` (16 active, 1840 done/superseded skipped), confirming the prior `step=suite: # fail 1` cause (a stale worktree copy of `tasks/gap-vapid-keys-lazy-connection.md` still at `status: ready`, which tripped the scope guard for that other task) is resolved: the merged task file now carries develop's `status: done`.
+
 ## Blocker
 
-**2026-12-15T07:56:26.787Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: # fail 1
-- run_id：wk-prod-anchor
-- session_id：9a286942-a987-45a0-8627-a59eba53e1c5
+（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；本轮 merge develop 后该任务已 `status: done`，`suite-scope-check: PASS`。fan-in 全量 suite 由 driver 执行。）
