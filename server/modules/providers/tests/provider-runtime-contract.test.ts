@@ -270,8 +270,17 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * not shared-helper duplication (the reusable contract suite stays in
  * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac512-bare-tsx-descriptor-probe):
+ * re-pinned 104,458 → 104,595 (+137). AC-512's goal criterion runs this file's
+ * sibling `provider-descriptor-consistency.test.ts` with the literal bare
+ * command from the repo root, where the root tsconfig maps the alias to
+ * `src/*`. Its value imports moved into the child probe it already spawned and
+ * the parent now parses the child's JSON reading, so the file no longer dies
+ * at module evaluation; the added lines are that reading's typed shape and
+ * per-test parsing/assertions, not a copy of another provider file and not
+ * shared-helper duplication. Only-shrinks still binds going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_458;
+const PROVIDER_TEST_LOC_BUDGET = 104_595;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
