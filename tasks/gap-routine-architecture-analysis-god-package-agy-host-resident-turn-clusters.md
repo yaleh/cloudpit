@@ -131,12 +131,13 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-15T18:34:33.238Z — worker 未落地（exited-not-landed）**
+**2026-12-15T19:40:01.154Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
@@ -147,4 +148,4 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：79c430f6-27f6-493b-a843-c13b18202c31
+- session_id：f609240a-d798-446c-9084-d31e20f1057f
