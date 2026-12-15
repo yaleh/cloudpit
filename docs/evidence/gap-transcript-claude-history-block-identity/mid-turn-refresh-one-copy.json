@@ -1,0 +1,15 @@
+{
+  "task": "gap-transcript-claude-history-block-identity",
+  "capturedAt": "2026-12-15T16:02:31.696Z",
+  "stack": "real Chromium, the run's real API server + Vite client, isolated e2e data dir",
+  "scenario": "replayed live turn + mid-turn tail refresh: the refreshed page omits the turn-opening user row and puts a tool row between the persisted echo and the live copy",
+  "blockKey": "msg_e2e_identity:0",
+  "transcriptRows": [
+    "Claude · the reply that must be drawn exactly once · 8:00:00 AM",
+    "Bash · $echo hi"
+  ],
+  "segmentRows": 1,
+  "toolRows": 1,
+  "reading": "The assistant segment is drawn exactly once, as the persisted row; the live copy was retired onto it by block identity, and the tool row between them is untouched.",
+  "note": "The page's console carried pre-existing 401/403 app noise (TaskMaster and unrelated endpoints) and one validateDOMNesting warning from the sidebar; none of it is on the transcript path this task changes. Screenshot: mid-turn-refresh-one-copy.png."
+}
