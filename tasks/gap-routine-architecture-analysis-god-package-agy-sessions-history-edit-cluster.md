@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-clus
 title: "architecture-analysis: Fresh archguard scope bcc56acf (generatedAt
   2026-12-15T16:24:40Z, staleness=fresh @ HEAD 230496aee7be):
   modules/providers/list/agy/sessions = 16 direct files"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -121,7 +121,7 @@ Extract agy-session-history-edit.{service,fork,formats,gate,protobuf,search,veri
 
 ## Blocker
 
-**2026-12-15T19:54:52.091Z — worker 未落地（exited-not-landed）**
+**2026-12-15T20:06:00.172Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
@@ -138,4 +138,27 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：231e06e1-fdde-4ec9-a336-3fc17e586c4e
+- session_id：f8fa0e78-a4ce-49aa-9a7d-ca729d34cd96
+
+## Needs-Human
+
+**执行 2026-12-15T20:06:01.425Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
+- run_id：wk-prod-anchor
+- session_id：f8fa0e78-a4ce-49aa-9a7d-ca729d34cd96
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-cluster-wk-prod-anchor.log
