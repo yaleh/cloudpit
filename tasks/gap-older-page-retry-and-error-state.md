@@ -38,7 +38,7 @@ Real browser network/ledger evidence, commit, typecheck, scoped tests; no page-s
 DoD evidence (this run):
 
 - `olderPageRetry.test.tsx` 10/10; `olderHistoryBar` 13/13; `inlineQuoteChip` 5/5; `chatSessionController` 15/15; `transcriptScrollOwnership` 48/48; `sessionStore` 2/2 — green on the merged tree.
-- Architecture ratchet 9/9: `sessionStore.ts` 1224→1148, `ChatInterface.tsx` 1834→1825, `ChatMessagesPane.tsx` 859→859, `hookStateHeavy` 22 pinned; no baseline raised (`lineBudget` 314842→314096, 可下调基线).
+- Architecture ratchet 9/9 and pin-freshness 4/4: census moved `sessionStore.ts` 1224→1200, `chatSessionController.ts` 712→721, `ChatInterface.tsx` 1834→1825; `lineBudget.totalLines` re-pinned 314111→314087 (per-file grandfathered sum kept equal) so all 7 targeted freshness pins equal their measurements at tolerance 0; no oversize pin raised.
 - Provider/session ownership contract 6/6: hooks owner 6615→6213 (Δ-402), store 2808→3680 (Δ+872); no provider-name branch added.
 - `npx tsc --noEmit -p tsconfig.json` and `-p server/tsconfig.json` exit 0; oxlint on changed files exit 0.
 - Evidence: `docs/evidence/older-page-retry/README.md`, `error.png`, `retry-loaded.png`.
@@ -63,6 +63,7 @@ DoD evidence (this run):
 - src/modules/chat/transcript/rowMessageCount.ts (new)
 - src/modules/chat/utils/controlRequestId.ts (new)
 - src/modules/chat/tests/inlineQuoteChip.test.tsx
+- server/shared/tests/architecture-ratchet.baseline.json
 
 ## Blocker
 
