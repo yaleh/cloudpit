@@ -328,8 +328,33 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * probe's setup/teardown and the parent's per-test assertions — not a copy of
  * another provider file and not shared-helper duplication. Only-shrinks still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15,
+ * gap-provider-session-artifact-test-tsconfig-self-registration):
+ * re-pinned 105,872 → 105,888 (+16; the 223-line
+ * `provider-session-artifact-owner.test.ts` reads 239 after this change). AC-510's
+ * goal criterion is that file's literal bare command from the repo root, which
+ * passes no `--tsconfig`, so tsx resolves `@/` against the root tsconfig and maps
+ * it to `src/*`; module evaluation died with `ERR_MODULE_NOT_FOUND` before the
+ * first test. The file now registers `server/tsconfig.json` through
+ * `tsx/esm/api` before its `@/` value imports. The added lines are that
+ * registration, its imports and the comment stating why — no assertion, fixture
+ * or printed reading changed, and this is not a copy of another provider file
+ * nor shared-helper duplication. Only-shrinks still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test):
+ * re-pinned 105,888 → 105,904 (+16 on top of AC-510's +16; the two sibling
+ * self-registrations compose after merge). AC-509's goal criterion runs
+ * `session-disposal-coordinator.test.ts` with the literal bare command from the
+ * repo root, where the root tsconfig maps `@/*` to `src/*`. The file now
+ * registers `server/tsconfig.json` through `tsx/esm/api` before evaluating its
+ * `@/` value imports (which became top-level dynamic imports; the type-only
+ * imports stay static and are erased), so module evaluation no longer dies with
+ * `ERR_MODULE_NOT_FOUND`. The five behaviour arms are unchanged — the added
+ * lines are the registration call and the import restructure, not a copy of
+ * another provider file and not shared-helper duplication. Only-shrinks still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_872;
+const PROVIDER_TEST_LOC_BUDGET = 105_904;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

@@ -20,17 +20,33 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
-import { sessionsService } from '@/modules/providers/services/sessions/sessions.service.js';
-import { sessionHostManager } from '@/modules/session-hosts/index.js';
-import { installChatRunRegistryPort, type ChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
-import {
-  installSessionRunEventWriterPort,
-  type SessionRunEvent,
-} from '@/shared/ports/session-run-events.port.js';
+import { register } from 'tsx/esm/api';
+
+import type { ChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
+import type { SessionRunEvent } from '@/shared/ports/session-run-events.port.js';
 import type { IProviderHostDriver } from '@/shared/interfaces.js';
 import type { HostCloseReason, ProcessHost } from '@/shared/types.js';
+
+// The AC-509 criterion is the literal bare command
+// `npx tsx --test server/modules/providers/tests/session-disposal-coordinator.test.ts`
+// from the repo root: it passes no `--tsconfig`, so tsx resolves `@/` against the
+// ROOT tsconfig, whose `"@/*"` maps to `src/*` (the frontend). The server mapping
+// lives in `server/tsconfig.json` (`"@/*": ["server/*"]`) and is only picked up by
+// the repo suite runner. Registering that config here — before any `@/` value
+// import is evaluated — keeps the bare command green without touching either
+// tsconfig (extending the root map would silently bind server criteria to the
+// frontend's same-named `shared/types.ts`). Type-only imports above are erased by
+// the transform and therefore never trigger alias resolution; the value imports
+// below are dynamic so they run after `register()`.
+register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta.url)) });
+
+const { closeConnection, initializeDatabase, sessionsDb } = await import('@/modules/database/index.js');
+const { sessionsService } = await import('@/modules/providers/services/sessions/sessions.service.js');
+const { sessionHostManager } = await import('@/modules/session-hosts/index.js');
+const { installChatRunRegistryPort } = await import('@/shared/ports/chat-run-registry.port.js');
+const { installSessionRunEventWriterPort } = await import('@/shared/ports/session-run-events.port.js');
 
 const PROJECT_PATH = '/workspace/session-disposal-coordinator';
 const OLD = '2024-01-01 00:00:00';

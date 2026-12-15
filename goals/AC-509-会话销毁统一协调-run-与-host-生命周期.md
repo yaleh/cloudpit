@@ -1,7 +1,7 @@
 ---
 id: AC-509
 title: 会话销毁统一协调 Run 与 Host 生命周期
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:34:06.106Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

@@ -2,7 +2,7 @@
 id: gap-ac509-bare-tsx-disposal-coordinator-test
 title: AC-509 判据裸 tsx 命令仍红：session-disposal-coordinator 契约测试在模块求值期解析 @/ 别名，须自注册
   server tsconfig
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -73,10 +73,10 @@ register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta
 - 负控制（registration 承重）：把 `register({...})` 注释掉后裸命令复跑 ⇒ exit 1、`ERR_MODULE_NOT_FOUND`；`git show HEAD:<file>` 还原后同一命令 `tests 5 / pass 5 / fail 0`、exit 0，`git status --porcelain` 为空。
 - 探针：机制探针 `__ac509_probe.mts` 在裸 env 与 `TSX_TSCONFIG_PATH=server/tsconfig.json` 两种形态下均打印 `PROBE_OK function object object`、exit 0；探针已删除，工作树无残留（`git status --porcelain` 空）。
 - AC2（suite 形态）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-disposal-coordinator.test.ts` ⇒ `ℹ tests 5 / ℹ pass 5 / ℹ fail 0`，exit 0。
-- AC3（连带门 + ratchet）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` ⇒ `ℹ tests 10 / ℹ pass 10 / ℹ fail 0`，exit 0。`PROVIDER_TEST_LOC_BUDGET` 按合并后语料实测重钉 `105_872 → 105_888`（+16；335 → 351 行的判据文件 `split('\n').length` 读 336 → 352），并在 budget 注释里追加 RECORDED CHANGE（2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test）段落，逐字记录 old→new 与增量来源。
+- AC3（连带门 + ratchet）：合并 develop 后重跑 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` ⇒ `ℹ tests 10 / ℹ pass 10 / ℹ fail 0`，exit 0。`PROVIDER_TEST_LOC_BUDGET` 按合并后 develop 实测语料重钉 `105_872 → 105_904`（合并后 ratchet 实测 `provider test LOC 105904`；= develop 侧 AC-510 的 +16 与本任务 +16 的并集，105,872 + 32）；budget 注释保留 develop 侧 AC-510 RECORDED CHANGE 段落并追加本任务（2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test）段落，逐字记录 old→new 与增量来源。
 - AC4（typecheck）：`npm run typecheck`（tsconfig.json + server/tsconfig.json + scripts/tsconfig.json）exit 0。
-- AC5（非弱化读数）：提交 `cb583e6a0` 的 `git diff --stat` 只含两个判据/ratchet 文件（`provider-runtime-contract.test.ts` 14 +/-, `session-disposal-coordinator.test.ts` 32 +/-, 合计 +37/-9）；`session-disposal-coordinator.test.ts` 的 diff 只新增 `fileURLToPath`/`register` 导入、注册调用、说明注释与顶层动态导入，五个 test 的断言、fixture 与打印读数零删除；无 `skip`；`git diff -- <生产模块>` 为空（未改 `sessions.service.ts`、`session-disposal.coordinator.ts`、`session-host-manager.service.ts` 等）；根 `tsconfig.json` 与 `server/tsconfig.json` 均未改（未放宽别名映射）。
-- merge-develop（2026-12-15）：`git merge --no-edit develop` ⇒ `Already up to date.`（develop 5ec5462de 即分支基点，分支领先一个实现提交 cb583e6a0）。
+- AC5（非弱化读数）：`git diff develop...HEAD --stat`（合并 develop 后）只含两个判据/ratchet 文件（`provider-runtime-contract.test.ts` 14 +/-, `session-disposal-coordinator.test.ts` 32 +/-, 合计 +37/-9）；`session-disposal-coordinator.test.ts` 的 diff 只新增 `fileURLToPath`/`register` 导入、注册调用、说明注释与顶层动态导入，五个 test 的断言、fixture 与打印读数零删除；无 `skip`；`git diff -- <生产模块>` 为空（未改 `sessions.service.ts`、`session-disposal.coordinator.ts`、`session-host-manager.service.ts` 等）；根 `tsconfig.json` 与 `server/tsconfig.json` 均未改（未放宽别名映射）。
+- merge-develop（2026-12-15）：`git merge --no-edit develop` 合入 16 个 develop 提交（含姊妹任务 AC-510 / AC-511 落地与 client-session-workspace-owner）；唯一冲突 `provider-runtime-contract.test.ts` 是两侧各追加 RECORDED CHANGE 注释并各自重钉 budget，按语义并集保留两条 delta 并以合并后实测语料 105,904 重钉，`git diff --name-only --diff-filter=U` 为空；合入后 AC1/AC2/AC3 判据命令与 `npm run typecheck` 全部复跑仍绿。
 - ADR-007 暗轴：本任务只改判据文件的模块求值形状（自注册 server tsconfig + 顶层动态导入）与 provider 测试 LOC 预算读数，未触及架构分层。
 该轴仍暗,理由:仅测试判据的模块求值形状变化，架构分层读数（L_D/L_G）无新增量，不适用本轴。
 
@@ -90,11 +90,3 @@ register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta
 - server/modules/providers/tests/session-disposal-coordinator.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - scripts/suite-duration-baseline.tsv
-
-## Blocker
-
-**2026-12-15T05:04:11.372Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 0/5，剩余未勾 5）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：134d9ad4-8ac7-478b-b78a-9a20d50b6c51
