@@ -789,6 +789,12 @@
 # `npx tsx --test` form. The 1 ms row keeps a new file out of the dispatch top-8 probe until a real
 # ledger round re-records it.
 1	server/shared/tests/hook-state-instrument-visibility.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-registration-single-surface.test.ts
+# (gap-provider-registration-single-surface, added 2026-12-15: the single-registration-surface
+# criterion; no green ledger round contains it yet). Locally measured ~5.1 s wall for the bare
+# `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
+# dispatch top-8 probe until a real ledger round re-records it.
+1	server/modules/providers/tests/provider-registration-single-surface.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.test.ts
 # (THSR-007, added 2026-12-15: the Settings → Inference service/route criterion; no green ledger
 # round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
@@ -800,3 +806,14 @@
 # negative control; no green ledger round contains it yet). One isolated bare
 # `npx tsx --test` run measured 9128 ms (tsx startup included), so the row keeps a real reading.
 9128	server/modules/providers/tests/session-execution-coordinator.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/settings/tests/task-history-feature-settings.test.ts
+# (THSR-009, added 2026-12-15: the server-level task-history feature block criterion; no green
+# ledger round contains it yet). One isolated bare run of the file measured 2185 ms (tsx startup
+# included), so the row keeps a real reading.
+2185	server/modules/settings/tests/task-history-feature-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# (gap-provider-owner-scope-discriminated-union, added 2026-12-15: the discriminated scope-union
+# criterion; no green ledger round contains it yet). One isolated bare run of the file measured
+# 7765 ms (tsx startup and a fresh SQLite schema included). It stays below the top-8 slowest
+# probe, so the dispatch order is unaffected.
+7765	server/modules/providers/tests/provider-owner-scope-contract.test.ts

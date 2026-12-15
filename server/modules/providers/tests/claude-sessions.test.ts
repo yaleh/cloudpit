@@ -904,6 +904,152 @@ test('a running session withholds the final turn\'s fork anchor, then restores i
   }
 });
 
+const FORK_RUNNING_SESSION_ID = 'claude-fork-running-session';
+
+/**
+ * The two-turn transcript above, plus a third turn whose prompt is in flight:
+ * the CLI has written the prompt, a thinking row, a tool call and its result,
+ * but no assistant text yet. That is the shape a live turn has while its tools
+ * run, and it is still the last turn — a running read must not mistake the
+ * settled answer before it for the in-flight one.
+ *
+ * `finalAnswerText` adds the text the in-flight turn finishes with, so the
+ * same shape can be read once without and once with an answer.
+ */
+async function writeRunningTurnWithoutTextTranscript(
+  projectDirectory: string,
+  options: { finalAnswerText?: string } = {},
+): Promise<string> {
+  const transcriptPath = path.join(projectDirectory, `${FORK_RUNNING_SESSION_ID}.jsonl`);
+  const rows = [
+    {
+      type: 'user', uuid: 'u1', parentUuid: null, sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:00.000Z',
+      message: { role: 'user', content: [{ type: 'text', text: 'first question' }] },
+    },
+    {
+      type: 'assistant', uuid: 'a1', parentUuid: 'u1', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:01.000Z',
+      message: {
+        role: 'assistant', model: 'claude-opus-5',
+        content: [
+          { type: 'text', text: 'let me check.' },
+          { type: 'tool_use', id: 'toolu_1', name: 'Read', input: { file_path: '/a' } },
+        ],
+      },
+    },
+    {
+      type: 'user', uuid: 'u2', parentUuid: 'a1', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:02.000Z',
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' }] },
+    },
+    {
+      type: 'assistant', uuid: 'a2', parentUuid: 'u2', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:03.000Z',
+      message: { role: 'assistant', model: 'claude-opus-5', content: [{ type: 'text', text: 'first answer' }] },
+    },
+    {
+      type: 'user', uuid: 'u3', parentUuid: 'a2', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:04.000Z',
+      message: { role: 'user', content: [{ type: 'text', text: 'second question' }] },
+    },
+    {
+      type: 'assistant', uuid: 'a3', parentUuid: 'u3', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:05.000Z',
+      message: { role: 'assistant', model: 'claude-opus-5', content: [{ type: 'text', text: 'second answer' }] },
+    },
+    {
+      type: 'user', uuid: 'u4', parentUuid: 'a3', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:06.000Z',
+      message: { role: 'user', content: [{ type: 'text', text: 'third question' }] },
+    },
+    {
+      type: 'assistant', uuid: 't3', parentUuid: 'u4', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:07.000Z',
+      message: { role: 'assistant', model: 'claude-opus-5', content: [{ type: 'thinking', thinking: 'working on it' }] },
+    },
+    {
+      type: 'assistant', uuid: 'a3t', parentUuid: 't3', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:07.500Z',
+      message: {
+        role: 'assistant', model: 'claude-opus-5',
+        content: [{ type: 'tool_use', id: 'toolu_2', name: 'Bash', input: { command: 'ls' } }],
+      },
+    },
+    {
+      type: 'user', uuid: 'u5', parentUuid: 'a3t', sessionId: FORK_RUNNING_SESSION_ID,
+      timestamp: '2026-08-23T10:00:08.000Z',
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_2', content: 'ok' }] },
+    },
+    ...(options.finalAnswerText
+      ? [{
+        type: 'assistant', uuid: 'a4', parentUuid: 'u5', sessionId: FORK_RUNNING_SESSION_ID,
+        timestamp: '2026-08-23T10:00:09.000Z',
+        message: { role: 'assistant', model: 'claude-opus-5', content: [{ type: 'text', text: options.finalAnswerText }] },
+      }]
+      : []),
+  ];
+
+  await writeFile(transcriptPath, `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+  return transcriptPath;
+}
+
+/** Reads the fork anchors `fetchHistory` renders under the given running state. */
+async function readForkAnchors(running: boolean): Promise<(string | undefined)[]> {
+  const history = await new ClaudeSessionsProvider().fetchHistory(FORK_RUNNING_SESSION_ID, {
+    providerSessionId: FORK_RUNNING_SESSION_ID,
+    running,
+  });
+  return history.messages.filter((message) => message.forkAnchorId).map((message) => message.forkAnchorId);
+}
+
+test('a running turn that has written no text is still the turn running withholds', { concurrency: false }, async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'claude-fork-running-empty-'));
+
+  try {
+    const transcriptPath = await writeRunningTurnWithoutTextTranscript(tempRoot);
+
+    await withIsolatedDatabase(async () => {
+      const now = new Date().toISOString();
+      sessionsDb.createSession(
+        FORK_RUNNING_SESSION_ID, 'claude', tempRoot, 'Fork running session', now, now, transcriptPath,
+      );
+
+      // The third turn's prompt is in flight and has no answer yet. It is still
+      // the last turn, so both settled answers keep their anchors — the second
+      // answer must not be mistaken for the in-flight one and withheld.
+      assert.deepEqual(await readForkAnchors(true), ['a2', 'a3']);
+      assert.deepEqual(await readForkAnchors(false), ['a2', 'a3']);
+    });
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('running withholds the in-flight turn\'s text, not the settled turn before it', { concurrency: false }, async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'claude-fork-running-text-'));
+
+  try {
+    const transcriptPath = await writeRunningTurnWithoutTextTranscript(tempRoot, {
+      finalAnswerText: 'third answer',
+    });
+
+    await withIsolatedDatabase(async () => {
+      const now = new Date().toISOString();
+      sessionsDb.createSession(
+        FORK_RUNNING_SESSION_ID, 'claude', tempRoot, 'Fork running session', now, now, transcriptPath,
+      );
+
+      // Once the in-flight turn writes text, running withholds exactly that
+      // answer; the settled turns are untouched.
+      assert.deepEqual(await readForkAnchors(true), ['a2', 'a3']);
+      assert.deepEqual(await readForkAnchors(false), ['a2', 'a3', 'a4']);
+    });
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // buildLookupMap
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 ---
 id: THSR-008
 title: "Settings -> Inference: create/edit profiles and deep-link the report panel"
-status: ready
+status: done
 labels:
   - feature
   - cockpit
@@ -29,14 +29,14 @@ The backend can now create and edit inference profiles, but the user still canno
 
 ## AC
 
-- [ ] Settings has a first-class Inference tab reachable from the sidebar and the command palette; the tab renders source/revision/status even when no document exists.
-- [ ] From an empty state a user can create both `default` and `task-history` profiles in the UI (or import the legacy reply-suggestions gateway) and save the shared document without editing JSON.
-- [ ] The tab lists profiles with protocol/model/capability/budget/status/used-by, and supports create, edit, delete, Validate and a one-call Test with explicit cost wording; secrets are write-only and never rendered.
-- [ ] Saves carry the revision; a stale editor gets a readable conflict and reloads instead of overwriting; invalid fields are shown at the field level using the server's validation codes.
-- [ ] The report panel's `profile-unconfigured` state offers a "Set up in Settings -> Inference" action that opens the tab with the task-history profile ready to create or edit; the guidance no longer mentions a raw JSON entry.
-- [ ] The new tab and panel keys are localized, the settings tab/sidebar tests pass, and mobile layout remains usable.
-- [ ] A real browser e2e proves: no inference settings -> Settings creates both profiles -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no manual file and no secret/path in the UI.
-- [ ] Focused frontend/server tests, typecheck and the relevant ratchets pass; evidence is committed under `docs/evidence/THSR-008/`.
+- [x] Settings has a first-class Inference tab reachable from the sidebar and the command palette; the tab renders source/revision/status even when no document exists.
+- [x] From an empty state a user can create both `default` and `task-history` profiles in the UI (or import the legacy reply-suggestions gateway) and save the shared document without editing JSON.
+- [x] The tab lists profiles with protocol/model/capability/budget/status/used-by, and supports create, edit, delete, Validate and a one-call Test with explicit cost wording; secrets are write-only and never rendered.
+- [x] Saves carry the revision; a stale editor gets a readable conflict and reloads instead of overwriting; invalid fields are shown at the field level using the server's validation codes.
+- [x] The report panel's `profile-unconfigured` state offers a "Set up in Settings -> Inference" action that opens the tab with the task-history profile ready to create or edit; the guidance no longer mentions a raw JSON entry.
+- [x] The new tab and panel keys are localized, the settings tab/sidebar tests pass, and mobile layout remains usable.
+- [x] A real browser e2e proves: no inference settings -> Settings creates both profiles -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no manual file and no secret/path in the UI.
+- [x] Focused frontend/server tests, typecheck and the relevant ratchets pass; evidence is committed under `docs/evidence/THSR-008/`.
 
 ## DoD
 
@@ -47,19 +47,32 @@ Record a real browser run starting from an empty inference document: open Settin
 - tasks/THSR-008.md
 - docs/evidence/THSR-008/ (new)
 - e2e/cockpit-task-history-report.spec.ts
+- playwright.config.ts
 - src/modules/cockpit/workspace/CockpitBoardView.tsx
-- src/modules/cockpit/workspace/CockpitPage.tsx
-- src/modules/cockpit/workspace/CockpitStage.tsx
 - src/modules/quay/TaskHistoryReport.tsx
+- src/modules/quay/tests/taskHistoryReport.test.tsx
 - src/modules/settings/Settings.tsx
 - src/modules/settings/SettingsSidebar.tsx
+- src/modules/settings/hooks/useSettingsController.ts
 - src/modules/settings/hooks/useInferenceProfiles.ts (new)
+- src/modules/settings/hooks/inferenceProfileModel.ts (new)
+- src/modules/settings/hooks/inferenceProfileDraft.ts (new)
+- src/modules/settings/hooks/inferenceProfileApi.ts (new)
 - src/modules/settings/tabs/InferenceSettingsTab.tsx (new)
-- src/modules/settings/tabs/inference-settings/ (new)（profile list/editor/empty-state components）
+- src/modules/settings/tabs/inference-settings/ (new)
 - src/modules/settings/tests/InferenceSettingsTab.test.tsx (new)
-- src/modules/quay/tests/taskHistoryReport.test.tsx
+- src/shared/constants.ts
 - src/shared/types/settings.ts
-- src/shared/i18n/locales/en/settings.json
-- src/shared/i18n/locales/zh/settings.json
-- scripts/ui-scenario.mjs
-- src/modules/ui-scenario/taskHistoryReportSurface.ts
+- src/modules/i18n/locales/en/settings.json
+- src/modules/i18n/locales/zh-CN/settings.json
+- server/modules/providers/list/codex/codex-models.provider.ts
+
+## ADR-007
+
+该轴仍暗,理由:本任务只做 Settings 推理面板与报告面板接线，未新增或改变架构层级关系，未产生 archguard L_D/L_G 读数（已跑仓库 architecture-ratchet 且全绿）。
+
+## Evidence
+
+2026-12-15 re-verify after the suite-red round (prior blocker: three cockpit test files red with `useTheme must be used within a ThemeProvider`). Root cause: `CockpitBoardView` rendered `<Settings>` unconditionally, and `Settings` calls `useSettingsController` -> `useTheme()` before its `isOpen` null return, so every cockpit harness without a ThemeProvider threw. Fix (`cb52bc31f`): mount the dialog only while open. Re-runs after merging develop (`4b9958001`): cockpit 66/66 (`CockpitStage` 39, `ObservationWall` 22, `CockpitDeepLink` 5); `InferenceSettingsTab` 9/9, `taskHistoryReport` 11/11, `settingsControllerCodeEditor` 5/5; client `tsc --noEmit -p tsconfig.json` exit 0; anti-drift Touches check OK (30 files, all declared).
+
+2026-12-15 suite-red round 2 (prior blocker: `server/modules/providers/tests/provider-models.service.test.ts` red on "the predefined Codex catalog equals the packaged CLI account catalog", added `gpt-6.3-astra` to the expected account catalog). Root cause is develop-wide environment drift, not the Inference diff (the branch has no changes under `server/modules/providers`): the signed-in account's live `model/list` refresh on `@openai/codex 0.166.0` now returns 9 visible models, and `CODEX_PREDEFINED_MODELS` still curated the 2026-12-08 reading of 8. Re-measured the account catalog with a throwaway `CODEX_HOME` holding only `auth.json` and copied the new row verbatim (`gpt-6.3-astra`, `GPT-6.3-Astra`, description "Our most capable and intuitive model.", default effort `low`, efforts low/medium/high/xhigh/max/ultra); `DEFAULT` stays `gpt-6.2-sol` (priority 1 in the refresh). File declared in `## Touches`. Verification: `provider-models.service.test.ts` 38/38 (was 37/38), `src/modules/chat/tests/chatProviderModels.test.ts` 12/12.

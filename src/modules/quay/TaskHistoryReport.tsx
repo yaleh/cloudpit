@@ -1,3 +1,6 @@
+import { useCallback } from 'react';
+
+import { usePaletteOps } from '@/modules/command-palette';
 import type { TaskHistoryReportFailure, TaskHistoryReportSummary } from '@/modules/quay/taskHistoryReport';
 import {
   summarizeTaskHistoryReport,
@@ -20,13 +23,44 @@ import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSe
  * — it never writes a task, a goal or a session association.
  */
 
+/** Where the report panel asks Settings → Inference to open the `task-history` profile. */
+const INFERENCE_FOCUS_STORAGE_KEY = 'cloudpit.inference.focus-profile';
+
 const GENERATION_GUIDANCE: Record<string, string> = {
-  'profile-unconfigured': 'The shared inference profile is not configured. Add a `profiles.task-history` entry to the inference settings, then retry.',
-  'profile-not-found': 'The configured inference profile does not exist. Name an existing profile in the task-history settings.',
-  'profile-invalid': 'The shared inference settings are invalid. Fix the named profile fields and retry.',
+  'profile-unconfigured': 'The task-history report\'s inference profile is not configured yet. Set it up in Settings → Inference, then retry.',
+  'profile-not-found': 'The configured inference profile no longer exists. Choose one in Settings → Inference, then retry.',
+  'profile-invalid': 'The inference settings are invalid. Fix the named profile in Settings → Inference, then retry.',
   'capability-missing': 'The inference profile cannot serve this report (context, output or structured-output capability). Choose a more capable profile.',
   'budget-exceeded': 'The inference budget for this run is exhausted. Raise the profile or feature budget and retry.',
 };
+
+/** True for the refusals a settings change can resolve. */
+function isProfileCode(code: string | null): boolean {
+  return code !== null && (code === 'profile-unconfigured' || code === 'profile-not-found' || code === 'profile-invalid');
+}
+
+/** Remembers the requested profile so the Inference tab can open it ready to create or edit. */
+function rememberInferenceFocus(): void {
+  try {
+    window.sessionStorage.setItem(INFERENCE_FOCUS_STORAGE_KEY, 'task-history');
+  } catch {
+    // A browser that refuses sessionStorage still opens the tab; the profile is one click away.
+  }
+}
+
+/** The one action a profile refusal offers: open the tab ready to create or edit `task-history`. */
+function InferenceSetupAction({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      className="mt-1 rounded border border-border/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+      data-testid="task-history-setup-inference"
+      onClick={onOpen}
+    >
+      Set up in Settings → Inference
+    </button>
+  );
+}
 
 /** A stable actionable sentence for a generation failure code; the code stays visible. */
 function generationGuidance(code: string | null): string | null {
@@ -59,13 +93,22 @@ function StateBadge({ state }: { state: TaskHistoryReportSummary['state'] }) {
   );
 }
 
-function FailureBanner({ failure, projectId }: { failure: TaskHistoryReportFailure; projectId: string }) {
+function FailureBanner({
+  failure,
+  projectId,
+  onOpenInference,
+}: {
+  failure: TaskHistoryReportFailure;
+  projectId: string;
+  onOpenInference: () => void;
+}) {
   const guidance = generationGuidance(failure.code);
   return (
     <div className="rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-failure">
       <p className="font-semibold">The latest generation failed — showing the last successful report.</p>
       <p className="mt-0.5 font-mono text-[10px]">{failure.code}{failure.at === null ? '' : ` · ${failure.at}`}</p>
       {guidance !== null && <p className="mt-0.5" data-testid="task-history-failure-guidance">{guidance}</p>}
+      {isProfileCode(failure.code) && <InferenceSetupAction onOpen={onOpenInference} />}
       <p className="mt-0.5">{failure.message}</p>
       <a className="mt-1 inline-block underline" href={taskEvidenceBoardPath(projectId)}>
         Live status is authoritative on the Quay board
@@ -79,6 +122,8 @@ export type TaskHistoryReportProps = {
   fleetProjectId: string | null;
   focusableUris?: ReadonlySet<string>;
   onFocusTask?: (uri: string) => void;
+  /** Overrides the palette's `openSettings` (used by a host that already owns the callback). */
+  onOpenInferenceSettings?: () => void;
 };
 
 /** The surface `CockpitStage`'s board view mounts above `QuayPanel`. */
@@ -87,8 +132,18 @@ export default function TaskHistoryReport({
   fleetProjectId,
   focusableUris,
   onFocusTask,
+  onOpenInferenceSettings,
 }: TaskHistoryReportProps) {
   const { status, reading, reason, reload, generate, generation } = useTaskHistoryReport(projectId);
+  const paletteOps = usePaletteOps();
+  const openInference = useCallback(() => {
+    rememberInferenceFocus();
+    if (onOpenInferenceSettings !== undefined) {
+      onOpenInferenceSettings();
+      return;
+    }
+    paletteOps.openSettings('inference');
+  }, [onOpenInferenceSettings, paletteOps]);
   const link = { fleetProjectId, projectId, focusableUris, onFocusTask };
   const summary = reading === null
     ? unavailableTaskHistoryReportSummary(projectId, status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'none', reason)
@@ -143,12 +198,13 @@ export default function TaskHistoryReport({
           {generationGuidance(generation.code) !== null && (
             <p className="mt-0.5" data-testid="task-history-generation-guidance">{generationGuidance(generation.code)}</p>
           )}
+          {isProfileCode(generation.code) && <InferenceSetupAction onOpen={openInference} />}
         </div>
       )}
 
       {reading !== null && reading.ok && reading.failure !== null && (
         <div className="mt-2">
-          <FailureBanner failure={reading.failure} projectId={projectId} />
+          <FailureBanner failure={reading.failure} projectId={projectId} onOpenInference={openInference} />
         </div>
       )}
       {reading !== null && reading.ok && reading.state === 'stale' && (

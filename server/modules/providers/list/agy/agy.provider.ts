@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { AgyProviderAuth } from '@/modules/providers/list/agy/agy-auth.provider.js';
+import { AgyConversationSearchProvider } from '@/modules/providers/list/agy/agy-conversation-search.provider.js';
+import { AgyLaunchMetadataProvider } from '@/modules/providers/list/agy/agy-launch-metadata.provider.js';
 import { AgyMcpProvider } from '@/modules/providers/list/agy/agy-mcp.provider.js';
 import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provider.js';
 import { AgyShellProvider } from '@/modules/providers/list/agy/agy-shell.provider.js';
@@ -21,6 +23,8 @@ import type {
   AnyRecord,
   ProviderRuntimeContext,
   ProviderRuntimeWriter,
+  SessionAddress,
+  SessionAddressContext,
 } from '@/shared/types.js';
 import type {
   IProviderAuth,
@@ -37,7 +41,6 @@ import type {
   IProviderSessions,
   IProviderTokenUsage,
 } from '@/shared/interfaces.js';
-import type { SessionAddress, SessionAddressContext } from '@/shared/types.js';
 
 /**
  * agy's address: the conversation id its own `send_message` verb takes, valid
@@ -147,6 +150,13 @@ export class AgyProvider extends AbstractProvider {
   readonly fork: IProviderFork = new AgyForkProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new AgySessionSynchronizer();
   readonly shell: IProviderShell = new AgyShellProvider();
+  /**
+   * Provider-owned launch metadata: the (model, service profile) pair a session
+   * was created under, read back at restore.
+   */
+  readonly launchMetadata = new AgyLaunchMetadataProvider();
+  /** Native transcript parsing, expressed by this provider rather than a shared table. */
+  readonly conversationSearch = new AgyConversationSearchProvider();
   /**
    * Historical usage: the whole session and newest request aggregated from the
    * session's transcript rows (the live `usage_update` frame is a separate,

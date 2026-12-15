@@ -1,4 +1,5 @@
 import type { LLMProvider } from './provider-message.js';
+import type { SessionLaunchSelection } from './provider-launch.js';
 
 //----------------- PROVIDER SKILL TYPES ------------
 /**
@@ -280,4 +281,123 @@ export interface IProviderSettingsSurface {
   }): ProviderSettingsReading | Promise<ProviderSettingsReading>;
   /** POST `<mountPath>/models/test`; absent when the surface has no probe. */
   test?(input: { body: unknown }): Promise<Record<string, unknown>>;
+}
+
+//----------------- PROVIDER LAUNCH METADATA ------------
+/**
+ * The launch metadata one provider persists and reads back for a session.
+ *
+ * Providers differ here: agy binds a session to the service profile (and model)
+ * its offer belonged to, while every other provider has no such identity to
+ * record. Stating that difference as a provider-owned capability keeps both the
+ * creation route and the restore assembly from naming a provider: they read the
+ * facet off the provider object and persist/read whatever it declares.
+ *
+ * Absence is the fail-closed answer — a provider with no facet records nothing
+ * at creation and reports no recorded profile at restore, even if a row carries
+ * a leftover value.
+ */
+export interface IProviderLaunchMetadata {
+  /** Persists the provider-specific metadata a session is created under. */
+  bindSessionMetadata(input: {
+    sessionId: string;
+    selection: Pick<SessionLaunchSelection, 'model' | 'serviceProfileId'>;
+  }): void;
+  /** The service profile this session's row recorded, or null when it has none. */
+  recordedServiceProfileId(sessionId: string): string | null;
+}
+
+//----------------- PROVIDER CONVERSATION SEARCH ------------
+/** One highlighted range inside a search hit. */
+export type ProviderConversationSearchHighlight = {
+  start: number;
+  end: number;
+};
+
+/** The snippet and highlight ranges a search hit is rendered with. */
+export type ProviderConversationSearchSnippet = {
+  snippet: string;
+  highlights: ProviderConversationSearchHighlight[];
+};
+
+/** One matched transcript message, in the provider-neutral search shape. */
+export type ProviderConversationSearchMatch = {
+  role: string;
+  snippet: string;
+  highlights: ProviderConversationSearchHighlight[];
+  timestamp: string | null;
+  provider: string;
+  messageUuid?: string | null;
+};
+
+/** One app session's search hit set, in the provider-neutral search shape. */
+export type ProviderConversationSearchResult = {
+  sessionId: string;
+  provider: string;
+  sessionSummary: string;
+  matches: ProviderConversationSearchMatch[];
+};
+
+/**
+ * The app session row a provider's own transcript parser reads.
+ *
+ * Declared structurally, like {@link ProviderTokenUsageSession}, so a provider
+ * directory parses its transcript without importing the database repository.
+ */
+export type ProviderConversationSearchSession = {
+  session_id: string;
+  provider: string;
+  provider_session_id?: string | null;
+  jsonl_path: string;
+  custom_name?: string | null;
+};
+
+/**
+ * The shared scan state one parser reads while it walks its own transcript.
+ *
+ * The scan owns which files to visit, the query match and snippet rendering,
+ * and the per-search caches; the parser owns the row format. `totalMatches` is
+ * mutable because a parser must stop adding hits once the call's limit is
+ * reached, and the pre-index caches belong to the parser that asked for them.
+ */
+export interface ProviderConversationSearchRuntime {
+  matchesQuery(text: string): boolean;
+  buildSnippet(text: string): ProviderConversationSearchSnippet;
+  /** The scan's own path spelling, so a parser's file key compares equal. */
+  normalizeComparablePath(inputPath: string): string;
+  readonly limit: number;
+  totalMatches: number;
+  isAborted(): boolean;
+  readonly matchedSessionKeys: ReadonlySet<string>;
+  readonly claudeSessionsByFileKey: Map<string, ProviderConversationSearchSession[]>;
+  readonly claudeFileResultsCache: Map<string, Map<string, ProviderConversationSearchResult>>;
+}
+
+/**
+ * One provider's native conversation-search strategy, mounted beside the
+ * implementation as `IProvider.conversationSearch`.
+ *
+ * A provider whose runtime writes a transcript this service can parse mounts a
+ * facet; the shared orchestration then treats parseable providers as whatever
+ * the registry holds instead of naming them. `parse` owns the row format.
+ * `indexSessionsForFile` is the optional pre-index a parser needs when several
+ * app sessions share one transcript file — the shared scan still decides WHICH
+ * files to visit, the facet decides what its parser sees there.
+ *
+ * Absent facet means "this provider's transcript is not searchable", and a
+ * session row of that provider is dropped from the scan rather than parsed by a
+ * neighboring provider's reader.
+ */
+export interface IProviderConversationSearch {
+  readonly provider: string;
+  parse(
+    session: ProviderConversationSearchSession,
+    runtime: ProviderConversationSearchRuntime,
+  ): Promise<ProviderConversationSearchResult | null>;
+  indexSessionsForFile?(
+    provider: string,
+    fileKey: string,
+    sessions: ProviderConversationSearchSession[],
+    runtime: ProviderConversationSearchRuntime,
+  ): void;
 }

@@ -7,9 +7,11 @@
  * last recorded selection — lives here instead of growing that file. The
  * runtime imports both functions; nothing else changes about the bag's shape.
  */
-import { sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb } from '@/modules/database/index.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
-import type { AnyRecord, LLMProvider, SessionLaunchSelection } from '@/shared/types.js';
+import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { AnyRecord, IProviderLaunchMetadata, LLMProvider, SessionLaunchSelection } from '@/shared/types.js';
+export type { IProviderLaunchMetadata };
 
 /**
  * Assembles the launch bag for one session's resident process.
@@ -64,62 +66,20 @@ export async function defaultResidentLaunchOptions(
 }
 
 /**
- * The launch metadata one provider persists and reads back for a session.
+ * The launch-metadata strategy the provider object mounts, or undefined when it
+ * states none.
  *
- * Providers differ here: agy binds a session to the service profile (and model)
- * its offer belonged to, while every other provider has no such identity to
- * record. Stating that difference as a provider-owned capability keeps both the
- * creation route and the restore assembly from naming a provider: they ask the
- * registry for the strategy and persist/read whatever it declares.
- *
- * Absence is the fail-closed answer — a provider with no capability records
- * nothing at creation and reports no recorded profile at restore, even if a
- * row carries a leftover value.
+ * Best-effort on purpose, exactly like the artifact-strategy door: a read-only
+ * caller that never assembled the provider registry still gets the fail-closed
+ * answer (nothing is recorded, no profile is restored). Absence is not an error
+ * there — it is what every provider without the capability states.
  */
-export interface IProviderLaunchMetadata {
-  /** Persists the provider-specific metadata a session is created under. */
-  bindSessionMetadata(input: {
-    sessionId: string;
-    selection: Pick<SessionLaunchSelection, 'model' | 'serviceProfileId'>;
-  }): void;
-  /** The service profile this session's row recorded, or null when it has none. */
-  recordedServiceProfileId(sessionId: string): string | null;
-}
-
-/**
- * Launch-metadata strategies, keyed by the provider id that owns them.
- *
- * A read-only lookup table rather than module state: the strategies are pure
- * declarations over the session row store, so nothing mutates the table after
- * this module evaluates.
- */
-const PROVIDER_LAUNCH_METADATA: Readonly<Record<string, IProviderLaunchMetadata>> = Object.freeze({
-  agy: Object.freeze({
-    bindSessionMetadata({ sessionId, selection }) {
-      // A profile-only binding is not an identity agy can restore: the model is
-      // half of the offer the session was created under. The creation route used
-      // to state this as `selection.model && selection.serviceProfileId`; the
-      // predicate is the capability's now.
-      if (!selection.model || !selection.serviceProfileId) {
-        return;
-      }
-      sessionProfileBindingDb.write(sessionId, {
-        model: selection.model,
-        serviceProfileId: selection.serviceProfileId,
-      });
-    },
-    recordedServiceProfileId(sessionId) {
-      const recorded = sessionProfileBindingDb.read(sessionId)?.service_profile_id;
-      return typeof recorded === 'string' && recorded.trim() !== '' ? recorded.trim() : null;
-    },
-  } satisfies IProviderLaunchMetadata),
-} satisfies Record<string, IProviderLaunchMetadata>);
-
-/** The launch-metadata strategy registered for `provider`, or undefined when it has none. */
 export function resolveProviderLaunchMetadata(provider: string): IProviderLaunchMetadata | undefined {
-  return Object.prototype.hasOwnProperty.call(PROVIDER_LAUNCH_METADATA, provider)
-    ? PROVIDER_LAUNCH_METADATA[provider]
-    : undefined;
+  try {
+    return readProviderRegistryPort().resolveProvider(provider).launchMetadata;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

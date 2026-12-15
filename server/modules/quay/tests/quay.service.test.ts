@@ -108,7 +108,14 @@ function createFixtureRunner(
       { id: 'b', title: 'Task B', status: 'done', updatedAt: 100 },
       { id: 'c', title: 'Task C', status: 'needs-human', updatedAt: 200 },
     ],
-    'goal list --json': [{ id: 'GOAL-1', status: 'achieved' }, { id: 'GOAL-2', status: 'pending' }],
+    // The verb returns the goal store unfiltered: two goals and the two acceptance
+    // criteria stored beside them. Only `kind: 'goal'` rows may reach the goal counts.
+    'goal list --json': [
+      { id: 'GOAL-1', kind: 'goal', status: 'achieved' },
+      { id: 'GOAL-2', kind: 'goal', status: 'active' },
+      { id: 'AC-1', kind: 'criterion', status: 'active' },
+      { id: 'AC-2', kind: 'criterion', status: 'achieved' },
+    ],
     'adr list --json': [],
     'driver status --kind worker --json': {
       alive: 1,
@@ -284,18 +291,27 @@ test('getQuaySnapshot deduplicates concurrent calls and reuses a fresh snapshot'
       { id: 'b', title: 'Task B', status: 'done', updatedAt: new Date(100).toISOString() },
     ],
   });
+  // The two `kind: 'criterion'` rows are dropped before anything is counted: four rows
+  // in, two goals out — not `total: 4` and not `achieved: 2`.
   assert.deepEqual(first.goals, {
     total: 2,
     achieved: 1,
     breakdown: {
-      byStatus: { achieved: 1, pending: 1 },
+      byStatus: { achieved: 1, active: 1 },
       // Neither goal carries an updatedAt, so both read `null` and the tie breaks by id ascending.
       recent: [
-        { id: 'GOAL-1', title: '', status: 'achieved', updatedAt: null },
-        { id: 'GOAL-2', title: '', status: 'pending', updatedAt: null },
+        { id: 'GOAL-1', title: '', status: 'achieved', updatedAt: null, kind: 'goal' },
+        { id: 'GOAL-2', title: '', status: 'active', updatedAt: null, kind: 'goal' },
       ],
     },
   });
+  assert.equal(first.goals?.total, 2, 'a criterion row is not a goal');
+  assert.equal(first.goals?.breakdown.byStatus.active, 1, 'AC-1 is not an active goal');
+  assert.equal(first.goals?.breakdown.byStatus.achieved, 1, 'AC-2 is not an achieved goal');
+  assert.ok(
+    !(first.goals?.breakdown.recent ?? []).some((row) => row.id.startsWith('AC-')),
+    'criterion rows never reach the Stage goals list',
+  );
   assert.deepEqual(first.adrs, { total: 0, recent: [] });
   assert.deepEqual(first.configIssues, { total: 1, errors: 1 });
   assert.equal(first.driver?.state, 'running');
@@ -888,6 +904,9 @@ test('recent rows carry updatedAt as an ISO-8601 string, and the ranking is that
   }
 
   const recentGoals = snapshot.goals?.breakdown.recent ?? [];
+  // Backward compatibility: these rows carry no `kind` (a CLI predating it), and the
+  // filter only ever removes an explicit `criterion` — all three still count as goals.
+  assert.equal(snapshot.goals?.total, 3, 'a row with no kind is still a goal');
   assert.deepEqual(recentGoals.map((goal) => goal.id), ['GOAL-C', 'GOAL-A', 'GOAL-B']);
   assert.deepEqual(recentGoals.map((goal) => goal.updatedAt), [
     new Date(1_800_000_000_000).toISOString(),

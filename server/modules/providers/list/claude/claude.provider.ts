@@ -1,5 +1,6 @@
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
 import { ClaudeProviderAuth } from '@/modules/providers/list/claude/claude-auth.provider.js';
+import { ClaudeConversationSearchProvider } from '@/modules/providers/list/claude/claude-conversation-search.provider.js';
 import { ClaudeProviderModels } from '@/modules/providers/list/claude/claude-models.provider.js';
 import { claudeRuntime } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import { ClaudeForkProvider } from '@/modules/providers/list/claude/claude-fork.provider.js';
@@ -133,6 +134,8 @@ export class ClaudeProvider extends AbstractProvider {
    * name, so the strategy reads only the facts the host listing holds.
    */
   readonly sessionAddress: IProviderSessionAddress = createClaudeSessionAddressStrategy();
+  /** Native transcript parsing, expressed by this provider rather than a shared table. */
+  readonly conversationSearch = new ClaudeConversationSearchProvider();
   /**
    * Process ownership: the per-run host, and the resident one.
    *

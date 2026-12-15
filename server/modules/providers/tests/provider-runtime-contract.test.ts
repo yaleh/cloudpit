@@ -376,12 +376,36 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
- * MERGE NOTE (2026-12-15): the two RECORDED CHANGES above are sibling tasks and
- * compose after this merge. Re-pinned 106,129 → 106,294 (+165, which is exactly
- * the artifact-strategy sibling's own addition) — the budget is the union
- * corpus measured on the merged tree, not either branch's stale reading.
+ * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES below compose after
+ * this merge. The budget is the union corpus measured on the merged tree, not
+ * either branch's stale reading; the final pin below is the re-measured union.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
+ * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
+ * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
+ * owner-scope declaration read the registry-mounted `debug` provider (its id
+ * lives outside the `LLMProvider` union) as owner-scoped, so every debug
+ * session creation refused with `SESSION_OWNER_REQUIRED`. The +4 lines are the
+ * criterion's explicit `debug` process-scope arm — the guard that keeps that
+ * regression from returning — not a copy of another provider file and not
+ * shared-helper duplication; only-shrinks still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-registration-single-surface):
+ * re-pinned 106,660 → 107,042 (+382). `provider-registration-single-surface.test.ts`
+ * is this task's focused criterion: every registered provider's launch/search/
+ * artifact/driver facet resolves to the object it mounts, a synthetic provider
+ * registered through the test seam is served from its own facets and forgotten
+ * once unregistered, the two shared callers carry no provider-keyed table (with
+ * the scanner's own positive and unrelated-literal controls), and the
+ * capability union names exactly the registered set. `provider-launch-search-owner.test.ts`
+ * now reads the moved facets through the registry door, and the
+ * `agy-profile-launch-restore.test.ts` stand-in mounts the real provider-owned
+ * launch-metadata strategy instead of relying on the deleted shared table. These
+ * are new real-behaviour asserts for this surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  * RECORDED CHANGE (2026-12-15, gap-session-execution-coordinator):
- * re-pinned 106,294 → 106,687 (+393). `session-execution-coordinator.test.ts`
+ * re-pinned 107,042 → 107,435 (+393), measured on the merged tree.
+ * `session-execution-coordinator.test.ts`
  * is the criterion for the one session-level execution policy start, mode
  * change, interruption and disposal share. It drives the real
  * `providerRuntimeService.run` (resident and per-run dispatch), the real
@@ -393,7 +417,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * copy of another provider file and not shared-helper duplication; the
  * only-shrinks rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_687;
+const PROVIDER_TEST_LOC_BUDGET = 107_435;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

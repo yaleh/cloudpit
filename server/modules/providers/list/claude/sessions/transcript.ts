@@ -569,26 +569,26 @@ function isClaudeAssistantTextRow(raw: AnyRecord): boolean {
 /**
  * The uuid of the row each turn should be forked from.
  *
- * A turn runs from one real user prompt to the next. Its fork anchor is the
- * *last* assistant row in it that carried text, so a fork lands after the whole
- * answer — not beside the intermediate "let me check" that precedes a tool
- * call, which would cut the turn mid-flight. The last text row is also the one
- * the transcript draws as the turn's final reply.
+ * A turn runs from one real user prompt to the next, and every prompt closes a
+ * turn — even one still in flight that has written no assistant text yet. Keeping
+ * it last makes `running` withhold the arriving turn, not the settled answer
+ * before it.
  *
- * The final turn is skipped while `running`: its answer is still arriving, and
- * a fork cut at a half-written turn copies an incomplete exchange. It is
- * skipped only for that window — once the session is idle the anchor is
- * written again, so the button is withheld, never lost.
+ * A turn's anchor is its *last* assistant row that carried text, so a fork lands
+ * after the whole answer, not beside the "let me check" before a tool call.
+ * The final turn is skipped while `running` — a half-written exchange must not
+ * be copied — but only for that window: withheld, never lost.
  */
 export function collectClaudeForkAnchorUuids(rawMessages: AnyRecord[], running: boolean): Set<string> {
   const turns: string[][] = [];
   let currentTurnTextRowUuids: string[] = [];
+  let sawPrompt = false;
 
   for (const raw of rawMessages) {
     if (isClaudePromptRow(raw)) {
-      if (currentTurnTextRowUuids.length > 0) {
-        turns.push(currentTurnTextRowUuids);
-      }
+      // Every prompt closes a turn, even one still writing its answer.
+      turns.push(currentTurnTextRowUuids);
+      sawPrompt = true;
       currentTurnTextRowUuids = [];
       continue;
     }
@@ -599,7 +599,7 @@ export function collectClaudeForkAnchorUuids(rawMessages: AnyRecord[], running: 
       }
     }
   }
-  if (currentTurnTextRowUuids.length > 0) {
+  if (sawPrompt || currentTurnTextRowUuids.length > 0) {
     turns.push(currentTurnTextRowUuids);
   }
 
