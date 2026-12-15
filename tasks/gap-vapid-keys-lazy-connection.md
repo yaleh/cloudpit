@@ -88,3 +88,11 @@ merge develop（其 tip 已含本任务的 task_write 提交 `1e37e5a02`）后�
 按 worker 合同不在会话内运行全量 suite（AGENTS.md：full suite 只在 quay fan-in 中跑，会话 cgroup 8G 会被 OOM 杀）；由机械 fan-in 执行 `bash scripts/test.sh --buckets gap-vapid-keys-lazy-connection` 并产出 fail 计数，红则拒绝 done 翻转。
 
 该轴仍暗,理由:本任务只把模块级 getConnection() 改为首次使用时取用，未增删模块依赖边、未改架构层边界，L_D/L_G 无读数变化。
+
+## Blocker
+
+**2026-12-15T07:44:02.453Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：e3781127-7d35-4888-813c-f65296983d33
