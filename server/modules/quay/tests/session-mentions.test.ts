@@ -704,8 +704,8 @@ test('AC4 — status from the index, phase from in-flight lanes, and task → go
   assert.equal(byId.get('t-3')?.goalId, null);
 
   assert.deepEqual(reading.goals, [
-    { goalId: 'GOAL-100', title: 'goal one hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: false },
-    { goalId: 'GOAL-200', title: 'goal two hundred', status: 'achieved', viaTaskCount: 1, mentionedDirectly: true },
+    { goalId: 'GOAL-100', title: 'goal one hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: false, criteriaTotal: 1, criteriaAchieved: 1 },
+    { goalId: 'GOAL-200', title: 'goal two hundred', status: 'achieved', viaTaskCount: 1, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 0 },
   ], 'both provenances of one goal are covered, and the order is by goal id');
 });
 
@@ -734,6 +734,59 @@ test('AC4 — a goal named only directly, only via a task, and both ways appears
     ['GOAL-300', 1, true],
     ['GOAL-400', 1, false],
   ]);
+});
+
+// --------------------------- GOAL CRITERIA PROGRESS ------------
+
+test('goal criteria — a goal reports how many linked criteria exist, and how many are achieved', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-A and GOAL-B')],
+    goalRows: [
+      { id: 'GOAL-A', title: 'goal a', status: 'active', kind: 'goal', goal: null },
+      { id: 'GOAL-B', title: 'goal b', status: 'active', kind: 'goal', goal: null },
+      { id: 'AC-1', title: 'one', status: 'achieved', kind: 'criterion', goal: 'GOAL-A' },
+      { id: 'AC-2', title: 'two', status: 'active', kind: 'criterion', goal: 'GOAL-A' },
+      { id: 'AC-3', title: 'three', status: 'achieved', kind: 'criterion', goal: 'GOAL-B' },
+    ],
+  });
+
+  const byId = new Map((await read(harness)).goals.map((goal) => [goal.goalId, goal]));
+  assert.equal(byId.get('GOAL-A')?.criteriaTotal, 2, 'AC-1 + AC-2 point at GOAL-A');
+  assert.equal(byId.get('GOAL-A')?.criteriaAchieved, 1, 'only AC-1 is achieved');
+  assert.equal(byId.get('GOAL-B')?.criteriaTotal, 1, 'a 1/1 goal reports its single criterion');
+  assert.equal(byId.get('GOAL-B')?.criteriaAchieved, 1);
+});
+
+test('goal criteria — retired/superseded criteria do not count, ids match case-insensitively, and a repeated row counts once', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-C')],
+    goalRows: [
+      { id: 'GOAL-C', title: 'goal c', status: 'active', kind: 'goal', goal: null },
+      { id: 'AC-1', title: 'live', status: 'achieved', kind: 'criterion', goal: 'goal-c' },
+      { id: 'AC-1', title: 'live (repeated row)', status: 'achieved', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-2', title: 'retired', status: 'retired', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-3', title: 'superseded', status: 'superseded', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-4', title: 'open', status: 'active', kind: 'criterion', goal: 'GOAL-C' },
+    ],
+  });
+
+  const goal = (await read(harness)).goals[0];
+  assert.equal(goal?.goalId, 'GOAL-C');
+  assert.equal(goal?.criteriaTotal, 2, 'AC-1 (once, lower-case goal link) + AC-4; retired/superseded excluded');
+  assert.equal(goal?.criteriaAchieved, 1);
+});
+
+test('goal criteria — an unreadable goal list fabricates no counts', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-A')],
+    dependencies: { readGoalRows: async () => null },
+  });
+
+  assert.deepEqual(
+    (await read(harness)).goals,
+    [],
+    'without a goal reading there is no goal row, so there is no count to invent',
+  );
 });
 
 test('AC4 — task order is lastMentionAt descending, ties by id; a task with no instant sorts last', async () => {
@@ -1218,7 +1271,7 @@ test('goal cache — invalidate() drops a warm entry so the next read spawns eve
   assert.equal(spawns, 2);
 });
 
-test('goal cache / CLI arm — every field except the added sources is unchanged', async () => {
+test('goal cache / CLI arm — every field except the added sources and the two criterion counts is unchanged', async () => {
   const harness = createHarness({
     rows: [assistantText('t-1 runs, GOAL-800 is named', '2026-10-25T09:00:00.000Z')],
     taskRows: [taskRow('t-1', { status: 'ready', goalAc: 'AC-800' })],
@@ -1248,11 +1301,11 @@ test('goal cache / CLI arm — every field except the added sources is unchanged
       },
     ],
     goals: [
-      { goalId: 'GOAL-800', title: 'goal eight hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: true },
+      { goalId: 'GOAL-800', title: 'goal eight hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 0 },
     ],
     transcript: 'ok',
     generatedAt: '2026-10-25T12:00:00.000Z',
-  }, 'the pre-existing document is untouched; only `sources` was added');
+  }, 'the pre-existing fields are untouched; only `sources` and the two criterion counts were added');
   assert.deepEqual(sources, { tasks: 'cli', goals: 'cli' });
 });
 

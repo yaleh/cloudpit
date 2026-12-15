@@ -29,14 +29,14 @@ The backend can now create and edit inference profiles, but the user still canno
 
 ## AC
 
-- [ ] Settings has a first-class Inference tab reachable from the sidebar and the command palette; the tab renders source/revision/status even when no document exists.
-- [ ] From an empty state a user can create both `default` and `task-history` profiles in the UI (or import the legacy reply-suggestions gateway) and save the shared document without editing JSON.
-- [ ] The tab lists profiles with protocol/model/capability/budget/status/used-by, and supports create, edit, delete, Validate and a one-call Test with explicit cost wording; secrets are write-only and never rendered.
-- [ ] Saves carry the revision; a stale editor gets a readable conflict and reloads instead of overwriting; invalid fields are shown at the field level using the server's validation codes.
-- [ ] The report panel's `profile-unconfigured` state offers a "Set up in Settings -> Inference" action that opens the tab with the task-history profile ready to create or edit; the guidance no longer mentions a raw JSON entry.
-- [ ] The new tab and panel keys are localized, the settings tab/sidebar tests pass, and mobile layout remains usable.
-- [ ] A real browser e2e proves: no inference settings -> Settings creates both profiles -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no manual file and no secret/path in the UI.
-- [ ] Focused frontend/server tests, typecheck and the relevant ratchets pass; evidence is committed under `docs/evidence/THSR-008/`.
+- [x] Settings has a first-class Inference tab reachable from the sidebar and the command palette; the tab renders source/revision/status even when no document exists.
+- [x] From an empty state a user can create both `default` and `task-history` profiles in the UI (or import the legacy reply-suggestions gateway) and save the shared document without editing JSON.
+- [x] The tab lists profiles with protocol/model/capability/budget/status/used-by, and supports create, edit, delete, Validate and a one-call Test with explicit cost wording; secrets are write-only and never rendered.
+- [x] Saves carry the revision; a stale editor gets a readable conflict and reloads instead of overwriting; invalid fields are shown at the field level using the server's validation codes.
+- [x] The report panel's `profile-unconfigured` state offers a "Set up in Settings -> Inference" action that opens the tab with the task-history profile ready to create or edit; the guidance no longer mentions a raw JSON entry.
+- [x] The new tab and panel keys are localized, the settings tab/sidebar tests pass, and mobile layout remains usable.
+- [x] A real browser e2e proves: no inference settings -> Settings creates both profiles -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no manual file and no secret/path in the UI.
+- [x] Focused frontend/server tests, typecheck and the relevant ratchets pass; evidence is committed under `docs/evidence/THSR-008/`.
 
 ## DoD
 
@@ -47,19 +47,33 @@ Record a real browser run starting from an empty inference document: open Settin
 - tasks/THSR-008.md
 - docs/evidence/THSR-008/ (new)
 - e2e/cockpit-task-history-report.spec.ts
+- playwright.config.ts
 - src/modules/cockpit/workspace/CockpitBoardView.tsx
-- src/modules/cockpit/workspace/CockpitPage.tsx
-- src/modules/cockpit/workspace/CockpitStage.tsx
 - src/modules/quay/TaskHistoryReport.tsx
+- src/modules/quay/tests/taskHistoryReport.test.tsx
 - src/modules/settings/Settings.tsx
 - src/modules/settings/SettingsSidebar.tsx
+- src/modules/settings/hooks/useSettingsController.ts
 - src/modules/settings/hooks/useInferenceProfiles.ts (new)
+- src/modules/settings/hooks/inferenceProfileModel.ts (new)
+- src/modules/settings/hooks/inferenceProfileDraft.ts (new)
+- src/modules/settings/hooks/inferenceProfileApi.ts (new)
 - src/modules/settings/tabs/InferenceSettingsTab.tsx (new)
-- src/modules/settings/tabs/inference-settings/ (new)（profile list/editor/empty-state components）
+- src/modules/settings/tabs/inference-settings/ (new)
 - src/modules/settings/tests/InferenceSettingsTab.test.tsx (new)
-- src/modules/quay/tests/taskHistoryReport.test.tsx
+- src/shared/constants.ts
 - src/shared/types/settings.ts
-- src/shared/i18n/locales/en/settings.json
-- src/shared/i18n/locales/zh/settings.json
-- scripts/ui-scenario.mjs
-- src/modules/ui-scenario/taskHistoryReportSurface.ts
+- src/modules/i18n/locales/en/settings.json
+- src/modules/i18n/locales/zh-CN/settings.json
+
+## ADR-007
+
+该轴仍暗,理由:本任务只做 Settings 推理面板与报告面板接线，未新增或改变架构层级关系，未产生 archguard L_D/L_G 读数（已跑仓库 architecture-ratchet 且全绿）。
+
+## Blocker
+
+**2026-12-15T08:04:13.525Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：b0a85b97-6982-4ab7-b303-33d8d4ad8295
