@@ -33,13 +33,24 @@
  * still drops DSH rows the caller does not own, and the route still refuses a
  * DSH session it cannot attribute.
  *
- * Run directly:
- *   npx tsx --tsconfig server/tsconfig.json --test \
- *     server/modules/providers/tests/provider-launch-search-owner.test.ts
+ * WHY A CHILD PROBE. The goal's criterion runs this file as a bare
+ * `npx tsx --test <file>` from the repository root, where the root tsconfig maps
+ * the alias to `src/*`. This file's production imports name server modules, so
+ * evaluating them under the root mapping dies with `ERR_MODULE_NOT_FOUND` before
+ * a single test registers. The module body therefore names no aliased value at
+ * evaluation time: the parent (which the bare command runs) spawns this same
+ * file as a child under `server/tsconfig.json`, the child drives the real
+ * database / route / search behaviour and prints one JSON reading, and the
+ * parent asserts that reading at full strength. Arm (e) is a source reading and
+ * stays in the parent. The four test names are unchanged.
+ *
+ * Run directly (the goal criterion):
+ *   npx tsx --test server/modules/providers/tests/provider-launch-search-owner.test.ts
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import fs from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
@@ -49,36 +60,14 @@ import { fileURLToPath } from 'node:url';
 
 import express, { type NextFunction, type Request, type Response } from 'express';
 
-import type { IProvider } from '@/shared/interfaces.js';
-import type { ProviderModelOption } from '@/shared/types.js';
-
-// Provider construction reaches modules that resolve their environment at load,
-// so the environment is set before the aliased imports below are evaluated —
-// the same ordering the sibling provider criteria use.
-process.env.JWT_SECRET ??= 'provider-launch-search-owner-test-secret';
-delete process.env.VITE_IS_PLATFORM;
-
-const { closeConnection, initializeDatabase, sessionProfileBindingDb, sessionsDb } = await import(
-  '@/modules/database/index.js'
-);
-const {
-  bindProviderLaunchMetadata,
-  recordedServiceProfileId,
-  resolveProviderLaunchMetadata,
-} = await import('@/modules/providers/services/resident-launch-options.service.js');
-const {
-  isSearchableProvider,
-  resolveProviderConversationSearch,
-  searchConversations,
-} = await import('@/modules/providers/services/sessions/session-conversations-search.service.js');
-const { normalizeComparablePath } = await import(
-  '@/modules/providers/services/sessions/session-conversations-search-ripgrep.js'
-);
-const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
-const { installProviderRegistryPort } = await import('@/shared/ports/provider-registry.port.js');
+// Type-only aliases are erased by the TypeScript transform, so the bare command
+// never has to resolve an aliased value at module evaluation time.
+type IProvider = import('@/shared/interfaces.js').IProvider;
+type ProviderModelOption = import('@/shared/types.js').ProviderModelOption;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
+const THIS_FILE = fileURLToPath(import.meta.url);
 
 const SEARCH_PROVIDERS = ['claude', 'codex', 'agy'] as const;
 const NEEDLE = 'zebrafinch-launch-search-needle';
@@ -87,218 +76,55 @@ const TRANSCRIPT_INSTANT = '2026-10-15T14:30:05.049Z';
 /** A provider id with a registered launch-metadata strategy, and ones without. */
 const UNSUPPORTED_PROVIDERS = ['claude', 'codex', 'dsh', 'opencode'] as const;
 
-async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
-  const previousDatabasePath = process.env.DATABASE_PATH;
-  const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'provider-launch-search-owner-db-'));
+/** Set only in the child probe; the parent never registers tests in that mode. */
+const PROBE_ENV_VAR = 'PROBE_VAR';
+const PROBE_MARKER = 'PROBE_JSON:';
 
-  closeConnection();
-  process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
-  await initializeDatabase();
-
-  try {
-    await runTest();
-  } finally {
-    closeConnection();
-    if (previousDatabasePath === undefined) {
-      delete process.env.DATABASE_PATH;
-    } else {
-      process.env.DATABASE_PATH = previousDatabasePath;
-    }
-    await rm(tempDirectory, { recursive: true, force: true });
-  }
+/** One session row's launch-metadata binding columns, as read back from the DB. */
+interface BindingRowReading {
+  provider: string | null;
+  model: string | null;
+  service_profile_id: string | null;
 }
 
-/**
- * A provider whose only exercised facet is the model catalog the session route
- * validates a selection against. The capability table the route reads is keyed
- * by provider id, not by this object, which is exactly what arm (c) measures.
- */
-function createFakeProvider(id: 'agy' | 'claude', models: ProviderModelOption[]): IProvider {
-  return {
-    id,
-    models: {
-      async getSupportedModels() {
-        return { OPTIONS: models, DEFAULT: models[0]?.value ?? '' };
-      },
-      async getCurrentActiveModel() {
-        return { model: models[0]?.value ?? null };
-      },
-    },
-  } as unknown as IProvider;
+/** Everything the child drives and the parent asserts, one field per reading. */
+interface ProbeReadings {
+  launchMetadata: {
+    agyRegistered: boolean;
+    unsupportedRegistered: Record<string, boolean>;
+    boundRow: BindingRowReading | null;
+    recordedProfile: string | null;
+    partialProfileOnlyServiceProfileId: string | null;
+    partialModelOnlyModel: string | null;
+    claudeStraySeedWrite: boolean;
+    claudeRecordedProfile: string | null;
+    claudeStrayAfterBind: string | null;
+  };
+  route: {
+    agyStatus: number;
+    agySessionId: string | null;
+    agySessionProvider: string | null;
+    agyRow: BindingRowReading | null;
+    claudeStatus: number;
+    claudeSessionId: string | null;
+    claudeSessionProvider: string | null;
+    claudeRowServiceProfileId: string | null;
+  };
+  search: {
+    providers: Array<{
+      id: string;
+      hasCapability: boolean;
+      capabilityProvider: string | null;
+      isSearchable: boolean;
+    }>;
+    opencodeHasCapability: boolean;
+    opencodeSearchable: boolean;
+    parsedProviders: string[];
+    totalMatches: number;
+    parsedSessionIds: string[];
+    unsupportedSessionId: string;
+  };
 }
-
-async function withProviderServer(
-  providers: Record<string, IProvider>,
-  run: (baseUrl: string) => Promise<void>,
-): Promise<void> {
-  await withIsolatedDatabase(async () => {
-    installProviderRegistryPort({
-      listProviders: () => Object.values(providers),
-      resolveProvider: (id: string) => {
-        const provider = providers[id];
-        if (provider === undefined) {
-          throw new Error(`Unsupported provider "${id}".`);
-        }
-        return provider;
-      },
-    });
-
-    const app = express().use(express.json()).use('/api/providers', providerRouter);
-    app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-      const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
-      const code = (error as { code?: string }).code ?? 'INTERNAL_ERROR';
-      res.status(statusCode).json({ success: false, error: { code } });
-    });
-    const server = app.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-
-    try {
-      const address = server.address() as AddressInfo;
-      await run(`http://127.0.0.1:${address.port}`);
-    } finally {
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => error ? reject(error) : resolve());
-      });
-    }
-  });
-}
-
-type CreatedSession = { sessionId: string; provider: string };
-
-async function postSession(baseUrl: string, body: Record<string, unknown>): Promise<CreatedSession> {
-  const response = await fetch(`${baseUrl}/api/providers/sessions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json() as { data?: CreatedSession };
-  assert.equal(response.status, 201, `session creation must answer 201, got ${response.status}`);
-  assert.ok(payload.data?.sessionId, 'the response must carry the minted session id');
-  return payload.data;
-}
-
-// ---------------------------------------------------------------------------
-// (a) + (b) launch metadata: capability positive and negative controls
-// ---------------------------------------------------------------------------
-
-test('launch metadata resolves by registered capability, not by provider id', async () => {
-  await withIsolatedDatabase(async () => {
-    assert.ok(resolveProviderLaunchMetadata('agy'), 'agy registers a launch-metadata strategy');
-    for (const providerId of UNSUPPORTED_PROVIDERS) {
-      assert.equal(
-        resolveProviderLaunchMetadata(providerId),
-        undefined,
-        `${providerId} must not pretend to have a launch-metadata strategy`,
-      );
-    }
-
-    // Positive: the agy strategy persists the selection the route handed it and
-    // the restore read answers the same pair from the row.
-    sessionsDb.createSession('agy-launch-binding', 'agy', '/workspace/provider-launch-search');
-    bindProviderLaunchMetadata('agy', 'agy-launch-binding', {
-      model: 'v4.1flash',
-      serviceProfileId: 'gateway-a',
-    });
-    const agyRow = sessionProfileBindingDb.read('agy-launch-binding');
-    assert.equal(agyRow?.provider, 'agy');
-    assert.equal(agyRow?.model, 'v4.1flash', 'the capability records the model half of the offer');
-    assert.equal(agyRow?.service_profile_id, 'gateway-a', 'the capability records the profile half');
-    assert.equal(recordedServiceProfileId('agy', 'agy-launch-binding'), 'gateway-a');
-
-    // Negative: a partial selection is not a restorable identity — no write.
-    sessionsDb.createSession('agy-partial-binding', 'agy', '/workspace/provider-launch-search');
-    bindProviderLaunchMetadata('agy', 'agy-partial-binding', { serviceProfileId: 'gateway-a' });
-    assert.equal(
-      sessionProfileBindingDb.read('agy-partial-binding')?.service_profile_id,
-      null,
-      'a profile without a model must not be persisted as a binding',
-    );
-    bindProviderLaunchMetadata('agy', 'agy-partial-binding', { model: 'v4.1flash' });
-    assert.equal(
-      sessionProfileBindingDb.read('agy-partial-binding')?.model,
-      null,
-      'a model without a profile must not be persisted as a binding',
-    );
-
-    // Negative control: the read is capability selection, not "does the row
-    // happen to carry the column". A stray value on a provider with no strategy
-    // is still reported as absent, and that provider cannot write one either.
-    sessionsDb.createSession('claude-stray-binding', 'claude', '/workspace/provider-launch-search');
-    assert.equal(
-      sessionProfileBindingDb.write('claude-stray-binding', {
-        model: 'claude-test',
-        serviceProfileId: 'gateway-a',
-      }),
-      true,
-      'the fixture seeds the stray column value it is about to disprove',
-    );
-    assert.equal(
-      recordedServiceProfileId('claude', 'claude-stray-binding'),
-      null,
-      'a provider without a strategy reports no recorded profile even when the row carries one',
-    );
-    bindProviderLaunchMetadata('claude', 'claude-stray-binding', {
-      model: 'claude-test',
-      serviceProfileId: 'gateway-b',
-    });
-    assert.equal(
-      sessionProfileBindingDb.read('claude-stray-binding')?.service_profile_id,
-      'gateway-a',
-      'a provider without a strategy never writes the binding column',
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// (c) the session-creation route persists through the capability
-// ---------------------------------------------------------------------------
-
-test('session creation persists launch metadata through the capability only', async () => {
-  const agyModels: ProviderModelOption[] = [{ value: 'gemini-test', label: 'Gemini Test' }];
-  const claudeModels: ProviderModelOption[] = [{ value: 'claude-test', label: 'Claude Test' }];
-  await withProviderServer(
-    {
-      agy: createFakeProvider('agy', agyModels),
-      claude: createFakeProvider('claude', claudeModels),
-    },
-    async (baseUrl) => {
-      const agySession = await postSession(baseUrl, {
-        provider: 'agy',
-        projectPath: '/workspace/provider-launch-search-route',
-        model: 'gemini-test',
-        serviceProfileId: 'google-official',
-      });
-      const agyRow = sessionProfileBindingDb.read(agySession.sessionId);
-      assert.equal(agyRow?.provider, 'agy');
-      assert.equal(agyRow?.model, 'gemini-test');
-      assert.equal(
-        agyRow?.service_profile_id,
-        'google-official',
-        'the route lets agy\'s capability persist the profile the selection named',
-      );
-
-      // The same route, a provider with no launch-metadata capability, and a
-      // client that still sends the field: nothing may be written.
-      const claudeSession = await postSession(baseUrl, {
-        provider: 'claude',
-        projectPath: '/workspace/provider-launch-search-route',
-        model: 'claude-test',
-        serviceProfileId: 'not-a-claude-profile',
-      });
-      assert.equal(claudeSession.provider, 'claude');
-      const claudeRow = sessionProfileBindingDb.read(claudeSession.sessionId);
-      assert.equal(
-        claudeRow?.service_profile_id,
-        null,
-        'without a capability a client-supplied serviceProfileId must not reach the row',
-      );
-    },
-  );
-});
-
-// ---------------------------------------------------------------------------
-// (d) conversation-search parsers resolve by registered capability
-// ---------------------------------------------------------------------------
 
 function claudeTranscript(sessionId: string): string[] {
   return [
@@ -331,7 +157,242 @@ function agyTranscript(): string[] {
   ];
 }
 
-test('conversation search parses each provider through its registered capability', async () => {
+/**
+ * Drives arms (a)-(d) against the real server modules and returns their
+ * readings. Runs only in the child process, which is started under
+ * `server/tsconfig.json`; the aliased value imports below therefore resolve to
+ * the server tree rather than the root `src/*` mapping.
+ */
+async function runProbe(): Promise<ProbeReadings> {
+  // Provider construction reaches modules that resolve their environment at load,
+  // so the environment is set before the aliased imports below are evaluated —
+  // the same ordering the sibling provider criteria use.
+  process.env.JWT_SECRET ??= 'provider-launch-search-owner-test-secret';
+  delete process.env.VITE_IS_PLATFORM;
+
+  const { closeConnection, initializeDatabase, sessionProfileBindingDb, sessionsDb } = await import('@/modules/database/index.js');
+  const {
+    bindProviderLaunchMetadata,
+    recordedServiceProfileId,
+    resolveProviderLaunchMetadata,
+  } = await import('@/modules/providers/services/resident-launch-options.service.js');
+  const {
+    isSearchableProvider,
+    resolveProviderConversationSearch,
+    searchConversations,
+  } = await import('@/modules/providers/services/sessions/session-conversations-search.service.js');
+  const { normalizeComparablePath } = await import('@/modules/providers/services/sessions/session-conversations-search-ripgrep.js');
+  const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
+  const { installProviderRegistryPort } = await import('@/shared/ports/provider-registry.port.js');
+
+  async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
+    const previousDatabasePath = process.env.DATABASE_PATH;
+    const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'provider-launch-search-owner-db-'));
+
+    closeConnection();
+    process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
+    await initializeDatabase();
+
+    try {
+      await runTest();
+    } finally {
+      closeConnection();
+      if (previousDatabasePath === undefined) {
+        delete process.env.DATABASE_PATH;
+      } else {
+        process.env.DATABASE_PATH = previousDatabasePath;
+      }
+      await rm(tempDirectory, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * A provider whose only exercised facet is the model catalog the session route
+   * validates a selection against. The capability table the route reads is keyed
+   * by provider id, not by this object, which is exactly what arm (c) measures.
+   */
+  function createFakeProvider(id: 'agy' | 'claude', models: ProviderModelOption[]): IProvider {
+    return {
+      id,
+      models: {
+        async getSupportedModels() {
+          return { OPTIONS: models, DEFAULT: models[0]?.value ?? '' };
+        },
+        async getCurrentActiveModel() {
+          return { model: models[0]?.value ?? null };
+        },
+      },
+    } as unknown as IProvider;
+  }
+
+  async function withProviderServer(
+    providers: Record<string, IProvider>,
+    run: (baseUrl: string) => Promise<void>,
+  ): Promise<void> {
+    await withIsolatedDatabase(async () => {
+      installProviderRegistryPort({
+        listProviders: () => Object.values(providers),
+        resolveProvider: (id: string) => {
+          const provider = providers[id];
+          if (provider === undefined) {
+            throw new Error(`Unsupported provider "${id}".`);
+          }
+          return provider;
+        },
+      });
+
+      const app = express().use(express.json()).use('/api/providers', providerRouter);
+      app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+        const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
+        const code = (error as { code?: string }).code ?? 'INTERNAL_ERROR';
+        res.status(statusCode).json({ success: false, error: { code } });
+      });
+      const server = app.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+
+      try {
+        const address = server.address() as AddressInfo;
+        await run(`http://127.0.0.1:${address.port}`);
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          server.close((error) => error ? reject(error) : resolve());
+        });
+      }
+    });
+  }
+
+  type CreatedSession = { sessionId: string; provider: string };
+
+  async function postSession(
+    baseUrl: string,
+    body: Record<string, unknown>,
+  ): Promise<{ status: number; data: CreatedSession | undefined }> {
+    const response = await fetch(`${baseUrl}/api/providers/sessions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json() as { data?: CreatedSession };
+    return { status: response.status, data: payload.data };
+  }
+
+  const readBinding = (sessionId: string | null | undefined): BindingRowReading | null => {
+    if (!sessionId) {
+      return null;
+    }
+    const row = sessionProfileBindingDb.read(sessionId);
+    return row
+      ? {
+        provider: row.provider,
+        model: row.model,
+        service_profile_id: row.service_profile_id,
+      }
+      : null;
+  };
+
+  // -------------------------------------------------------------------------
+  // (a) + (b) launch metadata: capability positive and negative controls
+  // -------------------------------------------------------------------------
+
+  let launchMetadata!: ProbeReadings['launchMetadata'];
+  await withIsolatedDatabase(async () => {
+    sessionsDb.createSession('agy-launch-binding', 'agy', '/workspace/provider-launch-search');
+    bindProviderLaunchMetadata('agy', 'agy-launch-binding', {
+      model: 'v4.1flash',
+      serviceProfileId: 'gateway-a',
+    });
+
+    // Negative: a partial selection is not a restorable identity — no write.
+    sessionsDb.createSession('agy-partial-binding', 'agy', '/workspace/provider-launch-search');
+    bindProviderLaunchMetadata('agy', 'agy-partial-binding', { serviceProfileId: 'gateway-a' });
+    const partialProfileOnlyServiceProfileId =
+      sessionProfileBindingDb.read('agy-partial-binding')?.service_profile_id ?? null;
+    bindProviderLaunchMetadata('agy', 'agy-partial-binding', { model: 'v4.1flash' });
+    const partialModelOnlyModel = sessionProfileBindingDb.read('agy-partial-binding')?.model ?? null;
+
+    // Negative control: the read is capability selection, not "does the row
+    // happen to carry the column". A stray value on a provider with no strategy
+    // is still reported as absent, and that provider cannot write one either.
+    sessionsDb.createSession('claude-stray-binding', 'claude', '/workspace/provider-launch-search');
+    const claudeStraySeedWrite = sessionProfileBindingDb.write('claude-stray-binding', {
+      model: 'claude-test',
+      serviceProfileId: 'gateway-a',
+    });
+    const claudeRecordedProfile = recordedServiceProfileId('claude', 'claude-stray-binding');
+    bindProviderLaunchMetadata('claude', 'claude-stray-binding', {
+      model: 'claude-test',
+      serviceProfileId: 'gateway-b',
+    });
+    const claudeStrayAfterBind =
+      sessionProfileBindingDb.read('claude-stray-binding')?.service_profile_id ?? null;
+
+    launchMetadata = {
+      agyRegistered: resolveProviderLaunchMetadata('agy') !== undefined,
+      unsupportedRegistered: Object.fromEntries(
+        UNSUPPORTED_PROVIDERS.map((providerId) => [
+          providerId,
+          resolveProviderLaunchMetadata(providerId) !== undefined,
+        ]),
+      ),
+      boundRow: readBinding('agy-launch-binding'),
+      recordedProfile: recordedServiceProfileId('agy', 'agy-launch-binding'),
+      partialProfileOnlyServiceProfileId,
+      partialModelOnlyModel,
+      claudeStraySeedWrite,
+      claudeRecordedProfile,
+      claudeStrayAfterBind,
+    };
+  });
+
+  // -------------------------------------------------------------------------
+  // (c) the session-creation route persists through the capability
+  // -------------------------------------------------------------------------
+
+  let route!: ProbeReadings['route'];
+  const agyModels: ProviderModelOption[] = [{ value: 'gemini-test', label: 'Gemini Test' }];
+  const claudeModels: ProviderModelOption[] = [{ value: 'claude-test', label: 'Claude Test' }];
+  await withProviderServer(
+    {
+      agy: createFakeProvider('agy', agyModels),
+      claude: createFakeProvider('claude', claudeModels),
+    },
+    async (baseUrl) => {
+      const agySession = await postSession(baseUrl, {
+        provider: 'agy',
+        projectPath: '/workspace/provider-launch-search-route',
+        model: 'gemini-test',
+        serviceProfileId: 'google-official',
+      });
+      const agyRow = readBinding(agySession.data?.sessionId);
+
+      // The same route, a provider with no launch-metadata capability, and a
+      // client that still sends the field: nothing may be written.
+      const claudeSession = await postSession(baseUrl, {
+        provider: 'claude',
+        projectPath: '/workspace/provider-launch-search-route',
+        model: 'claude-test',
+        serviceProfileId: 'not-a-claude-profile',
+      });
+      const claudeRow = readBinding(claudeSession.data?.sessionId);
+
+      route = {
+        agyStatus: agySession.status,
+        agySessionId: agySession.data?.sessionId ?? null,
+        agySessionProvider: agySession.data?.provider ?? null,
+        agyRow,
+        claudeStatus: claudeSession.status,
+        claudeSessionId: claudeSession.data?.sessionId ?? null,
+        claudeSessionProvider: claudeSession.data?.provider ?? null,
+        claudeRowServiceProfileId: claudeRow?.service_profile_id ?? null,
+      };
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // (d) conversation-search parsers resolve by registered capability
+  // -------------------------------------------------------------------------
+
+  let search!: ProbeReadings['search'];
   const directory = await mkdtemp(path.join(os.tmpdir(), 'provider-launch-search-corpus-'));
   const transcriptPath = (name: string): string => path.join(directory, `${name}.jsonl`);
   const writeTranscript = async (name: string, rows: string[]): Promise<string> => {
@@ -387,19 +448,6 @@ test('conversation search parses each provider through its registered capability
         await writeTranscript(unsupportedSessionId, claudeTranscript(unsupportedSessionId)),
       );
 
-      for (const providerId of SEARCH_PROVIDERS) {
-        const capability = resolveProviderConversationSearch(providerId);
-        assert.ok(capability, `${providerId} must register a conversation-search capability`);
-        assert.equal(capability.provider, providerId, 'the capability owns the id it is keyed by');
-        assert.equal(isSearchableProvider(providerId), true);
-      }
-      assert.equal(
-        resolveProviderConversationSearch('opencode'),
-        undefined,
-        'an unsupported provider has no parser rather than borrowing one',
-      );
-      assert.equal(isSearchableProvider('opencode'), false);
-
       const { results, totalMatches } = await searchConversations(NEEDLE, 50, null, null, null, {
         // Every candidate file "matches": the parsers, not ripgrep, decide what
         // the conversation says, so this arm stays deterministic on any host.
@@ -411,23 +459,206 @@ test('conversation search parses each provider through its registered capability
         .flatMap((project) => project.sessions)
         .map((session) => session.provider)
         .sort();
-      assert.deepEqual(
-        parsedProviders,
-        [...SEARCH_PROVIDERS].sort(),
-        'each registered provider parser answers for its own transcript',
-      );
-      assert.equal(totalMatches, 3, 'the unsupported provider contributes no match');
+      const parsedSessionIds = results
+        .flatMap((project) => project.sessions)
+        .map((session) => session.sessionId);
 
-      const parsedSessionIds = results.flatMap((project) => project.sessions).map((session) => session.sessionId);
-      assert.equal(
-        parsedSessionIds.includes(unsupportedSessionId),
-        false,
-        'a provider without a registered parser is never searched',
-      );
+      search = {
+        providers: SEARCH_PROVIDERS.map((providerId) => {
+          const capability = resolveProviderConversationSearch(providerId);
+          return {
+            id: providerId,
+            hasCapability: capability !== undefined,
+            capabilityProvider: capability?.provider ?? null,
+            isSearchable: isSearchableProvider(providerId),
+          };
+        }),
+        opencodeHasCapability: resolveProviderConversationSearch('opencode') !== undefined,
+        opencodeSearchable: isSearchableProvider('opencode'),
+        parsedProviders,
+        totalMatches,
+        parsedSessionIds,
+        unsupportedSessionId,
+      };
     });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+
+  return { launchMetadata, route, search };
+}
+
+/** Spawns this file under the server tsconfig and parses the child's JSON reading. */
+function collectProbeReadings(): Promise<ProbeReadings> {
+  const tsxCli = path.join(REPO_ROOT, 'node_modules/tsx/dist/cli.mjs');
+  const env: NodeJS.ProcessEnv = { ...process.env, [PROBE_ENV_VAR]: '1' };
+  // The parent is itself a node test child; do not leak that context into the
+  // probe, which is a plain script rather than a nested test run.
+  delete env.NODE_TEST_CONTEXT;
+
+  return new Promise<ProbeReadings>((resolve, reject) => {
+    const child = spawn(process.execPath, [tsxCli, '--tsconfig', 'server/tsconfig.json', THIS_FILE], {
+      cwd: REPO_ROOT,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', (error) => {
+      reject(new Error(`child probe failed to spawn: ${error.message}`));
+    });
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(
+          `child probe exited ${code}\n--- stdout ---\n${stdout}\n--- stderr ---\n${stderr}`,
+        ));
+        return;
+      }
+      const marker = stdout.split('\n').find((line) => line.startsWith(PROBE_MARKER));
+      if (marker === undefined) {
+        reject(new Error(
+          `child probe did not print ${PROBE_MARKER}\n--- stdout ---\n${stdout}\n--- stderr ---\n${stderr}`,
+        ));
+        return;
+      }
+      try {
+        resolve(JSON.parse(marker.slice(PROBE_MARKER.length)) as ProbeReadings);
+      } catch (error) {
+        reject(new Error(`child probe marker is not JSON: ${(error as Error).message}`));
+      }
+    });
+  });
+}
+
+let probeReadings: Promise<ProbeReadings> | undefined;
+
+function probe(): Promise<ProbeReadings> {
+  probeReadings ??= collectProbeReadings();
+  return probeReadings;
+}
+
+// The probe branch runs and exits before any test registers; under the bare
+// command it is inert, so the four tests below are the whole of the parent.
+if (process.env[PROBE_ENV_VAR] === '1') {
+  const readings = await runProbe();
+  await new Promise<void>((resolve) => {
+    process.stdout.write(`${PROBE_MARKER}${JSON.stringify(readings)}\n`, () => resolve());
+  });
+  process.exit(0);
+}
+
+test('launch metadata resolves by registered capability, not by provider id', async () => {
+  const { launchMetadata } = await probe();
+
+  assert.equal(launchMetadata.agyRegistered, true, 'agy registers a launch-metadata strategy');
+  for (const providerId of UNSUPPORTED_PROVIDERS) {
+    assert.equal(
+      launchMetadata.unsupportedRegistered[providerId],
+      false,
+      `${providerId} must not pretend to have a launch-metadata strategy`,
+    );
+  }
+
+  // Positive: the agy strategy persists the selection the route handed it and
+  // the restore read answers the same pair from the row.
+  assert.equal(launchMetadata.boundRow?.provider, 'agy');
+  assert.equal(launchMetadata.boundRow?.model, 'v4.1flash', 'the capability records the model half of the offer');
+  assert.equal(launchMetadata.boundRow?.service_profile_id, 'gateway-a', 'the capability records the profile half');
+  assert.equal(launchMetadata.recordedProfile, 'gateway-a');
+
+  // Negative: a partial selection is not a restorable identity — no write.
+  assert.equal(
+    launchMetadata.partialProfileOnlyServiceProfileId,
+    null,
+    'a profile without a model must not be persisted as a binding',
+  );
+  assert.equal(
+    launchMetadata.partialModelOnlyModel,
+    null,
+    'a model without a profile must not be persisted as a binding',
+  );
+
+  // Negative control: the read is capability selection, not "does the row
+  // happen to carry the column".
+  assert.equal(
+    launchMetadata.claudeStraySeedWrite,
+    true,
+    'the fixture seeds the stray column value it is about to disprove',
+  );
+  assert.equal(
+    launchMetadata.claudeRecordedProfile,
+    null,
+    'a provider without a strategy reports no recorded profile even when the row carries one',
+  );
+  assert.equal(
+    launchMetadata.claudeStrayAfterBind,
+    'gateway-a',
+    'a provider without a strategy never writes the binding column',
+  );
+});
+
+test('session creation persists launch metadata through the capability only', async () => {
+  const { route } = await probe();
+
+  assert.equal(route.agyStatus, 201, `session creation must answer 201, got ${route.agyStatus}`);
+  assert.ok(route.agySessionId, 'the response must carry the minted session id');
+  assert.equal(route.agySessionProvider, 'agy');
+  assert.equal(route.agyRow?.provider, 'agy');
+  assert.equal(route.agyRow?.model, 'gemini-test');
+  assert.equal(
+    route.agyRow?.service_profile_id,
+    'google-official',
+    'the route lets agy\'s capability persist the profile the selection named',
+  );
+
+  // The same route, a provider with no launch-metadata capability, and a
+  // client that still sends the field: nothing may be written.
+  assert.equal(route.claudeStatus, 201, `session creation must answer 201, got ${route.claudeStatus}`);
+  assert.ok(route.claudeSessionId, 'the response must carry the minted session id');
+  assert.equal(route.claudeSessionProvider, 'claude');
+  assert.equal(
+    route.claudeRowServiceProfileId,
+    null,
+    'without a capability a client-supplied serviceProfileId must not reach the row',
+  );
+});
+
+test('conversation search parses each provider through its registered capability', async () => {
+  const { search } = await probe();
+
+  for (const entry of search.providers) {
+    assert.equal(entry.hasCapability, true, `${entry.id} must register a conversation-search capability`);
+    assert.equal(entry.capabilityProvider, entry.id, 'the capability owns the id it is keyed by');
+    assert.equal(entry.isSearchable, true);
+  }
+  assert.equal(
+    search.opencodeHasCapability,
+    false,
+    'an unsupported provider has no parser rather than borrowing one',
+  );
+  assert.equal(search.opencodeSearchable, false);
+
+  assert.deepEqual(
+    search.parsedProviders,
+    [...SEARCH_PROVIDERS].sort(),
+    'each registered provider parser answers for its own transcript',
+  );
+  assert.equal(search.totalMatches, 3, 'the unsupported provider contributes no match');
+
+  assert.equal(
+    search.parsedSessionIds.includes(search.unsupportedSessionId),
+    false,
+    'a provider without a registered parser is never searched',
+  );
 });
 
 // ---------------------------------------------------------------------------
