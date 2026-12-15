@@ -60,13 +60,3 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - Package placement (2026-12-15, fixes the fan-in suite red): the dispatcher was first extracted into `utils/session/history/`, where its type-only imports of `hooks/useSessionStore` and the `scroll/` viewport types closed a 5-directory SCC (`hooks` → `history` → `scroll` → `history`, plus `store`/`utils/session`), reding `shared-domain-boundary.test.ts` and `frontend-import-cycle-budget.test.ts`. It now lives beside the scroll modules it reads: every import it makes already runs `scroll -> history`, and its single store need (`getSessionSlot(id).hasMore`) is declared structurally as `OlderPageSessionStore` instead of importing the store type, so no `scroll -> store` package edge is added. Re-measured with the shipped scanner on the current merged tree: `scope=src files=970 edges=3509 cycles=0 maxScc=1`; both cycle criteria pass 22/22 (`shared-domain-boundary` + `frontend-import-cycle-budget`, re-run after the second develop merge), and the three architecture-ratchet criteria pass 19/19.
 
 该轴仍暗,理由: 本任务是交互行为修复，未移动 package/layer 边界，无 L_D/L_G 可读。
-
-## Blocker
-
-**2026-12-15T12:12:56.790Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：cf7df6e5-2456-4551-b847-b30c35ba96fe
