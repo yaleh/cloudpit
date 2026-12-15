@@ -1,0 +1,173 @@
+quay goal — goal + AC records (GOAL-NNN / AC-NNN)
+
+Usage:
+  quay goal list [--status <status>] [--kind <kind>] [--goal <goal-id>] [--no-evidence] [--no-body [--with-status-log]] [--since <ISO8601|epoch-ms>] [--json] [--root <path>]
+  quay goal log [--since <ISO8601|epoch-ms>] [--json] [--root <path>]
+  quay goal next [--round-log <path>] [--json] [--root <path>]
+  quay goal show <id> [--json] [--root <path>]
+  quay goal write <id> --origin <text> [--title <title>] [--status <status>] [--goal <goal-id>] [--criterion <cmd>] [--branch true|false] [--timeout-ms <ms>] [--json] [--root <path>]
+  quay goal gate <id> [--timeout <ms>] [--dry-run] [--json] [--root <path>]
+  quay goal check [--staleness|--achieved-failing|--stale-pass [--sweep]|--reverify-scope] [--json] [--root <path>]
+  quay goal batch --json '<array-of-records>' [--root <path>]
+  quay goal merge <GOAL-NNN> --reason '<why now>' [--override '<why the unmet ACs are acceptable>'] [--actor <who>] [--root <path>] [--json]
+  quay goal preview <GOAL-NNN> start|stop|status [--port <n>] [--host <h>] [--root <path>] [--json]
+  quay goal request <GOAL-NNN> <AC-NNN> --reason '<why re-evaluate now>' [--root <path>] [--json]
+
+  list / show / write   Read and write records through the Provider ABI (SPEC-goal-mechanism §5.2).
+                        list --no-evidence  Skip the derived evidence projection (evidence /
+                        staleness / lastProgressAt): the Provider does NOT scan
+                        .quay/gate-events.jsonl, whose cost is ∝ ledger size and independent of the
+                        goal count. The full record set is still returned — a summariser that only
+                        needs frontmatter (id/status/kind/title) should pass this.
+                        list --no-body  THIN PROJECTION: each row keeps ONLY id / title / status /
+                        kind / goal / updatedAt — ⛔ no body / criterion / expect / origin /
+                        statusLog. This is the surface for an external read-only panel: the full
+                        record set costs 1.28MB/786ms for 397 rows, almost all of it long
+                        fields the panel never renders. History is not lost — read it through
+                        'goal log' below, or add --with-status-log to the list call.
+                        --with-status-log  Opt the record's own statusLog back into the thin
+                        projection (the ONE long field a history-aware list consumer needs).
+                        No effect without --no-body (the full record already carries it).
+                        --since <ISO8601|epoch-ms>  INCREMENTAL READ: keep only records whose
+                        carrier mtime (updatedAt) is at/after the instant. updatedAt is a file
+                        mtime, so a git checkout/merge only makes it NEWER — the filter can
+                        OVER-report but never miss a change. A record whose mtime could not be
+                        read has no place in time and is INCLUDED (same direction), ⛔ never
+                        dropped as if unchanged.
+                        ⛔ Three-state: if the goal carrier directory is missing or unreadable,
+                        --no-body / --since / 'goal log' answer {evaluated:false, reason} and exit
+                        3 (= NOT-EVALUATED, the same code 'goal check --stale-pass' uses). An
+                        empty array therefore always means "read the carrier, nothing there".
+                        write --branch true|false  Opt a GOAL into its own isolation branch
+                        (SPEC-goal-branch §4.1). The branch NAME is DERIVED — 'goal/<GOAL-NNN>' —
+                        ⛔ never a flag. It is created lazily from the develop tip when the goal
+                        becomes active, and discarded (tip SHA recorded in statusLog) when the goal
+                        is retired/superseded. The field is LOCKED once the branch exists.
+  next                  The NEXT-STEP projection read (tasks/gap-goal-next-projection, AC-935):
+                        prints ONE row per ACTIVE goal answering "what happens next, and whose is
+                        it" — {goal, ac, gapState, rank, owner, action, evidenceRefs, blocker,
+                        streakKey, unchangedRounds, unchangedRoundsEvaluated, escalated},
+                        sorted by needs-human → stuck-wait → blocked-needs-human → blocked-promotion
+                        → blocked-dispatch → stalled → workable → gap → world-gated → not-evaluated
+                        (ties by AC id). owner ∈ {driver, worker, human, world}; action.kind ∈
+                        {file-task, resume-task, fix-artifacts, fix-dispatch, ask-human, wait}.
+                        A blocked-* row carries 'blocker': {cause, tasks:[{id, cause}]} — WHICH
+                        linked task cannot advance and how (needs-human ⇒ ask a human;
+                        promotion ⇒ fix the four artifacts; dispatch ⇒ fix dependencies/worktree).
+                        'stalled' survives only as an input literal for carriers written before
+                        the 2026-11-07 split; the driver no longer emits it.
+                        PERSISTENCE (tasks/gap-goal-next-unchanged-rounds-escalation): every row
+                        also says HOW LONG it has looked the same. 'unchangedRounds' counts the
+                        consecutive rounds (this one included) with the same pre-escalation
+                        signature 'streakKey'; a 'wait' row at ≥8 rounds is no longer presented as
+                        "wait for the world" — rank becomes 'stuck-wait', owner 'human', action
+                        'ask-human', while gapState keeps saying what is TRUE and 'escalated:true'
+                        marks it. ⛔ 'unchangedRoundsEvaluated:false' means the round HISTORY could
+                        not be read and 'unchangedRounds' is then 0-meaning-UNMEASURED (never
+                        conflate it with "this is the first round").
+                        It READS the newest 'goal-next' fact from the round carrier
+                        (<root>/.quay/goal-round.jsonl, or --round-log) and ⛔ never re-computes the
+                        projection — the driver and this surface share ONE implementation
+                        (core/goal-analysis.ts).
+                        ⛔ Three-state, never a false empty array: no round carries the fact ⇒
+                        {evaluated:false, reason} + exit 3 (NOT-EVALUATED); the fact exists but an
+                        ACTIVE goal has no row ⇒ {ok:false, cause:"missing-row", missing} + exit 1;
+                        full coverage ⇒ the rows array + exit 0 (an empty array there genuinely
+                        means "no active goals"). A row from a driver build that predates the
+                        persistence fields is ALSO exit 3 — ⛔ the reader never fills in 0/false to
+                        look like a measurement.
+  log                   The CROSS-RECORD status-transition read: merges every record's own
+                        append-only 'statusLog' into ONE stream, ascending by 'at', each row
+                        {id, goal, kind, at, from, to, actor, reason}. 'goal' is the owning GOAL on
+                        an AC row and null on a GOAL row. ⛔ No second carrier and no second parser:
+                        the per-record statusLog stays the single source of truth. Exits 3 with
+                        {evaluated:false} when the carrier cannot be read (see 'list' above).
+  gate <id>             Run the record's 'criterion' via the acceptance runner and append ONE
+                        GateEvent to <root>/.quay/gate-events.jsonl. Exit 0 = pass, 1 = fail,
+                        2 = usage (no such record / bad args). An EMPTY criterion fails closed.
+                        The kill deadline (resolveAcceptanceTimeout) is:
+                          the RECORD's own 'timeoutMs'  >  --timeout <ms>  >
+                          QUAY_ACCEPTANCE_TIMEOUT_MS  >  60000
+                        — the record's 'timeoutMs' is the TOP of the chain, so a per-record deadline
+                        is the deadline in force and --timeout only overrides the env/default
+                        fallback. A per-gate 'timeoutMs' in the workspace gates config does NOT reach
+                        a goal criterion — there is no goal-gate entry to carry it. ⛔ A criterion
+                        that legitimately needs longer is KILLED at the deadline and recorded as
+                        'not-evaluated' (a timeout is "we could not measure this", never "this is
+                        false") — raise the record's 'timeoutMs' rather than accept the verdict. The
+                        printed JSON carries the 'timeoutMs' that governed it.
+                        ⚠️ The criterion runs in the GIT ROOT, not the cwd the task gates would use:
+                        QUAY_ACCEPTANCE_CWD does not move it (it is a goal-criterion invariant).
+  check                 Read the goal mechanism's own three-state readings, in the goal store's
+                        single implementation:
+                          --staleness         which GOALs' 'achieved' may be outdated (I3) + divergences (I4)
+                          --achieved-failing  achieved ACs whose criterion is currently FAILING (I5);
+                                              exit 0 = every in-scope criterion PASSED,
+                                              1 = at least one FAILING (or nothing evaluated),
+                                              4 = none failing, but at least one NOT-EVALUATED
+                                              (timeout / spawn / not-runnable / declared exit 3)
+                          --stale-pass        the frozen population's "currently false" reading (AC-242);
+                                              exit 0 = clean, 1 = violated, 3 = NOT-EVALUATED
+                          --stale-pass --sweep  run one BOUNDED rotation first (cost-bounded), then the same read
+                          --reverify-scope    the I5 re-verify scope, enumerated
+                        ⛔ Three-state on purpose: "looked and all clean" and "could not evaluate" are
+                        DIFFERENT exit codes, never the same value.
+  batch --json '<array>'  Write N records in ONE commit (each: id + the write fields).
+  merge <GOAL-NNN>      Record a HUMAN merge request for a branch-mode goal so the worker-driver
+                        executes 'goal/<GOAL-NNN>' → develop (SPEC-goal-branch §4.7). It ⛔ does NOT
+                        merge: it appends ONE 'goal-merge-request' GateEvent (actor / reason / the
+                        goal/<id> tip the human previewed) to .quay/gate-events.jsonl and returns.
+                        Refusals (fail-closed, no event written): goal not 'active'; not branch-mode
+                        ('branch: true'); 'goal/<id>' missing; already an ancestor of develop; a
+                        pre-merge AC not achieved (pass --override '<why>' to wave it through — the
+                        override reason and the unmet AC list are recorded). The sufficiency verdict
+                        is PRINTED only, never a blocker here (it still gates 'achieved').
+  preview <id> start|stop|status
+                        The PREVIEW INSTANCE of a branch-mode goal (SPEC-goal-branch §4.10): the
+                        goal's criterion worktree plus a 'quay serve' whose workspace root IS that
+                        worktree. Try the goal's changes here BEFORE the merge; the pre-merge ACs are
+                        evaluated on this same tree, so what you try and what the criterion verifies
+                        are one object. The WORKTREE belongs to goal-driver (it creates/refreshes/
+                        deletes it); the SERVE belongs to you — these three verbs are that half.
+                          start  Run the preview worktree's OWN quay code ('node --watch … serve')
+                                 with the worktree as workspace root. --port <n≥1> is REQUIRED and
+                                 explicit: a preview on a kernel-assigned port cannot be addressed.
+                          stop   Stop it by reading ITS OWN .quay/server.json (⛔ never a pattern
+                                 kill — the supervisor's argv contains the pattern you searched for).
+                          status Read that same carrier (running | stale | not-running | not-evaluated).
+                        ⛔ A preview never reads or writes production data: it starts with a
+                        read-only SNAPSHOT of the main checkout's .quay/ (instance-identity files —
+                        server.lock / server.json / server-services.json — excluded), and its writes
+                        are discarded on the next refresh. ⛔ No preview serve running ⇒ a live-probe
+                        AC reads not-evaluated ⇒ 'quay goal merge' refuses (that IS the "the human
+                        really tried it" precondition — there is no separate flag for it).
+  request <GOAL-NNN> <AC-NNN> --reason '<why>'
+                        Ask the goal-driver to RE-EVALUATE one AC: append ONE 'submitted' row to
+                        <root>/.quay/goal-requests.jsonl; the driver re-runs that AC's criterion on
+                        its next round and appends ONE terminal row (accepted / refused /
+                        not-evaluated) carrying consumedAt. requestId is derived from
+                        (goal, ac, reason) ⇒ an identical resubmission writes nothing, and one
+                        requestId never gets a second terminal row. ⛔ It does NOT flip a status,
+                        file a task, or change the gap classification — it only asks.
+                        Refusals (named, ZERO writes): missing goal/ac; --reason under 8
+                        non-whitespace chars; no such goal; no such AC under that goal; goals/
+                        unreadable; the ledger exists but is unreadable; the ledger is unwritable.
+
+Options:
+  --store               Run the goal-store dialect instead of the Provider ABI for list/show/write.
+                        Needed when <root> is NOT a quay workspace (no .quay/config.yml) — the store
+                        needs only <root>/goals + <root>/.quay/gate-events.jsonl. The store-level
+                        verbs (gate/check/batch) always run this way. The CLI never switches on its
+                        own: a --root with no workspace fails closed on the ABI route.
+  --actor <who>         write: the actor recorded in the status log (and handed to the staleness
+                        signal on a transition back into 'active'). Implies the store dialect.
+  --reason <why>        write: why. Implies the store dialect.
+  --dry-run             write/gate: execute but persist nothing.
+  --timeout <ms>        gate: override the criterion's kill deadline in milliseconds. Precedence:
+                        the RECORD's 'timeoutMs' > --timeout > QUAY_ACCEPTANCE_TIMEOUT_MS > 60000
+                        (the record's own declaration wins; --timeout pins the env var, which is the
+                        FALLBACK). Same knob (and same semantics) as the task gate's own --timeout —
+                        see the top-level section.
+  --json                Machine-readable output (the store-level verbs always print JSON).
+  --root <path>         The workspace root (ABI route) or the goal store's root (store dialect):
+                        <root>/goals, <root>/.quay/gate-events.jsonl.

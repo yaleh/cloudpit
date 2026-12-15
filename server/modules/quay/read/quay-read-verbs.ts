@@ -141,6 +141,16 @@ export const QUAY_READ_ONLY_COMMANDS: readonly (readonly string[])[] = [
   // has taken and every other flag combination is still refused by equality.
   ['task', 'list', '--json', '--no-body'],
   ['goal', 'list', '--json'],
+  // The goal capability probe's own read: `goal list --help` is the only surface that says
+  // whether the optional `--no-body` thin projection exists, and it is never used to read
+  // state. A separate exact-match entry (not `['goal', 'list', '--help', …]` as a prefix), so
+  // no other goal flag combination becomes reachable.
+  ['goal', 'list', '--help'],
+  // The thin goal projection behind the session mention reading (quay v0.36.0+): the same read
+  // with the body/criterion/expect/origin/statusLog fields dropped — exactly the fields the
+  // mention join never renders. Its own exact-match entry, so the reader may only fall back to
+  // the full row above, never widen to a different flag.
+  ['goal', 'list', '--json', '--no-body'],
   ['adr', 'list', '--json'],
   // The Tests and Fan-in cards' readings. quay 0.24.0 publishes both as bounded JSON from its
   // own readers, so Cloudpit no longer parses `.quay/` carrier files itself. Exact-match entries

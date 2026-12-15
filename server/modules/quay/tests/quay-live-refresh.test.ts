@@ -17,6 +17,7 @@ import test from 'node:test';
 
 import {
   createQuayCapabilities,
+  goalListReadCommand,
   type QuayCapabilities,
   type QuayCapabilityReader,
   type QuayEntrypointIdentity,
@@ -26,6 +27,7 @@ import { createQuayTaskEvents, type QuayTaskEventsService } from '../task/quay-t
 import { readTaskLogPage, type QuayTaskEventsTimers } from '../task/quay-task-log-parse.js';
 import { createQuayService } from '../service/index.js';
 import {
+  QUAY_READ_ONLY_COMMANDS,
   QUAY_TASK_INDEX_MAX_CONCURRENT_LOADS,
   QUAY_TASK_INDEX_MIN_INTERVAL_MS,
   QUAY_TASK_INDEX_TTL_MS,
@@ -160,12 +162,22 @@ function helpResult(stdout: string): QuayCommandResult {
 
 test('capability: the real 0.19.0 help reads task log absent and lanes available', async () => {
   const harness = capabilityHarness({ respond: () => helpResult(readFixture('quay-help-0.19.0.txt')) });
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'absent', lanes: 'available' });
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'absent',
+    lanes: 'available',
+    // 0.19.0's goal list line has neither --no-body nor the flag's own help section.
+    goalListNoBody: 'absent',
+  });
 });
 
 test('capability: the real 0.22.0 help reads both verbs available', async () => {
   const harness = capabilityHarness({ respond: () => helpResult(readFixture('quay-help-0.22.0.txt')) });
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'available', lanes: 'available' });
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'available',
+    lanes: 'available',
+    // 0.22.0's goal list line has --no-evidence but NOT --no-body (the thin projection is 0.36.0+).
+    goalListNoBody: 'absent',
+  });
 });
 
 test('capability: a spawn error, a timeout and a non-zero exit with no output are unknown, never absent', async () => {
@@ -178,7 +190,7 @@ test('capability: a spawn error, a timeout and a non-zero exit with no output ar
     const harness = capabilityHarness({ respond: () => failure });
     assert.deepEqual(
       await harness.reader.probe(PROJECT_PATH),
-      { taskLog: 'unknown', lanes: 'unknown' },
+      { taskLog: 'unknown', lanes: 'unknown', goalListNoBody: 'unknown' },
       `failureKind=${failure.failureKind ?? 'none'} must read unknown`,
     );
   }
@@ -195,26 +207,90 @@ test('capability: a non-zero exit that still printed help is a reading, not an u
       failureKind: 'nonzero-exit',
     }),
   });
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'available', lanes: 'available' });
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'available',
+    lanes: 'available',
+    goalListNoBody: 'absent',
+  });
+});
+
+test('capability: 0.36 goal list help offers the thin command; 0.22 form, unknown and empty fall back to full', async () => {
+  const cases: Array<{
+    name: string;
+    respond: (args: readonly string[]) => QuayCommandResult;
+    expected: 'available' | 'absent' | 'unknown';
+  }> = [
+    {
+      name: 'a goal list --help that lists --no-body',
+      respond: (args) => helpResult(
+        args[0] === 'goal'
+          ? readFixture('quay-help-0.36.0.txt')
+          : readFixture('quay-help-0.22.0.txt'),
+      ),
+      expected: 'available',
+    },
+    {
+      name: 'the 0.22 goal list usage (no --no-body)',
+      respond: (args) => helpResult(
+        args[0] === 'goal'
+          ? 'quay goal — goal + AC records\n\nUsage:\n  quay goal list [--status <status>] [--kind <kind>] [--goal <goal-id>] [--no-evidence] [--json] [--root <path>]\n'
+          : readFixture('quay-help-0.22.0.txt'),
+      ),
+      expected: 'absent',
+    },
+    {
+      name: 'an empty goal list --help (could not ask)',
+      respond: (args) => helpResult(args[0] === 'goal' ? '' : readFixture('quay-help-0.22.0.txt')),
+      expected: 'unknown',
+    },
+    {
+      name: 'a goal list --help spawn failure',
+      respond: (args) => (args[0] === 'goal'
+        ? { ok: false, code: null, stdout: '', stderr: '', error: 'spawn ENOMEM', failureKind: 'spawn-error' }
+        : helpResult(readFixture('quay-help-0.22.0.txt'))),
+      expected: 'unknown',
+    },
+  ];
+
+  for (const testCase of cases) {
+    const harness = capabilityHarness({ respond: testCase.respond });
+    const capabilities = await harness.reader.probe(PROJECT_PATH);
+    assert.equal(capabilities.goalListNoBody, testCase.expected, testCase.name);
+    const expectedCommand = testCase.expected === 'available'
+      ? ['goal', 'list', '--json', '--no-body']
+      : ['goal', 'list', '--json'];
+    assert.deepEqual(
+      goalListReadCommand(capabilities),
+      expectedCommand,
+      `${testCase.name}: the reader picks the ${testCase.expected === 'available' ? 'thin' : 'full'} command`,
+    );
+    // A never-confirmed capability must never read as available: full is the fallback.
+    assert.equal(
+      isReadOnlyQuayCommand([...expectedCommand]),
+      true,
+      `${testCase.name}: the selected command is whitelisted`,
+    );
+  }
 });
 
 test('capability: the same entrypoint is not re-spawned; a realpath or mtime change re-probes', async () => {
   const harness = capabilityHarness({ respond: () => helpResult(readFixture('quay-help-0.19.0.txt')) });
 
+  // Each probe asks two questions: the top-level help and the goal-list help.
   await harness.reader.probe(PROJECT_PATH);
-  assert.equal(harness.calls.length, 1, 'first probe spawns');
+  assert.equal(harness.calls.length, 2, 'first probe spawns both help reads');
   await harness.reader.probe(PROJECT_PATH);
-  assert.equal(harness.calls.length, 1, 'same realpath+mtime+size is served from cache');
+  assert.equal(harness.calls.length, 2, 'same realpath+mtime+size is served from cache');
 
   // The version symlink is re-pointed: same path, new target.
   harness.setIdentity({ realpath: '/plugins/quay/0.22.0/bin/quay', mtimeMs: 1_000, size: 4_096 });
   await harness.reader.probe(PROJECT_PATH);
-  assert.equal(harness.calls.length, 2, 'a new realpath re-probes');
+  assert.equal(harness.calls.length, 4, 'a new realpath re-probes');
 
   // The binary itself is replaced in place: same target path, new mtime.
   harness.setIdentity({ realpath: '/plugins/quay/0.22.0/bin/quay', mtimeMs: 2_000, size: 4_096 });
   await harness.reader.probe(PROJECT_PATH);
-  assert.equal(harness.calls.length, 3, 'a new mtime re-probes');
+  assert.equal(harness.calls.length, 6, 'a new mtime re-probes');
 });
 
 test('capability: unknown is served from cache through its backoff and re-probed after it', async () => {
@@ -224,16 +300,28 @@ test('capability: unknown is served from cache through its backoff and re-probed
     respond: () => ({ ok: false, code: null, stdout: '', stderr: '', error: 'boom', failureKind: 'spawn-error' }),
   });
 
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'unknown', lanes: 'unknown' });
-  assert.equal(harness.calls.length, 1);
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'unknown',
+    lanes: 'unknown',
+    goalListNoBody: 'unknown',
+  });
+  assert.equal(harness.calls.length, 2);
 
   await clock.advance(59_999);
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'unknown', lanes: 'unknown' });
-  assert.equal(harness.calls.length, 1, 'the unknown answer is reused inside the 60 s backoff');
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'unknown',
+    lanes: 'unknown',
+    goalListNoBody: 'unknown',
+  });
+  assert.equal(harness.calls.length, 2, 'the unknown answer is reused inside the 60 s backoff');
 
   await clock.advance(1);
-  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), { taskLog: 'unknown', lanes: 'unknown' });
-  assert.equal(harness.calls.length, 2, 'the backoff expired, so the probe runs again');
+  assert.deepEqual(await harness.reader.probe(PROJECT_PATH), {
+    taskLog: 'unknown',
+    lanes: 'unknown',
+    goalListNoBody: 'unknown',
+  });
+  assert.equal(harness.calls.length, 4, 'the backoff expired, so the probe runs again');
 });
 
 test('capability: a state change is logged once per project, not once per probe', async () => {
@@ -245,6 +333,27 @@ test('capability: a state change is logged once per project, not once per probe'
 });
 
 //----------------- WHITELIST ------------
+
+test('whitelist: the goal list --help probe and the thin goal read are two independent exact entries', () => {
+  assert.equal(isReadOnlyQuayCommand(['goal', 'list', '--help']), true, 'the capability probe may ask');
+  assert.equal(isReadOnlyQuayCommand(['goal', 'list', '--json', '--no-body']), true, 'the thin read is allowed');
+
+  // They are SEPARATE rows, not one prefix rule: an unlisted flag combination stays refused, so
+  // the reader can only ever choose between the two goal reads this module declares.
+  const entries = QUAY_READ_ONLY_COMMANDS.map((entry) => entry.join(' '));
+  assert.ok(entries.includes('goal list --help'), 'the help probe is its own entry');
+  assert.ok(entries.includes('goal list --json --no-body'), 'the thin read is its own entry');
+
+  const refused = [
+    ['goal', 'list', '--json', '--some-flag'],
+    ['goal', 'list', '--no-body'],
+    ['goal', 'list', '--json', '--no-body', '--with-status-log'],
+    ['goal', 'list', '--help', '--json'],
+  ];
+  for (const args of refused) {
+    assert.equal(isReadOnlyQuayCommand(args), false, `expected refused: ${args.join(' ')}`);
+  }
+});
 
 test('whitelist: --help and the validated task-log read are accepted', () => {
   const iso = '2026-10-25T00:00:00.000Z';
@@ -384,7 +493,7 @@ function makeProject(
     }])),
     observedAtMs,
     baselineStartedAtMs,
-    capabilities: { taskLog: 'available', lanes: 'available' },
+    capabilities: { taskLog: 'available', lanes: 'available', goalListNoBody: 'available' },
   };
 }
 
@@ -424,7 +533,7 @@ function eventsHarness(options: {
     [...options.projects.values()].find((project) => project.projectPath === projectPath);
 
   const capabilityReader: QuayCapabilityReader = {
-    read: (projectPath) => projectByPath(projectPath)?.capabilities ?? { taskLog: 'unknown', lanes: 'unknown' },
+    read: (projectPath) => projectByPath(projectPath)?.capabilities ?? { taskLog: 'unknown', lanes: 'unknown', goalListNoBody: 'unknown' },
     probe: async (projectPath) => capabilityReader.read(projectPath),
   };
 
@@ -1105,7 +1214,7 @@ test('fallback: task log absent or unknown means zero monitors and zero task log
     const projects = singleProject();
     const project = projects.get('project-1');
     assert.ok(project !== undefined);
-    project.capabilities = { taskLog: verb, lanes: 'available' };
+    project.capabilities = { taskLog: verb, lanes: 'available', goalListNoBody: 'available' };
 
     const harness = eventsHarness({
       projects,
