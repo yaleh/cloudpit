@@ -1,7 +1,7 @@
 ---
 id: AC-516
 title: Provider 的 launch metadata 与 conversation search 作为 IProvider facet 挂载
-status: draft
+status: active
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -15,4 +15,15 @@ origin: GOAL-064 只读复核：resident-launch-options.service.ts:96 与
   读取静态 PROVIDER_CAPABILITIES，新增 provider 需要改 union、registry 与两张表；07 的
   ProviderAdapter 声明了 conversationSearch?/launchPolicy? 可选 strategy，实际只有
   artifacts 是 facet。
+activatedAt: 2026-12-15T05:59:39.465Z
+statusLog:
+  - at: 2026-12-15T05:59:39.465Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-15T05:59:39.465Z
 ---
