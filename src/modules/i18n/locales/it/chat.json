@@ -240,6 +240,7 @@
       "sessionMessages": "Caricamento messaggi della sessione..."
     },
     "messages": {
+      "showingOf": "Visualizzati {{shown}} di {{total}} messaggi",
       "loadedOf": "Caricati {{loaded}} di {{total}} messaggi",
       "loadEarlier": "Carica messaggi precedenti",
       "loadAll": "Carica tutti i messaggi",

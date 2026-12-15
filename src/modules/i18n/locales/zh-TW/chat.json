@@ -276,6 +276,7 @@
       "sessionMessages": "正在載入工作階段訊息..."
     },
     "messages": {
+      "showingOf": "顯示 {{shown}} / {{total}} 則訊息",
       "loadedOf": "已載入 {{loaded}} / {{total}} 則訊息",
       "loadEarlier": "載入較早的訊息",
       "loadAll": "載入全部訊息",

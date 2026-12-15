@@ -240,6 +240,7 @@
       "sessionMessages": "Загрузка сообщений сеанса..."
     },
     "messages": {
+      "showingOf": "Показано {{shown}} из {{total}} сообщений",
       "loadedOf": "Загружено {{loaded}} из {{total}} сообщений",
       "loadEarlier": "Загрузить более ранние сообщения",
       "loadAll": "Загрузить все сообщения",

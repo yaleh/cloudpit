@@ -219,7 +219,6 @@ type ChatMessagesPaneProps = {
   hasMoreMessages: boolean;
   totalMessages: number;
   sessionMessagesCount: number;
-  /** Raw persisted rows held (`serverMessages.length`); absent falls back to the folded count. */
   loadedMessagesCount?: number;
   visibleMessages: ChatMessage[];
   /**
