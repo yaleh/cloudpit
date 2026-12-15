@@ -362,7 +362,7 @@ test('/test makes exactly one completion for a fixed profile and writes nothing'
     assert.equal(typeof probe.json.latencyMs, 'number');
     assert.deepEqual(probe.json.usage, { inputTokens: 5, outputTokens: 1 });
     assert.equal(h.completions.length, 1, 'exactly one completion');
-    assert.equal(h.completions[0]?.maxOutputTokens, 8);
+    assert.equal(h.completions[0]?.maxOutputTokens, 64);
     assert.equal(h.completions[0]?.config.model, 'default-model');
     assert.equal(probe.text.includes(TOKEN), false);
     assert.equal(probe.text.includes(h.settingsPath), false);

@@ -145,11 +145,15 @@ export default function TaskHistoryReport({
     paletteOps.openSettings('inference');
   }, [onOpenInferenceSettings, paletteOps]);
   const link = { fleetProjectId, projectId, focusableUris, onFocusTask };
+  const noSuccessfulRun = reading !== null && !reading.ok && reading.reason.startsWith('no-successful-run:');
   const summary = reading === null
     ? unavailableTaskHistoryReportSummary(projectId, status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'none', reason)
     : reading.ok
       ? summarizeTaskHistoryReport(reading)
-      : { ...unavailableTaskHistoryReportSummary(projectId, reading.state, reading.reason), reason: reading.reason };
+      : {
+        ...unavailableTaskHistoryReportSummary(projectId, noSuccessfulRun ? 'none' : reading.state, reading.reason),
+        reason: reading.reason,
+      };
   const hasReport = reading !== null && reading.ok;
   const running = generation.status === 'running';
 
@@ -227,7 +231,11 @@ export default function TaskHistoryReport({
         </div>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="task-history-unavailable">
-          {reading.state === 'none' ? 'No report run for this project yet.' : `Report store unavailable: ${reading.reason}`}
+          {reading.state === 'none'
+            ? 'No report run for this project yet.'
+            : noSuccessfulRun
+              ? `No successful report yet; latest run failed (${reading.reason.slice('no-successful-run:'.length)}).`
+              : `Report store unavailable: ${reading.reason}`}
         </p>
       )}
     </section>

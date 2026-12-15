@@ -252,6 +252,10 @@ function readOpenAiText(payload: unknown): string {
   }
   // `reasoning_content` is deliberately ignored; only `content` is the answer.
   const content = (message as Record<string, unknown>).content;
+  if ((content === null || content === undefined || content === '')
+    && (first as Record<string, unknown>).finish_reason === 'length') {
+    throw new LlmShapeError('openai response was truncated before answer content (finish_reason=length)');
+  }
   if (typeof content !== 'string' || content.trim() === '') {
     throw new LlmShapeError('openai response carried no content string');
   }
