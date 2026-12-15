@@ -131,8 +131,20 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-15T17:10:56.641Z — worker 未落地（exited-not-landed）**
+**2026-12-15T18:34:33.238Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107452 exceeds the 107451-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：7b3b44c1-ac14-4b76-8359-7f132a5e1512
+- session_id：79c430f6-27f6-493b-a843-c13b18202c31
