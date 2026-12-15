@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-progress-raw-row-units
 title: 旧历史进度改用已加载的持久行 / 服务端 total，消除折叠行与 raw 行混用
-status: todo
+status: ready
 labels:
   - gap
   - ui
