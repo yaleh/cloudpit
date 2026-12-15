@@ -1,0 +1,45 @@
+{
+  "task": "THSR-008",
+  "date": "2026-12-15",
+  "branch": "task/THSR-008",
+  "browser": {
+    "command": "npx playwright test e2e/cockpit-task-history-report.spec.ts --workers=1 --reporter=line",
+    "result": "11 passed (1.2m)",
+    "legs": {
+      "emptyDocument": "source=none revision=missing status=unconfigured",
+      "createBoth": "default + task-history via the product's initial-draft review; document absent before Save",
+      "save": "product PUT wrote inference-settings/v1 with both profiles",
+      "secretStorage": "inference-keys/default.key and inference-keys/task-history.key exist, mode 0600, exact typed value",
+      "renderedForbidden": [
+        "typed secret values",
+        "~/.config/cloudpit",
+        "inference.settings.json",
+        "inference-keys"
+      ],
+      "mobile": "390x844 pill bar exposes the Inference tab and the panel stays usable",
+      "generation": "data-report-state=fresh; run.json provider.profile=task-history; status=succeeded; one run installed",
+      "deepLink": "profile-unconfigured guidance names Settings → Inference; the action opens the tab with the task-history editor",
+      "conflict": "stale expectedRevision refused with a readable conflict; revision reloaded; reloaded row shows the other writer's model"
+    }
+  },
+  "focusedTests": {
+    "client": "npx vitest run src/modules/settings/tests/InferenceSettingsTab.test.tsx src/modules/quay/tests/taskHistoryReport.test.tsx → 20 passed",
+    "i18n": "npx vitest run src/modules/i18n/tests/localeDuplicateKeys.test.ts src/modules/i18n/tests/localeInterpolationTokens.test.ts → 7 passed",
+    "server": "npx tsx --tsconfig server/tsconfig.json --test server/modules/llm-gateway/tests/inference-settings.test.ts → 11 passed",
+    "ratchet": "npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts → 9 passed",
+    "typecheck": "npm run typecheck → pass",
+    "lint": "npx oxlint <changed files> → 0 errors, 0 warnings"
+  },
+  "guard": {
+    "rawJsonFirstUx": false,
+    "automaticSaveOnTabOpen": false,
+    "reportSchemaChanged": false,
+    "secretWriteOnly": true
+  },
+  "postMerge": {
+    "e2e": "11 passed (1.2m)",
+    "typecheck": "pass",
+    "focusedVitest": "27 passed",
+    "architectureRatchet": "9 passed"
+  }
+}

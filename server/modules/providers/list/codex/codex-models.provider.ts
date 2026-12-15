@@ -33,13 +33,15 @@ import {
  * `CodexProviderModels` reads the packaged CLI's own `model/list` and only
  * answers this constant when that read fails, times out, or comes back empty.
  * The entries are the `hidden === false` half of the `model/list` reply measured
- * on `@openai/codex 0.166.0` (2026-12-08) against the signed-in account. That
- * reading is 8 models; the bundled catalog of the same version still lists the
+ * on `@openai/codex 0.166.0` (2026-12-15) against the signed-in account. That
+ * reading is 9 models; the bundled catalog of the same version still lists the
  * retired slugs `gpt-5.5`, `gpt-5.6-sol` and `gpt-5.6-terra`, which the account
  * refresh drops, so they are deliberately absent here — the picker offers what
  * the runtime will accept, not what the offline bundle happens to ship. The
- * account catalog drifts independently of the CLI version: the previous reading
- * (2026-10-30) predated `gpt-6.2-sol`/`gpt-6.2-astra`. Value, label,
+ * account catalog drifts independently of the CLI version: the 2026-12-08
+ * reading had 8 models and the 2026-10-30 reading predated
+ * `gpt-6.2-sol`/`gpt-6.2-astra`; the 2026-12-15 refresh gained the
+ * `gpt-6.3-astra` row below. Value, label,
  * description, each model's default effort and its supported effort values are
  * copied from the reply, and `DEFAULT` is the one entry the CLI marks
  * `isDefault`. The membership claim is what
@@ -48,6 +50,22 @@ import {
  */
 export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
   OPTIONS: [
+    {
+      value: 'gpt-6.3-astra',
+      label: 'GPT-6.3-Astra',
+      description: 'Our most capable and intuitive model.',
+      effort: {
+        default: 'low',
+        values: [
+          { value: 'low' },
+          { value: 'medium' },
+          { value: 'high' },
+          { value: 'xhigh' },
+          { value: 'max' },
+          { value: 'ultra' },
+        ],
+      },
+    },
     {
       value: 'gpt-6.2-sol',
       label: 'GPT-6.2-Sol',
