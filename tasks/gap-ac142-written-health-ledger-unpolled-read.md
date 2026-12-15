@@ -2,7 +2,7 @@
 id: gap-ac142-written-health-ledger-unpolled-read
 title: AC-142 written 腿在共享 health 账本还空时读最后一格：providers 未到也可见的 provider select 让
   openVoiceSettings 提前返回，判据在 :1144 红；改成有界轮询带 proxy-only 行的 payload
-status: ready
+status: done
 labels:
   - gap
   - defect
