@@ -28,16 +28,35 @@ depends_on: []
 
 ## AC
 
-- [ ] 服务端计数：`npx tsx --tsconfig server/tsconfig.json --test server/modules/quay/tests/session-mentions.test.ts` exit 0；新用例用包含 `GOAL-A` / `AC-1 achieved` / `AC-2 active` 的 goalRows 断言 `goals[GOAL-A].criteriaTotal === 2`、`criteriaAchieved === 1`；另一个 1/1 用例断言 1/1；superseded/retired 不计入 total；goalRows 为 null 时不编造计数。
-- [ ] 前端 bar：`npx vitest run src/modules/quay/tests/SessionPulse.test.tsx` exit 0；新用例断言 active goal 1/1 → bar `width: 100%`；1/2 → 50%；0 个 AC → 无 `quay-pulse-goal-bar`；achieved goal 仍无 bar。
-- [ ] 待裁决：同文件用例断言 `status: active` + `criteriaAchieved === criteriaTotal > 0` 时出现 `awaiting adjudication` 文案且 status 仍显示 active；有未达成 AC 时不出现。
-- [ ] 常量退役：`rg -n "QUAY_GOAL_STATUS_PERCENT" src server` 无输出；`QuayPanel.test.tsx` 断言 Stage goals 不再出现 50% 宽度。
-- [ ] 文案完整性：`npx vitest run src/modules/project-workspace/tests/i18nQuayTabCompleteness.test.ts` exit 0（十二个 locale 的 `quayPulse` / `quayTab` 均有新键且插值名一致）。
-- [ ] 静态：`npm run typecheck` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0。
+- [x] 服务端计数：`npx tsx --tsconfig server/tsconfig.json --test server/modules/quay/tests/session-mentions.test.ts` exit 0；新用例用包含 `GOAL-A` / `AC-1 achieved` / `AC-2 active` 的 goalRows 断言 `goals[GOAL-A].criteriaTotal === 2`、`criteriaAchieved === 1`；另一个 1/1 用例断言 1/1；superseded/retired 不计入 total；goalRows 为 null 时不编造计数。
+- [x] 前端 bar：`npx vitest run src/modules/quay/tests/SessionPulse.test.tsx` exit 0；新用例断言 active goal 1/1 → bar `width: 100%`；1/2 → 50%；0 个 AC → 无 `quay-pulse-goal-bar`；achieved goal 仍无 bar。
+- [x] 待裁决：同文件用例断言 `status: active` + `criteriaAchieved === criteriaTotal > 0` 时出现 `awaiting adjudication` 文案且 status 仍显示 active；有未达成 AC 时不出现。
+- [x] 常量退役：`rg -n "QUAY_GOAL_STATUS_PERCENT" src server` 无输出；`QuayPanel.test.tsx` 断言 Stage goals 不再出现 50% 宽度。
+- [x] 文案完整性：`npx vitest run src/modules/project-workspace/tests/i18nQuayTabCompleteness.test.ts` exit 0（十二个 locale 的 `quayPulse` / `quayTab` 均有新键且插值名一致）。
+- [x] 静态：`npm run typecheck` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0。
 
 ## DoD
 
 在真实运行的 3001 页面（MCP 浏览器；若被占用则用一次性 Playwright 脚本并在结果里注明）打开 `a4b3e355-c04a-4d65-80d6-18215971cac9` 的 Loop pulse：GOAL-002 行 status 仍为 active，但显示 `AC 1/1 achieved`、bar 100%、`awaiting adjudication`；Tasks 仍为 `Done · 8`；截图存 `tmp/` 并贴出 DOM `width` 读数。另用 fixture 或把 GOAL-002 裁决为 achieved 后重开，确认 achieved 行不画 bar。相关测试与 typecheck 绿，`rg` 无 `QUAY_GOAL_STATUS_PERCENT`。
+
+## 验证记录
+
+实现分支 `task/gap-goal-row-ac-progress`，提交 `231bfde8a`。逐条读数（2026-12-15，worktree `gap-goal-row-ac-progress`）：
+
+- 服务端 AC1：`npx tsx --tsconfig server/tsconfig.json --test server/modules/quay/tests/session-mentions.test.ts` → tests 33 / pass 33 / fail 0，exit 0。新增用例覆盖 2/1、1/1、superseded+retired 排除、case-insensitive goal link、重复 criterion 行只计一次、goalRows=null 不编造。
+- 前端 AC2/AC3：`npx vitest run src/modules/quay/tests/SessionPulse.test.tsx` → 38/38 pass。断言 1/2 → 50%、1/1 → 100%、0 AC → 无 `quay-pulse-goal-bar` 且有 `no AC linked`、null → 无 bar 且不显示 no-AC、achieved → 无 bar；active 1/1 → `AC 1/1 achieved` + `awaiting adjudication` 且行内仍含 `active`，1/2 不显示该文案。
+- AC4：`rg -n "QUAY_GOAL_STATUS_PERCENT" src server` → 无输出（exit 1）；`QuayPanel.test.tsx` 断言 Stage goals 无 `quay-panel-stage-goals-bar` 且 innerHTML 无 `width: 50%`；`QuayPanel + QuaySessionPanel + i18nQuayTabCompleteness` 61/61 pass。
+- AC5：i18n 12 locales 的 `quayPulse` / `quayTab` 均含三新键，插值名 `achieved,total` 一致；完整性测试 11/11 pass（含新增插值正控）。
+- AC6：`npm run typecheck` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（仅既有 warning）。
+- DoD（真实页面，一次性 Playwright 脚本，已注明）：3001 被活实例占用且其 dist 不含本分支，故用 worktree 自身 server（tsx, 127.0.0.1:3171，DATABASE_PATH 指向 live auth.db 的只读备份）+ worktree Vite dev（5199，`VITE_CACHE_DIR` 私有）跑真实页面，真实 meta-cc goal store 与真实 transcript。
+  - 钉住的会话 `a4b3e355…` 已不在盘上（`find` 无该 jsonl，live `/api/projects` 的会话列表也没有），且 `GOAL-002` 已于 `updatedAt 1797314624586`（本次立案后）被裁决为 achieved —— 两个前提都已漂移。改用同项目真实非空会话 `41137632-643b-49f0-a12c-2fa8454aaded`（881 KB，真实提及 GOAL-002）复验。
+  - 真实臂（live store，GOAL-002 现为 achieved）：行文本 `GOAL-002 ACHIEVED 完整支持 CodeBuddy 会话分析 mentioned in a message AC 1/1 achieved`；`quay-pulse-goal-bar` count=0，width=null → achieved 行不画 bar。
+  - active 臂（仅把该 session-mentions 响应里的 `GOAL-002.status` 在线改为 `active`，其余字段/请求全真实）：行文本 `GOAL-002 ACTIVE 完整支持 CodeBuddy 会话分析 mentioned in a message AC 1/1 achieved awaiting adjudication`；`quay-pulse-goal-bar` count=1，DOM `width = "100%"`，awaiting 标记 count=1。
+  - 截图：`tmp/dod-instance/goal-row-real-achieved.png`、`tmp/dod-instance/goal-row-active-awaiting.png`（gitignored 的 worktree 内；fan-in 清理 worktree 后不保留，故以上 DOM 文本/宽度读数即持久证据）。
+  - 未复现项：原 DoD 的 `Tasks Done · 8` 依赖已消失的会话，无法复读；本任务未改 Tasks 计数逻辑（`Done · N` 折叠组测试仍绿）。
+- 验证进程已停（精确 pid TERM；3171/5199 均已释放），未触碰 develop。
+
+该轴仍暗,理由:本任务只在既有 Quay 会话读数与 goal 行组件内增删字段，未新增模块或依赖边，L_D/L_G 无可比读数。
 
 ## Touches
 
