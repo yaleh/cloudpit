@@ -181,8 +181,9 @@ export class TaskHistoryGenerationService {
       fs.rmSync(staging, { recursive: true, force: true });
       return { ok: true, runId: input.runId, status: 'succeeded', code: null, message: null, finishedAt: finishedAt(), directory: target };
     } catch (error) {
-      console.error('[task-history-generation] run failed:', error instanceof Error ? error.message : error);
       ({ code, message } = failureOf(error));
+      // The log line carries the stable code only: never a path, a key or a raw payload.
+      console.error(`[task-history-generation] run failed: ${code}`);
       const failedAt = finishedAt();
       try {
         fs.rmSync(staging, { recursive: true, force: true });
