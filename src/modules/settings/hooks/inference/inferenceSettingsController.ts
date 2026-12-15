@@ -17,21 +17,21 @@ import { createSnapshotStore } from '@/shared/utils';
 import {
   clearFocusCard,
   readFocusCard,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import type {
   InferenceCardId,
   InferenceProfileId,
   InferenceSettingsError,
   InferenceSettingsReading,
   InferenceTestReading,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import {
   draftFromReading,
   validateDraft,
   withProfilePatch,
   withProviderPatch,
-} from '@/modules/settings/hooks/inferenceProfileDraft';
-import type { InferenceDraft, ProfileDraft } from '@/modules/settings/hooks/inferenceProfileDraft';
+} from '@/modules/settings/hooks/inference/inferenceProfileDraft';
+import type { InferenceDraft, ProfileDraft } from '@/modules/settings/hooks/inference/inferenceProfileDraft';
 
 export type InferenceSettingsSnapshot = {
   status: 'loading' | 'idle' | 'saving' | 'testing';
