@@ -1,7 +1,7 @@
 ---
 id: THSR-011
 title: "Settings -> Inference: provider, reply-suggestions, task-history cards"
-status: todo
+status: ready
 labels:
   - feature
   - cockpit
