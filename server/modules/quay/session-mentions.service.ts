@@ -236,6 +236,14 @@ export type SessionMentionsDependencies = {
   /** The project's `quay goal list --json` rows (goals AND criteria), or `null` on a failed read. */
   readGoalRows(projectPath: string): Promise<readonly SessionMentionsGoalRow[] | null>;
   /**
+   * A cheap identity for the project's goal carriers (file count + max mtime), or `null` when
+   * it cannot be read. The goal cache compares it on every hit, so a goal written mid-TTL
+   * re-reads on the next request instead of serving the old status for the rest of the window.
+   * `null` is "cannot tell" and fails OPEN to the cached reading. Injected by `quay.module.ts`
+   * so the cache never hard-codes the goal-carrier layout.
+   */
+  readGoalCarrierIdentity(projectPath: string): string | null;
+  /**
    * The project's task index as of its last load, WITHOUT loading. Reading it is also this
    * project's activity signal, which is what activates (and keeps alive) the event monitor.
    */
@@ -353,6 +361,7 @@ export function createSessionMentionsService(
   // module owns that rule), so a transient failure retries on the next request.
   const goalCache = createSessionMentionsGoalCache<SessionMentionsGoalRow>({
     readGoalRows: (projectPath) => dependencies.readGoalRows(projectPath),
+    readIdentity: (projectPath) => dependencies.readGoalCarrierIdentity(projectPath),
     now: () => dependencies.now(),
   });
 

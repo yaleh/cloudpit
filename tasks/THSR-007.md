@@ -1,7 +1,7 @@
 ---
 id: THSR-007
 title: "Inference settings API: read/write, defaults, legacy import, profile test"
-status: ready
+status: done
 labels:
   - feature
   - architecture

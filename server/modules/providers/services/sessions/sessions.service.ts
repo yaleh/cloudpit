@@ -6,7 +6,6 @@ import { projectsDb, sessionProfileBindingDb, sessionsDb } from '@/modules/datab
 import { compileStoredSessionFilter } from '@/modules/projects/index.js';
 import { quayService } from '@/modules/quay/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { resolveProviderSessionId as resolveProviderSessionIdRow } from '@/modules/providers/services/runtime/provider-session-id.js';
 import { sessionHistoryCache } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
@@ -26,6 +25,7 @@ import type {
 import { AppError, classifyEphemeralProjectPath, sliceAroundIndex, sliceTailPage } from '@/shared/utils.js';
 
 import { createSessionDisposalCoordinator } from './session-disposal.coordinator.js';
+import { assertLifecycleModeDeclared, resolveCreateLifecycleMode } from './session-lifecycle-mode.js';
 
 type CreateAppSessionResult = {
   sessionId: string;
@@ -389,45 +389,6 @@ function resolveProjectDisplayName(
   }
 
   return path.basename(projectPath) || projectPath;
-}
-
-/**
- * Resolves the lifecycle mode a new session is created with.
- *
- * An explicit selection always wins, but only if the provider's capability
- * matrix really lists it: a mode the provider does not implement (including a
- * typo that reached here as a string) is refused with the same tagged error the
- * dedicated lifecycle switch uses, rather than stored and discovered later by
- * the dispatcher. An omitted selection reads the provider's declared default
- * through the capability service — the ONE place that declaration lives — so no
- * creation entry point carries its own provider-id branch.
- *
- * Consumed by `sessionsService.createAppSession`, and therefore by the HTTP
- * session gateway, the MCP `session_create` adapter and Cockpit alike.
- */
-function resolveCreateLifecycleMode(
-  provider: LLMProvider,
-  requested: HostMode | undefined,
-): HostMode {
-  const declared = providerCapabilitiesService.resolveLifecycleModes(provider);
-  if (requested !== undefined) {
-    if (!declared.includes(requested)) {
-      throw new AppError(
-        `Provider "${provider}" does not implement "${requested}" lifecycle mode.`,
-        { code: 'LIFECYCLE_MODE_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
-    return requested;
-  }
-
-  // A declared default is only honoured when the provider also lists the mode:
-  // the matrix promises both, and a mismatch is a defect in the declaration, not
-  // a reason to create a session in a mode its driver cannot serve.
-  const providerDefault = providerCapabilitiesService.resolveDefaultLifecycleMode(provider);
-  if (declared.includes(providerDefault)) {
-    return providerDefault;
-  }
-  return 'per-run';
 }
 
 /**
@@ -1535,14 +1496,10 @@ export const sessionsService = {
     // would let a caller name a provider whose matrix does list `resident` and
     // store that mode on a session running under one that does not, which is
     // exactly the write this refusal exists to stop.
-    const owner = session.provider as LLMProvider;
-    const declared = providerCapabilitiesService.getProviderCapabilities(owner).lifecycleModes;
-    if (!declared.includes(mode)) {
-      throw new AppError(
-        `Provider "${owner}" does not implement "${mode}" lifecycle mode.`,
-        { code: 'LIFECYCLE_MODE_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
+    // The resolver also covers runtime-registered ids (the debug agent), which
+    // have no static union row: refused on their own declaration, never a
+    // missing-row TypeError.
+    assertLifecycleModeDeclared(session.provider, mode);
 
     const current = sessionsDb.getSessionLifecycleMode(sessionId);
     if (current === mode) {
