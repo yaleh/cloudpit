@@ -41,7 +41,7 @@ A new provider is one implementation plus one registration. Shared orchestration
 - `interfaces.ts` measured at its committed pin: 845 → 847 lines (pin 847, no rise past it).
 - `npx tsc --noEmit -p server/tsconfig.json` clean; oxlint clean on every changed file; architecture-ratchet and provider-session-ownership-architecture criteria re-run green.
 - `scripts/suite-duration-baseline.tsv` gained a `1 ms` row for the new criterion file (no green ledger round contains it yet; the comment records the ~5.1 s local wall measurement), keeping the dispatch top-8 probe unchanged.
-- 该轴仍暗,理由:本任务只改 provider 注册面与共享解析门，未运行 L_D/L_G 仪器；以 import-cycle-budget sccs=[]、architecture-ratchet 与 TS 类型检查作为结构读数
+该轴仍暗,理由:本任务只改 provider 注册面与共享解析门，未运行 L_D/L_G 仪器；以 import-cycle-budget sccs=[]、architecture-ratchet 与 TS 类型检查作为结构读数
 
 ## Touches
 - tasks/gap-provider-registration-single-surface.md
