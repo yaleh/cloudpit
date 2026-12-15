@@ -57,6 +57,7 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 - server/modules/providers/list/claude/runtime/stream-blocks.ts
 - server/modules/providers/tests/claude-sessions.test.ts
 - server/modules/providers/tests/claude-stream-block-key.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat-session/store/sessionStoreRows.ts
 - src/modules/chat-session/store/sessionStoreTokenUsage.ts
