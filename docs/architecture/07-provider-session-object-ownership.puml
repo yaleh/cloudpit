@@ -28,10 +28,10 @@ package "Composition and provider variation" {
   ProviderRegistry --> ProviderAdapter : resolves
   ProviderAdapter ..|> IProviderRuntime
   ProviderAdapter ..|> IProviderSessions
-  ProviderAdapter ..|> IProviderSessionArtifacts
-  ProviderAdapter ..|> IProviderConversationSearch
-  ProviderAdapter ..|> IProviderLaunchPolicy
-  ProviderAdapter ..|> IProviderHostDriver
+  ProviderAdapter ..> IProviderSessionArtifacts : optional strategy
+  ProviderAdapter ..> IProviderConversationSearch : optional strategy
+  ProviderAdapter ..> IProviderLaunchPolicy : optional strategy
+  ProviderAdapter ..> IProviderHostDriver : optional driver
 }
 
 package "Durable session and execution" {
@@ -84,7 +84,7 @@ package "Durable session and execution" {
   SessionExecution --> RunRegistry : indexes and routes
   SessionExecution --> Run : coordinates one turn
   SessionExecution --> HostFleet : acquires/releases lease
-  RunRegistry o--> "0..*" Run : indexes
+  RunRegistry ..> "0..*" Run : indexes
   HostFleet o--> "0..*" ProcessHost : manages
   ProviderAdapter --> IProviderHostDriver : supplies when supported
 }
