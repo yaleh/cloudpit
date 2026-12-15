@@ -80,3 +80,11 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 - src/modules/chat-session/tests/transcriptReplayIdempotence.test.ts (new)
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-idempotent-reducer-merge-unification/ (new)
+
+## Blocker
+
+**2026-12-15T23:39:51.859Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/agyThinkingBeforeBody.test.tsx: AssertionError [ERR_ASSERTION]: think → act → think must draw two blocks, got: thinking:rt-thought-a1 → tool_use:call-1 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/agyThinkingBeforeBody.test.tsx,src/modules/chat/tests/replyItemReferences.test.tsx,src/modules/chat/tests/agyThinkingBeforeBody.test.tsx,src/modules/chat/tests/replyItemReferences.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：5990c7ae-57dd-47e6-a54e-3072bc901ac9
