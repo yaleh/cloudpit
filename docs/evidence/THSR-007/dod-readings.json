@@ -1,0 +1,415 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "step": "empty GET",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "none",
+          "revision": "missing",
+          "profiles": [],
+          "warnings": [],
+          "legacy": {
+            "present": false,
+            "complete": false,
+            "problems": [],
+            "profile": null
+          }
+        },
+        "text": "{\"source\":\"none\",\"revision\":\"missing\",\"profiles\":[],\"warnings\":[],\"legacy\":{\"present\":false,\"complete\":false,\"problems\":[],\"profile\":null}}",
+        "etag": "\"missing\""
+      }
+    },
+    {
+      "step": "initial-draft defaults",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "defaults",
+          "profiles": [
+            {
+              "id": "default",
+              "protocol": "anthropic",
+              "baseUrl": "http://127.0.0.1:8080",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/gateway.key",
+              "apiKeyVar": "",
+              "timeoutMs": 5000,
+              "maxOutputTokens": 2000,
+              "temperature": 0.3,
+              "budget": {
+                "callsPerMinute": 30,
+                "callsPerDay": 3000,
+                "maxOutputTokensPerRun": 200000
+              },
+              "capabilities": {
+                "structuredOutput": "json-mode",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": false,
+                "masked": "••••••"
+              }
+            },
+            {
+              "id": "task-history",
+              "protocol": "openai",
+              "baseUrl": "http://127.0.0.1:8080/v1",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/gateway.key",
+              "apiKeyVar": "",
+              "timeoutMs": 300000,
+              "maxOutputTokens": 4000,
+              "temperature": 0.2,
+              "budget": {
+                "callsPerMinute": 20,
+                "callsPerDay": 1000,
+                "maxOutputTokensPerRun": 250000
+              },
+              "capabilities": {
+                "structuredOutput": "json-schema",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": false,
+                "masked": "••••••"
+              }
+            }
+          ],
+          "warnings": []
+        },
+        "text": "{\"source\":\"defaults\",\"profiles\":[{\"id\":\"default\",\"protocol\":\"anthropic\",\"baseUrl\":\"http://127.0.0.1:8080\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/gateway.key\",\"apiKeyVar\":\"\",\"timeoutMs\":5000,\"maxOutputTokens\":2000,\"temperature\":0.3,\"budget\":{\"callsPerMinute\":30,\"callsPerDay\":3000,\"maxOutputTokensPerRun\":200000},\"capabilities\":{\"structuredOutput\":\"json-mode\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":false,\"masked\":\"••••••\"}},{\"id\":\"task-history\",\"protocol\":\"openai\",\"baseUrl\":\"http://127.0.0.1:8080/v1\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/gateway.key\",\"apiKeyVar\":\"\",\"timeoutMs\":300000,\"maxOutputTokens\":4000,\"temperature\":0.2,\"budget\":{\"callsPerMinute\":20,\"callsPerDay\":1000,\"maxOutputTokensPerRun\":250000},\"capabilities\":{\"structuredOutput\":\"json-schema\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":false,\"masked\":\"••••••\"}}],\"warnings\":[]}",
+        "etag": "W/\"40b-fR6/Zb9mV/n9nH+axoppNt0ewjo\""
+      }
+    },
+    {
+      "step": "PUT defaults (expectedRevision=missing)",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "file",
+          "revision": "0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442",
+          "profiles": [
+            {
+              "id": "default",
+              "protocol": "anthropic",
+              "baseUrl": "http://127.0.0.1:8080",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/inference-keys/default.key",
+              "apiKeyVar": "",
+              "timeoutMs": 5000,
+              "maxOutputTokens": 2000,
+              "temperature": 0.3,
+              "budget": {
+                "callsPerMinute": 30,
+                "callsPerDay": 3000,
+                "maxOutputTokensPerRun": 200000
+              },
+              "capabilities": {
+                "structuredOutput": "json-mode",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            },
+            {
+              "id": "task-history",
+              "protocol": "openai",
+              "baseUrl": "http://127.0.0.1:8080/v1",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/inference-keys/task-history.key",
+              "apiKeyVar": "",
+              "timeoutMs": 300000,
+              "maxOutputTokens": 4000,
+              "temperature": 0.2,
+              "budget": {
+                "callsPerMinute": 20,
+                "callsPerDay": 1000,
+                "maxOutputTokensPerRun": 250000
+              },
+              "capabilities": {
+                "structuredOutput": "json-schema",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            }
+          ],
+          "warnings": [],
+          "legacy": null
+        },
+        "text": "{\"source\":\"file\",\"revision\":\"0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442\",\"profiles\":[{\"id\":\"default\",\"protocol\":\"anthropic\",\"baseUrl\":\"http://127.0.0.1:8080\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/inference-keys/default.key\",\"apiKeyVar\":\"\",\"timeoutMs\":5000,\"maxOutputTokens\":2000,\"temperature\":0.3,\"budget\":{\"callsPerMinute\":30,\"callsPerDay\":3000,\"maxOutputTokensPerRun\":200000},\"capabilities\":{\"structuredOutput\":\"json-mode\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}},{\"id\":\"task-history\",\"protocol\":\"openai\",\"baseUrl\":\"http://127.0.0.1:8080/v1\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/inference-keys/task-history.key\",\"apiKeyVar\":\"\",\"timeoutMs\":300000,\"maxOutputTokens\":4000,\"temperature\":0.2,\"budget\":{\"callsPerMinute\":20,\"callsPerDay\":1000,\"maxOutputTokensPerRun\":250000},\"capabilities\":{\"structuredOutput\":\"json-schema\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}}],\"warnings\":[],\"legacy\":null}",
+        "etag": "\"0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442\""
+      }
+    },
+    {
+      "step": "GET after PUT",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "file",
+          "revision": "0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442",
+          "profiles": [
+            {
+              "id": "default",
+              "protocol": "anthropic",
+              "baseUrl": "http://127.0.0.1:8080",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/inference-keys/default.key",
+              "apiKeyVar": "",
+              "timeoutMs": 5000,
+              "maxOutputTokens": 2000,
+              "temperature": 0.3,
+              "budget": {
+                "callsPerMinute": 30,
+                "callsPerDay": 3000,
+                "maxOutputTokensPerRun": 200000
+              },
+              "capabilities": {
+                "structuredOutput": "json-mode",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            },
+            {
+              "id": "task-history",
+              "protocol": "openai",
+              "baseUrl": "http://127.0.0.1:8080/v1",
+              "model": "claude-sonnet-5-5",
+              "authScheme": "",
+              "apiKeyFile": "~/.config/cloudpit/inference-keys/task-history.key",
+              "apiKeyVar": "",
+              "timeoutMs": 300000,
+              "maxOutputTokens": 4000,
+              "temperature": 0.2,
+              "budget": {
+                "callsPerMinute": 20,
+                "callsPerDay": 1000,
+                "maxOutputTokensPerRun": 250000
+              },
+              "capabilities": {
+                "structuredOutput": "json-schema",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            }
+          ],
+          "warnings": [],
+          "legacy": null
+        },
+        "text": "{\"source\":\"file\",\"revision\":\"0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442\",\"profiles\":[{\"id\":\"default\",\"protocol\":\"anthropic\",\"baseUrl\":\"http://127.0.0.1:8080\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/inference-keys/default.key\",\"apiKeyVar\":\"\",\"timeoutMs\":5000,\"maxOutputTokens\":2000,\"temperature\":0.3,\"budget\":{\"callsPerMinute\":30,\"callsPerDay\":3000,\"maxOutputTokensPerRun\":200000},\"capabilities\":{\"structuredOutput\":\"json-mode\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}},{\"id\":\"task-history\",\"protocol\":\"openai\",\"baseUrl\":\"http://127.0.0.1:8080/v1\",\"model\":\"claude-sonnet-5-5\",\"authScheme\":\"\",\"apiKeyFile\":\"~/.config/cloudpit/inference-keys/task-history.key\",\"apiKeyVar\":\"\",\"timeoutMs\":300000,\"maxOutputTokens\":4000,\"temperature\":0.2,\"budget\":{\"callsPerMinute\":20,\"callsPerDay\":1000,\"maxOutputTokensPerRun\":250000},\"capabilities\":{\"structuredOutput\":\"json-schema\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}}],\"warnings\":[],\"legacy\":null}",
+        "etag": "\"0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442\""
+      }
+    },
+    {
+      "step": "PUT stale revision",
+      "reading": {
+        "status": 409,
+        "json": {
+          "success": false,
+          "error": {
+            "code": "REVISION_CONFLICT",
+            "message": "the inference settings changed since they were read; reload and save again",
+            "details": {
+              "expectedRevision": "missing",
+              "currentRevision": "0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442"
+            }
+          }
+        },
+        "text": "{\"success\":false,\"error\":{\"code\":\"REVISION_CONFLICT\",\"message\":\"the inference settings changed since they were read; reload and save again\",\"details\":{\"expectedRevision\":\"missing\",\"currentRevision\":\"0ba3e2c633775cf4d1d275ad1d6670aeb10c1ebc4224fe1c32ddbc3a7efb7442\"}}}",
+        "etag": "W/\"10b-3z6MELJzthMIyOQlkR14W+7CEOs\""
+      }
+    },
+    {
+      "step": "PUT unknown field",
+      "reading": {
+        "status": 400,
+        "json": {
+          "success": false,
+          "error": {
+            "code": "UNKNOWN_FIELD",
+            "message": "unknown field(s): bogus",
+            "details": {
+              "fields": [
+                "bogus"
+              ]
+            }
+          }
+        },
+        "text": "{\"success\":false,\"error\":{\"code\":\"UNKNOWN_FIELD\",\"message\":\"unknown field(s): bogus\",\"details\":{\"fields\":[\"bogus\"]}}}",
+        "etag": "W/\"75-h3Y10TW2+RG2jqkfC3oblXvkFwE\""
+      }
+    },
+    {
+      "step": "PUT invalid value (temperature=5)",
+      "reading": {
+        "status": 400,
+        "json": {
+          "success": false,
+          "error": {
+            "code": "profile-invalid",
+            "message": "inference profile default is invalid: `temperature` must be between 0 and 2"
+          }
+        },
+        "text": "{\"success\":false,\"error\":{\"code\":\"profile-invalid\",\"message\":\"inference profile default is invalid: `temperature` must be between 0 and 2\"}}",
+        "etag": "W/\"8c-SQwav7MMXK82/B4IRcKLkMgq4d8\""
+      }
+    },
+    {
+      "step": "initial-draft legacy",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "legacy",
+          "profiles": [
+            {
+              "id": "default",
+              "protocol": "openai",
+              "baseUrl": "http://legacy.example.test/v1",
+              "model": "legacy-model",
+              "authScheme": "bearer",
+              "apiKeyFile": "~/legacy.key",
+              "apiKeyVar": "",
+              "timeoutMs": 7000,
+              "maxOutputTokens": 900,
+              "temperature": 0.1,
+              "budget": {
+                "callsPerMinute": 30,
+                "callsPerDay": 3000,
+                "maxOutputTokensPerRun": 200000
+              },
+              "capabilities": {
+                "structuredOutput": "prompt-only",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            }
+          ],
+          "warnings": []
+        },
+        "text": "{\"source\":\"legacy\",\"profiles\":[{\"id\":\"default\",\"protocol\":\"openai\",\"baseUrl\":\"http://legacy.example.test/v1\",\"model\":\"legacy-model\",\"authScheme\":\"bearer\",\"apiKeyFile\":\"~/legacy.key\",\"apiKeyVar\":\"\",\"timeoutMs\":7000,\"maxOutputTokens\":900,\"temperature\":0.1,\"budget\":{\"callsPerMinute\":30,\"callsPerDay\":3000,\"maxOutputTokensPerRun\":200000},\"capabilities\":{\"structuredOutput\":\"prompt-only\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}}],\"warnings\":[]}",
+        "etag": "W/\"20b-NQhnOruT/7HBVeg77pEhhQUYkZI\""
+      }
+    },
+    {
+      "step": "PUT legacy draft",
+      "reading": {
+        "status": 200,
+        "json": {
+          "source": "file",
+          "revision": "f100bac288eff1bc416ac52922c1cb6a4c3ef72bf90d03b7a372cfe669f2ef79",
+          "profiles": [
+            {
+              "id": "default",
+              "protocol": "openai",
+              "baseUrl": "http://legacy.example.test/v1",
+              "model": "legacy-model",
+              "authScheme": "bearer",
+              "apiKeyFile": "~/legacy.key",
+              "apiKeyVar": "",
+              "timeoutMs": 7000,
+              "maxOutputTokens": 900,
+              "temperature": 0.1,
+              "budget": {
+                "callsPerMinute": 30,
+                "callsPerDay": 3000,
+                "maxOutputTokensPerRun": 200000
+              },
+              "capabilities": {
+                "structuredOutput": "prompt-only",
+                "maxContextTokens": 200000,
+                "maxOutputTokens": 8192,
+                "longInput": true
+              },
+              "credential": {
+                "set": true,
+                "masked": "••••••"
+              }
+            }
+          ],
+          "warnings": [],
+          "legacy": null
+        },
+        "text": "{\"source\":\"file\",\"revision\":\"f100bac288eff1bc416ac52922c1cb6a4c3ef72bf90d03b7a372cfe669f2ef79\",\"profiles\":[{\"id\":\"default\",\"protocol\":\"openai\",\"baseUrl\":\"http://legacy.example.test/v1\",\"model\":\"legacy-model\",\"authScheme\":\"bearer\",\"apiKeyFile\":\"~/legacy.key\",\"apiKeyVar\":\"\",\"timeoutMs\":7000,\"maxOutputTokens\":900,\"temperature\":0.1,\"budget\":{\"callsPerMinute\":30,\"callsPerDay\":3000,\"maxOutputTokensPerRun\":200000},\"capabilities\":{\"structuredOutput\":\"prompt-only\",\"maxContextTokens\":200000,\"maxOutputTokens\":8192,\"longInput\":true},\"credential\":{\"set\":true,\"masked\":\"••••••\"}}],\"warnings\":[],\"legacy\":null}",
+        "etag": "\"f100bac288eff1bc416ac52922c1cb6a4c3ef72bf90d03b7a372cfe669f2ef79\""
+      }
+    },
+    {
+      "step": "POST /test stored profile",
+      "reading": {
+        "status": 200,
+        "json": {
+          "ok": true,
+          "profileId": "default",
+          "protocol": "openai",
+          "model": "legacy-model",
+          "latencyMs": 1,
+          "stopReason": "end_turn",
+          "usage": {
+            "inputTokens": 4,
+            "outputTokens": 1
+          },
+          "text": "OK"
+        },
+        "text": "{\"ok\":true,\"profileId\":\"default\",\"protocol\":\"openai\",\"model\":\"legacy-model\",\"latencyMs\":1,\"stopReason\":\"end_turn\",\"usage\":{\"inputTokens\":4,\"outputTokens\":1},\"text\":\"OK\"}",
+        "etag": "W/\"a9-ZlOW7iFjTt629VyKXU1mUcHqdEs\""
+      }
+    },
+    {
+      "step": "POST /test unknown profile",
+      "reading": {
+        "status": 200,
+        "json": {
+          "ok": false,
+          "profileId": "no-such-profile",
+          "latencyMs": 0,
+          "code": "profile-not-found",
+          "message": "no inference profile named no-such-profile is configured"
+        },
+        "text": "{\"ok\":false,\"profileId\":\"no-such-profile\",\"latencyMs\":0,\"code\":\"profile-not-found\",\"message\":\"no inference profile named no-such-profile is configured\"}",
+        "etag": "W/\"98-6OcKBJV9/CeZOfEBQ2N3ERl3Ib8\""
+      }
+    }
+  ],
+  "completions": 1,
+  "readings": {
+    "settingsMode": "600",
+    "directoryMode": "700",
+    "keyMode": "600",
+    "secretLeak": false,
+    "settingsPathInTranscript": false
+  }
+}

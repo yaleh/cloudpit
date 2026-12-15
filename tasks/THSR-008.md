@@ -1,7 +1,7 @@
 ---
 id: THSR-008
 title: "Settings -> Inference: create/edit profiles and deep-link the report panel"
-status: todo
+status: ready
 labels:
   - feature
   - cockpit
@@ -55,7 +55,7 @@ Record a real browser run starting from an empty inference document: open Settin
 - src/modules/settings/SettingsSidebar.tsx
 - src/modules/settings/hooks/useInferenceProfiles.ts (new)
 - src/modules/settings/tabs/InferenceSettingsTab.tsx (new)
-- src/modules/settings/tabs/inference-settings/ (new: profile list/editor/empty-state components)
+- src/modules/settings/tabs/inference-settings/ (new)（profile list/editor/empty-state components）
 - src/modules/settings/tests/InferenceSettingsTab.test.tsx (new)
 - src/modules/quay/tests/taskHistoryReport.test.tsx
 - src/shared/types/settings.ts

@@ -77,3 +77,22 @@ export type {
   InferenceRequest,
   StructuredOutputMode,
 } from './inference-types.js';
+// Settings → Inference (THSR-007): the service and the HTTP face over the shared document.
+// Consumers: `modules/settings/settings.routes.ts` mounts the router under the authenticated
+// settings prefix; the settings criterion drives the service directly over a temporary home.
+export { createInferenceSettingsService } from './inference-settings.service.js';
+export { createInferenceSettingsRouter } from './inference-settings.routes.js';
+export {
+  INFERENCE_DOCUMENT_SCHEMA,
+  INFERENCE_SECRET_MASK,
+  MISSING_INFERENCE_REVISION,
+} from './inference-settings.secrets.js';
+export type {
+  InferenceDraftReading,
+  InferenceLegacyReading,
+  InferenceProfileReading,
+  InferenceSettingsReading,
+  InferenceSettingsService,
+  InferenceSettingsServiceOptions,
+  InferenceTestReading,
+} from './inference-settings.types.js';
