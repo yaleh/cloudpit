@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-native-scroll-default
 title: 默认原生滚动：仅边缘/明确操作接管语义锚点（吸收 lazy row 高度跳变子项）
-status: todo
+status: ready
 labels:
   - gap
   - defect
