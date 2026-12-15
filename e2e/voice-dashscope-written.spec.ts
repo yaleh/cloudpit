@@ -1136,7 +1136,7 @@ test('AC-142 written: a proxied provider is selected in settings and the written
   // says the browser cannot address its service itself. That declaration is what the routing under test
   // follows, so the selection is made from it rather than from an id this file knows.
   await openVoiceSettings(page);
-  const payload = leg.health[leg.health.length - 1];
+  const payload = await payloadDeclaringProxyOnly(leg);
   const proxiedRow = payload?.providers?.find((row) => row.capabilities?.transport === 'proxy-only');
   expect(
     proxiedRow,
@@ -1390,3 +1390,32 @@ test('control leg: a directly connected provider really reaches the workspace ho
   // No `page.close()` here: the leg's page is the file's one shared document (see `sharedPage`), and closing
   // it would take the next leg's document with it. `afterAll`'s `context.close()` ends it.
 });
+
+/**
+ * The health payload the shared ledger holds that names a provider whose declaration says the browser cannot
+ * address its service itself (`capabilities.transport === 'proxy-only'`).
+ *
+ * Polled rather than read off the latest entry, because a visible provider select does not imply the page's
+ * own `/api/voice/health` response has reached this ledger: the form renders its (possibly empty) options on
+ * mount, while the ledger is filled by an asynchronous second read of the same response. Waiting for a payload
+ * that carries the declaration keeps the selection made from the payload's own rows instead of from a timing
+ * assumption. The bound matches `healthRow`'s, and the payload is returned rather than the row so the caller
+ * keeps reading `providers` off the body the page routed on.
+ */
+const payloadDeclaringProxyOnly = async (leg: Leg): Promise<HealthPayload | undefined> => {
+  let found: HealthPayload | undefined;
+  await expect.poll(
+    () => {
+      for (const payload of leg.health) {
+        const row = payload.providers?.find((candidate) => candidate.capabilities?.transport === 'proxy-only');
+        if (row) found = payload;
+      }
+      return found !== undefined;
+    },
+    {
+      timeout: 15_000,
+      message: `${leg.name}: no /api/voice/health payload listed a provider declaring transport: proxy-only`,
+    },
+  ).toBe(true);
+  return found;
+};
