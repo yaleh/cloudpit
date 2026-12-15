@@ -416,8 +416,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * restore. These are this task's own isolation readings, not a copy of another
  * provider file and not shared-helper duplication; only-shrinks still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
+ * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
+ * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
+ * owner-scope declaration read the registry-mounted `debug` provider (its id
+ * lives outside the `LLMProvider` union) as owner-scoped, so every debug
+ * session creation refused with `SESSION_OWNER_REQUIRED`. The +4 lines are the
+ * criterion's explicit `debug` process-scope arm — the guard that keeps that
+ * regression from returning — not a copy of another provider file and not
+ * shared-helper duplication; only-shrinks still binds the corpus going
+ * forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_656;
+const PROVIDER_TEST_LOC_BUDGET = 106_660;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

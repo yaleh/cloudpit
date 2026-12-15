@@ -9,13 +9,20 @@
 export type ProviderOwnerScope = 'required' | 'none';
 
 /**
- * The owner-scope declaration of every provider in the union.
+ * The owner-scope declaration of every mounted provider.
  *
  * Stated once, as data, so the persistence layer, the session services and the
  * provider's own artifact strategy read the same fact. A provider-name equality
  * branch at any of those call sites is exactly the copy-paste this table
  * removes: the next owner-scoped provider adds its row and nothing else — no
  * SQL builder, no service, no watcher gains a new branch.
+ *
+ * The `debug` row is the debug agent: the registry mounts it under its own id
+ * (outside the `LLMProvider` union) when `DEBUG_AGENT` is set, and its sessions
+ * live in a process-local scratch root owned by nobody. It is declared here
+ * explicitly for the same reason every other provider is — fail-closed means an
+ * undeclared id reads as `required`, and the debug agent's creation path
+ * carries no application user.
  */
 const PROVIDER_OWNER_SCOPE: Readonly<Record<string, ProviderOwnerScope | undefined>> = {
   claude: 'none',
@@ -25,6 +32,7 @@ const PROVIDER_OWNER_SCOPE: Readonly<Record<string, ProviderOwnerScope | undefin
   agy: 'none',
   codebuddy: 'none',
   dsh: 'required',
+  debug: 'none',
 };
 
 /**

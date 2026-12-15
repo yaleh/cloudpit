@@ -129,7 +129,11 @@ test('an unknown provider does not silently read as process scope', () => {
   assert.equal(readProviderOwnerScope('not-a-registered-provider'), 'required');
   assert.equal(isOwnerScopedProvider('not-a-registered-provider'), true);
   assert.equal(isOwnerScopedProvider('dsh'), true);
-  for (const providerId of ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy'] as const) {
+  // `debug` is mounted by the registry under its own id (outside the
+  // `LLMProvider` union) whenever `DEBUG_AGENT` is set; its creation path
+  // carries no application user, so it must declare process scope explicitly —
+  // an undeclared id would fail closed and refuse every debug session.
+  for (const providerId of ['claude', 'codex', 'cursor', 'opencode', 'agy', 'codebuddy', 'debug'] as const) {
     assert.equal(readProviderOwnerScope(providerId), 'none', `${providerId} declares process scope`);
   }
 
