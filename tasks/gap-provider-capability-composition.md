@@ -28,7 +28,7 @@ Define a typed provider descriptor in an existing providers module boundary and 
 - AC3 composition: the Codex provider no longer imports the process-wide session-host manager (source reading), `session-hosts-wiring.ts` installs it via `installProviderHostComposition({ sessionHostManager })`, a manager installed there is the one `startResidentSession` reaches (behavioural `openHost` reading), and a provider constructed without a manager fails closed with `CODEX_HOST_PORT_MISSING`.
 - `npm run typecheck`: exit 0 (all three tsconfig programs).
 - `server/shared/tests/server-import-cycle-budget.test.ts`: 16/16 pass, `server/shared/types` file-level cycles = none, shared→modules imports = 0.
-- L_G architecture-ratchet: violations=0 lineBudget total=314684 pinned=314777 godPackages=10; the new shared leaf keeps the tree acyclic and the pinned total only falls.
+- L_G architecture-ratchet: violations=0 lineBudget total=314657 pinned=314777 godPackages=10; the new shared leaf keeps the tree acyclic and the pinned total only falls.
 
 ## DoD
 Provider registration is the single typed source of provider behavior/capability composition, runtime dispatch consumes it, and host-driver dependencies are explicit composition inputs. Existing debug and product provider resolution tests pass and no import cycle or new provider-ID branch is introduced.
