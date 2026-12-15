@@ -1,7 +1,7 @@
 ---
 id: AC-518
 title: Owner scope 以判别联合表达且未知 provider fail-closed
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T10:56:18.173Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
