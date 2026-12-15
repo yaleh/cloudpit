@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-top-autoload-release
 title: 顶部自动旧页的 armed lock 按 gesture 释放，不再依赖请求时 scrollTop 门槛
-status: todo
+status: ready
 labels:
   - gap
   - defect
