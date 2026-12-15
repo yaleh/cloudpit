@@ -71,9 +71,10 @@ extra:
 
 ## Blocker
 
-**2026-12-15T06:58:15.087Z — worker 未落地（exited-not-landed）**
+**2026-12-15T07:10:14.851Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 106215 exceeds the 106069-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：88be3f88-92dc-48a1-9429-a3428f64219a
-- **已解除（2026-12-15 续做轮）**：provider 测试 LOC pin 已重钉至 106215；`provider-models.service.test.ts` 的 `[codex-models] model/list discovery empty-or-failed` 经 develop baseline suite 确认是既有基线红（baseline log: `.quay/fan-in-suite-gap-claude-fork-anchor-withheld-when-running-turn-has-no-text~wk-prod-anchor~baseline-1797317860851-ad7d57.log`），与本任务无关。
+- session_id：dd8556fa-4850-4933-a528-7c473a46e6a4
