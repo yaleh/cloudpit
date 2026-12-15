@@ -24,9 +24,9 @@ goal_ac: AC-517
 4. Keep the registered-provider positive control: a union provider still reads its own row.
 
 ## AC
-- [ ] `npx tsx --test server/modules/providers/tests/provider-capability-lookup-soundness.test.ts` exits 0: an unregistered/runtime provider id reads as absent (or a coded refusal), a debug-provider mode change answers `LIFECYCLE_MODE_NOT_SUPPORTED`, and a registered provider still reads its row.
-- [ ] `npx tsx --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exits 0, proving the real resident/per-run contract is unchanged.
-- [ ] `npm run typecheck` exits 0 with no remaining unsound dereference.
+- [x] `npx tsx --test server/modules/providers/tests/provider-capability-lookup-soundness.test.ts` exits 0: an unregistered/runtime provider id reads as absent (or a coded refusal), a debug-provider mode change answers `LIFECYCLE_MODE_NOT_SUPPORTED`, and a registered provider still reads its row.
+- [x] `npx tsx --test server/modules/session-hosts/tests/lifecycle-mode.test.ts` exits 0, proving the real resident/per-run contract is unchanged.
+- [x] `npm run typecheck` exits 0 with no remaining unsound dereference.
 
 ## DoD
 No caller can dereference a capability row the store does not have. A runtime-registered provider is either honoured through the resolver or refused with the documented code, and the type reflects that. The registered-provider path and the lifecycle-mode contract keep passing.
@@ -37,6 +37,10 @@ No caller can dereference a capability row the store does not have. A runtime-re
 - server/modules/providers/services/sessions/sessions.service.ts
 - server/modules/cockpit/cards/cockpit-session-start.executor.ts
 - server/modules/providers/tests/provider-capability-lookup-soundness.test.ts (new)
+- server/modules/providers/tests/provider-capability-truth-drift.test.ts
 - server/modules/session-hosts/tests/lifecycle-mode.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - scripts/suite-duration-baseline.tsv
+
+## ADR-007 dark-axis
+该轴仍暗,理由:本任务只把 provider 能力读取改为诚实返回（union 全量 / string 可缺）并把会话生命周期改读 resolveLifecycleModes，未新增或拆分模块目录、未新增依赖边，L_D 与 L_G 没有新的量化读数；architecture-ratchet 与 server-import-cycle-budget 读数不变。
