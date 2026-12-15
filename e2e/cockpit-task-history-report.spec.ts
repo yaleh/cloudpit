@@ -66,8 +66,12 @@ const generation: Record<'generate' | 'fail', ProjectFixture> = {
 const uiSetup: ProjectFixture = { workspace: '', name: 'thsr-ui-setup', projectId: '' };
 /** THSR-008: a clean project whose unconfigured refusal drives the report panel's deep link. */
 const uiDeepLink: ProjectFixture = { workspace: '', name: 'thsr-ui-deep-link', projectId: '' };
+/** THSR-009: a project with NO local feature settings, so the server-level Settings block applies. */
+const uiFeature: ProjectFixture = { workspace: '', name: 'thsr-ui-feature', projectId: '' };
 /** The shared document the e2e server's isolated HOME resolves; it must not exist before Save. */
 const SHARED_INFERENCE_PATH = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.settings.json');
+/** THSR-009: the server-level feature block Settings edits for `uiFeature`. */
+const SERVER_FEATURE_SETTINGS = path.join(DATA_DIR, '.config', 'cloudpit', 'task-history-report.settings.json');
 const INFERENCE_KEY_DIR = path.join(DATA_DIR, '.config', 'cloudpit', 'inference-keys');
 const UI_SECRET_DEFAULT = 'e2e-secret-default-8f3c';
 const UI_SECRET_TASK_HISTORY = 'e2e-secret-task-history-5a91';
@@ -256,7 +260,7 @@ async function startFakeCompletionServer(): Promise<void> {
  * fixture task store and its events, and a feature settings block that names the shared
  * `task-history` profile (with a per-project model override).
  */
-function seedGenerationProject(workspace: string, model: string): void {
+function seedGenerationProject(workspace: string, model: string, options: { featureSettings?: boolean } = {}): void {
   const quay = path.join(workspace, '.quay');
   fs.mkdirSync(quay, { recursive: true });
   fs.writeFileSync(path.join(quay, 'config.yml'), 'project: fixture\n');
@@ -273,6 +277,7 @@ function seedGenerationProject(workspace: string, model: string): void {
     });
   fs.writeFileSync(path.join(quay, 'task-status-events.jsonl'), `${events.join('\n')}\n`);
 
+  if (options.featureSettings === false) return;
   fs.writeFileSync(path.join(quay, 'task-history-report.settings.json'), `${JSON.stringify({
     schema: 'task-history-report-settings/v2',
     profile: 'task-history',
@@ -382,11 +387,16 @@ test.beforeAll(async () => {
   generation.fail.workspace = path.join(FIXTURE_HOME, generation.fail.name);
   uiSetup.workspace = path.join(FIXTURE_HOME, uiSetup.name);
   uiDeepLink.workspace = path.join(FIXTURE_HOME, uiDeepLink.name);
+  uiFeature.workspace = path.join(FIXTURE_HOME, uiFeature.name);
   await startFakeCompletionServer();
   seedGenerationProject(generation.generate.workspace, GENERATED_MODEL);
   seedGenerationProject(generation.fail.workspace, FAILED_MODEL);
   seedGenerationProject(uiSetup.workspace, GENERATED_MODEL);
   seedGenerationProject(uiDeepLink.workspace, GENERATED_MODEL);
+  // THSR-009: this project has no `.quay` feature file — the Settings-edited server-level block
+  // is the one a generation run must read.
+  seedGenerationProject(uiFeature.workspace, GENERATED_MODEL, { featureSettings: false });
+  fs.rmSync(SERVER_FEATURE_SETTINGS, { force: true });
   seedRun(generation.fail.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
 
   const bootstrap = await request.newContext({ baseURL });
@@ -402,6 +412,7 @@ test.beforeAll(async () => {
   }
   await armScenario(api, uiSetup.workspace, uiSetup.name);
   await armScenario(api, uiDeepLink.workspace, uiDeepLink.name);
+  await armScenario(api, uiFeature.workspace, uiFeature.name);
   for (const key of ['fresh', 'failed', 'stale'] as const) {
     projects[key].projectId = await waitForProject(api, projects[key].workspace);
   }
@@ -410,6 +421,7 @@ test.beforeAll(async () => {
   }
   uiSetup.projectId = await waitForProject(api, uiSetup.workspace);
   uiDeepLink.projectId = await waitForProject(api, uiDeepLink.workspace);
+  uiFeature.projectId = await waitForProject(api, uiFeature.workspace);
   await api.dispose();
 
   startupEvidence.warmup = await warmClientStartup(baseURL, DATA_DIR);
@@ -635,6 +647,9 @@ test('a real browser creates both profiles from an empty document and generates 
       model: 'fixture:reply-suggestions',
       secret: UI_SECRET_DEFAULT,
     });
+    // THSR-009 selects this profile for the task-history run, so it must speak the fake
+    // endpoint's OpenAI wire dialect (the empty-state draft defaults to anthropic).
+    await page.locator('[data-inference-editor="default"] [data-inference-field="protocol"]').selectOption('openai');
     await fill('task-history', {
       baseUrl: fakeBaseUrl,
       model: GENERATED_MODEL,
@@ -665,9 +680,33 @@ test('a real browser creates both profiles from an empty document and generates 
       expect(fs.statSync(keyFile).mode & 0o777).toBe(0o600);
     }
 
+    // THSR-009: the SAME tab edits the server-level task-history block. The project fixtures
+    // keep their own `.quay` files; this save must create ONLY the server-level document.
+    const feature = page.locator('[data-task-history-feature]');
+    await feature.waitFor({ state: 'visible', timeout: 30_000 });
+    const localFeatureFiles = [uiSetup.workspace, uiDeepLink.workspace, generation.generate.workspace]
+      .map((workspace) => path.join(workspace, '.quay', 'task-history-report.settings.json'));
+    const localBefore = localFeatureFiles.map((file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null));
+    expect(fs.existsSync(SERVER_FEATURE_SETTINGS), 'no server-level feature block before the save').toBe(false);
+    await page.locator('[data-task-history-field="profile"]').selectOption('default');
+    await page.locator('[data-task-history-field="batchSize"]').fill('7');
+    await page.locator('[data-task-history-field="maxSectionChars"]').fill('2000');
+    await page.locator('[data-task-history-save]').click();
+    await expect(page.locator('[data-task-history-revision-badge]')).not.toHaveText('missing', { timeout: 30_000 });
+    const featureDocument = JSON.parse(fs.readFileSync(SERVER_FEATURE_SETTINGS, 'utf8')) as {
+      schema?: string; profile?: string; batchSize?: number; maxSectionChars?: number;
+    };
+    expect(featureDocument.schema).toBe('task-history-report-settings/v2');
+    expect(featureDocument.profile).toBe('default');
+    expect(featureDocument.batchSize).toBe(7);
+    expect(featureDocument.maxSectionChars).toBe(2000);
+    expect(localFeatureFiles.map((file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)))
+      .toEqual(localBefore);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-saved.png'), fullPage: true });
+
     // No secret value and no settings path are rendered anywhere in the page.
     const rendered = await page.evaluate(() => document.body.innerText);
-    for (const forbidden of [UI_SECRET_DEFAULT, UI_SECRET_TASK_HISTORY, '.config/cloudpit', 'inference.settings.json', 'inference-keys']) {
+    for (const forbidden of [UI_SECRET_DEFAULT, UI_SECRET_TASK_HISTORY, '.config/cloudpit', 'inference.settings.json', 'inference-keys', 'task-history-report.settings.json']) {
       expect(rendered, `the page never renders ${forbidden}`).not.toContain(forbidden);
     }
 
@@ -705,6 +744,36 @@ test('a real browser creates both profiles from an empty document and generates 
     expect(manifest.status).toBe('succeeded');
     expect(manifest.provider?.profile).toBe('task-history');
     expect(manifest.provider?.model).toBe(GENERATED_MODEL);
+
+    // THSR-009: with no project-local override, the run reads the Settings-edited server block.
+    // The profile selection and the batch size are visible in the installed run record.
+    const featureTasks = hashTree(path.join(uiFeature.workspace, 'tasks'));
+    await navigateClientBounded(
+      page,
+      `/cockpit?view=board&project=${encodeURIComponent(uiFeature.projectId)}`,
+      '[data-testid="cockpit-task-history-report"]',
+      startupEvidence,
+    );
+    const featureReport = page.locator('[data-testid="cockpit-task-history-report"]');
+    await expect(featureReport).toHaveAttribute('data-report-state', 'none');
+    await page.locator('[data-testid="task-history-generate"]').click();
+    await expect(featureReport).toHaveAttribute('data-report-state', 'fresh', { timeout: 30_000 });
+    await expect(page.locator('[data-testid="task-history-provenance"]')).toContainText('fixture:reply-suggestions');
+    const featureDirs = runDirectories(uiFeature.workspace);
+    expect(featureDirs.length, 'one settings-driven run is installed').toBe(1);
+    const runRecord = JSON.parse(fs.readFileSync(
+      path.join(uiFeature.workspace, '.quay', 'task-history-reports', featureDirs[0] ?? '', 'run-record.json'), 'utf8',
+    )) as {
+      provider?: { profile?: string; model?: string };
+      batches?: Array<{ pass?: string; taskIds?: string[] }>;
+    };
+    const extraction = (runRecord.batches ?? []).filter((batch) => batch.pass === 'task-extraction');
+    expect(extraction.length, 'batchSize=7 over the 11-task fixture is 2 extraction batches').toBe(2);
+    expect(extraction.flatMap((batch) => batch.taskIds ?? [])).toHaveLength(11);
+    expect(runRecord.provider?.profile, 'the Settings-selected profile is the one the run used').toBe('default');
+    expect(runRecord.provider?.model).toBe('fixture:reply-suggestions');
+    expect(hashTree(path.join(uiFeature.workspace, 'tasks')), 'the run never writes the task store').toBe(featureTasks);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-generated.png'), fullPage: true });
   } finally {
     await close();
   }
@@ -727,6 +796,22 @@ test('the report panel deep link opens Settings → Inference with the task-hist
     await expect(page.locator('[data-inference-settings]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-inference-settings]')).toHaveAttribute('data-inference-source', 'none');
     await expect(page.locator('[data-inference-editor="task-history"]')).toBeVisible({ timeout: 30_000 });
+
+    // THSR-009: this project carries its own `.quay` feature file; opening Settings from its
+    // board names that override, and a save here still writes only the server-level document.
+    const override = page.locator('[data-task-history-project-override]');
+    await expect(override).toBeVisible({ timeout: 30_000 });
+    await expect(override).toHaveAttribute('data-task-history-project-path', uiDeepLink.workspace);
+    const localFeature = path.join(uiDeepLink.workspace, '.quay', 'task-history-report.settings.json');
+    const localBytes = fs.readFileSync(localFeature, 'utf8');
+    const revisionBadge = page.locator('[data-task-history-revision-badge]');
+    const revisionBefore = await revisionBadge.textContent();
+    await page.locator('[data-task-history-field="batchSize"]').fill('8');
+    await page.locator('[data-task-history-save]').click();
+    await expect(revisionBadge).not.toHaveText(revisionBefore ?? '', { timeout: 30_000 });
+    expect(fs.readFileSync(localFeature, 'utf8'), 'the project override is never rewritten').toBe(localBytes);
+    await expect(override).toBeVisible();
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-override.png'), fullPage: true });
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-deep-link.png'), fullPage: true });
   } finally {
     fs.renameSync(backup, SHARED_INFERENCE_PATH);

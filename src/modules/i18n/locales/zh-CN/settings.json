@@ -1004,6 +1004,36 @@
       "reply-suggestions": "回复建议",
       "task-history-report": "任务历史报告"
     },
+    "taskHistory": {
+      "title": "任务历史报告",
+      "description": "手动生成任务历史报告时使用的配置、批大小、章节上限与预算。项目自己的 .quay 文件与显式指定的设置路径优先于此块。",
+      "loadFailed": "无法读取任务历史报告设置",
+      "problem": "已保存的任务历史块无效（{message}）；保存会用有效块替换它。",
+      "defaultsInEffect": "尚未保存任何块——当前显示内置默认值。",
+      "envWarning": "CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS 指定的路径优先于此块；在该变量取消之前，在此保存不会改变正在运行的特性。",
+      "projectOverride": "此项目在 {{projectPath}} 有自己的任务历史设置。项目文件优先，且不会从这里被改写。",
+      "effective": "当前生效：{{source}}（配置 {{profile}}，批大小 {{batchSize}}）。",
+      "profileLabel": "配置",
+      "modelLabel": "模型覆盖（可选）",
+      "batchSizeLabel": "批大小",
+      "maxSectionCharsLabel": "章节最大字符数",
+      "callsPerMinuteLabel": "预算：每分钟调用数",
+      "callsPerDayLabel": "预算：每天调用数",
+      "runTokensLabel": "预算：每次运行的 token 数",
+      "invalid": "请输入正整数。",
+      "conflict": "任务历史设置自本页读取后已更改。已重新载入最新读数；请复查后再次保存。",
+      "saveFailed": "无法保存任务历史设置",
+      "save": "保存任务历史设置",
+      "saving": "保存中…",
+      "validate": "校验",
+      "reload": "重新载入",
+      "source": {
+        "env": "环境变量路径",
+        "project": "项目覆盖",
+        "server": "设置文件",
+        "defaults": "内置默认值"
+      }
+    },
     "editor": {
       "idLabel": "配置 ID",
       "protocolLabel": "协议",

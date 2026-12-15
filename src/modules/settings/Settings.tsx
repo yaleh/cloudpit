@@ -27,8 +27,9 @@ type SettingsProps = {
   onClose: () => void;
   projects?: AgentSettingsProject[];
   initialTab?: string;
+  /** The project whose board opened Settings, so the task-history block can name its override. */
+  projectId?: string | null;
 };
-
 type DesktopNotificationsState = {
   enabled: boolean;
   supported: boolean;
@@ -36,9 +37,8 @@ type DesktopNotificationsState = {
   targetCount?: number;
   lastError?: string | null;
 };
-
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
-function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
+function Settings({ isOpen, onClose, projects = [], initialTab = 'agents', projectId = null }: SettingsProps) {
   const { t } = useTranslation('settings');
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
@@ -247,7 +247,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
               {activeTab === 'tasks' && <TasksSettingsTab />}
 
-              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab />}
+              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab projectId={projectId} />}
 
               {activeTab === 'browser' && <BrowserUseSettingsTab />}
 

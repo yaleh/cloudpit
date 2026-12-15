@@ -11,6 +11,7 @@ import type {
   InferenceProfileReading,
   InferenceSettingsReading,
 } from '@/modules/settings/hooks/useInferenceProfiles';
+import type { TaskHistoryFeatureReading } from '@/modules/settings/hooks/useTaskHistoryFeatureSettings';
 import type * as SharedApi from '@/shared/api';
 
 /**
@@ -65,6 +66,19 @@ function reading(overrides: Partial<InferenceSettingsReading> = {}): InferenceSe
   return { source: 'file', revision: 'rev-1', profiles: [profile('default'), profile('task-history')], warnings: [], legacy: null, ...overrides };
 }
 
+/** The server-level task-history feature block the section reads beside the profiles. */
+function featureReading(overrides: Partial<TaskHistoryFeatureReading> = {}): TaskHistoryFeatureReading {
+  return {
+    revision: 'feature-rev-1',
+    source: 'defaults',
+    settings: { profileId: 'task-history', batchSize: 4, maxSectionChars: 4000, overrides: {} },
+    envConfigured: false,
+    problem: null,
+    project: null,
+    ...overrides,
+  };
+}
+
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
 
 function install(...answers: Array<(call: Call) => Response | undefined>): Call[] {
@@ -80,6 +94,12 @@ function install(...answers: Array<(call: Call) => Response | undefined>): Call[
       const answer = candidate(call);
       if (answer !== undefined) return answer;
     }
+    // The task-history feature block has its own route. Answer it after the caller's own
+    // candidates (so a case can override it), but before failing: its GET/PUT must never
+    // reach the inference-document predicates above.
+    if (call.url.includes('/api/settings/inference/task-history')) {
+      return json(featureReading(call.method === 'PUT' ? { revision: 'feature-rev-2' } : {}));
+    }
     throw new Error(`unexpected request ${call.method} ${call.url}`);
   });
   return calls;
@@ -91,7 +111,7 @@ beforeEach(() => {
 
 test('an absent document is an empty state with both creations, and Save is the only writer', async () => {
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading({ source: 'none', revision: 'missing', profiles: [] })) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ source: 'none', revision: 'missing', profiles: [] })) : undefined,
     (call) => call.url.endsWith('/initial-draft') && call.body?.source === 'defaults'
       ? json({ source: 'defaults', profiles: [profile('default', { credential: { set: false, masked: '••••••' } }), profile('task-history', { credential: { set: false, masked: '••••••' } })], warnings: [] })
       : undefined,
@@ -123,7 +143,7 @@ test('an absent document is an empty state with both creations, and Save is the 
 test('a legacy gateway is imported into an editable review, nothing written until Save', async () => {
   const legacy = { present: true, complete: true, problems: [], profile: profile('default') };
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading({ source: 'legacy', revision: 'missing', profiles: [], legacy })) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ source: 'legacy', revision: 'missing', profiles: [], legacy })) : undefined,
     (call) => call.url.endsWith('/initial-draft') && call.body?.source === 'legacy'
       ? json({ source: 'legacy', profiles: [profile('default')], warnings: [] })
       : undefined,
@@ -142,7 +162,7 @@ test('a legacy gateway is imported into an editable review, nothing written unti
 });
 
 test('the list names status, protocol/model, budget and the feature that uses each profile', async () => {
-  install((call) => call.method === 'GET'
+  install((call) => call.method === 'GET' && !call.url.includes('task-history')
     ? json(reading({ profiles: [profile('default'), profile('task-history', { credential: { set: false, masked: '••••••' } })] }))
     : undefined);
   const view = render(<InferenceSettingsTab />);
@@ -160,7 +180,7 @@ test('the list names status, protocol/model, budget and the feature that uses ea
 
 test('editing, deleting and saving use the revision; a used profile needs an explicit confirmation', async () => {
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading()) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
     (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-2', profiles: [profile('task-history', { model: 'edited-model' })] })) : undefined,
   );
   const view = render(<InferenceSettingsTab />);
@@ -193,7 +213,7 @@ test('local validation and a server conflict are both drawn; a conflict reloads 
   let getCount = 0;
   const calls = install(
     (call) => {
-      if (call.method !== 'GET') return undefined;
+      if (call.method !== 'GET' || call.url.includes('task-history')) return undefined;
       getCount += 1;
       return json(reading({ revision: `rev-${getCount}` }));
     },
@@ -221,7 +241,7 @@ test('local validation and a server conflict are both drawn; a conflict reloads 
 
 test('a server profile-invalid refusal lands on the field it names', async () => {
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading({ profiles: [profile('default')] })) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
     (call) => call.method === 'PUT' ? json({
       success: false,
       error: { code: 'profile-invalid', message: 'inference profile default has an invalid budget.callsPerMinute' },
@@ -243,7 +263,7 @@ test('a server profile-invalid refusal lands on the field it names', async () =>
 
 test('the one-call Test probes the draft, states its cost, and never saves', async () => {
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading({ profiles: [profile('default')] })) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
     (call) => call.url.endsWith('/test') ? json({
       ok: true,
       profileId: 'default',
@@ -273,7 +293,7 @@ test('the one-call Test probes the draft, states its cost, and never saves', asy
 
 test('a secret is write-only: a stored secret is never rendered and a blank field never travels', async () => {
   const calls = install(
-    (call) => call.method === 'GET' ? json(reading({ profiles: [profile('default')] })) : undefined,
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
     (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-2', profiles: [profile('default')] })) : undefined,
   );
   const view = render(<InferenceSettingsTab />);
@@ -295,6 +315,75 @@ test('a secret is write-only: a stored secret is never rendered and a blank fiel
   const sent = ((put.body?.profiles ?? []) as Array<Record<string, unknown>>)[0];
   assert.equal(sent?.secret, undefined, 'a blank secret keeps the stored key and is omitted');
   assert.equal(JSON.stringify(sent).includes('••••••'), false);
+});
+
+test('the task-history block edits the server-level file, names a project override, and saves under its own revision', async () => {
+  const calls = install(
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
+    (call) => call.url.includes('/api/settings/inference/task-history') && call.method === 'GET'
+      ? json(featureReading({
+        source: 'server',
+        revision: 'feature-rev-7',
+        settings: { profileId: 'task-history', batchSize: 4, maxSectionChars: 4000, overrides: {} },
+        project: {
+          projectId: 'p-1', projectPath: '/repo/project', overridePresent: true,
+          effectiveSource: 'project', effective: { profileId: 'task-history', batchSize: 9, maxSectionChars: 4000, overrides: {} },
+          problem: null,
+        },
+      }))
+      : undefined,
+  );
+  const view = render(<InferenceSettingsTab projectId="p-1" />);
+  await waitFor(() => assert.ok(view.container.querySelector('[data-task-history-feature]')));
+  const feature = view.container.querySelector('[data-task-history-feature]') as HTMLElement;
+
+  // The project override is NAMED and the effective reading is the project's, not the editable one.
+  const override = view.container.querySelector('[data-task-history-project-override]') as HTMLElement;
+  assert.equal(override.getAttribute('data-task-history-project-path'), '/repo/project');
+  assert.match(override.textContent ?? '', /inference\.taskHistory\.projectOverride/);
+  assert.equal(feature.getAttribute('data-task-history-source'), 'server');
+  assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-7');
+  const effective = view.container.querySelector('[data-task-history-effective]') as HTMLElement;
+  assert.equal(effective.getAttribute('data-task-history-effective-source'), 'project');
+  assert.equal(effective.getAttribute('data-task-history-effective-batch'), '9');
+
+  const batchSize = view.container.querySelector('[data-task-history-field="batchSize"]') as HTMLInputElement;
+  assert.equal(batchSize.value, '4', 'the form edits the server-level block, not the override');
+  fireEvent.change(batchSize, { target: { value: '7' } });
+  fireEvent.click(view.container.querySelector('[data-task-history-save]') as HTMLElement);
+
+  await waitFor(() => assert.ok(calls.some((call) => call.method === 'PUT' && call.url.includes('task-history'))));
+  const put = calls.find((call) => call.method === 'PUT' && call.url.includes('task-history'));
+  assert.ok(put !== undefined);
+  assert.equal(put.body?.expectedRevision, 'feature-rev-7');
+  assert.equal(put.body?.batchSize, 7);
+  assert.equal(put.body?.profile, 'task-history');
+  assert.equal(put.url.includes('projectId=p-1'), true, 'the project context travels for the override warning');
+});
+
+test('a stale task-history save is a readable conflict and the latest reading is reloaded', async () => {
+  let featureGets = 0;
+  const calls = install(
+    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
+    (call) => {
+      if (!call.url.includes('/api/settings/inference/task-history')) return undefined;
+      if (call.method === 'GET') {
+        featureGets += 1;
+        return json(featureReading({ source: 'server', revision: `feature-rev-${featureGets}` }));
+      }
+      return json({ success: false, error: { code: 'REVISION_CONFLICT', message: 'the task-history feature settings changed' } }, 409);
+    },
+  );
+  const view = render(<InferenceSettingsTab />);
+  await waitFor(() => assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-1'));
+
+  fireEvent.change(view.container.querySelector('[data-task-history-field="batchSize"]') as HTMLElement, { target: { value: '6' } });
+  fireEvent.click(view.container.querySelector('[data-task-history-save]') as HTMLElement);
+
+  await waitFor(() => assert.ok(view.container.querySelector('[data-task-history-conflict]')));
+  await waitFor(() => assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-2'));
+  assert.equal(featureGets, 2, 'the stale editor reloads instead of overwriting');
+  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1, 'only the refused save was sent');
 });
 
 test('every key the panel reads is localized in English and Simplified Chinese', () => {

@@ -1,7 +1,7 @@
 ---
 id: THSR-009
 title: "Settings: task-history report feature block (profile, batch, budget)"
-status: ready
+status: done
 labels:
   - feature
   - cockpit
