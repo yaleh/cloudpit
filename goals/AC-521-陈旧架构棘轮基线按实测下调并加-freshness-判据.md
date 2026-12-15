@@ -1,7 +1,7 @@
 ---
 id: AC-521
 title: 陈旧架构棘轮基线按实测下调并加 freshness 判据
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test server/shared/tests/architecture-ratchet-pin-freshness.test.ts
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T11:07:49.048Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
