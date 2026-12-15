@@ -39,17 +39,41 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 - statement: 修复后 `architecture-analysis|god-package-src-settings-hooks-flat-22` 不再以同一 concept_key 复发（同 routine + concept_key 的后续记录数应为 0）
 - recorded_at: 2026-12-15T16:23:38.981Z
 
+## 处置结论
+已修掉（不是「已注意到」）。5 个 inference 文件（`inferenceProfileApi` / `inferenceProfileDraft` / `inferenceProfileModel` / `inferenceSettingsController` / `useInferenceSettings`）整体 `git mv` 到新叶子目录 `src/modules/settings/hooks/inference/`，hooks 根只剩 17 个直接 `.ts` 文件（< 20，finding 的 tooManyFiles 闸不再触发）；两个 tab 卡片、`InferenceSettingsTab` 与其测试的 import 同步指向新路径。
+
+- 集群内部只 import `@/shared/*` 与同目录文件：对 `@/modules/settings/hooks/<非 inference>` 的 import 数为 0，即子目录不回指 hooks 根。
+- `git diff --stat`：10 files changed, 19 insertions(+), 19 deletions(-)；纯路径重定向，无行为改动。
+- 复核命令与读数见下 `## 验证记录`。
+
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `god-package-src-settings-hooks-flat-22`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `god-package-src-settings-hooks-flat-22`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## 验证记录
+- hooks 根直接 `.ts` 文件：17（`ls src/modules/settings/hooks/*.ts | wc -l`），`hooks/inference/` 内 5 个文件。
+- 子目录回指 hooks 根：0（`grep` 扫描 `hooks/inference/*.ts` 的 `@/modules/settings/hooks/(?!inference)` import，无命中）。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/frontend-import-cycle-budget.test.ts`：15/15 pass；目录 SCC = 0、模块 SCC = 0；全树 file SCC 仅剩既有已 pin 的 `architecture/layout/engine` 2 文件组（无新增）。该判据的前提是「不新增非平凡环」，settings 子树读数为 0。
+- `npm run typecheck`（client + server + scripts）：exit 0。
+- `npx vitest run src/modules/settings/tests`：31 files / 146 tests pass。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts`：9/9 pass（godPackages 前十无 settings/hooks，基线无需改动）。
+
+## ADR-007 暗轴记录
+- L_G frontend-import-cycle-budget: directorySccs=0 moduleSccs=0 fileSccsOutsideBaseline=0
 
 ## Touches
-- `src/modules/settings/hooks/useSettingsController.ts`
-- `src/modules/settings/hooks/useInferenceSettings.ts`
-- `src/modules/settings/hooks/inferenceSettingsController.ts`
-- `src/modules/settings/hooks/useVoiceConfig.ts`
+- `src/modules/settings/hooks/inference/inferenceProfileApi.ts`
+- `src/modules/settings/hooks/inference/inferenceProfileDraft.ts`
+- `src/modules/settings/hooks/inference/inferenceProfileModel.ts`
+- `src/modules/settings/hooks/inference/inferenceSettingsController.ts`
+- `src/modules/settings/hooks/inference/useInferenceSettings.ts`
+- `src/modules/settings/tabs/InferenceSettingsTab.tsx`
+- `src/modules/settings/tabs/inference-settings/ProviderCard.tsx`
+- `src/modules/settings/tabs/inference-settings/ReplySuggestionsCard.tsx`
+- `src/modules/settings/tabs/inference-settings/TaskHistoryCard.tsx`
+- `src/modules/settings/tests/InferenceSettingsTab.test.tsx`
 - `tasks/gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22.md`
