@@ -241,6 +241,7 @@
     },
     "messages": {
       "showingOf": "{{shown}} von {{total}} Nachrichten werden angezeigt",
+      "loadedOf": "Geladen: {{loaded}} von {{total}} Nachrichten",
       "loadEarlier": "Frühere Nachrichten laden",
       "loadAll": "Alle Nachrichten laden",
       "loadingAll": "Alle Nachrichten werden geladen...",

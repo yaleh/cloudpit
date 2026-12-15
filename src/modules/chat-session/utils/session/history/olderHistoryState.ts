@@ -1,7 +1,6 @@
 /**
- * The transcript's older-history reading: one state, derived from the four
- * inputs that actually decide whether older rows exist and how they can be
- * reached.
+ * The transcript's older-history reading: one state, derived from the inputs that
+ * actually decide whether older rows exist and how they can be reached.
  *
  * The transcript used to answer this question three times — a paginated store
  * row, a legacy non-paginated row that widened a second render window, and a
@@ -21,10 +20,21 @@
  *                 messages" and perform no I/O.
  * - `exhausted` — nothing older is left to reveal.
  *
- * `shown` is the count the bar renders and is clamped to `total`: a session
- * whose live rows outnumber the persisted total (the observed `Showing 355 of
- * 314`) must never be drawn as a count larger than the total it claims to
- * describe.
+ * Two counts describe the client's progress and they are deliberately *not* the
+ * same number:
+ *
+ * - `loaded` counts **raw persisted rows held** — every `serverMessages` row the
+ *   store window carries, folded or not. It is the progress reading (the
+ *   `{loaded} / {total}` chip and the progress track), because it is the count
+ *   that can actually reach the server's persisted total.
+ * - `shown` counts the **folded rows the transcript draws**. Thinking bursts and
+ *   Monitor runs collapse several raw rows into one drawn row, so `shown` trails
+ *   `loaded` and can never be used as progress: a 319-row session drew 222 rows,
+ *   and a bar that reported `shown` stalled at `222 / 319` forever.
+ *
+ * Both are clamped to `total`: a session whose live rows outnumber the persisted
+ * total (the observed `Showing 355 of 314`) must never be drawn as a count
+ * larger than the total it claims to describe.
  */
 
 /**
@@ -50,11 +60,22 @@ export type OlderHistoryInput = {
   hasMoreMessages: boolean;
   /** The store has been read in full; no older page remains to fetch. */
   allMessagesLoaded: boolean;
-  /** Rows the client holds for the session — the SessionStore window's merged rows. */
+  /**
+   * Folded rows the client holds for the session — the SessionStore window's
+   * merged rows. Used only to decide `local` (a drawn window narrower than the
+   * rows that are held), never as the progress numerator.
+   */
   heldMessageCount: number;
-  /** Rows the transcript draws out of that held window. */
+  /** Folded rows the transcript draws out of that held window. */
   drawnMessageCount: number;
-  /** The server's persisted total; `0` (or absent) falls back to the held count. */
+  /**
+   * Raw persisted rows held — `slot.serverMessages.length`, before thinking
+   * bursts and Monitor runs fold them. Absent falls back to the folded held
+   * count, which is what a standalone render (and the pre-pagination store)
+   * has.
+   */
+  loadedMessageCount?: number;
+  /** The server's persisted total; `0` (or absent) falls back to the loaded count. */
   totalMessages: number;
   /** Set when the last older-page read failed; cleared by the next attempt. */
   olderPageError?: OlderPageFailureCode | null;
@@ -72,9 +93,11 @@ export type OlderHistoryReading = {
    * `state` whenever `state` is not `loading`.
    */
   resting: Exclude<OlderHistoryState, 'loading'>;
-  /** Rows the bar reports as shown, never larger than `total`. */
+  /** Raw persisted rows held, never larger than `total`. The progress numerator. */
+  loaded: number;
+  /** Folded rows the transcript draws, never larger than `total`. */
   shown: number;
-  /** The conversation's total: the server's reading, or the held rows without one. */
+  /** The conversation's total: the server's reading, or the loaded rows without one. */
   total: number;
   /** Rows a press would reveal (held rows or an older page), never negative. */
   remaining: number;
@@ -90,8 +113,10 @@ const countOf = (value: number | undefined): number => {
 export function selectOlderHistory(input: OlderHistoryInput): OlderHistoryReading {
   const held = countOf(input.heldMessageCount);
   const drawn = Math.min(held, countOf(input.drawnMessageCount));
-  const total = input.totalMessages > 0 ? countOf(input.totalMessages) : held;
+  const rawLoaded = countOf(input.loadedMessageCount ?? input.heldMessageCount);
+  const total = input.totalMessages > 0 ? countOf(input.totalMessages) : rawLoaded;
   const reachable = Math.min(held, total);
+  const loaded = Math.min(rawLoaded, total);
   const shown = Math.min(drawn, total);
 
   // Loading wins over every settled state: a press must not be offered twice
@@ -115,6 +140,7 @@ export function selectOlderHistory(input: OlderHistoryInput): OlderHistoryReadin
   return {
     state,
     resting,
+    loaded,
     shown,
     total,
     remaining: Math.max(0, reachable - shown),

@@ -293,6 +293,7 @@
     },
     "messages": {
       "showingOf": "Menampilkan {{shown}} dari {{total}} pesan",
+      "loadedOf": "Dimuat {{loaded}} dari {{total}} pesan",
       "loadEarlier": "Muat pesan sebelumnya",
       "loadAll": "Muat semua pesan",
       "loadingAll": "Memuat semua pesan...",

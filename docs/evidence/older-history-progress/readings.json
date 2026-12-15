@@ -1,0 +1,188 @@
+{
+  "baseUrl": "http://127.0.0.1:5199",
+  "sessionId": "100e62c1-d362-4501-a6ea-95f2b5ea7932",
+  "requests": [
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=20&offset=0",
+      "at": 1797325944785
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=20",
+      "at": 1797325945210
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=70",
+      "at": 1797325945542
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=120",
+      "at": 1797325945876
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=170",
+      "at": 1797325946210
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=220",
+      "at": 1797325946543
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=50&offset=270",
+      "at": 1797325946876
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages?limit=20&offset=0",
+      "at": 1797325949094
+    },
+    {
+      "url": "http://127.0.0.1:5199/api/providers/sessions/100e62c1-d362-4501-a6ea-95f2b5ea7932/messages",
+      "at": 1797325949570
+    }
+  ],
+  "loadEarlier": {
+    "opened": {
+      "state": "page",
+      "loaded": 20,
+      "shown": 4,
+      "total": 319,
+      "chipText": "Loaded 20 of 319 messages20 / 319",
+      "buttons": [
+        "Load earlier messages",
+        "Load all messages (319)"
+      ],
+      "markerCount": 1
+    },
+    "presses": [
+      {
+        "press": 1,
+        "fromLoaded": 20,
+        "toLoaded": 70,
+        "delta": 50,
+        "state": "page",
+        "shown": 18,
+        "total": 319,
+        "chipText": "Loaded 70 of 319 messages70 / 319"
+      },
+      {
+        "press": 2,
+        "fromLoaded": 70,
+        "toLoaded": 120,
+        "delta": 50,
+        "state": "page",
+        "shown": 55,
+        "total": 319,
+        "chipText": "Loaded 120 of 319 messages120 / 319"
+      },
+      {
+        "press": 3,
+        "fromLoaded": 120,
+        "toLoaded": 170,
+        "delta": 50,
+        "state": "page",
+        "shown": 87,
+        "total": 319,
+        "chipText": "Loaded 170 of 319 messages170 / 319"
+      },
+      {
+        "press": 4,
+        "fromLoaded": 170,
+        "toLoaded": 220,
+        "delta": 50,
+        "state": "page",
+        "shown": 126,
+        "total": 319,
+        "chipText": "Loaded 220 of 319 messages220 / 319"
+      },
+      {
+        "press": 5,
+        "fromLoaded": 220,
+        "toLoaded": 270,
+        "delta": 50,
+        "state": "page",
+        "shown": 174,
+        "total": 319,
+        "chipText": "Loaded 270 of 319 messages270 / 319"
+      },
+      {
+        "press": 6,
+        "fromLoaded": 270,
+        "toLoaded": 319,
+        "delta": 49,
+        "state": "exhausted",
+        "shown": 222,
+        "total": 319,
+        "chipText": ""
+      }
+    ],
+    "final": {
+      "state": "exhausted",
+      "loaded": 319,
+      "shown": 222,
+      "total": 319,
+      "chipText": "",
+      "buttons": [],
+      "markerCount": 1
+    }
+  },
+  "loadAll": {
+    "opened": {
+      "state": "page",
+      "loaded": 20,
+      "shown": 4,
+      "total": 319,
+      "chipText": "Loaded 20 of 319 messages20 / 319",
+      "buttons": [
+        "Load earlier messages",
+        "Load all messages (319)"
+      ],
+      "markerCount": 1
+    },
+    "presses": [],
+    "localBefore": {
+      "state": "local",
+      "loaded": 319,
+      "shown": 100,
+      "total": 319,
+      "chipText": "Loaded 319 of 319 messages319 / 319",
+      "buttons": [
+        "Show earlier messages",
+        "Show all messages"
+      ],
+      "markerCount": 1
+    },
+    "localAfter": {
+      "state": "local",
+      "loaded": 319,
+      "shown": 200,
+      "total": 319,
+      "chipText": "Loaded 319 of 319 messages319 / 319",
+      "buttons": [
+        "Show earlier messages",
+        "Show all messages"
+      ],
+      "markerCount": 1
+    },
+    "exhausted": {
+      "state": "exhausted",
+      "loaded": 319,
+      "shown": 222,
+      "total": 319,
+      "chipText": "Loaded 319 of 319 messages319 / 319",
+      "buttons": [],
+      "markerCount": 1
+    },
+    "afterAll": {
+      "state": "local",
+      "loaded": 319,
+      "shown": 100,
+      "total": 319,
+      "chipText": "Loaded 319 of 319 messages319 / 319",
+      "buttons": [
+        "Show earlier messages",
+        "Show all messages"
+      ],
+      "markerCount": 1,
+      "doneChip": "All messages loadedLoaded 319 of 319 messages319 / 319"
+    }
+  }
+}

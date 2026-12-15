@@ -32,9 +32,15 @@ import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistory
  *   instrument (the AC-110 e2e case) assert it directly.
  *
  * Visually it is a quiet History capsule: a count chip with a History icon, a
- * tabular `{shown} / {total}` reading and a thin progress track, then an
+ * tabular `{loaded} / {total}` reading and a thin progress track, then an
  * outlined primary pill with an up-arrow and a ghost secondary action. Every
  * colour is a design token, so light and dark read from the same classes.
+ *
+ * The progress numerator is `loaded` — raw persisted rows held — not `shown`,
+ * the folded rows the transcript draws. Folding (thinking bursts, Monitor runs)
+ * is a rendering detail: a 319-row session can draw 222 rows, and a progress
+ * reading off `shown` would never reach its total. `shown` stays on the marker
+ * as `data-older-history-shown` for readers that need the drawn count.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -69,10 +75,8 @@ const primaryButtonClass =
   'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
 const secondaryButtonClass =
   'inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
-// A press that lands while a page is in flight is still accepted — the
-// dispatcher queues one — so the control is announced `aria-disabled` and drawn
-// dimmed, but it is not a real `disabled` element: that would swallow the press
-// this state exists to honour.
+// A press during an in-flight page is still accepted (the dispatcher queues one), so the
+// control is `aria-disabled` and dimmed — never a real `disabled` that would swallow it.
 const busyButtonClass = 'opacity-60';
 const dividerClass = 'h-4 w-px bg-border max-[480px]:hidden';
 
@@ -87,7 +91,7 @@ export default function OlderHistoryBar({
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, resting, shown, total } = olderHistory;
+  const { state, resting, loaded, shown, total } = olderHistory;
   const errorCode = olderHistory.error ?? 'failed';
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
@@ -112,11 +116,13 @@ export default function OlderHistoryBar({
     onLoadAllMessages();
   }, [markExplicitLoad, onLoadAllMessages]);
 
-  const showing = t('session.messages.showingOf', { shown, total });
-  const progressPercent = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
-  // `exhausted` is a zero-height marker unless the completed-read notice needs
-  // to be drawn; nothing about the marker itself is visible.
-  const markerOnly = state === 'exhausted' && !loadAllJustFinished;
+  const loadedOf = t('session.messages.loadedOf', { loaded, total });
+  const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
+  // `exhausted` is a zero-height marker unless the completed-read notice needs to be
+  // drawn; the notice is a claim about the *read*, so it waits until every persisted row
+  // is held — never while a network page is still outstanding.
+  const allLoaded = total > 0 && loaded >= total;
+  const markerOnly = state === 'exhausted' && !(loadAllJustFinished && allLoaded);
 
   // While an older *page* is on its way the actions stay drawn, carrying the
   // labels of the state they will settle into, and are only announced as
@@ -124,25 +130,23 @@ export default function OlderHistoryBar({
   // dispatcher can queue behind, so the bar shows its spinner alone.
   const actionsBusy = state === 'loading';
   const actionState = actionsBusy ? resting : state;
-  // `exhausted` draws no actions, and a full-transcript read is not a page the
-  // dispatcher can queue behind, so it keeps the spinner alone.
   const actionsVisible = (actionState === 'page' || actionState === 'local')
     && !(actionsBusy && isLoadingAllMessages);
 
   const countChip = total > 0 ? (
     <span data-older-history-count className={countChipClass}>
       <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="sr-only">{showing}</span>
+      <span className="sr-only">{loadedOf}</span>
       <span className="tabular-nums">
-        <span className="font-semibold text-foreground">{shown}</span> / {total}
+        <span className="font-semibold text-foreground">{loaded}</span> / {total}
       </span>
       <span
         data-older-history-progress
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={shown}
-        aria-label={showing}
+        aria-valuenow={loaded}
+        aria-label={loadedOf}
         className="h-[3px] w-[34px] shrink-0 overflow-hidden rounded-full bg-border/70"
       >
         <span
@@ -168,6 +172,7 @@ export default function OlderHistoryBar({
       <div
         ref={rootRef}
         data-older-history={state}
+        data-older-history-loaded={loaded}
         data-older-history-shown={shown}
         data-older-history-total={total}
         className={markerOnly ? undefined : rootClass}
@@ -175,7 +180,7 @@ export default function OlderHistoryBar({
         {!markerOnly && (
           <div className={capsuleClass}>
             <div className={metaRowClass}>
-              {loadAllJustFinished && (
+              {loadAllJustFinished && allLoaded && (
                 <span className={doneChipClass}>
                   <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {t('session.messages.allLoaded')}

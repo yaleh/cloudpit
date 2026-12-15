@@ -686,7 +686,7 @@ function chatSessionBody(
     isLoadingSessionMessages,
     isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
+    totalMessages, loadedMessageCount: activeSessionId ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages?.length ?? 0 : 0,
     isUserScrolledUp,
     setIsUserScrolledUp,
     liveFrame, setLiveFrame,

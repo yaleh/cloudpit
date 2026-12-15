@@ -302,6 +302,7 @@
     },
     "messages": {
       "showingOf": "Showing {{shown}} of {{total}} messages",
+      "loadedOf": "Loaded {{loaded}} of {{total}} messages",
       "loadEarlier": "Load earlier messages",
       "loadAll": "Load all messages",
       "loadingAll": "Loading all messages...",

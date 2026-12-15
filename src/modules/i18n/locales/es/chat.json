@@ -278,6 +278,7 @@
     },
     "messages": {
       "showingOf": "Mostrando {{shown}} de {{total}} mensajes",
+      "loadedOf": "Cargados {{loaded}} de {{total}} mensajes",
       "loadEarlier": "Cargar mensajes anteriores",
       "loadAll": "Cargar todos los mensajes",
       "loadingAll": "Cargando todos los mensajes...",

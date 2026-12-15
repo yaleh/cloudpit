@@ -367,8 +367,13 @@ describe('locale key sets', () => {
   // the bar's `olderPageError` / `olderPageErrorNoProgress` / `retry` copy to
   // every locale (task gap-older-page-retry-and-error-state); the pin still
   // catches any later accidental add.
-  const EN_KEY_SET_DIGEST = '4e6e4e5b6d35c51e293287718e8632e9538c449f395129d644f2f012a73b33ee';
-  const ZH_KEY_SET_DIGEST = '44e955fbd3ab9d7353e4c4ef0bd66bbdd8a17a9e4fd22ad4779be4bf85072791';
+  // Re-measured again on 2026-12-15 when the older-history progress reading moved
+  // from the folded drawn-row count to the raw persisted-row count: every locale
+  // added `session.messages.loadedOf` for the bar, while the completed-read notice
+  // keeps the drawn-row `showingOf` copy (task
+  // gap-older-history-progress-raw-row-units). The pin still catches an accidental add.
+  const EN_KEY_SET_DIGEST = '9130a9f2bd3c06d8a9505d0f488a696c224f78243a49735b139c9478ca59631f';
+  const ZH_KEY_SET_DIGEST = 'e1e6241708d85728f81d874e8fefe0fc1bff0a022de25853abc5115e351aaca3';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

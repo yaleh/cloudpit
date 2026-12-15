@@ -213,7 +213,7 @@ function ChatInterface({
     isLoadingSessionMessages,
     isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
+    totalMessages, loadedMessageCount,
     isUserScrolledUp,
     setIsUserScrolledUp,
     liveFrame,
@@ -1445,8 +1445,7 @@ function ChatInterface({
             hasActivityIndicator={hasActivityIndicator}
             activity={sessionActivity}
             sendFailed={sendFailed}
-            // The running turn's Stop belongs to the row, not to the composer: this is what keeps it
-            // reachable in Live Voice, where the composer's submit-button Stop is not on screen.
+            // The running turn's Stop belongs to the row, not the composer: it stays reachable in Live Voice.
             canStopTurn={canAbortSession}
             onStopTurn={handleAbortSession}
             chatMessages={chatMessages}
@@ -1475,6 +1474,7 @@ function ChatInterface({
             hasMoreMessages={hasMoreMessages}
             totalMessages={totalMessages}
             sessionMessagesCount={chatMessages.length}
+            loadedMessagesCount={loadedMessageCount}
             visibleMessages={visibleMessages}
             onLoadOlderPage={loadOlderPage}
             onShowEarlierMessages={showEarlierMessages}

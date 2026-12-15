@@ -242,6 +242,7 @@
     },
     "messages": {
       "showingOf": "Affichage de {{shown}} sur {{total}} messages",
+      "loadedOf": "{{loaded}} sur {{total}} messages chargés",
       "loadEarlier": "Charger les messages précédents",
       "loadAll": "Charger tous les messages",
       "loadingAll": "Chargement de tous les messages...",
