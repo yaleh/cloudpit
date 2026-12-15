@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-control-feedback-surface
 title: 旧历史加载后的反馈面：bar 不能是唯一反馈（sticky bar 或 pane-level notice），锚点恢复保持
-status: ready
+status: done
 labels:
   - gap
   - ui
