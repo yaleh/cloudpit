@@ -36,6 +36,9 @@
  */
 export type OlderPageFailureCode = 'failed' | 'zero-progress';
 
+/** Which read the bar's manual Retry replays: an older page or `Load all`. */
+export type OlderPageFailureSource = 'older' | 'all';
+
 export type OlderHistoryState = 'loading' | 'error' | 'page' | 'local' | 'exhausted';
 
 export type OlderHistoryInput = {

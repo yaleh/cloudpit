@@ -10,6 +10,7 @@ import { MarkdownWorkspaceContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import { readModelOptionProviderId } from '@/shared/utils';
+import { newControlRequestId } from '@/modules/chat/utils/controlRequestId';
 import type {
   ChatMessage,
   ChatReplayCursorMap,
@@ -77,20 +78,6 @@ import { useRegisterTranscriptExport } from '@/shared/context/TranscriptExportCo
 
 /** Stable empty list for a draft that points at no reply items. */
 const NO_REPLY_ORDINALS: readonly number[] = [];
-
-/**
- * A request id for a control frame.
- *
- * `crypto.randomUUID` is only exposed in secure contexts, and this app can be
- * opened over plain HTTP on a LAN address, so the fallback keeps the withdrawal
- * path working there rather than throwing before the frame is sent.
- */
-function newControlRequestId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
 
 type ChatInterfaceProps = {
   isActive: boolean;

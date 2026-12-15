@@ -241,16 +241,59 @@ function controllerStore(options: {
   fullReadSlot?: unknown;
 } = {}) {
   const slot = makeSlot();
+  /** Mirrors the real store's per-session failure map (the controller only reads it). */
+  const failures = new Map<string, { code: 'failed' | 'zero-progress'; source: 'older' | 'all' }>();
+  const recordFetchMore = (sessionId: string, result: {
+    slot: { hasMore: boolean };
+    prependedCount: number;
+    failure: unknown;
+    aborted: boolean;
+  }) => {
+    if (result.aborted) {
+      failures.delete(sessionId);
+    } else if (result.failure) {
+      failures.set(sessionId, { code: 'failed', source: 'older' });
+    } else if (result.prependedCount === 0 && result.slot.hasMore) {
+      failures.set(sessionId, { code: 'zero-progress', source: 'older' });
+    }
+  };
   return {
     setActiveSession: vi.fn(),
     getMessages: vi.fn(() => [baseMessage]),
     getSessionSlot: vi.fn(() => slot),
     getTurnInterrupted: vi.fn(() => null),
     isStale: vi.fn(() => false),
-    fetchFromServer: vi.fn(async (_id: string, opts: { limit?: number | null } = {}) => (
-      opts.limit === null && options.fullReadSlot ? options.fullReadSlot : slot
-    )),
-    fetchMore: vi.fn(async () => options.fetchMoreResult ?? { slot, prependedCount: 20, failure: null, aborted: false }),
+    getOlderPageFailure: vi.fn((sessionId: string) => failures.get(sessionId)?.code ?? null),
+    getOlderPageFailureSource: vi.fn((sessionId: string) => failures.get(sessionId)?.source ?? 'older'),
+    setOlderPageFailure: vi.fn((sessionId: string, source: 'older' | 'all', code: 'failed' | 'zero-progress') => {
+      failures.set(sessionId, { code, source });
+    }),
+    clearOlderPageFailure: vi.fn((sessionId: string) => {
+      failures.delete(sessionId);
+    }),
+    fetchFromServer: vi.fn(async (
+      sessionId: string,
+      opts: { limit?: number | null; trackOlderPageFailure?: boolean } = {},
+    ) => {
+      const result = (opts.limit === null && options.fullReadSlot ? options.fullReadSlot : slot) as {
+        status?: string;
+      };
+      if (opts.trackOlderPageFailure) {
+        if (result.status === 'error') failures.set(sessionId, { code: 'failed', source: 'all' });
+        else failures.delete(sessionId);
+      }
+      return result;
+    }),
+    fetchMore: vi.fn(async (sessionId: string) => {
+      const result = (options.fetchMoreResult ?? { slot, prependedCount: 20, failure: null, aborted: false }) as {
+        slot: { hasMore: boolean };
+        prependedCount: number;
+        failure: unknown;
+        aborted: boolean;
+      };
+      recordFetchMore(sessionId, result);
+      return result;
+    }),
     refreshLatestFromServer: vi.fn(async () => ({ slot, applied: true, changed: false, deferred: false })),
     appendRealtime: vi.fn(),
     updateStreaming: vi.fn(),

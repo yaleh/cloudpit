@@ -34,7 +34,6 @@ import {
 } from '@/shared/hooks/hookRuntime';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
-import type { OlderPageFailureCode } from '@/modules/chat-session/utils/session/history/olderHistoryState';
 import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 
@@ -104,17 +103,6 @@ function chatSessionBody(
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = hooks.useState(false);
   const [hasMoreMessages, setHasMoreMessages] = hooks.useState(false);
   const [totalMessages, setTotalMessages] = hooks.useState(0);
-  /**
-   * The bar's `error` reading after a failed older-page read.
-   *
-   * `null` while healthy. `failed` covers a transport/server refusal that
-   * outlived the store's one automatic retry; `zero-progress` covers a page that
-   * overlapped the cache twice and could not be prepended. This is the state
-   * that used to be a silent `return false`.
-   */
-  const [olderPageError, setOlderPageError] = hooks.useState<OlderPageFailureCode | null>(null);
-  /** Which read the manual Retry should replay: an older page or `Load all`. */
-  const olderPageErrorSourceRef = hooks.useRef<'older' | 'all'>('older');
   // Live frame → composer counter; authoritative reading → `/cost`.
   const [liveFrame, setLiveFrame] = hooks.useState<Record<string, unknown> | null>(null);
   const [authoritativeReading, setAuthoritativeReading] = hooks.useState<Record<string, unknown> | null>(null);
@@ -157,19 +145,6 @@ function chatSessionBody(
    */
   const previousNewSessionTriggerRef = hooks.useRef(newSessionTrigger ?? 0);
 
-  /** Records which read failed, so the bar's Retry replays the same one. */
-  const reportOlderPageFailure = hooks.useCallback(
-    (source: 'older' | 'all', code: OlderPageFailureCode) => {
-      olderPageErrorSourceRef.current = source;
-      setOlderPageError(code);
-    },
-    [],
-  );
-  const clearOlderPageError = hooks.useCallback(() => {
-    olderPageErrorSourceRef.current = 'older';
-    setOlderPageError(null);
-  }, []);
-
   const createDiff = hooks.useMemo<DiffCalculator>(() => createCachedDiffCalculator(), []);
 
   // The sub-bodies are composed below; the effect's callback only runs after
@@ -210,8 +185,6 @@ function chatSessionBody(
     allMessagesLoadedRef.current = false;
     windowController.setIsLoadingAllMessages(false);
     windowController.setLoadAllJustFinished(false);
-    olderPageErrorSourceRef.current = 'older';
-    setOlderPageError(null);
     topLoadLockRef.current = null;
     // The viewport claim, the pending restore and the first settle are the
     // controller's; a New Session click drops them exactly like a session change.
@@ -223,12 +196,6 @@ function chatSessionBody(
       windowController.loadAllFinishedTimerRef.current = null;
     }
   }, [newSessionTrigger, onSessionIdle, resetStreamingState]);
-
-  // A failure belongs to the session it was read for; switching sessions must
-  // not carry its error onto the next transcript.
-  hooks.useEffect(() => {
-    clearOlderPageError();
-  }, [selectedProject?.projectId, selectedSession?.id, clearOlderPageError]);
 
   /* ---------------------------------------------------------------- */
   /*  Derive processing state for the viewed session                  */
@@ -422,8 +389,6 @@ function chatSessionBody(
     placeAtBottom,
     setHasMoreMessages,
     setTotalMessages,
-    reportOlderPageFailure: (code: OlderPageFailureCode) => reportOlderPageFailure('all', code),
-    clearOlderPageError,
   });
   const {
     visibleMessages,
@@ -460,7 +425,6 @@ function chatSessionBody(
         if (heldSlot.startIndex === 0) return false;
         isLoadingMoreRef.current = true;
         setIsLoadingMoreMessages(true);
-        clearOlderPageError();
         const windowRestore = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
         try {
           const read = await sessionStore.loadBefore(selectedSession.id, {
@@ -474,19 +438,15 @@ function chatSessionBody(
             windowRestore?.operationAuthorization
             && !isOperationDataCurrent(windowRestore.operationAuthorization)
           ) return false;
-          // A superseded read is not the reader's failure; a classified one is.
-          if (read?.aborted) return false;
-          if (read?.failure) {
-            reportOlderPageFailure('older', 'failed');
-            return false;
-          }
+          // A superseded read is not the reader's failure; a classified one is
+          // recorded on the slot by the store and drawn by the bar.
+          if (read?.aborted || read?.failure) return false;
           const after = sessionStore.getSessionSlot(selectedSession.id);
           if (after) {
             setHasMoreMessages(after.hasMore);
             setTotalMessages(after.total);
             messagesOffsetRef.current = after.offset;
           }
-          clearOlderPageError();
           if (source === 'control') armRestore(windowRestore);
           // Only a read that actually extended the window may widen the drawn
           // share; a failure above returns before this line.
@@ -503,7 +463,6 @@ function chatSessionBody(
 
       isLoadingMoreRef.current = true;
       setIsLoadingMoreMessages(true);
-      clearOlderPageError();
       const scrollRestoreState = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
       const viewportAuthorization = scrollRestoreState?.operationAuthorization
         ?? beginOperation('prefetch');
@@ -518,11 +477,7 @@ function chatSessionBody(
           ),
         });
         if (!isOperationDataCurrent(viewportAuthorization)) return false;
-        if (result?.aborted) return false;
-        if (result?.failure) {
-          reportOlderPageFailure('older', 'failed');
-          return false;
-        }
+        if (result?.aborted || result?.failure) return false;
         const { slot, prependedCount } = result;
         setHasMoreMessages(slot.hasMore);
         setTotalMessages(slot.total);
@@ -533,19 +488,12 @@ function chatSessionBody(
 
         if (prependedCount === 0) {
           if (!slot.hasMore) {
-            // The real history beginning: no error, nothing older to reveal.
-            clearOlderPageError();
             allMessagesLoadedRef.current = true;
             setAllMessagesLoaded(true);
-            return false;
           }
-          // A page that overlapped the cache twice made no progress. Drawing it
-          // as an ordinary `false` is the silent revert this state exists to end.
-          reportOlderPageFailure('older', 'zero-progress');
           return false;
         }
 
-        clearOlderPageError();
         if (source === 'control') armRestore(scrollRestoreState);
         setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
         if (!slot.hasMore) {
@@ -558,7 +506,7 @@ function chatSessionBody(
         setIsLoadingMoreMessages(false);
       }
     },
-    [armRestore, beginOperation, captureReadingPosition, clearOlderPageError, hasMoreMessages, isActive, isLoadingMoreMessages, isJumpActive, isOperationDataCurrent, reportOlderPageFailure, selectedProject, selectedSession, sessionStore],
+    [armRestore, beginOperation, captureReadingPosition, hasMoreMessages, isActive, isLoadingMoreMessages, isJumpActive, isOperationDataCurrent, selectedProject, selectedSession, sessionStore],
   );
 
   const pagination = createChatSessionScroll({
@@ -588,21 +536,10 @@ function chatSessionBody(
   });
   const { loadOlderPage, fillShortWindow } = pagination;
 
-  /**
-   * The bar's manual Retry after a failure.
-   *
-   * It replays whichever read failed — a single older page or the whole-
-   * transcript read — through the same guarded entry. Every press is a fresh
-   * read with its own one-retry budget, so manual retries are unlimited while a
-   * press already in flight is refused by the dispatcher's own guard.
-   */
   const retryOlderPage = hooks.useCallback(() => {
-    if (olderPageErrorSourceRef.current === 'all') {
-      void loadAllMessages();
-      return;
-    }
-    loadOlderPage();
-  }, [loadAllMessages, loadOlderPage]);
+    if (sessionStore.getOlderPageFailureSource(selectedSession?.id ?? '') === 'all') void loadAllMessages();
+    else loadOlderPage();
+  }, [loadAllMessages, loadOlderPage, selectedSession, sessionStore]);
 
   const lifecycle = createChatSessionLifecycle({
     hooks,
@@ -755,7 +692,7 @@ function chatSessionBody(
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
-    olderPageError,
+    olderPageError: sessionStore.getOlderPageFailure(selectedSession?.id ?? ''),
     retryOlderPage,
     createDiff,
     scrollContainerRef,
