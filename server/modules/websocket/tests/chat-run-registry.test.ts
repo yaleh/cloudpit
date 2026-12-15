@@ -677,7 +677,18 @@ test('chat.subscribe names the current run in the ack and replays from a stale r
   });
 });
 
-test('known subscribe race: a frame after attach but before replay is delivered twice', async () => {
+/**
+ * The attach/ack/replay overlap, as a contract rather than a characterization.
+ *
+ * `chat.subscribe` attaches the live socket and replays the buffered run log.
+ * A frame produced while the ack is going out is exactly the ambiguous case:
+ * the client is subscribing, so it must receive that frame, but only once. The
+ * handler snapshots the replay window before it attaches the socket, so the
+ * frame is replayed (in seq order) instead of being forwarded live and then
+ * replayed. The frames on either side pin that the fix does not drop or reorder
+ * anything: two buffered frames precede the overlap, one live frame follows it.
+ */
+test('a frame in the attach/ack/replay overlap is delivered exactly once, in order', async () => {
   await withIsolatedDatabase(async () => {
     sessionsDb.createAppSession('app-subscribe-race', 'agy', '/workspace/demo');
     const run = chatRunRegistry.startRun({
@@ -689,23 +700,31 @@ test('known subscribe race: a frame after attach but before replay is delivered 
     });
     assert.ok(run);
 
+    const sendDelta = (content: string) => run.writer.send({
+      kind: 'stream_delta',
+      provider: 'agy',
+      sessionId: 'agy-session',
+      content,
+      blockKey: 'turn-1:0',
+    });
+
+    // Buffered before the subscribe: nobody is watching, so these exist only on
+    // the replay path.
+    sendDelta('before-1');
+    sendDelta('before-2');
+
     const socket = createFakeSocket();
+    const rawSend = socket.send;
     let injected = false;
-    const send = socket.send;
     socket.send = (data: string) => {
-      send(data);
+      rawSend(data);
       const frame = JSON.parse(data) as Record<string, unknown>;
-      // The handler attaches this socket before its ack, then reads the replay
-      // buffer. A frame emitted while the ack is sent reaches both paths.
+      // The handler sends the ack, then reads the replay buffer. A frame
+      // produced in that window used to reach the socket twice: once live
+      // (the socket was already attached) and once in replay.
       if (frame.kind === 'chat_subscribed' && !injected) {
         injected = true;
-        run.writer.send({
-          kind: 'stream_delta',
-          provider: 'agy',
-          sessionId: 'agy-session',
-          content: 'report text',
-          blockKey: 'turn-1:0',
-        });
+        sendDelta('overlap');
       }
     };
 
@@ -723,11 +742,27 @@ test('known subscribe race: a frame after attach but before replay is delivered 
       sessions: [{ sessionId: 'app-subscribe-race', lastSeq: 0, runId: run.runId }],
     }));
 
-    const copies = socket.frames.filter((frame) =>
-      frame.kind === 'stream_delta' && frame.runId === run.runId && frame.seq === 1,
+    // Produced after the replay loop: this one belongs to the live path.
+    sendDelta('after');
+
+    const deltas = socket.frames.filter((frame) => frame.kind === 'stream_delta');
+    assert.deepEqual(
+      deltas.map((frame) => frame.content),
+      ['before-1', 'before-2', 'overlap', 'after'],
+      'the overlap frame lands once, between its buffered neighbours and the live tail',
     );
-    assert.equal(copies.length, 2, 'one frame is sent live and then in replay');
-    assert.deepEqual(copies.map((frame) => frame.content), ['report text', 'report text']);
+    assert.deepEqual(
+      deltas.map((frame) => frame.seq),
+      [1, 2, 3, 4],
+      'delivery preserves seq order and no logical frame is lost',
+    );
+    // The contract stated directly: one copy per (runId, seq).
+    const identities = deltas.map((frame) => `${String(frame.runId)}:${String(frame.seq)}`);
+    assert.equal(
+      identities.length,
+      new Set(identities).size,
+      'no logical frame is delivered twice',
+    );
   });
 });
 
