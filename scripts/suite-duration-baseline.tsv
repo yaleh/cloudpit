@@ -759,3 +759,7 @@
 # (gap-provider-session-artifact-owner, added 2026-12-15: a new criterion file; no green ledger round
 # contains it yet). 3500 ms keeps it out of the top-8 slowest probe.
 3500	server/modules/providers/tests/provider-session-artifact-owner.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-launch-search-owner.test.ts
+# (gap-provider-launch-search-owner capability criteria, added 2026-12-15): the file's own isolated run
+# measured 2553 ms (tsx startup included), so the probe keeps a real reading.
+2553	server/modules/providers/tests/provider-launch-search-owner.test.ts

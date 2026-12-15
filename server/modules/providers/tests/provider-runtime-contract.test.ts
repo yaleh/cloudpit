@@ -279,8 +279,22 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * copies of a provider file and not helper duplication (the reusable contract
  * suite stays in `helpers/providerRuntimeContract.ts`); the only-shrinks rule
  * still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-launch-search-owner):
+ * re-pinned 104,458 → 104,936 (+478; the helper counts the trailing newline, so
+ * the 477-line file reads 478). `provider-launch-search-owner.test.ts` drives the
+ * launch-metadata and conversation-search capability registries: agy's binding
+ * positive/negative arms, the two line/branch negative controls, the
+ * session-creation ROUTE persisting through the capability (and a provider
+ * without one refusing to write), one real transcript per native parser, an
+ * unsupported provider staying unsearchable, and the shared-caller source
+ * reading with the scanner's own controls. These are new real-behaviour asserts
+ * for this provider surface, not a copy of another provider file and not
+ * shared-helper duplication; the only-shrinks rule still binds the corpus going
+ * forward.
+ * MERGED UNION (2026-12-15): both branches added their own criterion file on top
+ * of the same 104,458 base, so the budgets compose: 104,458 + 230 + 478.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_688;
+const PROVIDER_TEST_LOC_BUDGET = 105_166;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
