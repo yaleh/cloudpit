@@ -52,10 +52,13 @@ A new provider is one implementation plus one registration. Shared orchestration
 - server/modules/providers/services/resident-launch-options.service.ts
 - server/modules/providers/services/sessions/session-conversations-search.service.ts
 - server/modules/providers/services/sessions/provider-artifact-strategy.ts
+- server/modules/providers/list/agy/agy.provider.ts
 - server/modules/providers/list/agy/agy-launch-metadata.provider.ts (new)
 - server/modules/providers/list/agy/agy-conversation-search.provider.ts (new)
+- server/modules/providers/list/claude/claude.provider.ts
 - server/modules/providers/list/claude/claude-conversation-search.provider.ts (new)
 - server/modules/providers/list/claude/claude-searchable-message.ts (new)
+- server/modules/providers/list/codex/codex.provider.ts
 - server/modules/providers/list/codex/codex-conversation-search.provider.ts (new)
 - server/modules/providers/tests/provider-registration-single-surface.test.ts (new)
 - server/modules/providers/tests/provider-launch-search-owner.test.ts
