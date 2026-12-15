@@ -247,7 +247,10 @@
       "allLoaded": "Tüm mesajlar yüklendi",
       "perfWarning": "Tüm mesajlar yüklendi — kaydırma yavaşlayabilir. Performansı geri getirmek için \"En alta git\"e tıkla.",
       "showEarlier": "Önceki mesajları göster",
-      "showAll": "Tüm mesajları göster"
+      "showAll": "Tüm mesajları göster",
+      "olderPageError": "Önceki mesajlar yüklenemedi",
+      "olderPageErrorNoProgress": "Önceki mesajlar yüklenemedi — geçmiş hâlâ değişiyor",
+      "retry": "Yeniden dene"
     }
   },
   "shell": {

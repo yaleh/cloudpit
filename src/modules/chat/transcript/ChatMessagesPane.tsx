@@ -27,6 +27,7 @@ import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelec
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
 import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
+import { rowMessageCount } from '@/modules/chat/transcript/rowMessageCount';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
 import { ActivityIndicator } from '@/modules/chat-support';
 
@@ -46,15 +47,6 @@ const INITIAL_MOUNTED_TAIL_ROWS = 30;
  * the same shape, and the same value, as the rail's own content rebuild.
  */
 const PLACEHOLDER_ESTIMATE_DEBOUNCE_MS = 120;
-
-/** How many messages a transcript row stands for, from its own `data-transcript-row-messages`. */
-function rowMessageCount(row: HTMLElement): number {
-  const declared = Number.parseInt(
-    row.querySelector<HTMLElement>('[data-transcript-row-messages]')?.dataset.transcriptRowMessages ?? '1',
-    10,
-  );
-  return Number.isFinite(declared) && declared > 0 ? declared : 1;
-}
 
 /**
  * The transcript's running average pixels per message, for sizing the
@@ -243,6 +235,9 @@ type ChatMessagesPaneProps = {
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
   loadAllJustFinished: boolean;
+  /** Last older-page failure (the bar shows the reason + Retry) and its replay. */
+  olderPageError?: 'failed' | 'zero-progress' | null;
+  onRetryOlderPage?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -325,6 +320,8 @@ function ChatMessagesPane({
   allMessagesLoaded,
   isLoadingAllMessages,
   loadAllJustFinished,
+  olderPageError,
+  onRetryOlderPage,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
@@ -474,13 +471,16 @@ function ChatMessagesPane({
       drawnMessageCount: visibleMessages.length,
       loadedMessageCount: loadedMessagesCount,
       totalMessages,
+      olderPageError,
     }),
     [
       allMessagesLoaded,
       hasMoreMessages,
       isLoadingAllMessages,
       isLoadingMoreMessages,
-      sessionMessagesCount, loadedMessagesCount,
+      olderPageError,
+      sessionMessagesCount,
+      loadedMessagesCount,
       totalMessages,
       visibleMessages.length,
     ],
@@ -690,6 +690,7 @@ function ChatMessagesPane({
               loadAllJustFinished={loadAllJustFinished}
               onLoadOlderPage={onLoadOlderPage}
               onLoadAllMessages={loadAllMessages}
+              onRetry={onRetryOlderPage}
               onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
               onShowAll={onShowAllMessages ?? noopShowEarlier}
             />

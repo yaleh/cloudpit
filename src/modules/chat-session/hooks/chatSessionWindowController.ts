@@ -141,6 +141,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
       const slot = await sessionStore.fetchFromServer(requestSessionId, {
         limit: null,
         offset: 0,
+        trackOlderPageFailure: true,
         canRequest: () => (
           isActiveRef.current
           && activeSessionIdRef.current === requestSessionId
@@ -150,7 +151,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
 
       if (currentSessionId !== requestSessionId) return;
 
-      if (slot) {
+      if (slot && slot.status !== 'error') {
         if (scrollRestoreState) {
           armRestore(scrollRestoreState);
         }
@@ -166,12 +167,11 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
           setLoadAllJustFinished(false);
           loadAllFinishedTimerRef.current = null;
         }, 2500);
-      } else {
-        allMessagesLoadedRef.current = false;
-      }
+      } else allMessagesLoadedRef.current = false;
     } catch (error) {
       console.error('Error loading all messages:', error);
       allMessagesLoadedRef.current = false;
+      sessionStore.setOlderPageFailure(requestSessionId, 'all', 'failed');
     } finally {
       isLoadingMoreRef.current = false;
       setIsLoadingAllMessages(false);

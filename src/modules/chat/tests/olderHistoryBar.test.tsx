@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { initReactI18next } from 'react-i18next';
@@ -276,5 +276,142 @@ describe('the older-history bar is the only surface that renders the reading', (
       '100',
       'only the drawn window is narrower than the held rows',
     );
+  });
+});
+
+/**
+ * The feedback surface the anchor restore made necessary: the control lives in
+ * the scroll content, so a prepend that keeps the reader's row in place carries
+ * the count and the completed-read chip out of view. The notice is drawn outside
+ * that content and is a status — never a second older-history control.
+ */
+describe('a load that scrolls the bar away still reports itself', () => {
+  const noticeOf = () => document.querySelector<HTMLElement>('[data-older-history-notice]');
+
+  /** Renders the bar inside a transcript pane, the way the pane mounts it. */
+  const renderInPane = (overrides: Partial<OlderHistoryInput> = {}, finished = false) =>
+    render(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, ...overrides })}
+          isLoadingAllMessages={Boolean(overrides.isLoadingAllMessages)}
+          loadAllJustFinished={finished}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+
+  it('an explicit older-page press leaves a count notice outside the scroll content', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    fireEvent.click(view.getByRole('button', { name: 'Load earlier messages' }));
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, isLoadingMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, heldMessageCount: 68, drawnMessageCount: 68, totalMessages: 4800 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+
+    const notice = noticeOf();
+    assert.ok(notice, 'the press must report itself outside the scroll content');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'page');
+    assert.equal(notice?.getAttribute('role'), 'status');
+    assert.ok((notice?.textContent ?? '').includes('Showing 68 of 4800 messages'), notice?.textContent ?? '');
+    // The status is not a control, and it must not become a second marker.
+    assert.equal(notice?.querySelectorAll('button').length, 0);
+    assert.equal(document.querySelectorAll('[data-older-history]').length, 1);
+  });
+
+  it('an automatic page reports only when the restore carried the bar out of view', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, isLoadingMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    // jsdom has no layout: a zero-height bar reads as outside the pane's
+    // viewport, which is the scrolled-away case this arm is about.
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, heldMessageCount: 55, drawnMessageCount: 55, totalMessages: 4800 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    const notice = noticeOf();
+    assert.ok(notice, 'the automatic page must leave a notice the bar cannot');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'page');
+    assert.ok((notice?.textContent ?? '').includes('Showing 55 of 4800 messages'), notice?.textContent ?? '');
+  });
+
+  it('Load all reports completion from outside the scroll content', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, isLoadingAllMessages: true, hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, allMessagesLoaded: true, heldMessageCount: 48, drawnMessageCount: 20, totalMessages: 48 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    const notice = noticeOf();
+    assert.ok(notice, 'the completed read must be visible outside the bar');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'all');
+    assert.equal(notice?.textContent?.trim(), 'All messages loaded');
+    assert.equal(document.querySelectorAll('[data-older-history]').length, 1);
   });
 });

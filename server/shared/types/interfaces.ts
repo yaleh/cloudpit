@@ -134,6 +134,8 @@ export interface IProvider {
   readonly sessionAddress?: IProviderSessionAddress;
   /** Provider-owned models panel (e.g. its own models.json); absent mounts no such route. */
   readonly settings?: IProviderSettingsSurface;
+  readonly launchMetadata?: import('./provider-contract.js').IProviderLaunchMetadata;
+  readonly conversationSearch?: import('./provider-contract.js').IProviderConversationSearch;
 }
 
 // ---------------------------
@@ -773,7 +775,7 @@ export interface IProviderSessionSynchronizer {
   readonly artifacts?: import('./session-artifact-strategy.js').IProviderSessionArtifactStrategy;
 }
 
-export type { IProviderSessionArtifactStrategy, ProviderSessionArtifactScope } from './session-artifact-strategy.js';
+export type { IProviderSessionArtifactStrategy, ProviderOwnerArtifactScope, ProviderProcessArtifactScope, ProviderSessionArtifactScope } from './session-artifact-strategy.js';
 
 // ---------------------------
 //----------------- COCKPIT CARD PROVIDER INTERFACES ------------

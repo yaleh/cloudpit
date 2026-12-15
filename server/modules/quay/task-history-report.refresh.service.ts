@@ -1,9 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { createInferenceClient } from '@/modules/llm-gateway/index.js';
 
 import { createTaskHistoryInProcessRunner, type TaskHistoryGenerationResult } from './task-history-generation.service.js';
+import { resolveTaskHistoryFeatureSettingsPath } from './task-history-generation.settings.js';
 import { REPORT_RUNS_DIRNAME } from './task-history-report.service.js';
 import {
   acquireLock,
@@ -92,11 +92,13 @@ function defaultRunsRoot(projectPath: string): string {
   return process.env.CLOUDPIT_TASK_HISTORY_REPORT_DIR?.trim() || path.join(projectPath, REPORT_RUNS_DIRNAME);
 }
 
-function defaultSettingsPath(projectPath: string): string | null {
-  const configured = process.env.CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS?.trim();
-  if (configured !== undefined && configured !== '') return path.resolve(configured);
-  const local = path.join(projectPath, '.quay', 'task-history-report.settings.json');
-  return fs.existsSync(local) ? local : null;
+/**
+ * The file a run reads, by the shared precedence: the environment's named path, the
+ * project's `.quay` override, the server-level document Settings edits, then shipped
+ * defaults. `null` is the shipped-default state, never an error.
+ */
+export function defaultSettingsPath(projectPath: string): string | null {
+  return resolveTaskHistoryFeatureSettingsPath({ projectPath }).path;
 }
 
 function defaultWindowMs(): number {

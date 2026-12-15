@@ -247,7 +247,10 @@
       "allLoaded": "Alle Nachrichten geladen",
       "perfWarning": "Alle Nachrichten geladen – Scrollen kann langsamer sein. Klick auf 'Nach unten scrollen', um die Leistung wiederherzustellen.",
       "showEarlier": "Frühere Nachrichten anzeigen",
-      "showAll": "Alle Nachrichten anzeigen"
+      "showAll": "Alle Nachrichten anzeigen",
+      "olderPageError": "Ältere Nachrichten konnten nicht geladen werden",
+      "olderPageErrorNoProgress": "Ältere Nachrichten konnten nicht geladen werden — der Verlauf ändert sich noch",
+      "retry": "Erneut versuchen"
     }
   },
   "shell": {

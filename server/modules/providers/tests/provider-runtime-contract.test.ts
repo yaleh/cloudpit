@@ -376,35 +376,48 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
- * RECORDED CHANGE (2026-12-15, gap-claude-fork-anchor-withheld-when-running-turn-has-no-text):
- * re-pinned 106,069 → 106,215 (+146). The regression corpus in
- * `claude-sessions.test.ts` gains a running-turn fixture that writes a third
- * prompt plus thinking / tool_use / tool_result and no assistant text, and
- * asserts the fork-anchor walk keeps every real prompt as a turn: idle and
- * running both read `['a2','a3']`, while a positive control with a trailing
- * `a4` answer makes only the running read withhold it. Both the negative and
- * positive arms are new real-behaviour criteria for the server reader gap, not
- * a copy of another provider file and not shared-helper duplication; the
+ * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES below compose after
+ * this merge. The budget is the union corpus measured on the merged tree, not
+ * either branch's stale reading; the final pin below is the re-measured union.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
+ * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
+ * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
+ * owner-scope declaration read the registry-mounted `debug` provider (its id
+ * lives outside the `LLMProvider` union) as owner-scoped, so every debug
+ * session creation refused with `SESSION_OWNER_REQUIRED`. The +4 lines are the
+ * criterion's explicit `debug` process-scope arm — the guard that keeps that
+ * regression from returning — not a copy of another provider file and not
+ * shared-helper duplication; only-shrinks still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-registration-single-surface):
+ * re-pinned 106,660 → 107,042 (+382). `provider-registration-single-surface.test.ts`
+ * is this task's focused criterion: every registered provider's launch/search/
+ * artifact/driver facet resolves to the object it mounts, a synthetic provider
+ * registered through the test seam is served from its own facets and forgotten
+ * once unregistered, the two shared callers carry no provider-keyed table (with
+ * the scanner's own positive and unrelated-literal controls), and the
+ * capability union names exactly the registered set. `provider-launch-search-owner.test.ts`
+ * now reads the moved facets through the registry door, and the
+ * `agy-profile-launch-restore.test.ts` stand-in mounts the real provider-owned
+ * launch-metadata strategy instead of relying on the deleted shared table. These
+ * are new real-behaviour asserts for this surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-session-execution-coordinator):
+ * re-pinned 107,042 → 107,435 (+393), measured on the merged tree.
+ * `session-execution-coordinator.test.ts`
+ * is the criterion for the one session-level execution policy start, mode
+ * change, interruption and disposal share. It drives the real
+ * `providerRuntimeService.run` (resident and per-run dispatch), the real
+ * `sessionsService.switchSessionLifecycleMode` against the real host manager and
+ * repository (close-before-write ordering, no-op, busy refusal), the real
+ * `createChatControlService(...).abort`, and the coordinator's disposal
+ * delegation; the negative control pins that a refused mode change writes no row
+ * and closes no host. These are new behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
  * only-shrinks rule still binds the corpus going forward.
- * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES compose after this
- * merge. The capability-lookup base 106,129, the artifact-strategy sibling's
- * +165 and this task's +146 all land together, so the merged tree measures
- * 106,440 (106,129 + 165 + 146) — the budget is the union corpus measured on
- * the merged tree, not either branch's stale reading.
- * RECORDED CHANGE (2026-12-15, gap-suite-live-database-write): re-pinned
- * 106,440 → 106,463 (+23). `codebuddy-real-app-acceptance.test.ts` now selects
- * its private SQLite root at FILE level, before its dynamic imports, because
- * the provider graph's first import freezes `getConnection()`'s singleton and
- * a later per-arm `process.env.DATABASE_PATH` assignment is a no-op — the arm
- * then wrote the host-exported LIVE database. The +23 is 28 insertions minus 5
- * deletions: the file-level block with its rationale, plus the DoD-mandated
- * readings from the live handle (`getConnection().name` equals the private
- * path and lives under `os.tmpdir()`), replacing the per-arm assignment and its
- * restore. These are this task's own isolation readings, not a copy of another
- * provider file and not shared-helper duplication; only-shrinks still binds the
- * corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_463;
+const PROVIDER_TEST_LOC_BUDGET = 107_435;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

@@ -240,7 +240,10 @@
       "loadedOf": "{{total}}件中{{loaded}}件を読み込み済み",
       "loadEarlier": "過去のメッセージを読み込む",
       "showEarlier": "以前のメッセージを表示",
-      "showAll": "すべてのメッセージを表示"
+      "showAll": "すべてのメッセージを表示",
+      "olderPageError": "過去のメッセージを読み込めませんでした",
+      "olderPageErrorNoProgress": "過去のメッセージを読み込めませんでした — 履歴がまだ更新されています",
+      "retry": "再試行"
     }
   },
   "shell": {

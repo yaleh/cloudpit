@@ -1,7 +1,10 @@
+import { useCallback, useRef } from 'react';
 import { ArrowUp, Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OlderHistoryReading } from '@/modules/chat-session';
+import { OlderHistoryNotice } from '@/modules/chat/transcript/OlderHistoryNotice';
+import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistoryNotice';
 
 /**
  * The single older-history control at the top of the transcript.
@@ -13,6 +16,8 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  *
  * - `loading` — the press is already on its way; the bar reports it and offers
  *   nothing to press again.
+ * - `error` — the last older-page read failed. The last count stays on screen
+ *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
  * - `page` — a network older page remains. `Load earlier messages` reads one
  *   page; `Load all messages` reads the rest.
  * - `local` — every row is already held and only the drawn window is narrower
@@ -40,6 +45,8 @@ type OlderHistoryBarProps = {
   /** The guarded older-page dispatcher; absent in a standalone render. */
   onLoadOlderPage?: () => void;
   onLoadAllMessages: () => void;
+  /** Manual retry after an older-page failure; unlimited and resets the budget. */
+  onRetry?: () => void;
   /** Widens the drawn window by one step; no I/O. */
   onShowEarlier: () => void;
   /** Draws every held row; no I/O. */
@@ -72,11 +79,35 @@ export default function OlderHistoryBar({
   loadAllJustFinished,
   onLoadOlderPage,
   onLoadAllMessages,
+  onRetry,
   onShowEarlier,
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
   const { state, loaded, shown, total } = olderHistory;
+  const errorCode = olderHistory.error ?? 'failed';
+
+  // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
+  // only supplies the reading and the ref the hook reads to decide whether a
+  // page load left the control on screen.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { notice, markExplicitLoad } = useOlderHistoryNotice({
+    state,
+    shown,
+    total,
+    loadAllJustFinished,
+    rootRef,
+  });
+
+  /** The explicit press paths remember themselves so their own load is reported. */
+  const handleLoadOlderPage = useCallback(() => {
+    markExplicitLoad();
+    onLoadOlderPage?.();
+  }, [markExplicitLoad, onLoadOlderPage]);
+  const handleLoadAllMessages = useCallback(() => {
+    markExplicitLoad();
+    onLoadAllMessages();
+  }, [markExplicitLoad, onLoadAllMessages]);
 
   const loadedOf = t('session.messages.loadedOf', { loaded, total });
   const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
@@ -113,63 +144,83 @@ export default function OlderHistoryBar({
 
   const primary =
     state === 'page'
-      ? { label: t('session.messages.loadEarlier'), onClick: onLoadOlderPage }
+      ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
       : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
   const secondary =
     state === 'page'
-      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: onLoadAllMessages }
+      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
       : { label: t('session.messages.showAll'), onClick: onShowAll };
 
   return (
-    <div
-      data-older-history={state}
-      data-older-history-loaded={loaded}
-      data-older-history-shown={shown}
-      data-older-history-total={total}
-      className={markerOnly ? undefined : rootClass}
-    >
-      {!markerOnly && (
-        <div className={capsuleClass}>
-          <div className={metaRowClass}>
-            {loadAllJustFinished && allLoaded && (
-              <span className={doneChipClass}>
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {t('session.messages.allLoaded')}
+    <>
+      <div
+        ref={rootRef}
+        data-older-history={state}
+        data-older-history-loaded={loaded}
+        data-older-history-shown={shown}
+        data-older-history-total={total}
+        className={markerOnly ? undefined : rootClass}
+      >
+        {!markerOnly && (
+          <div className={capsuleClass}>
+            <div className={metaRowClass}>
+              {loadAllJustFinished && allLoaded && (
+                <span className={doneChipClass}>
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {t('session.messages.allLoaded')}
+                </span>
+              )}
+
+              {countChip}
+
+              {countChip && (state === 'loading' || state === 'error' || state === 'page' || state === 'local') && (
+                <span aria-hidden="true" className={dividerClass} />
+              )}
+            </div>
+
+            {state === 'loading' && (
+              <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
+                <span
+                  aria-hidden="true"
+                  className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
+                />
+                <span>
+                  {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
+                </span>
               </span>
             )}
 
-            {countChip}
+            {state === 'error' && (
+              <div className={actionsRowClass}>
+                <span
+                  data-older-history-error={errorCode}
+                  className="max-w-[22rem] px-1 text-xs text-muted-foreground max-[480px]:w-full max-[480px]:text-center"
+                >
+                  {errorCode === 'zero-progress'
+                    ? t('session.messages.olderPageErrorNoProgress')
+                    : t('session.messages.olderPageError')}
+                </span>
+                <button type="button" onClick={onRetry} className={primaryButtonClass}>
+                  {t('session.messages.retry')}
+                </button>
+              </div>
+            )}
 
-            {countChip && (state === 'loading' || state === 'page' || state === 'local') && (
-              <span aria-hidden="true" className={dividerClass} />
+            {(state === 'page' || state === 'local') && (
+              <div className={actionsRowClass}>
+                <button type="button" onClick={primary.onClick} className={primaryButtonClass}>
+                  <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {primary.label}
+                </button>
+                <button type="button" onClick={secondary.onClick} className={secondaryButtonClass}>
+                  {secondary.label}
+                </button>
+              </div>
             )}
           </div>
-
-          {state === 'loading' && (
-            <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
-              <span
-                aria-hidden="true"
-                className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
-              />
-              <span>
-                {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
-              </span>
-            </span>
-          )}
-
-          {(state === 'page' || state === 'local') && (
-            <div className={actionsRowClass}>
-              <button type="button" onClick={primary.onClick} className={primaryButtonClass}>
-                <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {primary.label}
-              </button>
-              <button type="button" onClick={secondary.onClick} className={secondaryButtonClass}>
-                {secondary.label}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {notice !== null && <OlderHistoryNotice reading={notice} />}
+    </>
   );
 }

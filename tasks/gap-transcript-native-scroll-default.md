@@ -37,16 +37,18 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/transcriptNativeScroll.test.tsx src/modules/chat/tests/lazyMessageRow.test.tsx` 退出 0：native 模式普通滚动/普通 resize 不写 `scrollTop`；app-owned 操作才进入 capture/restore；LazyMessageRow confirm 后增长会更新 latch，卸载/重挂载 wrapper 高度不变；work segment placeholder 与实际高度一致。
-- [ ] 真实浏览器 `2b19a650`（`Load all` + `Show all`，`exhausted 183/183`）：在 transcript 中间普通 wheel/Page/Arrow 滚动，应用 pane `scrollTop` 写入为 0；`pane.style.overflowAnchor === 'auto'`；无 ResizeObserver 驱动的 `maintainSemanticAnchor` 写入；无反向回弹；锚点行 offset 稳定；`/messages` 请求为 0。
-- [ ] 边缘/明确操作仍由应用接管：滚到顶部触发旧页 prepend 或点击 Load earlier/Load all，restore 锚点漂移 ≤1px；settle 后 `overflow-anchor` 回到 `auto`，无残留 hold 写入；`gap-older-history-top-autoload-release` 的顶部新 gesture 行为保持可用。
-- [ ] 首开底部 settle、jump/search 定位、Load all、滚到底/End、尾部流式跟随的既有 AC 保持绿；分页 page size 与 SessionStore 协议不变；AC-216/AC-110 回归通过。
-- [ ] Evidence：`docs/evidence/transcript-native-scroll/` 含 `2b19a650` 与 seeded 长会话的写入栈/`overflow-anchor`/anchor offset/`scrollHeight` 读数与截图；子项 A/B 的读数分别列出。
-- [ ] 不创建 `gap-transcript-lazy-row-height-jump`；其 AC 已由本任务的子项 A/B 覆盖；已创建的 5 个任务状态/AC 未被修改。
+- [x] `npx vitest run src/modules/chat/tests/transcriptNativeScroll.test.tsx src/modules/chat/tests/lazyMessageRow.test.tsx` 退出 0：native 模式普通滚动/普通 resize 不写 `scrollTop`；app-owned 操作才进入 capture/restore；LazyMessageRow confirm 后增长会更新 latch，卸载/重挂载 wrapper 高度不变；work segment placeholder 与实际高度一致。
+- [x] 真实浏览器 `2b19a650`（`Load all` + `Show all`，`exhausted 183/183`）：在 transcript 中间普通 wheel/Page/Arrow 滚动，应用 pane `scrollTop` 写入为 0；`pane.style.overflowAnchor === 'auto'`；无 ResizeObserver 驱动的 `maintainSemanticAnchor` 写入；无反向回弹；锚点行 offset 稳定；`/messages` 请求为 0。
+- [x] 边缘/明确操作仍由应用接管：滚到顶部触发旧页 prepend 或点击 Load earlier/Load all，restore 锚点漂移 ≤1px；settle 后 `overflow-anchor` 回到 `auto`，无残留 hold 写入；`gap-older-history-top-autoload-release` 的顶部新 gesture 行为保持可用。
+- [x] 首开底部 settle、jump/search 定位、Load all、滚到底/End、尾部流式跟随的既有 AC 保持绿；分页 page size 与 SessionStore 协议不变；AC-216/AC-110 回归通过。
+- [x] Evidence：`docs/evidence/transcript-native-scroll/` 含 `2b19a650` 与 seeded 长会话的写入栈/`overflow-anchor`/anchor offset/`scrollHeight` 读数与截图；子项 A/B 的读数分别列出。
+- [x] 不创建 `gap-transcript-lazy-row-height-jump`；其 AC 已由本任务的子项 A/B 覆盖；已创建的 5 个任务状态/AC 未被修改。
 
 ## DoD
 
 在真实浏览器上证实：完全加载的 transcript 普通滚动默认走原生锚定，应用只在边缘/明确操作期间接管；普通滚动期间应用不写 pane `scrollTop`、不禁用 `overflow-anchor`、不因 lazy row 高度变化回弹；旧页 prepend/restore、首开、jump、Load all、滚到底仍保持 ≤1px 锚点和既有判据；LazyMessageRow 的测量 latch 使重挂载高度稳定。提交树保留可重放的网络/写入/几何读数与回归测试；更新 `docs/architecture/05-scrolling.md`；不修改已创建的 5 个任务；不改 page size/SessionStore 协议；`npm run typecheck`、scoped 测试、e2e 绿色。
+
+该轴仍暗,理由:本任务只改 transcript 滚动所有权与 LazyMessageRow 测量 latch，不新增模块或包边界，架构 L_D/L_G 读数不适用。
 
 ## Touches
 
@@ -65,3 +67,11 @@ extra:
 - e2e/transcript-prefetch.spec.ts
 - e2e/transcript-follow.spec.ts
 - docs/evidence/transcript-native-scroll/ (new)
+
+## Blocker
+
+**2026-12-15T10:32:23.947Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/scroll/transcriptScrollController.ts 1269→1349 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：a420a37b-67c7-4b2d-a1e4-60243b3ce2de

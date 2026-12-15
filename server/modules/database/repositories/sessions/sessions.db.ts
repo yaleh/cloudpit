@@ -9,7 +9,7 @@ import {
   providerSessionBindingDb,
   type ProviderSessionBindingOutcome,
 } from '@/modules/database/repositories/sessions/session-binding.db.js';
-import type { HostMode, SessionLaunchSelection, SessionPermissionModeSource } from '@/shared/types.js';
+import { isOwnerScopedProvider, type HostMode, type SessionLaunchSelection, type SessionPermissionModeSource } from '@/shared/types.js';
 import {
   isEphemeralProjectPath,
   normalizeProjectPath,
@@ -564,10 +564,10 @@ export const sessionsDb = {
       .prepare(
         `SELECT session_id FROM sessions
          WHERE provider_session_id = ? AND provider = ?
-           ${provider === 'dsh' && ownerUserId !== undefined ? 'AND user_id = ?' : ''}
+           ${isOwnerScopedProvider(provider) && ownerUserId !== undefined ? 'AND user_id = ?' : ''}
          LIMIT 1`
       )
-      .get(...(provider === 'dsh' && ownerUserId !== undefined
+      .get(...(isOwnerScopedProvider(provider) && ownerUserId !== undefined
         ? [providerSessionId, provider, ownerUserId]
         : [providerSessionId, provider])) as { session_id: string } | undefined;
 
@@ -618,7 +618,7 @@ export const sessionsDb = {
       appOwnedRowSql: 'COALESCE(sessions.session_id <> sessions.provider_session_id, 0)',
     });
 
-    const appSessionId = provider === 'dsh' && ownerUserId !== undefined && ownerUserId !== null
+    const appSessionId = isOwnerScopedProvider(provider) && ownerUserId !== undefined && ownerUserId !== null
       ? randomUUID()
       : providerSessionId;
     db.prepare(
@@ -866,14 +866,14 @@ export const sessionsDb = {
 
   isProviderSessionSuperseded(providerSessionId: string, provider: string, ownerUserId?: number | null): boolean {
     const db = getConnection();
-    const ownerClause = provider === 'dsh' ? 'AND owner_user_id = ?' : 'AND owner_user_id IS NULL';
+    const ownerClause = isOwnerScopedProvider(provider) ? 'AND owner_user_id = ?' : 'AND owner_user_id IS NULL';
     const row = db
       .prepare(
         `SELECT 1 AS found FROM superseded_provider_sessions
          WHERE provider_session_id = ? AND provider = ? ${ownerClause}
          LIMIT 1`
       )
-      .get(...(provider === 'dsh'
+      .get(...(isOwnerScopedProvider(provider)
         ? [providerSessionId, provider, ownerUserId ?? -1]
         : [providerSessionId, provider])) as { found: number } | undefined;
 
@@ -1219,7 +1219,7 @@ export const sessionsDb = {
       filters.push('provider = ?');
       params.push(provider);
     }
-    if (provider === 'dsh') {
+    if (provider !== undefined && isOwnerScopedProvider(provider)) {
       filters.push('user_id = ?');
       params.push(ownerUserId ?? -1);
     }

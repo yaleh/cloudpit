@@ -248,7 +248,10 @@
       "allLoaded": "Tous les messages chargés",
       "perfWarning": "Tous les messages chargés — le défilement peut être plus lent. Cliquez sur « Défiler vers le bas » pour rétablir les performances.",
       "showEarlier": "Afficher les messages précédents",
-      "showAll": "Afficher tous les messages"
+      "showAll": "Afficher tous les messages",
+      "olderPageError": "Impossible de charger les messages précédents",
+      "olderPageErrorNoProgress": "Impossible de charger les messages précédents — l'historique change encore",
+      "retry": "Réessayer"
     }
   },
   "shell": {
