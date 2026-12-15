@@ -55,7 +55,7 @@ extra:
 - AC3：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` → exit 0；`tests 5` / `pass 3` / `fail 0` / `skipped 2`（(d)(e) 是既有 `CODEBUDDY_ACCEPTANCE=1` opt-in 臂）。
 - AC4：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" …; test ! -e "$d/inherited.db"` → `test_rc=0`、`sentinel_absent_exit=0`；`ls -la $d` 只有 `.`/`..`（dir=`/tmp/tmp.Us3ea2MTFA`）。
 - AC5：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` → exit 0；`tests 9` / `pass 8` / `fail 0` / `skipped 1`（(d) 待外部）。
-- AC6：`git diff --name-only develop...HEAD` → `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只剩既有 warning）。
+- AC6：任务起始 tip 上 `git diff --name-only develop...HEAD` → `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`（三文件）；收尾再 merge develop 后该读数只剩前两个——任务文件已随 store 分支（author）传播进 develop，属 ABI 传播而非越界，anti-drift 重跑仍 `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches`。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只剩既有 warning）。
 - DoD 真实对象（在导出线上 `DATABASE_PATH=/home/yale/.cloudpit/auth.db` 的 shell 里跑 AC3 的单文件命令，读数逐字）：
   - BEFORE：`sessions_matching=0` `projects_named=51`
   - AFTER：`sessions_matching=0` `projects_named=51`
