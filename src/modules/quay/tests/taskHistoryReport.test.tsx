@@ -303,6 +303,28 @@ test('the primary button reads Generate report with no report and Regenerate whe
   assert.equal(present.getByTestId('task-history-generate').textContent, 'Regenerate');
 });
 
+test('a failed first run is shown as no report yet, not as a report-store read failure', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer({
+    ok: false,
+    state: 'error',
+    projectId: PROJECT_ID,
+    reason: 'no-successful-run:upstream-shape',
+    readErrors: [],
+  }));
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(
+    generationAnswer(generation('failed', { code: 'upstream-shape', message: 'invalid extraction response' })),
+  );
+  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(getByTestId('task-history-unavailable')));
+
+  const panel = getByTestId('cockpit-task-history-report');
+  assert.equal(panel.getAttribute('data-report-state'), 'none');
+  const text = getByTestId('task-history-unavailable').textContent ?? '';
+  assert.match(text, /No successful report yet/);
+  assert.match(text, /upstream-shape/);
+  assert.doesNotMatch(text, /Read failed|Report store unavailable/);
+});
+
 test('click starts one job, disables the button while running, then reloads on success', async () => {
   apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
   apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({

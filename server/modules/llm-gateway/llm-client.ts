@@ -89,15 +89,23 @@ export async function completeLlm(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), request.config.timeoutMs);
-  let response: Response;
+  let raw: string;
   try {
-    response = await fetchImpl(endpoint, {
+    const response = await fetchImpl(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify(protocol.buildRequest(request)),
       signal: controller.signal,
     });
+    if (!response.ok) {
+      throw new LlmClientError('http', `upstream returned HTTP ${response.status}`, response.status);
+    }
+    // Keep the same deadline through body consumption. Some gateways send headers quickly
+    // but stall while producing a long reasoning response; timing only fetch() leaves that
+    // body read unbounded and pins the caller's generation job forever.
+    raw = await response.text();
   } catch (failure) {
+    if (failure instanceof LlmClientError) throw failure;
     if (controller.signal.aborted) {
       throw new LlmClientError('timeout', `upstream request timed out after ${request.config.timeoutMs} ms`);
     }
@@ -105,21 +113,6 @@ export async function completeLlm(
     throw new LlmClientError('network', `upstream request failed: ${reason}`);
   } finally {
     clearTimeout(timer);
-  }
-
-  if (!response.ok) {
-    throw new LlmClientError('http', `upstream returned HTTP ${response.status}`, response.status);
-  }
-
-  let raw: string;
-  try {
-    raw = await response.text();
-  } catch (failure) {
-    if (controller.signal.aborted) {
-      throw new LlmClientError('timeout', `upstream request timed out after ${request.config.timeoutMs} ms`);
-    }
-    const reason = failure instanceof Error ? failure.message : String(failure);
-    throw new LlmClientError('network', `could not read the upstream response: ${reason}`);
   }
 
   let payload: unknown;
