@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-host-resident-turn-cluster
 title: "architecture-analysis: Fresh scope bcc56acf:
   modules/providers/list/agy/host = 12 direct files / 53 entities (just over the
   50 floor) / fanIn 15 / fanOut 144, tripping all three th"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -138,3 +138,15 @@ fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
 fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
 - session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
+
+## Needs-Human
+
+**执行 2026-12-15T21:22:36.917Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+- run_id：wk-prod-anchor
+- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log
