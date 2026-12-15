@@ -68,3 +68,13 @@ AC-512 的判据命令在本任务 worktree 真实 exit 0（裸命令，6/6）�
 - server/modules/providers/tests/provider-descriptor-consistency.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - tasks/gap-ac512-bare-tsx-descriptor-probe.md
+
+## Blocker
+
+**2026-12-15T04:14:38.988Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：6dad4bc9-1258-4e4e-b8e9-4fac7705471d
