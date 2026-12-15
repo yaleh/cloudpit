@@ -1,7 +1,7 @@
 ---
 id: AC-520
 title: 客户端状态簇真实下降且架构棘轮能看见属性访问形式的 hook 调用
-status: draft
+status: active
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test server/shared/tests/hook-state-instrument-visibility.test.ts
@@ -12,4 +12,15 @@ origin: GOAL-064 只读复核：chatSessionController.ts 有 8 个 hooks.useStat
   hooks.useRef（共 22 个状态声明），而 architecture-ratchet.test.ts:356 的
   countThroughSyntaxTree 只数 ts.isIdentifier(callee)，属性访问形式读数为 0，该文件不在
   hookStateHeavy 基线里；SessionProtectionContext.tsx:387 仍手写 listener set。
+activatedAt: 2026-12-15T06:04:34.585Z
+statusLog:
+  - at: 2026-12-15T06:04:34.585Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-15T06:04:34.585Z
 ---
