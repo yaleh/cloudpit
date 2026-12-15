@@ -3,6 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { register } from 'tsx/esm/api';
 
 /**
  * The shared synchronizer and watcher own scheduling, persistence and metrics;
@@ -12,6 +15,19 @@ import test from 'node:test';
  * different authorizations: an initialized owner's journals are indexed under
  * that owner, and another owner never sees them.
  */
+
+// AC-510's criterion is the literal bare command
+// `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts`
+// from the repo root: it passes no `--tsconfig`, so tsx resolves `@/` against the
+// ROOT tsconfig, whose `"@/*"` maps to `src/*` (the frontend). The server mapping
+// lives in `server/tsconfig.json` (`"@/*": ["server/*"]`) and is normally supplied
+// by the suite runner via `TSX_TSCONFIG_PATH`, which the criterion does not set.
+// Registering that config here — before any `@/` value import below is evaluated —
+// makes the file self-contained: it runs identically under the bare criterion and
+// the suite's `--tsconfig` form (a second registration of the same mapping is
+// harmless). Extending the root map instead would silently bind server criteria to
+// the frontend's same-named `src/shared/*` modules.
+register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta.url)) });
 
 // Each provider synchronizer resolves `os.homedir()` when the registry module is
 // first imported, so HOME must point at the fixture home BEFORE that import.
