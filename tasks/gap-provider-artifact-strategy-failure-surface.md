@@ -1,7 +1,7 @@
 ---
 id: gap-provider-artifact-strategy-failure-surface
 title: Separate artifact strategy absence from failure
-status: ready
+status: done
 labels:
   - gap
 parent: null
