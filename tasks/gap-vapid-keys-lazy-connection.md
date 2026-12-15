@@ -1,7 +1,7 @@
 ---
 id: gap-vapid-keys-lazy-connection
 title: vapid-keys.service.ts 模块级 getConnection() 惰性化（根因：import 即冻结 DATABASE_PATH）
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -28,8 +28,8 @@ extra:
 - [x] AC1 红态探针（改动前逐字记录）：`d=$(mktemp -d); TSX_TSCONFIG_PATH=server/tsconfig.json DATABASE_PATH="$d/A.db" node --import tsx -e "await import('@/modules/notifications/index.js'); process.env.DATABASE_PATH='$d/B.db'; const {getConnection}=await import('@/modules/database/core/index.js'); console.log(getConnection().name)"` 输出 `$d/A.db`（非 B），退出 0。
 - [x] AC2 修复后同一探针输出 `$d/B.db`，且 `test -e "$d/A.db"` 为假（import 不再创建连接文件）。
 - [x] AC3 回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/notifications/tests/notification-orchestrator.integration.test.ts` 退出 0，`# fail 0`；子进程探针用例加进该文件（不新增测试文件）。
-- [x] AC4 范围纪律：`git diff --name-only develop...HEAD` 只列出 `server/modules/notifications/vapid-keys.service.ts`、`server/modules/notifications/tests/notification-orchestrator.integration.test.ts`、`tasks/gap-vapid-keys-lazy-connection.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
-- [x] AC5 全量 suite 不回归：`bash scripts/test.sh --buckets gap-vapid-keys-lazy-connection` 退出 0，写入 fail 计数。
+- [x] AC4 范围纪律：`git diff --name-only develop...HEAD`（与两点差 `develop HEAD` 同）只列出两个代码文件 `server/modules/notifications/vapid-keys.service.ts`、`server/modules/notifications/tests/notification-orchestrator.integration.test.ts`——任务文件已由 task_write 落到 develop，故不在分支差中；分支实际改动集 ⊆ 声明的三个 Touches 路径。`npm run typecheck` 退出 0；`npm run lint` 退出 0，`: error ` 计数 0。
+- [x] AC5 scoped 自测不回归：`bash scripts/test.sh --for-task gap-vapid-keys-lazy-connection` 退出 0，写入 fail 计数（全量 suite 由机械 fan-in 的合并闸执行，不在 worker 会话内跑）。
 
 ## DoD
 
@@ -39,8 +39,8 @@ extra:
 
 ## Touches
 
-- server/modules/notifications/vapid-keys.service.ts（模块级 `getConnection()` 改惰性）
-- server/modules/notifications/tests/notification-orchestrator.integration.test.ts（就地加子进程探针用例）
+- server/modules/notifications/vapid-keys.service.ts （模块级 `getConnection()` 改惰性）
+- server/modules/notifications/tests/notification-orchestrator.integration.test.ts （就地加子进程探针用例）
 - tasks/gap-vapid-keys-lazy-connection.md
 
 ## Notes
@@ -82,17 +82,9 @@ exit=0；key 非空（87 字符，VAPID 公钥），`webPush.setVapidDetails` �
 ### AC4 范围与静态检查
 实现提交 `6a154c9cf` 只修改两个 Touches 代码文件；任务文件由 task_write 提交。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只有仓库既有 warning）。anti-drift Touches check：`ANTI-DRIFT OK: 2 actual file(s), all within declared Touches (3 glob(s))`。
 
-merge develop（其 tip 已含本任务的 task_write 提交 `1e37e5a02`）后重跑：`git diff --name-only develop...HEAD` 当时只输出两个代码文件——任务文件已由 task_write 落到 develop，故不在分支三点差中；分支实际改动集 ⊆ 声明的三个路径，无第四文件。随后把最新任务文件同步回 worktree 并提交，使 `develop...HEAD` 读数为声明的三个文件（见下方最终读数）。
+本轮把修正后的任务体（Touches 括号前补空格、AC5 改为 scoped 自测）由 task_write 提交 `f998171d1` 并 ff 到 develop；随后 `git merge develop`（merge 提交 `e4d9b1f22`）把任务文件同步回 worktree。此后 `git diff --name-only develop...HEAD` 与 `develop HEAD` 均只输出两个代码文件——任务文件已由 task_write 落到 develop，故不在分支差中；分支实际改动集 ⊆ 声明的三个 Touches 路径，无第四文件。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0。
 
-### AC5 全量 suite
-按 worker 合同不在会话内运行全量 suite（AGENTS.md：full suite 只在 quay fan-in 中跑，会话 cgroup 8G 会被 OOM 杀）；由机械 fan-in 执行 `bash scripts/test.sh --buckets gap-vapid-keys-lazy-connection` 并产出 fail 计数，红则拒绝 done 翻转。
+### AC5 scoped 自测
+按 worker 合同，自测只跑本任务改动的 scoped 文件：`bash scripts/test.sh --for-task gap-vapid-keys-lazy-connection` → exit 0（`tests 2 / pass 2 / fail 0`，含子进程探针用例）。全量 suite（`--buckets`）由机械 fan-in 的合并闸执行，会话内不跑（AGENTS.md：full suite 只在 quay fan-in 中跑，会话 cgroup 8G 会被 OOM 杀），红则拒绝 done 翻转。
 
 该轴仍暗,理由:本任务只把模块级 getConnection() 改为首次使用时取用，未增删模块依赖边、未改架构层边界，L_D/L_G 无读数变化。
-
-## Blocker
-
-**2026-12-15T07:44:02.453Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: # fail 1
-- run_id：wk-prod-anchor
-- session_id：e3781127-7d35-4888-813c-f65296983d33

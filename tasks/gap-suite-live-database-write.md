@@ -62,4 +62,24 @@ extra:
   ⇒ 继承路径上没有新增 session 行（0→0），项目行计数未变（51→51）。残留的 51 行是历史数据，清理另立 `gap-suite-live-database-residue-cleanup`。
 - DoD 私有库运行时读数（probe 输出逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","env":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","handleEqualsEnv":true,"underOsTmpdir":true,"tmpdir":"/tmp"}` ⇒ 继承来的是线上路径，但 `getConnection().name` 指向私有 tmp 库且与 `process.env.DATABASE_PATH` 相等。
 
+### 续做复核（2026-12-15 第二轮，merge develop 后逐项重跑）
+
+- 上轮 suite 红真因（读 `/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-suite-live-database-write~wk-prod-anchor~1797321374631-3e6f4a.log`）：不是本任务代码红，而是 `suite-scope-check: VIOLATION(b) task=gap-vapid-keys-lazy-connection`——worktree 里该邻居任务的旧版 AC5 写的是 `--buckets`（全量），违反“worker 只证明自己改的部分”。develop 上该任务已由 task_write `da05f4791` 把 AC5 改为 `--for-task`；`git merge develop` 把合规版本带入 worktree（现 AC5 为 `--for-task gap-vapid-keys-lazy-connection`），本任务无需改代码。
+- AC1：`115:unset DATABASE_PATH`；`bash -n scripts/test.sh` exit 0。
+- AC2：`65:TEST_DATABASE_ROOT` / `66:DATABASE_PATH` / `67:process.on('exit')`；首个 providers 动态 import 在 `72` 行。
+- AC3：exit 0；`tests 5` / `pass 3` / `fail 0` / `skipped 2`。
+- AC4：`test_rc=0 sentinel_absent_exit=0`，`ls -la /tmp/tmp.ocDNTp5dBt` 只有 `.`/`..`。
+- AC5：exit 0；`tests 9` / `pass 8` / `fail 0` / `skipped 1`。
+- AC6：`git diff --name-only develop...HEAD` → 仅 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`；`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0；anti-drift → `ANTI-DRIFT OK: … 2 actual file(s), all within declared Touches (3 glob(s))`。
+- DoD（本轮，导出线上 `DATABASE_PATH` 跑 AC3 命令）：BEFORE `{"sessions_matching":1,"projects_named":52}`；AFTER `{"sessions_matching":1,"projects_named":52}` ⇒ 运行前后无新增行。与首轮 0/51 的差异是既有历史残留漂移（sessions 命中行的 `created_at=2026-12-15 08:06:53`，早于本轮运行，属上轮之后、修复落地前的记录），机制读数（前后不变）成立；残留清理仍归 `gap-suite-live-database-residue-cleanup`。
+- DoD 私有库探针（本轮逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-gzbZR9/auth.db","env":"/tmp/codebuddy-m5-db-probe-gzbZR9/auth.db","handleEqualsEnv":true,"underOsTmpdir":true}`。
+
 该轴仍暗,理由:本任务只改测试运行器的环境隔离与一个既有测试文件的私有数据库选择，不新增/移动模块或导入边，架构层 L_D/L_G 无可归属读数。
+
+## Blocker
+
+**2026-12-15T08:26:36.241Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/session-creation-selection.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：0a9fc703-1309-4f02-b921-267aafca5e49
