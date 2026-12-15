@@ -59,6 +59,7 @@
     "modules/providers/list/agy/host/resident",
     "modules/providers/list/agy/host/turn",
     "modules/providers/list/agy/sessions",
+    "modules/providers/list/agy/sessions/history-edit",
     "modules/providers/list/claude",
     "modules/providers/list/claude/host-driver",
     "modules/providers/list/claude/lifecycle",

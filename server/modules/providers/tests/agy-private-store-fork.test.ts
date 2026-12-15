@@ -27,7 +27,7 @@ import type { AgyAcpConnection } from '@/modules/providers/list/agy/acp/agy-acp-
 import {
   conversationPaths,
   type Paths,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 import {
   createAgyPrivateStoreForkService,

@@ -71,7 +71,7 @@ const {
   isSupportedAgyVersion,
   conversationPaths,
   resolveAgyHistoryEditRoots,
-} = await import('@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js');
+} = await import('@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js');
 const { sourceIsRunning, storageSha } = await import(
   '@/modules/providers/list/agy/sessions/agy-private-store-fork.js'
 );

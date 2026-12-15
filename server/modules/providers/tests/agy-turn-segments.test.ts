@@ -26,6 +26,7 @@
  *     server/modules/providers/tests/agy-turn-segments.test.ts
  */
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -47,6 +48,9 @@ process.env.JWT_SECRET ??= 'agy-turn-segments-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
+const { readAgySessionTranscript } = await import(
+  '@/modules/providers/list/agy/sessions/agy-transcript-reader.js'
+);
 
 type Frame = Record<string, unknown>;
 
@@ -73,10 +77,10 @@ function createSink(): IProviderHostDriverSink {
 }
 
 /** A host record with this one session bound, as the manager would have built it. */
-function createHost(appSessionId: string): ProcessHost {
+function createHost(appSessionId: string, providerSessionId: string | null = null): ProcessHost {
   const binding: SessionBinding = {
     appSessionId,
-    providerSessionId: null,
+    providerSessionId,
     state: 'idle',
     leases: [],
     lastActivityAt: Date.now(),
@@ -196,13 +200,13 @@ test('a thought frame keeps its own key namespace across the segment boundary', 
   }
 });
 
-test('two sessions on one driver each number their turns from one', async () => {
+test('two sessions on one driver each name their first turn from their own transcript', async () => {
   // The turn half of a block key is read by the chat transcript to scope a live
-  // reply to its persisted rows, and the history reader numbers the turns it
-  // reads in the transcript (`agy-<session>-<turn>-<segment>`). A process-wide
-  // counter would hand a second conversation's first turn the number the first
-  // conversation already spent, and none of its persisted rows would share the
-  // key. This pins the count as the SESSION's own.
+  // reply to its persisted rows, and the history reader derives it from the step
+  // index of the row that opened the turn. A process-wide counter would hand a
+  // second conversation's first turn the number the first conversation already
+  // spent, and none of its persisted rows would share the key. A fresh
+  // conversation's first prompt occupies step 0, so its live key is `…-0-1`.
   const sandbox = await createFakeAgySandbox();
   const executable = path.join(sandbox.dir, 'bin', 'agy');
   const driver = new AgyHostDriver({
@@ -238,17 +242,157 @@ test('two sessions on one driver each number their turns from one', async () => 
 
     assert.equal(
       firstKey,
-      'agy-agy-first-session-1-1',
-      `the first session's first block is its turn 1; got: ${String(firstKey)}`,
+      'agy-agy-first-session-0-1',
+      `a fresh conversation's first prompt is step 0; got: ${String(firstKey)}`,
     );
     assert.equal(
       secondKey,
-      'agy-agy-second-session-1-1',
-      `a later session starts its own turn count at one, not the driver's; got: ${String(secondKey)}`,
+      'agy-agy-second-session-0-1',
+      `a later session names its own first turn, not the driver's count; got: ${String(secondKey)}`,
     );
   } finally {
     for (const host of hosts) {
       await driver.closeHost(host, 'user').catch(() => {});
+    }
+    await sandbox.dispose();
+  }
+});
+
+/**
+ * The durable turn anchor across a DRIVER RESTART.
+ *
+ * A conversation resumed into a fresh driver process used to mint its live turn
+ * serial from one again (`turnSerial` is process state), while the transcript
+ * reader kept naming turns from the top of the file. The live row then carried
+ * a different turn half than the persisted row of the SAME reply, so the client
+ * could not join them and drew the reply twice.
+ *
+ * The restart is real: the fake CLI below is a fresh process that `session/load`s
+ * a conversation whose transcript is already on disk (steps 0..8). Its step
+ * counter continues at 9, which is the same number `resolveAgyLiveTurnAnchor`
+ * reads from the file before the prompt is sent. The assertions name both sides:
+ * the live block keys equal the persisted row's block key of the resumed turn,
+ * and the earlier turn — which said exactly the same words — keeps its own turn
+ * half, so the identity is what tells the two replies apart.
+ */
+test('a fresh driver process resumed on a persisted conversation names the live turn by its step anchor', async () => {
+  const appSessionId = 'agy-durable-anchor-session';
+  const providerSessionId = 'agy-durable-anchor-conversation';
+  const sharedReply = 'the same reply both turns happen to give';
+  const sandbox = await createFakeAgySandbox({ env: { FAKE_AGY_PERSIST_TRANSCRIPT: '1' } });
+  const transcriptPath = path.join(
+    sandbox.homeDir,
+    '.gemini',
+    'antigravity-cli',
+    'brain',
+    providerSessionId,
+    '.system_generated',
+    'logs',
+    'transcript_full.jsonl',
+  );
+  const stamp = (seconds: number) => new Date(Date.UTC(2026, 11, 15, 10, 0, seconds)).toISOString();
+  const user = (step: number, text: string) => ({
+    type: 'USER_INPUT',
+    step_index: step,
+    created_at: stamp(step),
+    content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
+  });
+  const reply = (step: number, content: string) => ({
+    type: 'PLANNER_RESPONSE',
+    step_index: step,
+    created_at: stamp(step),
+    content,
+    input_tokens: 1,
+    output_tokens: 1,
+  });
+  // Four closed turns; the last one acted, so max step_index = 8 and the
+  // resumed prompt will occupy step 9. The first reply repeats the words the
+  // resumed turn will answer with.
+  const priorRows = [
+    user(0, 'first prompt'),
+    reply(1, sharedReply),
+    user(2, 'second prompt'),
+    reply(3, 'the second reply'),
+    user(4, 'third prompt'),
+    reply(5, 'the third reply'),
+    user(6, 'fourth prompt'),
+    {
+      type: 'PLANNER_RESPONSE',
+      step_index: 7,
+      created_at: stamp(7),
+      tool_calls: [{ name: 'run_command', args: { CommandLine: 'true' } }],
+    },
+    { type: 'GENERIC', step_index: 8, created_at: stamp(8), content: 'Command exited with code 0.' },
+  ];
+  await mkdir(path.dirname(transcriptPath), { recursive: true });
+  await writeFile(transcriptPath, `${priorRows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8');
+
+  // The live anchor is read from the same HOME the child writes under; the
+  // driver child itself gets the sandbox HOME through its launch env.
+  const previousHome = process.env.HOME;
+  process.env.HOME = sandbox.homeDir;
+  const executable = path.join(sandbox.dir, 'bin', 'agy');
+  const driver = new AgyHostDriver({
+    launch: { command: executable, args: ['acp'], cwd: sandbox.dir, env: sandbox.env },
+    interruptGraceMs: 500,
+    closeRequestMs: 500,
+  });
+  const host = createHost(appSessionId, providerSessionId);
+
+  try {
+    await driver.startHost(host, createSink());
+    await driver.bind(host, [...host.bindings.values()][0]);
+    const writer = createWriter();
+    await driver.run(
+      appSessionId,
+      {
+        command: `FAKE_AGY_ECHO_PROSE: ${sharedReply}`,
+        options: { cwd: '/workspace/agy-durable-anchor' },
+      },
+      writer,
+      createContext(),
+    );
+
+    const liveKeys = [...new Set(
+      writer.frames
+        .filter((frame) => frame.kind === 'stream_delta')
+        .map((frame) => String(frame.blockKey)),
+    )];
+    assert.deepEqual(
+      liveKeys,
+      [`agy-${appSessionId}-9-1`],
+      `the resumed turn must be named by the transcript's next step, got: ${liveKeys.join(', ')}`,
+    );
+    assert.notEqual(
+      liveKeys[0],
+      `agy-${appSessionId}-1-1`,
+      'the fresh process serial (1) must not name the resumed turn',
+    );
+    // The theory of the fix: the number came from the persisted file, not the
+    // process. The session's in-memory serial really did restart at one.
+    assert.equal(driver.readSession(appSessionId).sessionId, providerSessionId);
+
+    const history = await readAgySessionTranscript(appSessionId, transcriptPath);
+    const assistantText = history.messages.filter(
+      (message) => message.kind === 'text' && message.role === 'assistant' && message.content === sharedReply,
+    );
+    assert.equal(assistantText.length, 2, 'the earlier turn and the resumed turn both say it');
+    assert.equal(
+      assistantText.at(-1)?.blockKey,
+      liveKeys[0],
+      'the persisted row of the resumed turn carries the SAME live key',
+    );
+    assert.equal(
+      assistantText[0].blockKey,
+      `agy-${appSessionId}-0-1`,
+      'the earlier turn keeps its own durable anchor (its prompt is step 0)',
+    );
+  } finally {
+    await driver.closeHost(host, 'user').catch(() => undefined);
+    if (previousHome === undefined) {
+      delete process.env.HOME;
+    } else {
+      process.env.HOME = previousHome;
     }
     await sandbox.dispose();
   }

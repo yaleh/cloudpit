@@ -7,7 +7,7 @@ import {
   readAgyInboundMessage,
   readAgyRowTimestamp,
   readAgyTranscriptMessage,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,
@@ -249,28 +249,24 @@ const pendingToolsOf = (messages: NormalizedMessage[]): AgyPendingTool[] =>
   );
 
 /**
- * The turn a persisted row belongs to, named exactly as the live driver names
- * it: `agy-<session>-<turn>`.
+ * The turn a persisted row belongs to, named by its DURABLE step anchor:
+ * `agy-<session>-<turn-step>`.
  *
- * The driver mints `agy-${appSessionId}-${++turnSerial}` at the start of every
- * turn and appends the segment (`…-<segment>`), so `turnIdentityOfBlock` reads
- * the same turn half from a live row and from a row this reader stamps. Without
- * that shared half a page read only from history carries no turn identity at
- * all, and `turnEchoMembership` can only fall back to counting user rows — a
- * premise host-opened turns (background-task receipts, cross-session messages)
- * break.
+ * The driver mints the same key at the start of every turn (and appends the
+ * segment), so `turnIdentityOfBlock` reads one turn half from a live row and
+ * from a row this reader stamps; without it a history-only page has no turn
+ * identity and `turnEchoMembership` falls back to counting user rows.
  *
- * `<turn>` is the transcript's own ordinal: the n-th turn-opening row. The
- * driver's serial is the session's own count of dispatched turns, so the two
- * agree for a conversation the driver has served from its first turn. A
- * conversation resumed into a *fresh* driver process numbers its new turns from
- * one again, while this reader keeps counting the transcript's turns from the
- * top — the earlier turns then keep the identities their own process gave them,
- * and a live turn whose serial collides with an earlier ordinal is the one case
- * this alignment cannot see.
+ * `<turn-step>` is agy's `step_index` for the row that OPENED the turn, projected
+ * through the same fork offset every other row uses. agy keeps assigning step
+ * indices across process restarts, so a conversation resumed into a FRESH driver
+ * process continues the file's numbering; the driver reads the same value from
+ * this file before writing the prompt (`resolveAgyLiveTurnAnchor`), so both sides
+ * derive one identity from the persisted source. The ordinal is only the
+ * fallback for a row that carries no `step_index`.
  */
-const turnIdentityOf = (sessionId: string, turn: number): string =>
-  `agy-${sessionId}-${turn}`;
+const turnIdentityOf = (sessionId: string, turnStep: number): string =>
+  `agy-${sessionId}-${turnStep}`;
 
 /**
  * Whether this row starts a turn: it delivers a person's words.
@@ -515,9 +511,10 @@ export async function readAgySessionTranscript(
     last: null,
   };
   // The transcript's turn/segment cursors. Segment 1 is the turn's first
-  // planner step, mirroring the live driver's first block key; a step that only
-  // acted advances it exactly as the live tool frame does.
-  let turnSerial = 0;
+  // planner step, mirroring the live driver; a step that only acted advances it
+  // exactly as the live tool frame does. The turn half is the durable anchor.
+  let turnOrdinal = 0;
+  let turnStep: number | null = null;
   let segmentSerial = 0;
   // Strictly increasing provider steps across the merged sequence. Enforced
   // only when two files are being merged: a single file is whatever agy wrote,
@@ -548,7 +545,9 @@ export async function readAgySessionTranscript(
     }
 
     if (opensAgyTurn(row)) {
-      turnSerial += 1;
+      turnOrdinal += 1;
+      // The durable turn anchor: this row's projected step index.
+      turnStep = numericStep;
       segmentSerial = 0;
       // A new turn's prompt is the last row of any earlier turn. Calls the
       // earlier turn left open did not end this transcript; they were simply
@@ -577,7 +576,7 @@ export async function readAgySessionTranscript(
         stepIndex,
         timestamp,
         ...(row.type === 'PLANNER_RESPONSE'
-          ? { blockKey: `${turnIdentityOf(sessionId, turnSerial)}-${segmentSerial}` }
+          ? { blockKey: `${turnIdentityOf(sessionId, turnStep ?? turnOrdinal)}-${segmentSerial}` }
           : {}),
       };
       const normalized = normalizeAgyTranscriptRow(row, context);

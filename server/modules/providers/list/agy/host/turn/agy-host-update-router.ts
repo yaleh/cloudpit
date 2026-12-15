@@ -28,6 +28,7 @@ import {
   beginAgyTurn, drainAgyOpenToolCalls, findAgyResidentSession, setAgyAvailableCommands,
   setAgyCancelling, setAgyLiveMode, settleAgyTurn, trackAgyToolFrame, waitForAgyCancellation,
 } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
+import { createAgyTurnKeyMinter } from '@/modules/providers/list/agy/acp/agy-turn-step-anchor.js';
 import { agyResidentModel } from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
 import { emitAgyPermissionModeFrame } from '@/modules/providers/list/agy/host/turn/agy-turn-settings.js';
 import {
@@ -79,6 +80,9 @@ export type AgyUpdateRouterDeps = AgyModelModeCallbacks & {
 
 /** One driver instance's wire-to-stream routing. */
 export class AgyHostUpdateRouter {
+  /** Mints `agy-<appSession>-<durable step anchor>`; see `agy-turn-anchor.ts`. */
+  private readonly mintTurnKey = createAgyTurnKeyMinter();
+
   constructor(private readonly deps: AgyUpdateRouterDeps) {}
 
   /** Opens the client (and so, lazily, the process) for one host, once. */
@@ -164,8 +168,9 @@ export class AgyHostUpdateRouter {
       return;
     }
     // A turn's stream identity carries two levels: the turn, then the segment.
-    // The serial is THIS session's own count, not the driver's.
-    const turnKey = `agy-${appSessionId}-${++session.turnSerial}`;
+    // The turn half is the durable step anchor both sides read from the
+    // transcript (see `turnKeyFor`), not this process's own count.
+    const turnKey = this.mintTurnKey(session);
     const turnState: AgyActiveTurn = {
       writer,
       turnKey,

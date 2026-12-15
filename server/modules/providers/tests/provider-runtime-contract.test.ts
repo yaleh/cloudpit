@@ -424,15 +424,41 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a byte changes, so the explicit measured version set cannot be widened by
  * accident. These are real refusal asserts for this surface, not copied
  * provider code; only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-claude-history-block-identity):
+ * re-pinned 107,451 → 107,567 (+116), measured on the merged tree.
+ * `claude-stream-block-key.test.ts` gains the history half of the block
+ * identity: the persisted assistant row carries the stateless
+ * `<message.id>:<partIndex>` key equal to the live frame's, a writer holding an
+ * open block does not leak its key into a concurrent history normalize, the
+ * `tool_use`/`tool_result` pair shares one key, and the mid-turn tail-window
+ * negative control (no turn-opening user row) retires the live copy instead of
+ * drawing it twice. These are real behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-agy-durable-turn-identity):
+ * re-pinned 107,451 → 107,599 (+148), measured on the merged task tree. The
+ * added lines are the restart-alignment arms in `agy-turn-segments.test.ts`
+ * (a REAL fresh fake `agy acp` process that `session/load`s a transcript
+ * ending at step 8 and must mint the same turn half the history read stamps,
+ * plus its distinct-turn negative control), the opening-row step identity
+ * asserts in `agy-contract.test.ts`/`agy-transcript-projection.test.ts`, and
+ * the fake's measured `session/load` step continuation. These are new
+ * real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-16, develop merge of the two re-pins above):
+ * re-pinned 107,599 → 107,715 (+116), measured on the merged tree — the two
+ * task trees' additions are disjoint, so the merged corpus is their union
+ * (107,451 + 116 + 148). No further growth is claimed here.
  * RECORDED CHANGE (2026-12-16, gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
- * re-pinned 107,451 → 107,452 (+1), measured on the merged tree. The
+ * re-pinned 107,715 → 107,716 (+1), measured on the merged tree. The
  * god-package split moved `agy-builtin-models.ts` under `host/catalog/`, so the
  * source-scan pin in `agy-builtin-models.test.ts` gained the `'catalog'` path
  * segment (one line). That is the required path update for the move, not a
  * copied provider file and not new shared-helper duplication; the only-shrinks
  * rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_452;
+const PROVIDER_TEST_LOC_BUDGET = 107_716;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

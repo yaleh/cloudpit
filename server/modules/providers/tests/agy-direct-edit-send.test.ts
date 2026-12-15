@@ -47,7 +47,7 @@ delete process.env.VITE_IS_PLATFORM;
 
 const { closeConnection, initializeDatabase, sessionsDb } = await import('@/modules/database/index.js');
 const { createAgySessionHistoryEditService } = await import(
-  '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js'
+  '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js'
 );
 const { AgySessionsProvider } = await import(
   '@/modules/providers/list/agy/sessions/agy-sessions.provider.js'

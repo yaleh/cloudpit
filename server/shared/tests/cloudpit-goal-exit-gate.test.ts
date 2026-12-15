@@ -273,6 +273,17 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/providers/list/agy/host/resident',
   'modules/providers/list/agy/host/turn',
   'modules/providers/list/agy/sessions',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-cluster):
+  // the agy sessions history-edit cluster moved into
+  // `modules/providers/list/agy/sessions/history-edit/`. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires. The direction is one-way (the sessions
+  // package root imports `history-edit/`, which points only at node builtins,
+  // better-sqlite3 and `server/shared/**`, never back at its parent), so the
+  // AC-394 cycle groups are unchanged (`sccs=[]`) and `utilsLineCount` is
+  // untouched.
+  'modules/providers/list/agy/sessions/history-edit',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):

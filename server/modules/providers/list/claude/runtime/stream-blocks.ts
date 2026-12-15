@@ -46,9 +46,10 @@ export function isSubagentPromptEcho(message: AnyRecord): boolean {
  * `forwardNormalizedFrames` is the one exit the per-run and resident paths share
  * and the writer is the only handle both reach that also bounds the state's
  * lifetime. Keeping it off `ClaudeSessionsProvider` is required, not stylistic:
- * that normalizer also serves history reads, so a tracker living there would
- * stamp history rows with whatever block a concurrent live run happened to have
- * open.
+ * a tracker living there would carry whatever block a concurrent live run
+ * happened to have open. (The normalizer does stamp history rows — but
+ * statelessly, from the row's own `apiBlockIndex`, so a history read never
+ * reads another run's open block.)
  *
  * Scope is `(sessionId, parentToolUseId)`: a subagent's stream events travel with
  * a `parent_tool_use_id`, and one session's frames must never read another's open
