@@ -150,12 +150,17 @@ export default function CockpitBoardView({
         </div>
       )}
 
-      {/* Opened by the report panel's profile refusal; the tab consumes the deep-link hint. */}
-      <Settings
-        isOpen={inferenceSettingsOpen}
-        onClose={() => setInferenceSettingsOpen(false)}
-        initialTab="inference"
-      />
+      {/* Opened by the report panel's profile refusal; the tab consumes the deep-link hint.
+          Mounted only while open: the cockpit route is not inside the app's ThemeProvider in
+          every harness, and Settings reads the theme as soon as it renders (it returns null
+          before its hook would run otherwise). A closed dialog should cost nothing anyway. */}
+      {inferenceSettingsOpen && (
+        <Settings
+          isOpen
+          onClose={() => setInferenceSettingsOpen(false)}
+          initialTab="inference"
+        />
+      )}
     </div>
   );
 }
