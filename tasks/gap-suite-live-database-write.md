@@ -34,7 +34,7 @@ extra:
 - [x] AC3 单文件跑通（默认便宜臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 退出 0，输出 `# fail 0`（写入 passed/skipped 计数）。
 - [x] AC4 隔离可证（哨兵）：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts; test ! -e "$d/inherited.db"` 退出 0——继承来的路径一个字节都没被创建。
 - [x] AC5 邻居不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` 退出 0，`# fail 0`。
-- [x] AC6 范围纪律：`git diff --name-only develop...HEAD` 只列出 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
+- [x] AC6 范围纪律：`git diff --name-only develop...HEAD` 只列出 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`server/modules/providers/tests/provider-runtime-contract.test.ts`（provider-test LOC 棘轮重钉，+23 RECORDED CHANGE）、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
 
 ## DoD
 
@@ -44,8 +44,9 @@ extra:
 
 ## Touches
 
-- scripts/test.sh（宿主 env 隔离段加 `unset DATABASE_PATH`）
+- scripts/test.sh（宿主 env 隔离段加 `unset DATABASE_PATH`；在 `$TMP` 下 provision 一个已迁移的私有库并 `export DATABASE_PATH` 给整轮 suite）
 - server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts（文件级私有 DATABASE_PATH + `getConnection().name` 断言；删除 per-arm 赋值与恢复）
+- server/modules/providers/tests/provider-runtime-contract.test.ts（provider-test LOC 预算 106,440 → 106,463，RECORDED CHANGE：本任务 codebuddy 文件级私有库净 +23 行）
 - tasks/gap-suite-live-database-write.md
 
 ## Evidence
@@ -74,6 +75,27 @@ extra:
 - DoD（本轮，导出线上 `DATABASE_PATH` 跑 AC3 命令）：BEFORE `{"sessions_matching":1,"projects_named":52}`；AFTER `{"sessions_matching":1,"projects_named":52}` ⇒ 运行前后无新增行。与首轮 0/51 的差异是既有历史残留漂移（sessions 命中行的 `created_at=2026-12-15 08:06:53`，早于本轮运行，属上轮之后、修复落地前的记录），机制读数（前后不变）成立；残留清理仍归 `gap-suite-live-database-residue-cleanup`。
 - DoD 私有库探针（本轮逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-gzbZR9/auth.db","env":"/tmp/codebuddy-m5-db-probe-gzbZR9/auth.db","handleEqualsEnv":true,"underOsTmpdir":true}`。
 
+### 续做复核（2026-12-15 第三轮：suite HARD RED 诊断与修复）
+
+- suite 红真因（读 `.quay/fan-in-suite-gap-suite-live-database-write~wk-prod-anchor~1797322492505-468f19.log` 及其 rerun 日志）：6 个 task-introduced red 全是数据库隔离的**连带**，不是无关 flake：
+  - `claude-resident-dispatch-hook` / `provider-token-usage` / `session-creation-selection` / `chat-edit-preparation` → `SqliteError: no such table: sessions`；
+  - `notification-orchestrator.integration` → 子探针 stdout 多了 `Migrated legacy database {...}` 横幅；
+  - `provider-runtime-contract` → provider-test LOC 预算 106440，实测 106463（`provider-models.service.test.ts` 的 codex catalog 红不在 added 列表里，属 develop 基线红，与本任务无关）。
+- 机制：`unset DATABASE_PATH` 后，未自带私有路径的 server 文件落到 `resolveLegacyDatabasePath()` = `<root>/database/auth.db`；fresh worktree 没有该文件，`getConnection()` 只建 `app_config`，读 `sessions` 即 `SQLITE_ERROR`。且一旦该 legacy stub 被 suite 创建，后来自带私有路径的文件会触发 `migrateLegacyDatabase` 并打印横幅，污染 notification 探针的 stdout。探针佐证：同一文件在“未迁移空库”0/4 红，在“已迁移库”4/4 绿。
+- 修法（仍在本任务 Touches 内）：`scripts/test.sh` 在 `unset DATABASE_PATH` 之后，用 `$TMP/suite-database/auth.db` 跑一次 `initializeDatabase()`（生产入口，真实迁移），再 `export DATABASE_PATH` 给整轮 suite；provision 失败则 fail-open 回 unset。这样“继承”= 已迁移的 suite 自有库，既非线上也非空 legacy stub；自带私有库的测试仍在文件顶部覆盖它。
+- provider-runtime-contract：merge develop 已带入 `0b52d552b` 的重钉（106440），但本任务 codebuddy 文件净 +23 行（28 insertions − 5 deletions）使 merged corpus 实测 106463；按仓库惯例追加 RECORDED CHANGE 重钉 106440 → 106463，并把该棘轮文件声明进 Touches/AC6。
+- AC1：`115:unset DATABASE_PATH`；`bash -n scripts/test.sh` exit 0。
+- AC2：`65:TEST_DATABASE_ROOT` / `66:DATABASE_PATH` / `67:process.on('exit')`；首个 providers 动态 import 在 `72` 行。
+- AC3：exit 0；`tests 5` / `pass 3` / `fail 0` / `skipped 2`。
+- AC4：`test_rc=0`、`sentinel_absent_exit=0`，哨兵目录空。
+- AC5：exit 0；`tests 9` / `pass 8` / `fail 0` / `skipped 1`。
+- AC6：merge develop + 本轮提交后 `git diff --name-only develop...HEAD` → `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`server/modules/providers/tests/provider-runtime-contract.test.ts`；`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0。
+- 连带红逐个复验（`DATABASE_PATH` = 新迁移的私有库，逐文件独立跑）：`claude-resident-dispatch-hook` 4/4、`provider-token-usage` 22/22、`session-creation-selection` 10/10、`provider-runtime-contract` 10/10、`chat-edit-preparation` 26/26、`notification-orchestrator.integration` 2/2 —— 全部 RC=0。
+- 抽样回归（同一个共享迁移库）：`connection-pragmas-and-backup` 3/3、`agy-capability-and-login` 5/5、`agy-contract` 12/12、`agy-builtin-models` 5/5，全 RC=0。
+- `bash scripts/test.sh --list-files`（实际走新 provision 段）rc=0，stderr 逐字：`test.sh: DATABASE_PATH isolated to /var/tmp/quay-suite-tmp-SeVLaL/tmp.LmNlMdzOBr/suite-database/auth.db (migrated suite-owned file)`，列出 638 文件。
+- DoD（导出线上 `DATABASE_PATH` 跑 AC3 命令）：BEFORE `{"sessions_matching":1,"projects_named":52}`；AFTER `{"sessions_matching":1,"projects_named":52}` ⇒ 0 新增。
+- DoD 私有库探针（本轮逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-2j75IT/auth.db","env":"/tmp/codebuddy-m5-db-probe-2j75IT/auth.db","handleEqualsEnv":true,"underOsTmpdir":true,"tmpdir":"/tmp"}`。
+
 该轴仍暗,理由:本任务只改测试运行器的环境隔离与一个既有测试文件的私有数据库选择，不新增/移动模块或导入边，架构层 L_D/L_G 无可归属读数。
 
 ## Blocker
@@ -83,3 +105,4 @@ extra:
 - 未落地原因：step=suite: not ok - server/modules/providers/tests/session-creation-selection.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts changed=-]
 - run_id：wk-prod-anchor
 - session_id：0a9fc703-1309-4f02-b921-267aafca5e49
+- 第三轮处置：上述 6 个 added 文件已逐个定位并复验为绿（见 Evidence 第三轮），`provider-runtime-contract` 为棘轮重钉，其余 5 个为 suite 自有迁移库修复。

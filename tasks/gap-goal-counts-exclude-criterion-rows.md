@@ -1,7 +1,7 @@
 ---
 id: gap-goal-counts-exclude-criterion-rows
 title: Quay goal 统计只数 kind=goal：criterion 行不再计入 Goals/Stage goals，也不再画 50% 状态条
-status: ready
+status: done
 labels:
   - gap
   - defect

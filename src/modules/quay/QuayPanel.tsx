@@ -374,7 +374,9 @@ function TaskLedger({ tasks }: { tasks: QuaySnapshot['tasks'] }) {
 /** Stage goals card: a status breakdown plus one row per recent goal, each with a flat progress bar. */
 function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
   const statuses = Object.entries(goals?.breakdown.byStatus ?? {}).sort((a, b) => b[1] - a[1]);
-  const recent = goals?.breakdown.recent ?? [];
+  // The server counts and lists goal-kind rows only. A snapshot cached by a pre-fix
+  // server can still carry criterion rows, and a criterion is never a stage goal.
+  const recent = (goals?.breakdown.recent ?? []).filter((goal) => goal.kind !== 'criterion');
   // DRAFTS BEFORE ACHIEVED. `recent` is ranked by `updatedAt`, so a store with hundreds of
   // achieved goals fills the card with full bars and buries the handful that still need work.
   // A stable sort keeps each group's own recency order.
@@ -423,8 +425,7 @@ function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
                   </div>
                   {/*
                     No progress bar here. The snapshot's goal rows carry no measured completion
-                    ratio (and, before the kind filter lands, they include criterion rows as
-                    well), so a status-derived bar was a constant dressed up as a reading. The
+                    ratio, so a status-derived bar was a constant dressed up as a reading. The
                     status text is the only thing this card can honestly say per row.
                   */}
                 </li>
