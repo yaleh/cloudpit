@@ -1148,6 +1148,9 @@
     "viaTasks_other": "vía {{count}} tareas",
     "mentionedInMessage": "mencionada en un mensaje",
     "mentionedAt": "Mencionada {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} logrados",
+    "awaitingAdjudication": "pendiente de decisión",
+    "noAcLinked": "sin AC vinculado",
     "openQuayPanel": "Abrir el panel de Quay",
     "projectCounts": "Proyecto",
     "tasksCountLabel": "Tareas",
@@ -1195,7 +1198,10 @@
     "done": "Hechas · {{count}}",
     "viaTasks": "mediante {{count}} tarea(s)",
     "mentionedInMessage": "mencionada en un mensaje",
-    "mentionedAt": "Mencionada {{when}}"
+    "mentionedAt": "Mencionada {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} logrados",
+    "awaitingAdjudication": "pendiente de decisión",
+    "noAcLinked": "sin AC vinculado"
   },
   "logDrawer": {
     "title": "Registros",

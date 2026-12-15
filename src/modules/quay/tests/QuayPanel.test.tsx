@@ -324,16 +324,20 @@ test('QuayPanel renders a section whose command did not answer as unavailable, n
 test('QuayPanel renders the Stage goals, Tests and Fan-in cards with the snapshot data', () => {
   const { getByTestId, container } = renderView({ status: 'loaded', snapshot: SNAPSHOT }, null);
 
-  // Stage goals: one row per recent goal. Unfinished rows carry a progress bar; the achieved
-  // row has nothing left to complete, so it draws none (a full bar in every achieved row was
-  // the wall of colour that buried the goals still needing work).
+  // Stage goals: one row per recent goal, status text only. The snapshot's goal rows carry no
+  // measured completion ratio, so this card draws no progress bar at all — in particular it
+  // must not dress up an `active` status as a 50% reading.
   const goalRows = getByTestId('quay-panel-stage-goals-list').querySelectorAll('[data-testid="quay-panel-stage-goals-row"]');
   assert.equal(goalRows.length, 2);
   assert.match(goalRows[0]?.textContent ?? '', /GOAL-3/);
   assert.match(getByTestId('quay-panel-stage-goals-counts').textContent ?? '', /active/);
-  const goalBars = getByTestId('quay-panel-stage-goals-list').querySelectorAll('[data-testid="quay-panel-stage-goals-bar"]');
-  assert.equal(goalBars.length, 1);
-  assert.ok(Array.from(goalBars).every((bar) => bar.querySelector('div') !== null));
+  const stageGoalsList = getByTestId('quay-panel-stage-goals-list');
+  assert.equal(
+    stageGoalsList.querySelectorAll('[data-testid="quay-panel-stage-goals-bar"]').length,
+    0,
+    'Stage goals draws no status-derived progress bar',
+  );
+  assert.doesNotMatch(stageGoalsList.innerHTML, /width:\s*50%/, 'an active goal is not painted as 50%');
   const achievedRow = Array.from(goalRows).find((row) => (row.textContent ?? '').includes('GOAL-1'));
   assert.ok(achievedRow, 'the achieved goal must still be drawn');
   assert.equal(achievedRow.querySelector('[data-testid="quay-panel-stage-goals-bar"]'), null);

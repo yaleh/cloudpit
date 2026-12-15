@@ -60,7 +60,7 @@ const MENTIONS: QuaySessionMentionsReading = {
     },
   ],
   goals: [
-    { goalId: 'GOAL-1', title: 'A mentioned goal', status: 'active', viaTaskCount: 1, mentionedDirectly: true },
+    { goalId: 'GOAL-1', title: 'A mentioned goal', status: 'active', viaTaskCount: 1, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 0 },
   ],
   generatedAt: '2026-10-20T12:00:00.000Z',
   transcript: 'ok',
