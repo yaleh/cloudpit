@@ -121,6 +121,7 @@ L_D architecture-lineBudget: total=313994 pinned=313994
 - server/modules/providers/tests/agy-private-store-fork.test.ts
 - server/modules/providers/tests/agy-session-history-edit.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
+- server/modules/providers/tests/agy-direct-edit-send.test.ts (unsupported-version message pin)
 - docs/evidence/gap-agy-fork-real-acceptance.json
 - docs/proposals/agy-provider-integration.md
 - server/modules/providers/services/provider-capabilities.service.ts (仅过时注释)
