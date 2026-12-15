@@ -82,3 +82,13 @@ AC-511 的判据命令在本任务 worktree 真实 exit 0（裸命令，4/4）�
 - tasks/gap-ac511-bare-tsx-launch-search-probe.md
 - server/modules/providers/tests/provider-launch-search-owner.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
+
+## Blocker
+
+**2026-12-15T04:48:00.754Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：632f31c7-5adb-4c2b-86fd-200e7e2081cd
