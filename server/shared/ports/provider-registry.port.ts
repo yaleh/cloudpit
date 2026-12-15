@@ -77,18 +77,36 @@ export function installProviderRegistryPort(port: ProviderRegistryPort): void {
 }
 
 /**
+ * The installed registry, or `null` when composition has not installed one.
+ *
+ * The read-only "which roots does this process observe" question is answerable
+ * before composition: the watcher's declared process roots do not come from the
+ * registry. This is the DISCRIMINABLE not-installed state — a caller that must
+ * tell "no registry was ever assembled" apart from "a provider's strategy
+ * failed" reads here, instead of catching both through one `catch`.
+ */
+export function tryReadProviderRegistryPort(): ProviderRegistryPort | null {
+  return installedProviderRegistry;
+}
+
+/**
  * Reads the installed provider registry.
  *
  * Throws rather than returning null: every caller is a method on a provider
  * service, and a missing registry there is a composition bug — answering with an
  * empty provider list would turn it into a silent "no providers" runtime
  * behaviour. The error names the installation point so the fix is obvious.
+ *
+ * A caller for which absence is legitimate (the watcher's root set) uses
+ * `tryReadProviderRegistryPort` rather than catching this error: a `catch`
+ * around this read also swallows a failure raised AFTER installation.
  */
 export function readProviderRegistryPort(): ProviderRegistryPort {
-  if (installedProviderRegistry === null) {
+  const registry = tryReadProviderRegistryPort();
+  if (registry === null) {
     throw new Error(
       'The provider registry port is not installed; call installProviderRegistryPort(providerRegistry) at the composition root.',
     );
   }
-  return installedProviderRegistry;
+  return registry;
 }

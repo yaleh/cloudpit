@@ -1,4 +1,5 @@
-import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import { tryReadProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { ProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProviderSessionArtifactStrategy, ProviderSessionArtifactScope } from '@/shared/interfaces.js';
 import type { LLMProvider } from '@/shared/types.js';
 
@@ -23,18 +24,42 @@ export type ProviderArtifactWatchRoot = {
 /**
  * The artifact strategy of one provider, or null when it states none.
  *
- * Best-effort on purpose: `resolveProviderWatchPaths` is also read by criteria
- * that never assembled the provider registry, and a read-only caller without
- * one still gets the declared process roots. Absence is not an error there — a
- * provider with no strategy keeps the shared default root/matcher, which is the
- * behaviour every pre-strategy provider had.
+ * Only the NOT-INSTALLED registry is tolerated, and it is discriminated rather
+ * than caught: a read-only caller without a registry keeps the declared process
+ * roots (the shared JSONL default, which is the behaviour every pre-strategy
+ * provider had). Any other read — an unknown id, a strategy whose getter throws
+ * — propagates, because reporting it as "this provider states no strategy" is
+ * exactly the silent-degrade this module removes.
  */
 export function readProviderArtifactStrategy(providerId: string): IProviderSessionArtifactStrategy | null {
-  try {
-    return readProviderRegistryPort().resolveProvider(providerId).sessionSynchronizer.artifacts ?? null;
-  } catch {
+  const registry = tryReadProviderRegistryPort();
+  if (registry === null) {
     return null;
   }
+  return registry.resolveProvider(providerId).sessionSynchronizer.artifacts ?? null;
+}
+
+/** One provider whose strategy threw while its observation roots were read. */
+export type ProviderArtifactRootFailure = {
+  provider: string;
+  error: string;
+};
+
+/**
+ * The roots one pass could read, plus the providers it could not.
+ *
+ * A provider that declares NO strategy is absent from `roots` and absent from
+ * `failures`: that absence is the shared default, not an error. A provider whose
+ * strategy THREW is in `failures`, so "declares none" and "failed" can no longer
+ * read as the same empty contribution.
+ */
+export type ProviderArtifactWatchRootsReading = {
+  roots: ProviderArtifactWatchRoot[];
+  failures: ProviderArtifactRootFailure[];
+};
+
+function describeStrategyFailure(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -43,11 +68,23 @@ export function readProviderArtifactStrategy(providerId: string): IProviderSessi
  * OpenCode contributes the directory holding its shared database and DSH
  * contributes one scope per initialized owner; both used to be decided inside
  * the watcher by provider-id branches.
+ *
+ * `null` is the not-installed registry: the watcher's declared process roots are
+ * still answerable, so this returns no strategy roots and, importantly, no
+ * failure. `registry` is injectable so a criterion can drive both readings
+ * without depending on what the process installed at import time.
  */
-export function listProviderArtifactWatchRoots(): ProviderArtifactWatchRoot[] {
+export function listProviderArtifactWatchRoots(
+  registry: ProviderRegistryPort | null = tryReadProviderRegistryPort(),
+): ProviderArtifactWatchRootsReading {
   const roots: ProviderArtifactWatchRoot[] = [];
-  try {
-    for (const provider of readProviderRegistryPort().listProviders()) {
+  const failures: ProviderArtifactRootFailure[] = [];
+  if (registry === null) {
+    return { roots, failures };
+  }
+
+  for (const provider of registry.listProviders()) {
+    try {
       const artifacts = provider.sessionSynchronizer.artifacts;
       if (!artifacts) continue;
       for (const scope of artifacts.listScopes()) {
@@ -57,12 +94,16 @@ export function listProviderArtifactWatchRoots(): ProviderArtifactWatchRoot[] {
           ...(scope.ownerUserId === undefined ? {} : { ownerUserId: scope.ownerUserId }),
         });
       }
+    } catch (error) {
+      // A throwing strategy used to abort this whole loop and return whatever
+      // had been collected — so one unreadable owner store looked like "this
+      // provider declares no roots" and its journals stopped being watched with
+      // no line anywhere. Record it per provider and keep the others' roots.
+      failures.push({ provider: provider.id, error: describeStrategyFailure(error) });
     }
-  } catch {
-    // The registry, or a strategy's owner store, may not be assembled yet for a
-    // read-only caller. The watcher's declared process roots are still answerable.
   }
-  return roots;
+
+  return { roots, failures };
 }
 
 /**

@@ -353,8 +353,21 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * lines are the registration call and the import restructure, not a copy of
  * another provider file and not shared-helper duplication. Only-shrinks still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-artifact-strategy-failure-surface):
+ * re-pinned 105_904 → 106_069 (+165). `provider-artifact-strategy-failure.test.ts`
+ * is the focused criterion for the artifact-strategy failure surface: a
+ * not-installed registry keeps the declared process roots without reporting a
+ * failure, a throwing `listScopes` is REPORTED per provider while the surviving
+ * providers' roots still come through, the same failure reaches the watcher's
+ * root set, and a non-Error throw still carries a readable reason. It is a new
+ * real-behaviour criterion for this surface, not a copy of another provider
+ * file and not shared-helper duplication; the only-shrinks rule still binds the
+ * corpus going forward. The remaining +15 lines make
+ * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
+ * so its bare criterion command runs at all (the import restructure is the
+ * registration, not new assertions).
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_904;
+const PROVIDER_TEST_LOC_BUDGET = 106_069;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
