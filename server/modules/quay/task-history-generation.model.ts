@@ -11,8 +11,10 @@
  * report that fails the versioned schema is an error; the orchestrator installs a
  * failed run manifest instead of publishing a partial success.
  */
-import { inferenceError } from '@/modules/llm-gateway/index.js';
+import { inferenceError, isInferenceError } from '@/modules/llm-gateway/index.js';
 import type { InferenceClient, InferenceProfileOverrides } from '@/modules/llm-gateway/index.js';
+import { extractJsonObject } from '@shared/task-history/extract-json.js';
+import { responseShapeFor } from '@shared/task-history/response-shapes.js';
 import {
   buildExtractionPrompt,
   buildReport,
@@ -52,18 +54,67 @@ export type TaskHistoryModelPassResult = {
 };
 
 type RawPrompt = Record<string, unknown>;
+type Batch = { batchId: string; taskIds: string[] };
+const TARGET_OUTPUT_TOKENS_PER_TASK = 4_000;
+
+/** Keep per-batch semantic output within the configured response ceiling. */
+export function outputSafeBatchSize(configuredBatchSize: number, maxOutputTokens: number): number {
+  const outputBound = Math.max(1, Math.floor(maxOutputTokens / TARGET_OUTPUT_TOKENS_PER_TASK));
+  return Math.max(1, Math.min(Math.trunc(configuredBatchSize), outputBound));
+}
+
+/** Keep each extraction request below the resolved profile's context ceiling. */
+export function planContextBatches(
+  input: PipelineFrozenInput,
+  taskIds: readonly string[],
+  batchSize: number,
+  maxSectionChars: number,
+  maxContextTokens: number,
+  maxOutputTokens: number,
+): Batch[] {
+  // JSON task text can tokenize close to one token per character; use a conservative character
+  // ceiling, reserve the output allowance and 8k tokens for tokenizer/system overhead.
+  const maxPromptChars = Math.max(1_000, maxContextTokens - maxOutputTokens - 8_192
+    - `${SYSTEM_PROMPT}\nRequired response shape: ${responseShapeFor('extraction')}`.length);
+  const sorted = [...taskIds].sort();
+  const batches: Batch[] = [];
+  let current: string[] = [];
+  const flush = (): void => {
+    if (current.length === 0) return;
+    const planned = planBatches(current, current.length)[0] as Batch | undefined;
+    if (planned === undefined) throw inferenceError('profile-invalid', 'task-history produced an empty extraction batch');
+    batches.push(planned);
+    current = [];
+  };
+
+  for (const taskId of sorted) {
+    if (current.length >= Math.max(1, Math.trunc(batchSize))) flush();
+    const candidate = [...current, taskId];
+    const planned = planBatches(candidate, candidate.length)[0] as Batch;
+    const prompt = buildExtractionPrompt(input, planned, maxSectionChars);
+    if (current.length > 0 && JSON.stringify(prompt).length > maxPromptChars) {
+      flush();
+      current = [taskId];
+    } else {
+      current = candidate;
+    }
+  }
+  flush();
+  return batches;
+}
 
 /** One completion, parsed and shape-checked; the raw text is kept for replay. */
 async function completeJson(
   client: InferenceClient,
   profileId: string,
   prompt: RawPrompt,
+  pass: 'extraction' | 'synthesis',
   input: TaskHistoryModelPassInput,
 ): Promise<{ parsed: unknown; raw: string; promptHash: string }> {
   const completion = await client.complete(
     profileId,
     {
-      system: SYSTEM_PROMPT,
+      system: `${SYSTEM_PROMPT}\nRequired response shape: ${responseShapeFor(pass)}`,
       user: JSON.stringify(prompt),
       responseFormat: 'json',
       runId: input.runId,
@@ -72,12 +123,21 @@ async function completeJson(
     },
     input.overrides,
   );
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(completion.text);
-  } catch {
-    throw inferenceError('upstream-parse', 'the model returned a non-JSON task-history response');
+  const truncated = completion.truncated === true || completion.stopReason === 'length' || completion.stopReason === 'max_tokens';
+  if (truncated) {
+    throw inferenceError('upstream-parse', `the task-history ${pass} response reached the output limit`, 'response-truncated');
   }
+  const json = extractJsonObject(completion.text);
+  if (json === null) {
+    const text = completion.text.trim();
+    const firstBrace = text.indexOf('{');
+    const lastBrace = text.lastIndexOf('}');
+    const startsWithArray = text.startsWith('[');
+    const fenced = text.includes('```');
+    const shape = `chars=${text.length}, startsWithArray=${startsWithArray}, fenced=${fenced}, objectBounds=${firstBrace}:${lastBrace}, finish=${completion.stopReason ?? 'unknown'}`;
+    throw inferenceError('upstream-parse', `the model returned no JSON object for task-history ${pass} (${shape})`);
+  }
+  const parsed: unknown = JSON.parse(json);
   return { parsed, raw: completion.text, promptHash: sha256Text(canonicalJson(prompt)) };
 }
 
@@ -96,10 +156,40 @@ export class TaskHistoryModelPass {
     const extractions: PipelineExtraction[] = [];
     const batches: Array<Record<string, unknown>> = [];
 
-    for (const batch of planBatches(taskIds, input.batchSize) as Array<{ batchId: string; taskIds: string[] }>) {
+    const outputSafeSize = outputSafeBatchSize(input.batchSize, profile.maxOutputTokens);
+    const extractionQueue = planContextBatches(
+      input.input,
+      taskIds,
+      outputSafeSize,
+      input.maxSectionChars,
+      profile.capabilities.maxContextTokens,
+      profile.maxOutputTokens,
+    );
+    while (extractionQueue.length > 0) {
+      const batch = extractionQueue.shift();
+      if (batch === undefined) break;
       const prompt = buildExtractionPrompt(input.input, batch, input.maxSectionChars) as RawPrompt;
-      const result = await completeJson(this.#client, this.#profileId, prompt, input);
-      const extraction = validateExtractionResponse(result.parsed);
+      let result: Awaited<ReturnType<typeof completeJson>>;
+      try {
+        result = await completeJson(this.#client, this.#profileId, prompt, 'extraction', input);
+      } catch (error) {
+        if (isInferenceError(error) && error.detail === 'response-truncated' && batch.taskIds.length > 1) {
+          const middle = Math.ceil(batch.taskIds.length / 2);
+          const smaller = [batch.taskIds.slice(0, middle), batch.taskIds.slice(middle)]
+            .filter((ids) => ids.length > 0)
+            .map((ids) => planBatches(ids, ids.length)[0] as Batch);
+          extractionQueue.unshift(...smaller);
+          continue;
+        }
+        throw error;
+      }
+      let extraction: PipelineExtraction;
+      try {
+        extraction = validateExtractionResponse(result.parsed);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message.slice(0, 240) : 'schema validation failed';
+        throw inferenceError('upstream-shape', `the model returned an invalid task-history extraction response: ${detail}`);
+      }
       if (extraction.batchId !== batch.batchId) {
         throw inferenceError('upstream-shape', 'the model answered a different batch than the one requested');
       }
@@ -115,8 +205,14 @@ export class TaskHistoryModelPass {
     }
 
     const synthesisPrompt = buildSynthesisPrompt(extractions) as RawPrompt;
-    const synthesisResult = await completeJson(this.#client, this.#profileId, synthesisPrompt, input);
-    const synthesis = validateSynthesisResponse(synthesisResult.parsed);
+    const synthesisResult = await completeJson(this.#client, this.#profileId, synthesisPrompt, 'synthesis', input);
+    let synthesis: ReturnType<typeof validateSynthesisResponse>;
+    try {
+      synthesis = validateSynthesisResponse(synthesisResult.parsed);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message.slice(0, 240) : 'schema validation failed';
+      throw inferenceError('upstream-shape', `the model returned an invalid task-history synthesis response: ${detail}`);
+    }
     batches.push({
       pass: 'theme-synthesis',
       batchId: String(synthesisPrompt.batchId),

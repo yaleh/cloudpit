@@ -108,6 +108,7 @@ export type InferenceProfileView = {
   readonly model: string;
   readonly maxOutputTokens: number;
   readonly temperature: number;
+  readonly capabilities: InferenceCapabilities;
   /** The report profile's batch plan; absent on `default`. */
   readonly batchSize?: number;
   /** The report profile's section cap; absent on `default`. */
