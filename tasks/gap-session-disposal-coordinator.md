@@ -51,3 +51,14 @@ Executed in the isolated worktree `claudecodeui-worktrees/gap-session-disposal-c
 
 ADR-007 dark axis:
 - L_G server-import-cycle-budget: directorySccs=0 staticEdges=3765 files=924
+
+## Blocker
+
+**2026-12-15T04:36:26.218Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
+Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：eec697e3-f0da-427c-bfa5-5dd3c3d0221b
