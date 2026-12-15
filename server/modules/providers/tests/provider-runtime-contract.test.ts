@@ -259,8 +259,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * real-behaviour asserts for the same provider surface, not copies of another
  * provider file and not shared-helper duplication; the only-shrinks rule still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-capability-composition):
+ * re-pinned 104,236 → 104,458 (+222; the helper counts the trailing newline,
+ * so the 221-line file reads 222). `provider-descriptor-consistency.test.ts`
+ * drives the real registry through `resolveProviderDescriptor` for every
+ * registered provider (declared-capability vs mounted-facet agreement in both
+ * directions, the debug runtime composition in a child process) and reads the
+ * host-manager injection at the composition root. These are new real-behaviour
+ * asserts for the descriptor contract, not a copy of another provider file and
+ * not shared-helper duplication (the reusable contract suite stays in
+ * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
+ * corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_236;
+const PROVIDER_TEST_LOC_BUDGET = 104_458;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
