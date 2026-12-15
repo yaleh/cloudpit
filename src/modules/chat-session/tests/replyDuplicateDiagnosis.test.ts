@@ -34,8 +34,8 @@ import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
  *                         the driver must mint the durable anchor;
  *   3. claude fallback  — the same-turn text search needs the turn's user row
  *                         in the page; a mid-turn tail window loses it;
- *   4. replay/duplicate — accumulation is not idempotent, and rows separated by
- *                         a non-assistant row are not folded by adjacency.
+ *   4. replay/duplicate — accumulation is keyed by frame identity, and a
+ *                         persisted page naming one row id twice is one row.
  *
  * Nothing here mounts React, reads a file or calls the API: the three functions
  * under test are the production reductions, driven with plain rows.
@@ -229,11 +229,11 @@ describe('claude live row + persisted echo identity', () => {
 });
 
 describe('server page identity assumptions', () => {
-  it('adjacent duplicate server rows collapse, but a row between them keeps both', () => {
+  it('a page naming one row id twice is one row, adjacent or not', () => {
     const duplicated = serverReply('srv-dup', 'agy-1-1', 100);
 
     const adjacent = computeMerged([userRow('u1', 0), duplicated, duplicated], []);
-    assert.equal(assistantTexts(adjacent).length, 1, 'adjacent equal text rows fold');
+    assert.equal(assistantTexts(adjacent).length, 1, 'the later copy of one id is rejected');
 
     const separated = computeMerged([
       userRow('u1', 0),
@@ -243,8 +243,8 @@ describe('server page identity assumptions', () => {
     ], []);
     assert.equal(
       assistantTexts(separated).length,
-      2,
-      'CURRENT BEHAVIOUR: the same id separated by a non-assistant row is drawn twice',
+      1,
+      'a duplicate id is the same row even with a non-assistant row between the copies',
     );
   });
 });
@@ -259,33 +259,48 @@ describe('live delta accumulation', () => {
     return { updates, buffers: createSessionStreamBuffers(store) };
   }
 
-  it('appends a redelivered delta twice (the accumulator has no frame identity)', () => {
+  it('a redelivered frame at the accumulator is a no-op', () => {
     const { updates, buffers } = buffersWithCapture();
 
-    // A reconnect/replay that hands the same delta to the client twice.
-    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
-    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    // A reconnect/replay that hands the same frame identity to the client twice.
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1', undefined, { runId: 'run-1', seq: 7 });
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1', undefined, { runId: 'run-1', seq: 7 });
+    buffers.flush(SID);
+
+    assert.equal(
+      updates.at(-1),
+      'AB',
+      'the replayed (runId, seq) contributes its text once',
+    );
+  });
+
+  it('a new frame with the same text is still a new frame', () => {
+    const { updates, buffers } = buffersWithCapture();
+
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1', undefined, { runId: 'run-1', seq: 1 });
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1', undefined, { runId: 'run-1', seq: 2 });
     buffers.flush(SID);
 
     assert.equal(
       updates.at(-1),
       'ABAB',
-      'CURRENT BEHAVIOUR: accumulation is not idempotent; a redelivered frame repeats prose',
+      'the guard filters by frame identity, never by message text',
     );
   });
 
-  it('re-emits a settled block; only the store\'s settled guard prevents a resurrect', () => {
+  it('settle after settle is a no-op and a settled block is never reopened', () => {
     const { updates, buffers } = buffersWithCapture();
 
     buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    buffers.settle(SID, 'agy-1-1');
     buffers.settle(SID, 'agy-1-1');
     buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
     buffers.flush(SID);
 
     assert.deepEqual(
       updates,
-      ['AB', 'AB'],
-      'the buffer has no settled awareness; `updateStreaming` must refuse the replayed block',
+      ['AB'],
+      'the second settle changes nothing—it never reaches the store—and the replayed delta does not resurrect the block',
     );
   });
 });

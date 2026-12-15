@@ -31,6 +31,7 @@ import { rowMessageCount } from '@/modules/chat/transcript/rowMessageCount';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
 import { ActivityIndicator } from '@/modules/chat-support';
 
+const messageKey = (message: ChatMessage): string => getIntrinsicMessageKey(message) ?? 'message-generated'; // the one row identity: blockKey leads
 /**
  * How many of the newest rows mount with real content on the first commit,
  * before the lazy-row observer has had a chance to report what is actually
@@ -361,8 +362,7 @@ function ChatMessagesPane({
       if (!latestReplyItems || latestReplyItems.message !== message || !activeSessionId) {
         return undefined;
       }
-      const messageId =
-        message.transcriptRowId ?? message.id ?? message.blockKey ?? String(message.timestamp);
+      const messageId = messageKey(message);
       const cached = cache.get(messageId);
       if (cached) {
         return cached;
@@ -520,7 +520,7 @@ function ChatMessagesPane({
     const keys = new WeakMap<ChatMessage, string>();
     const occurrences = new Map<string, number>();
     const assign = (message: ChatMessage) => {
-      const intrinsicKey = getIntrinsicMessageKey(message) ?? 'message-generated';
+      const intrinsicKey = messageKey(message);
       const seen = occurrences.get(intrinsicKey) ?? 0;
       occurrences.set(intrinsicKey, seen + 1);
       keys.set(message, seen === 0 ? intrinsicKey : `${intrinsicKey}__${seen}`);
@@ -537,7 +537,7 @@ function ChatMessagesPane({
 
   const getMessageKey = useCallback(
     (message: ChatMessage) =>
-      messageKeyMap.get(message) ?? getIntrinsicMessageKey(message) ?? 'message-generated',
+      messageKeyMap.get(message) ?? messageKey(message),
     [messageKeyMap],
   );
 
