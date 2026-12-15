@@ -78,8 +78,8 @@ extra:
 
 ## Blocker
 
-**2026-12-15T08:04:12.134Z — worker 未落地（exited-not-landed）**
+**2026-12-15T08:26:36.241Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: # fail 1（真因：邻居任务 gap-vapid-keys-lazy-connection 在 worktree 里的旧版 AC5 用 `--buckets`，suite-scope-check VIOLATION(b)；已由 merge develop 带入合规版本）
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/session-creation-selection.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：ae204399-6a68-4249-8d2b-ff5913cccf02
+- session_id：0a9fc703-1309-4f02-b921-267aafca5e49
