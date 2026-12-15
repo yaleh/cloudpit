@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22
 title: "architecture-analysis: Fresh scope 93e0a992 (staleness=fresh):
   modules/settings/hooks = 22 direct .ts files / 37 entities / fanIn 40 / fanOut
   188, tripping tooManyFiles(>=20)+highF"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
