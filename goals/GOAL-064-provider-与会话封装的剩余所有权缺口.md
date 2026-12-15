@@ -1,13 +1,19 @@
 ---
 id: GOAL-064
 title: Provider 与会话封装的剩余所有权缺口
-status: active
+status: achieved
 kind: goal
 origin: User request (2026-12-15) to analyze the shipped provider/session
   ownership work against
   docs/architecture/07-provider-session-object-ownership.md and file the
   remaining encapsulation gaps as a goal with executable criteria.
 activatedAt: 2026-12-15T05:47:17.633Z
+statusLog:
+  - at: 2026-12-15T11:21:07.628Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 

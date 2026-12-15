@@ -17,7 +17,11 @@ import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistory
  * - `loading` — a press is already on its way; the bar reports it with a
  *   spinner and keeps the actions drawn but `aria-disabled` (a slow automatic
  *   prefetch must not leave the reader without a manual entry — a press that
- *   lands in this window is queued by the dispatcher, never fired twice).
+ *   lands in this window is queued by the dispatcher, never fired twice). A
+ *   full-transcript read is not a page the dispatcher can queue behind, so it
+ *   shows the spinner alone.
+ * - `error` — the last older-page read failed. The last count stays on screen
+ *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
  * - `page` — a network older page remains. `Load earlier messages` reads one
  *   page; `Load all messages` reads the rest.
  * - `local` — every row is already held and only the drawn window is narrower
@@ -39,6 +43,8 @@ type OlderHistoryBarProps = {
   /** The guarded older-page dispatcher; absent in a standalone render. */
   onLoadOlderPage?: () => void;
   onLoadAllMessages: () => void;
+  /** Manual retry after an older-page failure; unlimited and resets the budget. */
+  onRetry?: () => void;
   /** Widens the drawn window by one step; no I/O. */
   onShowEarlier: () => void;
   /** Draws every held row; no I/O. */
@@ -76,11 +82,13 @@ export default function OlderHistoryBar({
   loadAllJustFinished,
   onLoadOlderPage,
   onLoadAllMessages,
+  onRetry,
   onShowEarlier,
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
   const { state, resting, shown, total } = olderHistory;
+  const errorCode = olderHistory.error ?? 'failed';
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
   // only supplies the reading and the ref the hook reads to decide whether a
@@ -116,7 +124,10 @@ export default function OlderHistoryBar({
   // dispatcher can queue behind, so the bar shows its spinner alone.
   const actionsBusy = state === 'loading';
   const actionState = actionsBusy ? resting : state;
-  const actionsVisible = actionState !== 'exhausted' && !(actionsBusy && isLoadingAllMessages);
+  // `exhausted` draws no actions, and a full-transcript read is not a page the
+  // dispatcher can queue behind, so it keeps the spinner alone.
+  const actionsVisible = (actionState === 'page' || actionState === 'local')
+    && !(actionsBusy && isLoadingAllMessages);
 
   const countChip = total > 0 ? (
     <span data-older-history-count className={countChipClass}>
@@ -173,7 +184,7 @@ export default function OlderHistoryBar({
 
               {countChip}
 
-              {countChip && (state === 'loading' || state === 'page' || state === 'local') && (
+              {countChip && (state === 'loading' || state === 'error' || state === 'page' || state === 'local') && (
                 <span aria-hidden="true" className={dividerClass} />
               )}
             </div>
@@ -191,6 +202,27 @@ export default function OlderHistoryBar({
                   {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
                 </span>
               </span>
+            )}
+
+            {actionState === 'error' && (
+              <div className={actionsRowClass}>
+                <span
+                  data-older-history-error={errorCode}
+                  className="max-w-[22rem] px-1 text-xs text-muted-foreground max-[480px]:w-full max-[480px]:text-center"
+                >
+                  {errorCode === 'zero-progress'
+                    ? t('session.messages.olderPageErrorNoProgress')
+                    : t('session.messages.olderPageError')}
+                </span>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${primaryButtonClass} ${buttonBusy}`}
+                >
+                  {t('session.messages.retry')}
+                </button>
+              </div>
             )}
 
             {actionsVisible && (

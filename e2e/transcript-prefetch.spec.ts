@@ -1056,6 +1056,88 @@ test.describe('transcript prefetch before the edge', () => {
     await page.screenshot({ path: 'docs/evidence/older-history-loading/manual-intent-settled-1200x460.png' });
   });
 
+  // The failure's own criterion: a transient 5xx on the older-page read must
+  // not look like "there is nothing older". It gets one automatic retry, then a
+  // visible error with a manual Retry that keeps the last count; removing the
+  // injection and pressing Retry loads the page and clears the error.
+  test('older-page retry: a 500 opens error + Retry and a later retry loads the page', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const marker = page.locator('[data-older-history]');
+    await expect(marker, 'the seeded first page leaves a network older page').toHaveAttribute(
+      'data-older-history',
+      'page',
+    );
+    const shownBefore = await marker.getAttribute('data-older-history-shown');
+    const totalBefore = await marker.getAttribute('data-older-history-total');
+    const rowsBefore = await readRows(page);
+
+    // Fail only older-page reads. The first tail page (offset 0) has already
+    // landed, so the session opens; the bar's own press is what is injected.
+    const isOlderPageRead = (url: URL) => {
+      if (!/\/api\/providers\/sessions\/[^/]+\/messages$/.test(url.pathname)) return false;
+      if (url.searchParams.get('limit') === null) return false;
+      return Number(url.searchParams.get('offset') ?? '0') > 0;
+    };
+    let olderAttempts = 0;
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      if (isOlderPageRead(new URL(route.request().url()))) {
+        olderAttempts += 1;
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: false, error: 'injected older-page failure' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.getByRole('button', { name: LOAD_EARLIER }).click();
+    await expect(
+      marker,
+      'a 5xx that outlives the one automatic retry must surface as an error',
+    ).toHaveAttribute('data-older-history', 'error', { timeout: 15_000 });
+    expect(
+      olderAttempts,
+      'a transient 5xx gets exactly one automatic retry (2 attempts total)',
+    ).toBe(2);
+    await expect(
+      page.getByRole('button', { name: 'Retry' }),
+      'the failed bar must offer a manual Retry',
+    ).toBeVisible();
+    expect(await marker.getAttribute('data-older-history-shown'), 'the last count is kept through the failure').toBe(shownBefore);
+    expect(await marker.getAttribute('data-older-history-total')).toBe(totalBefore);
+    expect(await readRows(page), 'a failed page must not change the drawn rows').toBe(rowsBefore);
+    await marker.screenshot({ path: 'docs/evidence/older-page-retry/error.png' });
+
+    // Remove the injection; the manual Retry is the reader's own second chance.
+    await page.unroute('**/api/providers/sessions/*/messages*');
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(marker, 'a successful retry leaves the error state').toHaveAttribute(
+      'data-older-history',
+      'page',
+      { timeout: 20_000 },
+    );
+    let rowsAfter = rowsBefore;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      rowsAfter = await readRows(page);
+      if (rowsAfter > rowsBefore) break;
+      await page.waitForTimeout(100);
+    }
+    expect(rowsAfter, 'the manual retry must actually load the older page').toBeGreaterThan(rowsBefore);
+    console.log(`older-page retry readings ${JSON.stringify({
+      shownBefore: Number(shownBefore),
+      totalBefore: Number(totalBefore),
+      rowsBefore,
+      automaticAttempts: olderAttempts,
+      rowsAfter,
+    })}`);
+    await marker.screenshot({ path: 'docs/evidence/older-page-retry/retry-loaded.png' });
+  });
+
   // The unification's own criterion: whatever state the transcript is in, the
   // top of the pane carries exactly one older-history surface, and its marker —
   // not its button copy — says which state that is. The `page` arm is a first
