@@ -376,6 +376,34 @@ case "$?" in 1) OPTDEPS_MISSING=1 ;; esac
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; [ -z "$SUITE_TMP_ROOT" ] || rm -rf "$SUITE_TMP_ROOT"' EXIT
+
+# ── suite database isolation: ONE migrated, run-private file ────────────────────────────────────
+# WHY. `unset DATABASE_PATH` above stops the suite writing the operator's LIVE file, but a server
+# file that does not pin a path of its own then resolves the LEGACY install path
+# (`<root>/database/auth.db`, `resolveLegacyDatabasePath`). On a fresh checkout that file does not
+# exist, so `getConnection()` creates it with only `app_config`; any file that reads `sessions`
+# then reds with `SqliteError: no such table: sessions` (measured 2026-12-15: claude-resident-
+# dispatch-hook, provider-token-usage, session-creation-selection, chat-edit-preparation). Worse,
+# once the suite has created that legacy stub, a LATER file that pins a private path triggers
+# `migrateLegacyDatabase` and its "Migrated legacy database" banner, which the notifications-barrel
+# probe reads on stdout and reds (notification-orchestrator.integration).
+# WHAT. Provision one migrated database under this run's private TMP root and export it as the
+# suite's DATABASE_PATH. "Inherit the suite database" now means a migrated, suite-owned file — never
+# the live one and never an empty legacy stub. The schema is applied through the production entry
+# point (`initializeDatabase()`), so the fixture is the real migration result, not a hand-written
+# schema. A test that wants its own file still overrides this at the TOP of its file, before its
+# dynamic imports (same requirement as `unset` above). Fail-open: if provisioning fails, leave
+# DATABASE_PATH unset, i.e. exactly the behaviour before this block.
+SUITE_DATABASE_PATH="$TMP/suite-database/auth.db"
+mkdir -p "$TMP/suite-database"
+if env TSX_TSCONFIG_PATH=server/tsconfig.json DATABASE_PATH="$SUITE_DATABASE_PATH" \
+    node --import tsx -e "import('@/modules/database/index.js').then(async (m) => { await m.initializeDatabase(); m.closeConnection(); }).catch((error) => { console.error('suite database provisioning failed:', error); process.exit(1); })" 1>&2; then
+  DATABASE_PATH="$SUITE_DATABASE_PATH"; export DATABASE_PATH
+  printf 'test.sh: DATABASE_PATH isolated to %s (migrated suite-owned file)\n' "$DATABASE_PATH" >&2
+else
+  printf 'test.sh: suite database provisioning failed; leaving DATABASE_PATH unset (tests resolve the legacy path)\n' >&2
+  unset DATABASE_PATH
+fi
 TOTAL=0; PASS=0; FAIL=0; UNCLASSIFIED=0
 FAILED_LINES=()
 
