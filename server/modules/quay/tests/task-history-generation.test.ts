@@ -54,7 +54,7 @@ function tempProject(t: { after: (fn: () => void) => void }): { project: string;
   return { project, runsRoot: path.join(project, '.quay', 'task-history-reports') };
 }
 
-function profile(): InferenceProfile {
+function profile(maxOutputTokens = 2000): InferenceProfile {
   return new InferenceProfile(
     {
       id: 'task-history',
@@ -63,7 +63,7 @@ function profile(): InferenceProfile {
       model: 'fixture:task-history',
       authScheme: '',
       timeoutMs: 5000,
-      maxOutputTokens: 2000,
+      maxOutputTokens,
       temperature: 0.3,
       budget: { callsPerMinute: 30, callsPerDay: 3000, maxOutputTokensPerRun: 200000 },
       batchSize: 4,
@@ -79,10 +79,14 @@ type FakePrompt = { pass: string; batchId?: string; tasks?: Array<{ taskId: stri
 class FakeInferenceClient implements InferenceClient {
   readonly requests: InferenceRequest[] = [];
 
-  constructor(readonly wrapResponse = false) {}
+  constructor(
+    readonly wrapResponse = false,
+    readonly truncateBatchesLargerThan = 0,
+    readonly profileMaxOutputTokens = 2000,
+  ) {}
 
   resolve(_profileId: string, _overrides?: InferenceProfileOverrides): InferenceProfile {
-    return profile();
+    return profile(this.profileMaxOutputTokens);
   }
 
   async complete(_profileId: string, request: InferenceRequest): Promise<InferenceCompletion> {
@@ -90,6 +94,16 @@ class FakeInferenceClient implements InferenceClient {
     const prompt = JSON.parse(request.user) as FakePrompt;
     let answer: Record<string, unknown>;
     if (prompt.pass === 'task-extraction') {
+      if (this.truncateBatchesLargerThan > 0 && (prompt.tasks?.length ?? 0) > this.truncateBatchesLargerThan) {
+        return {
+          text: '{"schema":"task-history-semantic-extraction/v1","tasks":[',
+          inputTokens: 100,
+          outputTokens: this.profileMaxOutputTokens,
+          stopReason: 'length',
+          truncated: true,
+          provenance: { profileId: 'task-history', protocol: 'openai', model: 'fixture:task-history', promptVersion: null, schemaVersion: null },
+        };
+      }
       answer = {
         schema: 'task-history-semantic-extraction/v1',
         batchId: prompt.batchId,
@@ -200,6 +214,25 @@ test('generation extracts fenced JSON, records profile provenance and installs t
     .replace(/\/\/[^\n]*/g, '');
   assert.equal(/from ['"]node:child_process['"]/.test(sources), false, 'no child-process import in the generation path');
   assert.equal(/child_process|spawnSync\(|\bspawn\(/.test(sources), false, 'no process spawn in the generation path');
+});
+
+test('truncated multi-task extraction batches split and retry as smaller batches', async (t) => {
+  const { project, runsRoot } = tempProject(t);
+  const client = new FakeInferenceClient(false, 1, 8000);
+  const service = new TaskHistoryGenerationService({ client, now: () => NOW });
+  const result = await service.run({
+    projectId: 'project-1', projectPath: project, runId: 'run-split-truncation',
+    startedAt: new Date(NOW).toISOString(), since: SINCE, until: UNTIL, runsRoot,
+  });
+  assert.equal(result.ok, true, result.message ?? '');
+  const extractionTaskCounts = client.requests
+    .map((request) => JSON.parse(request.user) as FakePrompt)
+    .filter((prompt) => prompt.pass === 'task-extraction')
+    .map((prompt) => prompt.tasks?.length ?? 0);
+  assert.ok(extractionTaskCounts.some((count) => count > 1), 'the initial configured-size batch was attempted');
+  assert.ok(extractionTaskCounts.some((count) => count === 1), 'truncated batches were retried as one-task batches');
+  const runRecord = JSON.parse(fs.readFileSync(path.join(runsRoot, 'run-split-truncation', 'run-record.json'), 'utf8')) as { batches: Array<{ taskIds: string[] }> };
+  assert.equal(runRecord.batches.filter((batch) => batch.taskIds.length > 0).length, 11, 'every task receives one successful extraction record');
 });
 
 test('an invalid extraction shape is reported as upstream-shape with a safe pass-specific reason', async (t) => {

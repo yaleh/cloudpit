@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-host-resident-turn-cluster
 title: "architecture-analysis: Fresh scope bcc56acf:
   modules/providers/list/agy/host = 12 direct files / 53 entities (just over the
   50 floor) / fanIn 15 / fanOut 144, tripping all three th"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -70,11 +70,11 @@ ADR-007 暗轴记录：
 - L_G archguard: cycles=0 (scope=server, host fileCount=2, host entityCount=3)
 
 证据（本 worktree 实跑）：
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16/16 pass，`sccs=[]`
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 19/19 pass（含 goal-exit-gate 同跑），`sccs=[]`
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3 pass
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9/9 pass（line-budget census 三处已按原读数重键，totalLines 313994 不变）
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts` → 13/13 pass（line-budget census 三处已按原读数重键；合并 develop 后按 AC-394 RECORDED CHANGE 约定将 `server/modules/llm-gateway/llm-protocols.ts` 363→367、`totalLines` 313994→313998 —— develop 6b67ebfec 的截断诊断 +4 行，见 Blocker 续做轮记录）
 - `npm run typecheck` → exit 0（root / server / scripts 三段）
-- 受影响 provider 测试 35/35 与 57/57 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
+- 13 个受影响 provider 测试 → 98/98 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
 - provider test LOC 棘轮（`provider-runtime-contract.test.ts`）：合并树实测 107,452，按该文件既有 RECORDED CHANGE 约定重钉 107,451 → 107,452（+1，来自 `agy-builtin-models.test.ts` 的 `'catalog'` 路径段）；单跑该判据 pass
 - `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
 
@@ -131,21 +131,22 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-15T19:40:01.154Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:22:35.685Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
 fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
 fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：f609240a-d798-446c-9084-d31e20f1057f
+- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
+
+## Needs-Human
+
+**执行 2026-12-15T21:22:36.917Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+- run_id：wk-prod-anchor
+- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log
