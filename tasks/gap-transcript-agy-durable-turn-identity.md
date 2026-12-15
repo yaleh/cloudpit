@@ -2,7 +2,7 @@
 id: gap-transcript-agy-durable-turn-identity
 title: "Transcript: derive agy turn identity from a durable anchor, not the
   driver serial"
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -59,6 +59,8 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - oxlint on every changed file exit 0. No new server test file was added, so no `scripts/suite-duration-baseline.tsv` row is required.
 - **Round-2 ratchet repair (after merging develop).** The first exited-not-landed round left two stale global pins that the full suite red-ed: `architecture-ratchet-pin-freshness.test.ts` reported `lineBudget <total> pin=313994 measured=313993` (the reader's 641→640 had landed without re-pinning), and `provider-runtime-contract.test.ts` reported provider test LOC 107599 over the 107451 budget (the restart arms added 148 net lines). Re-pinned to the measured merged tree: baseline `lineBudget.totalLines` 313994→313993 with the grandfathered reader entry 641→640 (so the sum invariant holds), and the provider test budget 107451→107599 with a RECORDED CHANGE note. Re-run on the merged tree: `architecture-ratchet-pin-freshness.test.ts` **4 pass**, `architecture-ratchet.test.ts` **9 pass**, `provider-runtime-contract.test.ts` **10 pass**.
 
+**Round-3 ratchet repair (develop merge 7d89e4cdc, then 5036f236d).** The 02:03 green suite ran before the prior round's `develop` merge (`5741eac5c`), which imported the quay history-inference work: `server/modules/quay/task-history-generation.model.ts` (new; 261 lines at merge time, 278 after the concurrent `5036f236d` parallelize-batches commit) and `server/modules/llm-gateway/llm-protocols.ts` (363→367). On the merged tree `architecture-ratchet.test.ts` and `architecture-ratchet-pin-freshness.test.ts` therefore red-ed on lineBudget (`task-history-generation.model.ts 基线外→261` and `<total> 313993→313997`). Both files arrive wholesale from develop and neither is touched by this task, so the census — not the code — is the honest repair: the model file enters `lineBudget.grandfathered` at its measured 278, `llm-protocols.ts` is re-pinned 363→367, and `totalLines` is re-pinned 313993→314275 (= the re-recorded grandfathered sum) with a RECORDED CHANGE paragraph in `baseline.note`. The 260-line ceiling itself is unchanged. Final merged-tree readings: the seven focused server files (`architecture-ratchet-pin-freshness`, `architecture-ratchet`, `server-import-cycle-budget`, `provider-runtime-contract`, `agy-turn-segments`, `agy-contract`, `agy-transcript-projection`) **63 pass, 0 fail**; `replyDuplicateDiagnosis.test.ts` + `echoSeparatedByToolRow.test.tsx` **22 pass**; `npm run typecheck` exit 0; oxlint on the changed files exit 0.
+
 **Real restart evidence (agy 1.5.31, gateway profile `tokyo-alpha`, model `v4.1flash`).** `docs/evidence/gap-transcript-agy-durable-turn-identity/` carries `README.md`, `readings.json` and the sanitized transcript screenshot (SHA-256 `545b937f…3421343`; project/conversation chrome cropped out). Server pid 2189582 ran turn 1 (live key `agy-ae6c6c74-…-0-1`, complete exitCode 0); the server was stopped and a new one started on the same DB/settings/HOME (pid 3144207, new agy child 3278563); turn 2 with the SAME reply text streamed live key `agy-ae6c6c74-…-2-1` while its persisted row `agy-assistant-4` carries exactly `agy-ae6c6c74-…-2-1` (the fresh process's serial would have minted `…-1-1`, naming no persisted turn). The persisted turn-1 reply keeps `…-0-1`; two turns with identical prose remain two rows. The real page draws two assistant leaves for the two turns and no third copy.
 
 **Residual / honest boundaries.** (1) The live anchor is read from the conversation's brain transcript under HOME; a transcript that has not yet flushed the prompt row yields a monotonic fallback anchor (`previous + 1`) rather than colliding with the previous turn — alignment can lag one turn in that window. (2) A forked child transcript that restarts at step 0 (the defensive remap the reader supports for a never-measured shape) is not projected by the live half; the measured 1.5.30/1.5.31 child continues the retained numbering, which is the path this evidence exercises.
@@ -83,26 +85,6 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - docs/evidence/gap-transcript-agy-durable-turn-identity/ (new)
 - server/shared/tests/architecture-ratchet.baseline.json
 - server/modules/providers/tests/provider-runtime-contract.test.ts
-
-## Blocker
-
-**2026-12-15T18:25:51.203Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
-- run_id：wk-prod-anchor
-- session_id：12defd2c-38b8-440b-8baf-7717ff938c0c
 
 ## Needs-Human
 

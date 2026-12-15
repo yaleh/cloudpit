@@ -56,6 +56,7 @@ export type TaskHistoryModelPassResult = {
 type RawPrompt = Record<string, unknown>;
 type Batch = { batchId: string; taskIds: string[] };
 const TARGET_OUTPUT_TOKENS_PER_TASK = 4_000;
+const EXTRACTION_CONCURRENCY = 4;
 
 /** Keep per-batch semantic output within the configured response ceiling. */
 export function outputSafeBatchSize(configuredBatchSize: number, maxOutputTokens: number): number {
@@ -165,42 +166,58 @@ export class TaskHistoryModelPass {
       profile.capabilities.maxContextTokens,
       profile.maxOutputTokens,
     );
-    while (extractionQueue.length > 0) {
-      const batch = extractionQueue.shift();
-      if (batch === undefined) break;
-      const prompt = buildExtractionPrompt(input.input, batch, input.maxSectionChars) as RawPrompt;
-      let result: Awaited<ReturnType<typeof completeJson>>;
-      try {
-        result = await completeJson(this.#client, this.#profileId, prompt, 'extraction', input);
-      } catch (error) {
-        if (isInferenceError(error) && error.detail === 'response-truncated' && batch.taskIds.length > 1) {
-          const middle = Math.ceil(batch.taskIds.length / 2);
-          const smaller = [batch.taskIds.slice(0, middle), batch.taskIds.slice(middle)]
-            .filter((ids) => ids.length > 0)
-            .map((ids) => planBatches(ids, ids.length)[0] as Batch);
-          extractionQueue.unshift(...smaller);
-          continue;
+    const extractionResults = new Map<string, {
+      batch: Batch;
+      extraction: PipelineExtraction;
+      result: Awaited<ReturnType<typeof completeJson>>;
+    }>();
+    let extractionFailure: unknown = null;
+    const worker = async (): Promise<void> => {
+      while (extractionQueue.length > 0 && extractionFailure === null) {
+        const batch = extractionQueue.shift();
+        if (batch === undefined) break;
+        const prompt = buildExtractionPrompt(input.input, batch, input.maxSectionChars) as RawPrompt;
+        let result: Awaited<ReturnType<typeof completeJson>>;
+        try {
+          result = await completeJson(this.#client, this.#profileId, prompt, 'extraction', input);
+        } catch (error) {
+          if (isInferenceError(error) && error.detail === 'response-truncated' && batch.taskIds.length > 1) {
+            const middle = Math.ceil(batch.taskIds.length / 2);
+            const smaller = [batch.taskIds.slice(0, middle), batch.taskIds.slice(middle)]
+              .filter((ids) => ids.length > 0)
+              .map((ids) => planBatches(ids, ids.length)[0] as Batch);
+            extractionQueue.unshift(...smaller);
+            continue;
+          }
+          extractionFailure = error;
+          return;
         }
-        throw error;
+        let extraction: PipelineExtraction;
+        try {
+          extraction = validateExtractionResponse(result.parsed);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message.slice(0, 240) : 'schema validation failed';
+          extractionFailure = inferenceError('upstream-shape', `the model returned an invalid task-history extraction response: ${detail}`);
+          return;
+        }
+        if (extraction.batchId !== batch.batchId) {
+          extractionFailure = inferenceError('upstream-shape', 'the model answered a different batch than the one requested');
+          return;
+        }
+        extractionResults.set(batch.batchId, { batch, extraction, result });
       }
-      let extraction: PipelineExtraction;
-      try {
-        extraction = validateExtractionResponse(result.parsed);
-      } catch (error) {
-        const detail = error instanceof Error ? error.message.slice(0, 240) : 'schema validation failed';
-        throw inferenceError('upstream-shape', `the model returned an invalid task-history extraction response: ${detail}`);
-      }
-      if (extraction.batchId !== batch.batchId) {
-        throw inferenceError('upstream-shape', 'the model answered a different batch than the one requested');
-      }
-      extractions.push(extraction);
+    };
+    await Promise.all(Array.from({ length: Math.min(EXTRACTION_CONCURRENCY, extractionQueue.length) }, () => worker()));
+    if (extractionFailure !== null) throw extractionFailure;
+    for (const entry of [...extractionResults.values()].sort((a, b) => a.batch.batchId.localeCompare(b.batch.batchId))) {
+      extractions.push(entry.extraction);
       batches.push({
         pass: 'task-extraction',
-        batchId: batch.batchId,
-        taskIds: [...batch.taskIds],
-        promptHash: result.promptHash,
-        rawResponse: result.raw,
-        responseHash: sha256Text(result.raw),
+        batchId: entry.batch.batchId,
+        taskIds: [...entry.batch.taskIds],
+        promptHash: entry.result.promptHash,
+        rawResponse: entry.result.raw,
+        responseHash: sha256Text(entry.result.raw),
       });
     }
 
