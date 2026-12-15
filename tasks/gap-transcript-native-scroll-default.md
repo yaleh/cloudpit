@@ -54,9 +54,11 @@ extra:
 
 - tasks/gap-transcript-native-scroll-default.md (self)
 - src/modules/chat-session/scroll/transcriptScrollController.ts
+- src/modules/chat-session/scroll/transcriptAnchorPolicy.ts (new)
 - src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts
 - src/modules/chat-session/scroll/transcriptViewportOperationOwner.ts
 - src/modules/chat/transcript/LazyMessageRow.tsx
+- src/modules/chat/transcript/useLazyRowLayoutLatch.ts (new)
 - src/modules/chat/transcript/lazyRowIntrinsicGeometry.ts
 - src/modules/chat-transcript/hooks/useLazyRowObserver.ts
 - src/modules/chat/transcript/ChatMessagesPane.tsx
