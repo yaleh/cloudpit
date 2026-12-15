@@ -1,7 +1,7 @@
 ---
 id: gap-provider-session-artifact-owner
 title: Move provider session artifacts behind strategies
-status: todo
+status: ready
 labels:
   - gap
 parent: null
