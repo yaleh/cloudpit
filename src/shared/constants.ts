@@ -729,17 +729,6 @@ export const QUAY_DEFAULT_STATE_TEXT_CLASS = 'text-gray-400';
 export const QUAY_UNKNOWN_STATE = 'unknown';
 
 /**
- * Coarse goal completion percentage for the Stage goals progress bar. `quay goal list --json`
- * carries no completion ratio, so the bar is a status-derived visual aid only — the status
- * text next to it is authoritative.
- */
-export const QUAY_GOAL_STATUS_PERCENT: Record<string, number> = {
-  achieved: 100,
-  superseded: 100,
-  active: 50,
-};
-
-/**
  * Visible label, colour class and SPOKEN colour per in-flight phase, covering every phase quay
  * publishes (`QuayInFlightPhase`). The phases must render as *different* markers (text, colour
  * and `data-testid`), so a reader — and the test that guards it — can never mistake a task

@@ -74,6 +74,9 @@ export function QuaySessionPanel({ projectId, sessionId, refreshSignal = 0 }: Qu
     viaTasks: (count) => t('quayTab.viaTasks', { count }),
     mentionedInMessage: t('quayTab.mentionedInMessage'),
     mentionedAt: (when) => t('quayTab.mentionedAt', { when }),
+    criteriaAchieved: (achieved, total) => t('quayTab.criteriaAchieved', { achieved, total }),
+    awaitingAdjudication: t('quayTab.awaitingAdjudication'),
+    noAcLinked: t('quayTab.noAcLinked'),
   };
 
   const renderMentions = () => {

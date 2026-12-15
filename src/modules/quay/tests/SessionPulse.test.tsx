@@ -190,8 +190,8 @@ const MENTION_TASKS: QuaySessionMentionTask[] = [
 ];
 
 const MENTION_GOALS: QuaySessionMentionGoal[] = [
-  { goalId: 'GOAL-1', title: 'Active goal', status: 'active', viaTaskCount: 2, mentionedDirectly: false },
-  { goalId: 'GOAL-2', title: 'Achieved goal', status: 'achieved', viaTaskCount: 0, mentionedDirectly: true },
+  { goalId: 'GOAL-1', title: 'Active goal', status: 'active', viaTaskCount: 2, mentionedDirectly: false, criteriaTotal: 2, criteriaAchieved: 1 },
+  { goalId: 'GOAL-2', title: 'Achieved goal', status: 'achieved', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 1 },
 ];
 
 const mentionsReading = (
@@ -770,6 +770,69 @@ test('only a non-achieved goal draws the progress bar', async () => {
   assert.equal(achieved.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, 'an achieved goal draws no bar');
 });
 
+test('the goal bar is the measured criteria ratio, not a status constant', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-HALF', title: 'half its criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 1 },
+    { goalId: 'GOAL-FULL', title: 'all its criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 1 },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const fill = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"] [data-testid="quay-pulse-goal-bar-fill"]`,
+  ) as HTMLElement | null;
+
+  assert.equal(fill('GOAL-HALF')?.style.width, '50%', '1 of 2 criteria is half the bar');
+  assert.equal(fill('GOAL-FULL')?.style.width, '100%', '1 of 1 criteria is the whole bar');
+});
+
+test('a goal with no linked criteria draws no bar and says so, never a 0/50% trough', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-NONE', title: 'no criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 0, criteriaAchieved: 0 },
+    { goalId: 'GOAL-UNREAD', title: 'unreadable criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: null, criteriaAchieved: null },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const row = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"]`,
+  );
+  const none = row('GOAL-NONE');
+  const unread = row('GOAL-UNREAD');
+  assert.ok(none && unread);
+  assert.equal(none.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, '0 criteria means no bar');
+  assert.ok(none.querySelector('[data-testid="quay-pulse-goal-no-ac"]'), 'the row says no AC is linked');
+  assert.match(none.textContent ?? '', /no AC linked/);
+  assert.equal(unread.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, 'unreadable means no bar');
+  assert.equal(unread.querySelector('[data-testid="quay-pulse-goal-no-ac"]'), null, 'unreadable is not "no criteria"');
+});
+
+test('an active goal whose criteria are all achieved reads awaiting adjudication, and still reads active', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-DONE', title: 'all achieved', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 2 },
+    { goalId: 'GOAL-OPEN', title: 'one open', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 1 },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const row = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"]`,
+  );
+  const done = row('GOAL-DONE');
+  const open = row('GOAL-OPEN');
+  assert.ok(done && open);
+
+  assert.match(done.textContent ?? '', /AC 2\/2 achieved/);
+  assert.ok(done.querySelector('[data-testid="quay-pulse-goal-awaiting-adjudication"]'), 'all criteria achieved while active');
+  assert.match(done.textContent ?? '', /awaiting adjudication/);
+  assert.match(done.textContent ?? '', /active/, 'the status text still reads active until adjudicated');
+
+  assert.equal(open.querySelector('[data-testid="quay-pulse-goal-awaiting-adjudication"]'), null, 'an open criterion is not awaiting adjudication');
+});
+
 test('in-flight and actionable tasks sort first; done and superseded fold under “Done · N”', async () => {
   const tasks: QuaySessionMentionTask[] = [
     { taskId: 't-todo', title: 'Todo', status: 'todo', phase: null, goalId: null, mentionCount: 1, lastMentionAt: null },
@@ -1163,8 +1226,8 @@ test('an open listbox keeps Escape for itself; the popover does not steal it', a
 
 test('viaTasks follows the plural category: one task, two tasks', async () => {
   apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
-    { goalId: 'GOAL-ONE', title: 'One task', status: 'active', viaTaskCount: 1, mentionedDirectly: false },
-    { goalId: 'GOAL-TWO', title: 'Two tasks', status: 'active', viaTaskCount: 2, mentionedDirectly: false },
+    { goalId: 'GOAL-ONE', title: 'One task', status: 'active', viaTaskCount: 1, mentionedDirectly: false, criteriaTotal: 0, criteriaAchieved: 0 },
+    { goalId: 'GOAL-TWO', title: 'Two tasks', status: 'active', viaTaskCount: 2, mentionedDirectly: false, criteriaTotal: 0, criteriaAchieved: 0 },
   ])));
   render(<PulseHarness />);
   await flush();
