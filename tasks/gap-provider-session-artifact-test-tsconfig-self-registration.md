@@ -1,7 +1,7 @@
 ---
 id: gap-provider-session-artifact-test-tsconfig-self-registration
 title: Make the provider session artifact criterion run under its literal command
-status: todo
+status: ready
 labels:
   - gap
   - defect
