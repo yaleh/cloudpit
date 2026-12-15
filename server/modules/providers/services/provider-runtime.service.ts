@@ -13,6 +13,7 @@ import { resolveProviderSessionId } from '@/modules/providers/services/runtime/p
 import { sessionHostManager as processWideSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProvider } from '@/shared/interfaces.js';
+import { isOwnerScopedProvider } from '@/shared/types/provider-owner-scope.js';
 import type {
   AnyRecord,
   ApprovalDecisionRecord,
@@ -35,7 +36,6 @@ import type {
   ProviderRuntimeWriter,
 } from '@/shared/types.js';
 export type { ControlStopTaskOutcome };
-
 
 /**
  * The refusal a resident driver recorded when it declined to launch a process.
@@ -1153,8 +1153,8 @@ export function createProviderRuntimeService(
       }
 
       const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
-      const scopeKey = providerName === 'dsh' && typeof ownerId === 'number'
-        ? `dsh-user:${ownerId}`
+      const scopeKey = isOwnerScopedProvider(providerName) && typeof ownerId === 'number'
+        ? `${providerName}-user:${ownerId}`
         : undefined;
       return start.call(driver, sessionId, {
         ...(scopeKey === undefined ? {} : { scopeKey }),

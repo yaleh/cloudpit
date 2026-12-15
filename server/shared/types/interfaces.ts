@@ -773,7 +773,7 @@ export interface IProviderSessionSynchronizer {
   readonly artifacts?: import('./session-artifact-strategy.js').IProviderSessionArtifactStrategy;
 }
 
-export type { IProviderSessionArtifactStrategy, ProviderSessionArtifactScope } from './session-artifact-strategy.js';
+export type { IProviderSessionArtifactStrategy, ProviderOwnerArtifactScope, ProviderProcessArtifactScope, ProviderSessionArtifactScope } from './session-artifact-strategy.js';
 
 // ---------------------------
 //----------------- COCKPIT CARD PROVIDER INTERFACES ------------

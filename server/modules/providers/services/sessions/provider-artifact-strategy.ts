@@ -1,6 +1,11 @@
+import path from 'node:path';
+
 import { tryReadProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { ProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import type { IProviderSessionArtifactStrategy, ProviderSessionArtifactScope } from '@/shared/interfaces.js';
+import type {
+  IProviderSessionArtifactStrategy,
+  ProviderSessionArtifactScope,
+} from '@/shared/interfaces.js';
 import type { LLMProvider } from '@/shared/types.js';
 
 /**
@@ -91,7 +96,11 @@ export function listProviderArtifactWatchRoots(
         roots.push({
           provider: provider.id as LLMProvider,
           rootPath: scope.rootPath,
-          ...(scope.ownerUserId === undefined ? {} : { ownerUserId: scope.ownerUserId }),
+          // The watcher's own root record is flattened on purpose: an owner
+          // scope always has an owner id, a process scope never does, and the
+          // union's `kind` is what keeps the two apart here rather than an
+          // "optional means process" convention.
+          ...(scope.kind === 'owner' ? { ownerUserId: scope.ownerUserId } : {}),
         });
       }
     } catch (error) {
@@ -129,14 +138,50 @@ export function resolveProviderOwnerScope(
 }
 
 /**
+ * Turn one watcher event into the scope its strategy may index.
+ *
+ * An owner-scoped provider resolves the caller's claim through
+ * `resolveOwnerScope`: an absent claim, or one the strategy will not authorize,
+ * is a refusal (`null`) — never a process-global fallback. A process-scoped
+ * provider's artifact belongs to the process, and the file's own directory is
+ * that process root.
+ */
+function resolveArtifactFileScope(
+  artifacts: IProviderSessionArtifactStrategy,
+  ownerUserId: number | undefined,
+  filePath: string,
+): ProviderSessionArtifactScope | null {
+  if (artifacts.ownerScope === 'required') {
+    return typeof ownerUserId === 'number'
+      ? artifacts.resolveOwnerScope?.(ownerUserId) ?? null
+      : null;
+  }
+  return { kind: 'process', rootPath: path.dirname(filePath) };
+}
+
+/**
+ * Index one artifact file through its provider's strategy, refusing rather than
+ * widening when an owner-scoped provider is given no authorized owner.
+ */
+export async function synchronizeProviderArtifactFile(
+  artifacts: IProviderSessionArtifactStrategy,
+  ownerUserId: number | undefined,
+  filePath: string,
+): Promise<string | null> {
+  const scope = resolveArtifactFileScope(artifacts, ownerUserId, filePath);
+  if (scope === null) return null;
+  return artifacts.synchronizeArtifactFile(scope, filePath);
+}
+
+/**
  * Index a newly attached scope when its provider says the root was created
  * after the initial full scan (a DSH owner root saved from settings).
  */
 export async function synchronizeProviderScopeOnAttach(root: ProviderArtifactWatchRoot): Promise<void> {
   const artifacts = readProviderArtifactStrategy(root.provider);
   if (!artifacts?.synchronizeOnAttach) return;
-  await artifacts.synchronizeScope({
-    rootPath: root.rootPath,
-    ...(root.ownerUserId === undefined ? {} : { ownerUserId: root.ownerUserId }),
-  });
+  const scope: ProviderSessionArtifactScope = root.ownerUserId === undefined
+    ? { kind: 'process', rootPath: root.rootPath }
+    : { kind: 'owner', rootPath: root.rootPath, ownerUserId: root.ownerUserId };
+  await artifacts.synchronizeScope(scope);
 }
