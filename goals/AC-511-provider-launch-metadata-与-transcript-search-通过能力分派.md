@@ -1,7 +1,7 @@
 ---
 id: AC-511
 title: Provider launch metadata 与 transcript search 通过能力分派
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:02:55.996Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

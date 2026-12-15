@@ -300,12 +300,13 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
- * MERGED UNION (2026-12-15): four additive deltas on the same 104,458 base —
- * this branch's artifact-owner criterion (+230), develop's AC-512 rewrite
- * (+137), develop's launch-search criterion (+478) and this branch's disposal
- * coordinator criterion (+338; the helper counts the trailing newline, so the
- * 337-line file reads 338). The measured merged corpus reading below (105,641)
- * is the source of truth; the touched test files are disjoint.
+ * MERGED UNION (2026-12-15): five additive deltas on the same 104,458 base —
+ * the artifact-owner criterion (+230), develop's AC-512 rewrite (+137),
+ * develop's launch-search criterion (+478), develop's disposal coordinator
+ * criterion (+338; the helper counts the trailing newline, so the 337-line
+ * file reads 338) and this branch's AC-511 criterion (+231) — compose to the
+ * measured merged corpus reading below (105,872); the touched test files are
+ * disjoint.
  * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
  * `session-disposal-coordinator.test.ts` drives the single-session and bulk
  * archive/delete entry points through the one disposal policy: idle, active
@@ -315,8 +316,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * new real-behaviour asserts for this provider surface, not a copy of another
  * provider file and not shared-helper duplication; the only-shrinks rule still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac511-bare-tsx-launch-search-probe):
+ * re-pinned 105,641 → 105,872 (+231; the 708-line file reads 709 after the
+ * trailing newline, up from 477/478). AC-511's goal criterion runs
+ * `provider-launch-search-owner.test.ts` with the literal bare command from the
+ * repo root, where the root tsconfig maps `@/*` to `src/*`. Its production
+ * imports and the arms (a)-(d) behaviour readings moved into the child probe it
+ * spawns under `server/tsconfig.json`, and the parent now parses the child's
+ * JSON reading, so module evaluation no longer dies with
+ * `ERR_MODULE_NOT_FOUND`. The added lines are that reading's typed shape, the
+ * probe's setup/teardown and the parent's per-test assertions — not a copy of
+ * another provider file and not shared-helper duplication. Only-shrinks still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_641;
+const PROVIDER_TEST_LOC_BUDGET = 105_872;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
