@@ -12,12 +12,15 @@ import {
   resolveProviderOwnerScope,
   synchronizeProviderScopeOnAttach,
 } from '@/modules/providers/services/sessions/provider-artifact-strategy.js';
+import type { ProviderArtifactRootFailure } from '@/modules/providers/services/sessions/provider-artifact-strategy.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
 import {
   WATCH_DEPTH,
   countTrackedFiles,
 } from '@/modules/providers/services/sessions/sessions-watcher-file-count.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
+import { tryReadProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { ProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
 
@@ -50,6 +53,21 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
 ];
 
 /**
+ * The default failure sink: one line naming the provider whose strategy threw
+ * and the roots that are therefore not observed this pass.
+ *
+ * A strategy failure is a gap in the watcher's observation set, not an error
+ * the boot can reject over (the remaining roots are still watchable), so it is
+ * reported as an error line rather than thrown.
+ */
+function reportProviderArtifactRootFailure(failure: ProviderArtifactRootFailure): void {
+  console.error(
+    `Provider artifact strategy failed for provider "${failure.provider}" — its declared roots are NOT being watched`,
+    { provider: failure.provider, error: failure.error },
+  );
+}
+
+/**
  * The roots actually observed in this process: the declared transcript roots,
  * whatever the registered providers' artifact strategies contribute (OpenCode's
  * shared database, DSH's per-owner journal trees), plus the debug agent's
@@ -68,11 +86,25 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
  * deliver every event twice, and the debug agent's fixture root is a directory a
  * caller may legitimately have pointed at an existing root.
  *
+ * A provider whose strategy threw is REPORTED here rather than contributing
+ * nothing: its owner roots are genuinely absent from this pass, and an absent
+ * root with no line written is how they used to stop being indexed silently.
+ * `registry` and `report` are injectable so the criterion can drive both the
+ * not-installed and the throwing reading without process-global state.
+ *
  * Exported for the gate criterion (`tests/debug-agent-gate.test.ts`), which
  * reads this set on both sides of the gate.
  */
-export function resolveProviderWatchPaths(): ProviderWatchPath[] {
-  const roots: ProviderWatchPath[] = [...PROVIDER_WATCH_PATHS, ...listProviderArtifactWatchRoots()];
+export function resolveProviderWatchPaths(
+  registry: ProviderRegistryPort | null = tryReadProviderRegistryPort(),
+  report: (failure: ProviderArtifactRootFailure) => void = reportProviderArtifactRootFailure,
+): ProviderWatchPath[] {
+  const { roots: strategyRoots, failures } = listProviderArtifactWatchRoots(registry);
+  for (const failure of failures) {
+    report(failure);
+  }
+
+  const roots: ProviderWatchPath[] = [...PROVIDER_WATCH_PATHS, ...strategyRoots];
 
   const debugAgentRoot = getDebugAgentProjectsRoot();
   if (debugAgentRoot) {

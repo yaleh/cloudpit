@@ -1,7 +1,7 @@
 ---
 id: AC-517
 title: 能力查询对运行时注册 provider 诚实返回可缺席，debug 会话切模式返回 409
-status: draft
+status: active
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -13,4 +13,15 @@ origin: GOAL-064 只读复核：provider-capabilities.service.ts:597 的
   getProviderCapabilities 声明为全量返回 PROVIDER_CAPABILITIES[provider]，而
   debug（debug-agent.gate.ts:30）不在 LLMProvider 并集内；sessions.service.ts:1526 直接解引用
   .lifecycleModes，运行时会抛 TypeError。
+activatedAt: 2026-12-15T06:00:23.165Z
+statusLog:
+  - at: 2026-12-15T06:00:23.166Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-15T06:00:23.165Z
 ---
