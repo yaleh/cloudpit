@@ -60,13 +60,16 @@ const SNAPSHOT: QuaySnapshot = {
     ],
   },
   goals: {
-    total: 3,
+    total: 2,
     achieved: 1,
     breakdown: {
-      byStatus: { achieved: 1, active: 2 },
+      byStatus: { active: 1, achieved: 1 },
       recent: [
-        { id: 'GOAL-3', title: 'Third goal', status: 'active', updatedAt: '2026-09-29T10:00:00.000Z' },
-        { id: 'GOAL-1', title: 'First goal', status: 'achieved', updatedAt: '2026-09-28T09:00:00.000Z' },
+        { id: 'GOAL-3', title: 'Third goal', status: 'active', updatedAt: '2026-09-29T10:00:00.000Z', kind: 'goal' },
+        { id: 'GOAL-1', title: 'First goal', status: 'achieved', updatedAt: '2026-09-28T09:00:00.000Z', kind: 'goal' },
+        // A snapshot cached by a pre-fix server can still carry criterion rows here.
+        // The card must never draw one as a stage goal.
+        { id: 'AC-001', title: 'Criterion row', status: 'active', updatedAt: '2026-09-27T08:00:00.000Z', kind: 'criterion' },
       ],
     },
   },
@@ -327,11 +330,19 @@ test('QuayPanel renders the Stage goals, Tests and Fan-in cards with the snapsho
   // Stage goals: one row per recent goal, status text only. The snapshot's goal rows carry no
   // measured completion ratio, so this card draws no progress bar at all — in particular it
   // must not dress up an `active` status as a 50% reading.
-  const goalRows = getByTestId('quay-panel-stage-goals-list').querySelectorAll('[data-testid="quay-panel-stage-goals-row"]');
+  const stageGoalsList = getByTestId('quay-panel-stage-goals-list');
+  const goalRows = stageGoalsList.querySelectorAll('[data-testid="quay-panel-stage-goals-row"]');
+  // The fixture's goal payload also carries an `AC-001` criterion row (a pre-fix cached
+  // snapshot): only the two goal-kind rows may be drawn, and no AC id may appear at all.
   assert.equal(goalRows.length, 2);
   assert.match(goalRows[0]?.textContent ?? '', /GOAL-3/);
-  assert.match(getByTestId('quay-panel-stage-goals-counts').textContent ?? '', /active/);
-  const stageGoalsList = getByTestId('quay-panel-stage-goals-list');
+  assert.match(goalRows[1]?.textContent ?? '', /GOAL-1/);
+  assert.doesNotMatch(stageGoalsList.textContent ?? '', /AC-/, 'a criterion row is never a stage goal');
+  assert.equal(
+    getByTestId('quay-panel-stage-goals-counts').textContent,
+    '1 active · 1 achieved',
+    'the counts are the goal-only reading',
+  );
   assert.equal(
     stageGoalsList.querySelectorAll('[data-testid="quay-panel-stage-goals-bar"]').length,
     0,
