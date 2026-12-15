@@ -1,7 +1,7 @@
 ---
 id: AC-513
 title: 前端 session 投影有单一 session-keyed owner
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx vitest run
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:16:10.251Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
