@@ -1,7 +1,7 @@
 ---
 id: AC-510
 title: Provider session artifact 与同步差异由策略承载
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:21:58.809Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
