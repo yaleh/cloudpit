@@ -4,7 +4,6 @@
  * Consumers reach these utilities through this barrel.
  */
 export * from '@/modules/chat-session/utils/session/history/olderHistoryState';
-export * from '@/modules/chat-session/utils/session/history/olderPageDispatcher';
 export * from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 export * from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 export * from '@/modules/chat-session/utils/session/history/sessionOutlineState';

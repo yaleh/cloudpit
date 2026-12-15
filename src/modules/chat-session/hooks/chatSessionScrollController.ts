@@ -20,7 +20,7 @@ import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/h
 import {
   createOlderPageDispatcher,
   type OlderPageHold,
-} from '@/modules/chat-session/utils/session/history/olderPageDispatcher';
+} from '@/modules/chat-session/scroll/olderPageDispatcher';
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import type { TranscriptViewportAnchor, TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';

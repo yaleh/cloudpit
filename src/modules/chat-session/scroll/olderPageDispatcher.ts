@@ -2,8 +2,9 @@
  * The one older-page dispatcher every intent source shares.
  *
  * React-free, extracted from `chatSessionScrollController` so the hooks package
- * stays a set of chat-session controllers; this body plans with the pagination
- * utilities beside it. It owns:
+ * stays a set of chat-session controllers. It lives beside the scroll modules it
+ * reads and plans with the pagination utilities in the history package, so the
+ * dependency stays one-way (`scroll` -> `history`). It owns:
  *
  * - the proximity prefetch a pane scroll makes,
  * - direction intent read at a wheel/touch/key/scrollbar, and
@@ -31,8 +32,16 @@
 import { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
-import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
+
+/**
+ * The one store reading the queued-press drain needs: whether a session slot still has an older
+ * page. Declared structurally instead of importing the store's type, so the dispatcher stays a
+ * leaf of the scroll package and `scroll -> store` never becomes a package edge.
+ */
+export type OlderPageSessionStore = {
+  getSessionSlot: (sessionId: string) => { hasMore: boolean } | undefined;
+};
 
 /**
  * The offset an older-page read was armed at, and the trusted-input sequence that armed it.
@@ -59,7 +68,7 @@ export type OlderPageDispatcherArgs = {
   isActive: boolean;
   isJumpActive: () => boolean;
   isLoadingMoreMessages: boolean;
-  sessionStore: SessionStore;
+  sessionStore: OlderPageSessionStore;
   activeSessionIdRef: MutableRef<string | null>;
   allMessagesLoadedRef: MutableRef<boolean>;
   isLoadingMoreRef: MutableRef<boolean>;
