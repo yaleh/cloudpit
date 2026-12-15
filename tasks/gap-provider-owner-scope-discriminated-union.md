@@ -1,7 +1,7 @@
 ---
 id: gap-provider-owner-scope-discriminated-union
 title: Type provider owner scope as a discriminated union
-status: todo
+status: ready
 labels:
   - gap
 parent: null
