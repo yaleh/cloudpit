@@ -56,6 +56,23 @@ type TranscriptGeometry = {
   clientHeight: number;
 };
 
+/**
+ * The anchor a settled follow owns the viewport with when it is at the tail.
+ *
+ * `tail` is a position the viewport can keep by writing the bottom; a concrete
+ * `message` anchor keeps a row where it was, which is the right thing for a
+ * reader holding a reading position and the wrong thing for one at the bottom
+ * (a growing last row would leave the pane behind). Settling an attached pane
+ * that sits at its bottom to this anchor is what lets growth be followed at all.
+ */
+const TAIL_VIEWPORT_ANCHOR: TranscriptViewportAnchor = { identity: 'tail', kind: 'tail', offset: 0 };
+
+/** Whether the pane currently rests on its own bottom, for a reader who has not left it. */
+function isPanePinnedToTail(pane: HTMLElement, detached: boolean): boolean {
+  if (detached) return false;
+  return pane.scrollHeight - pane.scrollTop - pane.clientHeight <= TRANSCRIPT_FOLLOW_TOLERANCE_PX;
+}
+
 /** Adds temporary scroll range only when the preserved anchor lies beyond the pane's current clamp. */
 function preserveSemanticAnchorScrollRange(pane: HTMLElement, requestedTop: number): void {
   const content = pane.querySelector<HTMLElement>('[data-transcript-content]');
@@ -325,7 +342,28 @@ export function transcriptScrollBody(
       || !owner
       || !pane
       || !['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(owner.kind)
-      || !owner.anchor
+    ) return;
+
+    // A settled owner with no concrete row to hold is at the tail: there is no
+    // reading position to preserve, so the transcript's bottom is the only
+    // position there is, and a growth must be followed rather than silently
+    // ignored. This is the shape an empty first open settles in — the fill
+    // stands down before the reply's first row exists — and the shape
+    // `bootstrap-unresolved` used to settle into inert.
+    if (
+      owner.kind === 'stable-anchor'
+      && (!owner.anchor || owner.anchor.kind === 'tail' || owner.anchor.kind === 'bootstrap-unresolved')
+    ) {
+      if (detachedRef.current || restoreRef.current.pending || jumpRef.current.active) return;
+      const bottom = Math.max(0, pane.scrollHeight - pane.clientHeight);
+      if (pane.scrollHeight > pane.clientHeight && Math.abs(pane.scrollTop - bottom) > 1) {
+        writeScrollTop(pane, bottom);
+      }
+      return;
+    }
+
+    if (
+      !owner.anchor
       || (owner.anchor.kind !== 'message' && owner.anchor.kind !== 'work-segment-header')
     ) return;
 
@@ -651,7 +689,7 @@ export function transcriptScrollBody(
       const anchor = captureLatestTranscriptSemanticAnchor(container);
       settleViewportOperation(viewportOwnerRef.current, operation, anchor
         ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
-        : { identity: 'tail', kind: 'bootstrap-unresolved', offset: 0 });
+        : TAIL_VIEWPORT_ANCHOR);
     }
   }, [writeScrollTop]);
 
@@ -671,11 +709,15 @@ export function transcriptScrollBody(
     if (!current || current.kind !== 'session-open') return;
     restoreRef.current.initialPending = false;
     const pane = containerRef.current;
+    // A settled pane with a concrete row keeps that reading position; one with
+    // nothing to read yet — the bounded fill standing down before the reply's
+    // first row exists — settles at the tail. `bootstrap-unresolved` used to
+    // consume that empty case into an owner neither follow path writes for.
     const anchor = pane ? captureLatestTranscriptSemanticAnchor(pane) : null;
     settleViewportOperation(viewportOwnerRef.current, current, anchor
       ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
-      : { identity: 'tail', kind: 'bootstrap-unresolved', offset: 0 });
-    if (anchor && pane) useJavaScriptAnchorCorrection(pane);
+      : TAIL_VIEWPORT_ANCHOR);
+    if (pane) useJavaScriptAnchorCorrection(pane);
   }, []);
 
   /**
@@ -720,6 +762,14 @@ export function transcriptScrollBody(
   const onUserScrollEnd = hooks.useCallback(() => {
     const active = viewportOwnerRef.current.active;
     if (!active || active.kind !== 'user-scroll') return;
+    // A gesture that ended on the bottom re-attaches the follow: the tail is the
+    // position the reader chose, and a row that grows under it must be followed.
+    // A gesture that ended anywhere else keeps the concrete row it stopped at.
+    const pane = containerRef.current;
+    if (pane && isPanePinnedToTail(pane, detachedRef.current)) {
+      settleViewportOperation(viewportOwnerRef.current, active, TAIL_VIEWPORT_ANCHOR);
+      return;
+    }
     settleViewportOperation(viewportOwnerRef.current, active, readSemanticOwnerAnchor());
   }, [readSemanticOwnerAnchor]);
   transcriptScrollIntentListenersBody(hooks, {

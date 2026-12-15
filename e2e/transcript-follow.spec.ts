@@ -3903,7 +3903,13 @@ test.describe('transcript follow in a real browser', () => {
     // settling is inside that span too — it no longer re-keys the row, so it no longer opens a
     // gap the span would have to exclude.
     expect(
-      unpinned.map(({ index, t, gap, top, grew }) => ({ index, t, gap, top, grew })),
+      unpinned.map(({ sample, index }) => ({
+        index,
+        t: sample.t,
+        gap: Math.round(sample.gap),
+        top: Math.round(sample.scrollTop),
+        grew: growth[index] === true,
+      })),
       `the pane must be at the bottom at every frame of the reply (${samples.length} frames sampled, ${unpinned.length} off it)`,
     ).toEqual([]);
     // The same reading as its two halves. Kept because they fail differently and a red run
