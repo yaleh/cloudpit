@@ -798,5 +798,5 @@
 # (gap-session-execution-coordinator, added 2026-12-15: the one session-level execution policy
 # criterion — start, mode change, interruption and disposal arms plus the refused-mode-change
 # negative control; no green ledger round contains it yet). One isolated bare
-# `npx tsx --test` run measured 12459 ms (tsx startup included), so the row keeps a real reading.
-12459	server/modules/providers/tests/session-execution-coordinator.test.ts
+# `npx tsx --test` run measured 9128 ms (tsx startup included), so the row keeps a real reading.
+9128	server/modules/providers/tests/session-execution-coordinator.test.ts
