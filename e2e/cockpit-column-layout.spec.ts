@@ -41,6 +41,28 @@ const TAG = '[cockpit-column-layout]';
 /** The two viewports the criterion names. */
 const SQUEEZE_VIEWPORT = { width: 1440, height: 900 } as const;
 const OVERLAY_VIEWPORT = { width: 1100, height: 800 } as const;
+/**
+ * The phone-width workspace the column does not exist in. A 780 px window leaves ~491 px after
+ * the sidebar, under the controller's 600 px floor — the reading the proposal took at 780×900.
+ */
+const HIDDEN_VIEWPORT = { width: 780, height: 900 } as const;
+
+/** Where the DoD's readings and screenshots land; the criterion reads them after the run. */
+const EVIDENCE_DIR = path.join(process.cwd(), 'docs/evidence/cockpit-key-ownership');
+
+/**
+ * A long assistant answer, written by the scenario's own `row` step.
+ *
+ * THE TRANSCRIPT HAS TO OVERFLOW for `scrollTop` to be a reading at all. The armed session seeds
+ * one user row; without this answer the pane has nothing to scroll and "ArrowDown moved it" would
+ * be unmeasurable rather than true.
+ */
+const LONG_ANSWER_MARKER = 'cockpit-key-ownership-answer';
+const LONG_ANSWER_LINES = 160;
+const LONG_ANSWER = Array.from(
+  { length: LONG_ANSWER_LINES },
+  (_, index) => `Line ${index + 1}: ${LONG_ANSWER_MARKER} — the transcript must be taller than the viewport.`,
+).join('\n');
 
 /** Where the DoD's screenshots land; `tmp/` is git-ignored. */
 const SHOT_DIR = path.join(process.cwd(), 'tmp');
@@ -91,7 +113,13 @@ async function createAccount(api: APIRequestContext): Promise<string> {
   return loggedIn.token;
 }
 
-/** Arms one debug-agent scenario in `projectPath` and answers the session id it was indexed under. */
+/**
+ * Arms one debug-agent scenario in `projectPath` and answers the session id it was indexed under.
+ *
+ * The seed writes one user row; the run's own first step writes the long assistant answer. The
+ * walk is driven by the debug-agent clock endpoint in `beforeAll` (opening a session page drives
+ * no turn of its own), so the answer is on disk before the first page is opened.
+ */
 async function armScenario(
   api: APIRequestContext,
   projectPath: string,
@@ -104,8 +132,11 @@ async function armScenario(
     home: 'gate',
     transcript: { mode: 'per-row-jsonl' },
     seed: { title: 'Cockpit column layout', userText },
-    steps: [{ at: 0, op: 'wait' }],
-    expect: { rows: { delta: 0 }, content: { mustContain: [mustContain] } },
+    steps: [
+      { at: 0, op: 'row', role: 'assistant', text: LONG_ANSWER },
+      { at: 0, op: 'wait' },
+    ],
+    expect: { rows: { delta: 1 }, content: { mustContain: [mustContain, LONG_ANSWER_MARKER] } },
   };
   const response = await api.post('/api/debug-agent/scenarios', { data: { projectPath, scenario } });
   const body = await response.json().catch(() => null);
@@ -117,6 +148,51 @@ async function armScenario(
     throw new Error(`arming returned no sessionId: ${JSON.stringify(body)}`);
   }
   return id;
+}
+
+/**
+ * Drives the armed scenario's clock to completion.
+ *
+ * Opening a session page starts no turn, so a walk's `row` steps would never run on their own;
+ * `/api/debug-agent/clock` is the seam that says "walk this fixture now". It returns after the
+ * walk, so every row the scenario states is on disk before the first page opens.
+ */
+async function walkClock(api: APIRequestContext, sessionId_: string): Promise<void> {
+  const response = await api.post('/api/debug-agent/clock', { data: { sessionId: sessionId_ } });
+  const body = await response.json().catch(() => null);
+  if (!response.ok() || body?.success !== true) {
+    throw new Error(`the fixture clock walk failed (${response.status()}): ${JSON.stringify(body)}`);
+  }
+}
+
+/**
+ * Waits until the run's long answer is ON SCREEN and on record.
+ *
+ * The second half matters for the legs after the first: each opens its own context, and a
+ * transcript read before the watcher indexed the appended row would render the seed alone — a
+ * pane with nothing to scroll, which would make "the key did not scroll it" true for the wrong
+ * reason.
+ */
+async function awaitLongAnswer(page: Page): Promise<void> {
+  await expect(
+    page.locator('.chat-messages-pane'),
+    'the armed scenario writes a full answer so the transcript overflows the viewport',
+  ).toContainText(LONG_ANSWER_MARKER, { timeout: 45_000 });
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(
+          `${baseURL}/api/providers/sessions/${encodeURIComponent(sessionId)}/messages`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (!response.ok) return false;
+        return (await response.text()).includes(LONG_ANSWER_MARKER);
+      },
+      { timeout: 20_000, message: 'the long answer must be persisted, not only streamed' },
+    )
+    .toBe(true);
+  // Let the full row paint before a scroll reading is taken from it.
+  await page.waitForTimeout(300);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -152,6 +228,22 @@ test.beforeAll(async () => {
     'Please review the cockpit column layout on this session page.',
     'cockpit column layout',
   );
+  await walkClock(api, sessionId);
+  // The walk's frames had no client attached, so the transcript FILE is the source the first page
+  // will read. Wait for the watcher to index the answer before opening it — a page that loaded
+  // the seed alone would have nothing to scroll, and every later reading would be vacuous.
+  await expect
+    .poll(
+      async () => {
+        const response = await api.get(
+          `/api/providers/sessions/${encodeURIComponent(sessionId)}/messages`,
+        );
+        if (!response.ok) return false;
+        return (await response.text()).includes(LONG_ANSWER_MARKER);
+      },
+      { timeout: 30_000, message: 'the walked long answer must be indexed before the first page opens' },
+    )
+    .toBe(true);
   await api.dispose();
 
   // Take the run's first dependency optimization out of the measurement window before any page
@@ -160,8 +252,10 @@ test.beforeAll(async () => {
   startupEvidence.warmup = await warmClientStartup(baseURL, dataDir);
 
   fs.mkdirSync(SHOT_DIR, { recursive: true });
+  fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   console.log(`${TAG} session=${sessionId}`);
   console.log(`${TAG} warmup=${startupEvidence.warmup.elapsedMs}ms`);
+  console.log(`${TAG} evidence=${EVIDENCE_DIR}`);
 });
 
 /* ── opening a page and reading the boxes ──────────────────────────────────── */
@@ -169,14 +263,21 @@ test.beforeAll(async () => {
 async function openSessionPage(
   browser: Browser,
   viewport: { width: number; height: number },
+  options: { seedExpanded?: boolean } = {},
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ baseURL, viewport });
   await context.addInitScript(
-    ({ authToken }: { authToken: string }) => {
+    ({ authToken, seedExpanded }: { authToken: string; seedExpanded: boolean }) => {
       window.localStorage.setItem('auth-token', authToken);
       window.localStorage.setItem('userLanguage', 'en');
+      if (seedExpanded) {
+        // The expand INTENT, restored before the controller is built. At a width whose layout is
+        // `hidden` this must still draw nothing — that is how the hidden leg tells "collapsed"
+        // apart from "the workspace has nowhere to put the column".
+        window.localStorage.setItem('cockpit.column.v1', JSON.stringify({ expanded: true }));
+      }
     },
-    { authToken: token },
+    { authToken: token, seedExpanded: options.seedExpanded ?? false },
   );
   const page = await context.newPage();
   page.on('pageerror', (error) => startupEvidence.pageErrors.push(String(error)));
@@ -222,11 +323,167 @@ const readLayout = (page: Page): Promise<LayoutReading> =>
     };
   });
 
+/* ── the keyboard-ownership readings ────────────────────────────────────────── */
+
+/** One key's reading: the pane's own offsets plus the press's bubble-stage verdict. */
+type KeyReading = {
+  key: string;
+  defaultPrevented: boolean;
+  scrollTopBefore: number;
+  scrollTopAfter: number;
+  /** The pane's offset the probe read at the keydown itself (before the default action). */
+  scrollTopAtBubble: number | null;
+  /** The offsets read over the settle window, oldest first. */
+  samples: number[];
+  /** The focused element the press landed on, as a test id, class or tag. */
+  focus: string | null;
+};
+
+type ProbeRecord = {
+  key: string;
+  defaultPrevented: boolean;
+  scrollTop: number | null;
+  focus: string | null;
+};
+
+/**
+ * Installs the window BUBBLE probe.
+ *
+ * It is registered AFTER the app has mounted its own window listener, so `defaultPrevented` is
+ * what the app decided. A capture-phase probe would read `false` for every press — the reading
+ * the defect report itself used to show the event reaching the bubble stage prevented.
+ */
+async function installKeyProbe(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const sink = window as unknown as { __cockpitKeyReadings: ProbeRecord[] };
+    sink.__cockpitKeyReadings = [];
+    window.addEventListener('keydown', (event) => {
+      const pane = document.querySelector<HTMLElement>('.chat-messages-pane');
+      const focus = document.activeElement;
+      sink.__cockpitKeyReadings.push({
+        key: event.key,
+        defaultPrevented: event.defaultPrevented,
+        scrollTop: pane?.scrollTop ?? null,
+        focus:
+          focus instanceof HTMLElement
+            ? focus.getAttribute('data-testid') ?? focus.className ?? focus.tagName
+            : null,
+      });
+    });
+  });
+}
+
+async function readProbe(page: Page): Promise<ProbeRecord[]> {
+  return page.evaluate(
+    () => (window as unknown as { __cockpitKeyReadings: ProbeRecord[] }).__cockpitKeyReadings ?? [],
+  );
+}
+
+async function transcriptScrollTop(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.querySelector<HTMLElement>('.chat-messages-pane')?.scrollTop ?? -1,
+  );
+}
+
+/** Focuses the transcript and parks it at a measurable offset, clearing the probe for one press. */
+async function placeTranscript(page: Page, where: 'top' | 'middle'): Promise<number> {
+  return page.evaluate((at) => {
+    const pane = document.querySelector<HTMLElement>('.chat-messages-pane');
+    if (pane === null) throw new Error('the transcript pane is not on screen');
+    // The stylesheet asks for smooth scrolling; a key's native scroll would then animate, and a
+    // reading taken mid-animation (or a programmatic offset assigned while it runs) is not the
+    // position the key produced. Auto makes both the assignment and the default action land at
+    // once, so before/after are the two states the press is being judged on.
+    pane.style.scrollBehavior = 'auto';
+    pane.focus();
+    const max = pane.scrollHeight - pane.clientHeight;
+    pane.scrollTop = at === 'top' ? 0 : Math.floor(max / 2);
+    (window as unknown as { __cockpitKeyReadings: ProbeRecord[] }).__cockpitKeyReadings = [];
+    return pane.scrollTop;
+  }, where);
+}
+
+/**
+ * Presses one key on the focused transcript and reads both halves of the criterion: the pane's
+ * offset moved (native scrolling happened) and no window listener prevented the press.
+ *
+ * `page.keyboard.press` is a TRUSTED input, which is what makes the browser perform its native
+ * default action; a synthetic `dispatchEvent` would prove only that a listener stayed silent.
+ */
+async function pressOnTranscript(
+  page: Page,
+  key: string,
+  where: 'top' | 'middle',
+): Promise<KeyReading> {
+  const before = await placeTranscript(page, where);
+  await page.keyboard.press(key);
+  // Sample until the pane's offset is stable, so a scroll-anchoring pass or a lazy mount that
+  // lands a frame later is included in the reading rather than freezing a mid-flight number.
+  const samples: number[] = [];
+  for (const delay of [80, 120, 200, 300]) {
+    await page.waitForTimeout(delay);
+    samples.push(await transcriptScrollTop(page));
+  }
+  const after = samples[samples.length - 1] ?? before;
+  const record = (await readProbe(page)).find((entry) => entry.key === key);
+  return {
+    key,
+    defaultPrevented: record?.defaultPrevented ?? false,
+    // The offset AT THE KEYDOWN is the honest "before": an in-flight smooth scroll from an
+    // earlier placement can move the pane between the assignment and the key.
+    scrollTopBefore: record?.scrollTop ?? before,
+    scrollTopAfter: after,
+    focus: record?.focus ?? null,
+    scrollTopAtBubble: record?.scrollTop ?? null,
+    samples,
+  };
+}
+
+async function selectedCardId(page: Page): Promise<string | null> {
+  return page
+    .locator('[data-cockpit-card-id][data-selected="true"]')
+    .first()
+    .getAttribute('data-cockpit-card-id')
+    .catch(() => null);
+}
+
+/** Focuses a control inside the column's frame and presses one card key. */
+async function pressOnColumn(
+  page: Page,
+  key: string,
+): Promise<{ before: string | null; after: string | null; reading: ProbeRecord | null }> {
+  await page.getByTestId('cockpit-column-collapse').focus();
+  await page.evaluate(() => {
+    (window as unknown as { __cockpitKeyReadings: ProbeRecord[] }).__cockpitKeyReadings = [];
+  });
+  const before = await selectedCardId(page);
+  await page.keyboard.press(key);
+  await page.waitForTimeout(150);
+  const after = await selectedCardId(page);
+  const reading = (await readProbe(page)).find((entry) => entry.key === key) ?? null;
+  return { before, after, reading };
+}
+
+/** Merges one leg's readings into `readings.json`, so the DoD has one file to read. */
+function writeReadings(leg: string, reading: unknown): void {
+  fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
+  const file = path.join(EVIDENCE_DIR, 'readings.json');
+  let existing: Record<string, unknown> = {};
+  try {
+    existing = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+  } catch {
+    existing = {};
+  }
+  existing[leg] = reading;
+  fs.writeFileSync(file, `${JSON.stringify(existing, null, 2)}\n`);
+}
+
 test('1440×900: the squeeze column runs head-to-foot and the session header ends at its left edge', async ({
   browser,
 }) => {
   const { context, page } = await openSessionPage(browser, SQUEEZE_VIEWPORT);
   try {
+    await awaitLongAnswer(page);
     const before = await readLayout(page);
     expect(before.header, 'the session header is measured before expanding').not.toBeNull();
 
@@ -269,6 +526,7 @@ test('1100×800: the overlay column is full height and the input-outline handle 
 }) => {
   const { context, page } = await openSessionPage(browser, OVERLAY_VIEWPORT);
   try {
+    await awaitLongAnswer(page);
     // Closed: the handle is the session's own edge control and is on screen.
     await expect(page.locator('[data-input-outline-handle]')).toHaveCount(1);
     const before = await readLayout(page);
@@ -299,6 +557,164 @@ test('1100×800: the overlay column is full height and the input-outline handle 
     await page.screenshot({ path: path.join(SHOT_DIR, 'cockpit-pc-column-1100-closed.png'), fullPage: true });
     console.log(`${TAG} overlay-closed ${JSON.stringify(after)}`);
     expect(after.outlineHandle, JSON.stringify(after)).not.toBeNull();
+  } finally {
+    await context.close();
+  }
+});
+
+test('1440×900 expanded: the focused transcript keeps the arrows, the column keeps only its own frame', async ({
+  browser,
+}) => {
+  const { context, page } = await openSessionPage(browser, SQUEEZE_VIEWPORT);
+  try {
+    await awaitLongAnswer(page);
+    await page.getByTestId('cockpit-header-button').click();
+    const column = page.getByTestId('cockpit-column');
+    await expect(column).toBeVisible();
+    await expect(column).toHaveAttribute('data-cockpit-column-layout', 'squeeze');
+    // `playwright.config.ts` turns the fixture card source on for this file, so the column has a
+    // selection to move in the second half of this case.
+    await expect(page.locator('[data-cockpit-card-id]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('[data-cockpit-card-id][data-selected="true"]').first()).toBeVisible();
+
+    await installKeyProbe(page);
+
+    // (i) The transcript is focused and the column is expanded. All four native scroll keys must
+    // move the pane and arrive at the bubble stage unprevented.
+    const transcriptKeys = [
+      await pressOnTranscript(page, 'ArrowDown', 'top'),
+      await pressOnTranscript(page, 'ArrowUp', 'middle'),
+      await pressOnTranscript(page, 'PageDown', 'top'),
+      await pressOnTranscript(page, 'PageUp', 'middle'),
+    ];
+    await page.screenshot({
+      path: path.join(EVIDENCE_DIR, '1440-expanded-transcript-focused.png'),
+      fullPage: true,
+    });
+    console.log(`${TAG} transcript-keys ${JSON.stringify(transcriptKeys)}`);
+
+    for (const reading of transcriptKeys) {
+      const direction = reading.key === 'ArrowDown' || reading.key === 'PageDown' ? 1 : -1;
+      expect(
+        reading.defaultPrevented,
+        `${reading.key} was consumed while the transcript owned the focus: ${JSON.stringify(reading)}`,
+      ).toBe(false);
+      expect(
+        (reading.scrollTopAfter - reading.scrollTopBefore) * direction,
+        `${reading.key} did not scroll the transcript natively: ${JSON.stringify(reading)}`,
+      ).toBeGreaterThan(0);
+    }
+
+    // (ii) Focus inside the column's frame: the same arrows navigate cards and ARE consumed.
+    const down = await pressOnColumn(page, 'ArrowDown');
+    const up = await pressOnColumn(page, 'ArrowUp');
+    await page.screenshot({
+      path: path.join(EVIDENCE_DIR, '1440-expanded-column-focused.png'),
+      fullPage: true,
+    });
+    console.log(`${TAG} column-keys ${JSON.stringify({ down, up })}`);
+
+    expect(down.before, 'a card is selected before the first press').not.toBeNull();
+    expect(down.reading?.defaultPrevented, JSON.stringify(down)).toBe(true);
+    expect(down.after, `ArrowDown must move the selection: ${JSON.stringify(down)}`).not.toBe(down.before);
+    expect(up.reading?.defaultPrevented, JSON.stringify(up)).toBe(true);
+    expect(up.after, `ArrowUp must move the selection back: ${JSON.stringify(up)}`).toBe(down.before);
+
+    writeReadings('1440-expanded', { transcriptKeys, columnKeys: { down, up } });
+  } finally {
+    await context.close();
+  }
+});
+
+test('1440×900 collapsed: the transcript stays native and the collapsed column consumes nothing', async ({
+  browser,
+}) => {
+  const { context, page } = await openSessionPage(browser, SQUEEZE_VIEWPORT);
+  try {
+    await awaitLongAnswer(page);
+    // Open and collapse through the column's own control, so the case covers the stored intent
+    // and the controller's `expanded=false` early return together.
+    await page.getByTestId('cockpit-header-button').click();
+    await expect(page.getByTestId('cockpit-column')).toBeVisible();
+    await page.getByTestId('cockpit-column-collapse').click();
+    await expect(page.getByTestId('cockpit-column')).toHaveCount(0);
+    await expect(page.locator('[data-cockpit-column-root]')).toHaveCount(0);
+
+    await installKeyProbe(page);
+    const transcriptKeys = [
+      await pressOnTranscript(page, 'ArrowDown', 'top'),
+      await pressOnTranscript(page, 'ArrowUp', 'middle'),
+    ];
+    await page.screenshot({
+      path: path.join(EVIDENCE_DIR, '1440-collapsed-transcript-focused.png'),
+      fullPage: true,
+    });
+    console.log(`${TAG} collapsed-transcript-keys ${JSON.stringify(transcriptKeys)}`);
+
+    for (const reading of transcriptKeys) {
+      const direction = reading.key === 'ArrowDown' ? 1 : -1;
+      expect(reading.defaultPrevented, JSON.stringify(reading)).toBe(false);
+      expect(
+        (reading.scrollTopAfter - reading.scrollTopBefore) * direction,
+        JSON.stringify(reading),
+      ).toBeGreaterThan(0);
+    }
+
+    // No focus owner at all: the collapsed column still must not take the arrow.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      (window as unknown as { __cockpitKeyReadings: ProbeRecord[] }).__cockpitKeyReadings = [];
+    });
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(150);
+    const bodyPress = (await readProbe(page)).find((entry) => entry.key === 'ArrowDown') ?? null;
+    console.log(`${TAG} collapsed-body-press ${JSON.stringify(bodyPress)}`);
+    expect(bodyPress?.defaultPrevented, JSON.stringify(bodyPress)).toBe(false);
+
+    writeReadings('1440-collapsed', { transcriptKeys, bodyPress });
+  } finally {
+    await context.close();
+  }
+});
+
+test('780×900: the layout is hidden — no column DOM — and all four scroll keys stay native', async ({
+  browser,
+}) => {
+  // The expand intent is stored BEFORE boot: the workspace-floor layout still wins, which is
+  // what tells "hidden" apart from "the person left the column collapsed".
+  const { context, page } = await openSessionPage(browser, HIDDEN_VIEWPORT, { seedExpanded: true });
+  try {
+    await awaitLongAnswer(page);
+    const stored = await page.evaluate(() => window.localStorage.getItem('cockpit.column.v1'));
+    expect(stored, 'the expand intent is restored before the controller is built').toContain(
+      '"expanded":true',
+    );
+    await expect(page.getByTestId('cockpit-column')).toHaveCount(0);
+    expect(await page.locator('[data-cockpit-column-root]').count()).toBe(0);
+
+    await installKeyProbe(page);
+    const transcriptKeys = [
+      await pressOnTranscript(page, 'ArrowDown', 'top'),
+      await pressOnTranscript(page, 'ArrowUp', 'middle'),
+      await pressOnTranscript(page, 'PageDown', 'top'),
+      await pressOnTranscript(page, 'PageUp', 'middle'),
+    ];
+    await page.screenshot({
+      path: path.join(EVIDENCE_DIR, '780-hidden-transcript-focused.png'),
+      fullPage: true,
+    });
+    console.log(`${TAG} hidden-transcript-keys ${JSON.stringify(transcriptKeys)}`);
+
+    for (const reading of transcriptKeys) {
+      const direction = reading.key === 'ArrowDown' || reading.key === 'PageDown' ? 1 : -1;
+      expect(reading.defaultPrevented, JSON.stringify(reading)).toBe(false);
+      expect(
+        (reading.scrollTopAfter - reading.scrollTopBefore) * direction,
+        JSON.stringify(reading),
+      ).toBeGreaterThan(0);
+    }
+
+    writeReadings('780-hidden', { stored, transcriptKeys });
   } finally {
     await context.close();
   }
