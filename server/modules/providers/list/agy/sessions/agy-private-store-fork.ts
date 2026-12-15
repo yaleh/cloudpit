@@ -21,8 +21,8 @@ import {
   type AgyHistoryEditRoots,
   type AnyRecord,
   type Paths,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
-import { cleanupTarget, materializeFork } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.fork.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
+import { cleanupTarget, materializeFork } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.fork.js';
 
 /**
  * agy branch fork: materialize a new provider session from a copied private store (AC-505).

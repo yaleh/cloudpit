@@ -28,7 +28,7 @@ import Database from 'better-sqlite3';
 import {
   createAgySessionHistoryEditService,
   rewriteConversation as rewriteConversationExport,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
 import {
   createHistoryEditFixture,
   hashStorage,

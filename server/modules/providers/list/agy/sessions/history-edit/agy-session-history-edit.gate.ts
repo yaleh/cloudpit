@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import Database from 'better-sqlite3';
 
-import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   FTS_COLUMNS,
   SEARCH_SCHEMA_VERSION,
@@ -21,7 +21,7 @@ import {
   type RewriteCut,
   type RewriteCutPlan,
   type Row,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 
 /**
  * The preflight gate: version/layout/anchor checks that run BEFORE any byte is changed, plus
