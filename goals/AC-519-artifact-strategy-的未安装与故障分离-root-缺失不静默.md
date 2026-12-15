@@ -1,7 +1,7 @@
 ---
 id: AC-519
 title: Artifact strategy 的未安装与故障分离，root 缺失不静默
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T06:43:13.512Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
