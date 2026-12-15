@@ -1,7 +1,7 @@
 ---
 id: gap-provider-session-artifact-test-tsconfig-self-registration
 title: Make the provider session artifact criterion run under its literal command
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -37,10 +37,10 @@ The earlier task `gap-provider-session-artifact-owner` (done, goal_ac AC-510) di
 
 ## AC
 
-- [ ] `env -u TSX_TSCONFIG_PATH npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 from the repository root with `pass 4 / fail 0`, and its stdout still prints the registered strategy selection, the DSH authorized-owner vs foreign-owner vs uninitialized-owner readings, the unsupported-artifact rejection and the OpenCode database-vs-JSONL matching.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 with `pass 4 / fail 0` (the suite invocation is unchanged by the self-registration).
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exits 0, including the provider test LOC ratchet against the re-pinned budget, with the additive delta recorded in a RECORDED CHANGE paragraph next to `PROVIDER_TEST_LOC_BUDGET`.
-- [ ] `npm run typecheck` exits 0.
+- [x] `env -u TSX_TSCONFIG_PATH npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 from the repository root with `pass 4 / fail 0`, and its stdout still prints the registered strategy selection, the DSH authorized-owner vs foreign-owner vs uninitialized-owner readings, the unsupported-artifact rejection and the OpenCode database-vs-JSONL matching.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 with `pass 4 / fail 0` (the suite invocation is unchanged by the self-registration).
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exits 0, including the provider test LOC ratchet against the re-pinned budget, with the additive delta recorded in a RECORDED CHANGE paragraph next to `PROVIDER_TEST_LOC_BUDGET`.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 
@@ -51,3 +51,19 @@ Running AC-510's literal criterion command in this checkout with no environment 
 - tasks/gap-provider-session-artifact-test-tsconfig-self-registration.md
 - server/modules/providers/tests/provider-session-artifact-owner.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
+
+## Verification
+
+Verified in the task worktree `/data/home/yale/work/claudecodeui-worktrees/gap-provider-session-artifact-test-tsconfig-self-registration` (branch `task/gap-provider-session-artifact-test-tsconfig-self-registration`, commits `8de8b9673` + the develop merge), re-run after `git merge --no-edit develop`.
+
+- Pre-fix reproduction: `env -u TSX_TSCONFIG_PATH npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` → exit 1, `Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules'`. Same command after the change → **exit 0, tests 4 / pass 4 / fail 0**.
+- AC1 — literal criterion, `TSX_TSCONFIG_PATH` explicitly unset, from the repository root: exit 0, `tests 4 / pass 4 / fail 0`. Printed readings unchanged: `{"reading":"provider-artifact-strategy-selection","selection":[claude:false, codex:false, cursor:false, opencode:true, codebuddy:false, dsh:true, agy:false]}`; `{"reading":"dsh-owner-scoped-synchronization","processedByProvider":{"dsh":2,...},"prunedOrphans":0,"failures":[]}`; the DSH arm still asserts authorized owner indexed / foreign owner blind / uninitialized owner scopeless and rejects the unsupported artifact; the OpenCode arm still accepts the database and refuses the JSONL.
+- AC2 — `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` → exit 0, `tests 4 / pass 4 / fail 0`. The suite form's `TSX_TSCONFIG_PATH`/`--tsconfig` mapping plus the in-file registration is harmless (same mapping registered twice).
+- AC3 — `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → exit 0, `tests 10 / pass 10 / fail 0`, including `✔ provider test LOC ratchet: the contracted corpus only shrinks`. Measured corpus **105,888**; budget re-pinned 105,872 → 105,888 (+16) with a RECORDED CHANGE paragraph naming this task, stating the added lines are the registration, its imports and the comment, and that no assertion/fixture/reading changed.
+- AC4 — `npm run typecheck` → exit 0 (all three tsc programs: root, `server/tsconfig.json`, `scripts/tsconfig.json`).
+- Touches discipline: `anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches (3 glob(s))`.
+- oxlint on both touched test files → exit 0, no diagnostics. Duration-baseline rows for both files already existed and were left unchanged (`provider-session-artifact-owner.test.ts` 3500 ms, `provider-runtime-contract.test.ts` 3600 ms); no gate demanded a reseal.
+- No production module changed: the diff is the test file's registration + comment/imports, and the ratchet pin + RECORDED CHANGE in the sibling contract test.
+
+- L_D phase-declare (numstat merge-base..HEAD): docLines=0 codeLines=31 ratio=0.000 verdict=PASS
+- L_G server-import-cycle-budget: cycles=0 (files=927 staticEdges=3775 dynamicEdges=7 sccs=[]; ac394 nodes=130 unresolvedInternal=18 nonLiteralDynamic=2)
