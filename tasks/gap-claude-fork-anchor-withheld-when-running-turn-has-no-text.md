@@ -2,7 +2,7 @@
 id: gap-claude-fork-anchor-withheld-when-running-turn-has-no-text
 title: Claude transcript reader 在运行中回合尚无 assistant 文本时误扣上一轮 fork 锚点：turn walk
   须为每个真实 prompt 保留一个空 turn
-status: ready
+status: done
 labels:
   - gap
   - defect
