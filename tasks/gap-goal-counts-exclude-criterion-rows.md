@@ -20,7 +20,7 @@ depends_on:
 
 要做的事：
 - `summarizeGoals` 只对 `kind === 'goal'` 的行计数；`kind === 'criterion'` 不进入 `total` / `byStatus` / `recent`。`kind` 缺失的旧 CLI 行按 goal 处理（向后兼容），`kind === 'criterion'` 永远排除。
-- 更新 `QuayGoalCounts` / `QuayGoalBreakdown` 的文档：如果仍写「goal list rows」，明确说明 kind 过滤后的口径。
+- 更新 `QuayGoalCounts` / `QuayGoalBreakdown` 的文档：两个类型镜像（`src/shared/types/quay.ts` 与 `server/shared/types/mcp-tools.ts`）都要明确「goal list rows 经 kind 过滤后才是 goal 口径」。
 - Stage goals 卡片：P0 之后不再画状态派生 bar；本任务确保它只显示 goal 行，并加测试。若实现选择保留 bar，则必须用 AC 计数（P0 的 `criteriaTotal` / `criteriaAchieved` 或 snapshot 新增字段），不得回到 status 常量。
 - 测试：在 `server/modules/quay/tests/quay.service.test.ts` 的 `goal list --json` fixture 里加 criterion 行，断言 snapshot 的 `goals.total` / `byStatus` / `recent`；在 `src/modules/quay/tests/QuayPanel.test.tsx` 断言 Stage goals 不含 `AC-` 行、没有 50% bar。
 
@@ -42,6 +42,7 @@ depends_on:
 - server/modules/quay/read/quay-snapshot-summaries.ts
 - server/modules/quay/tests/quay.service.test.ts
 - src/shared/types/quay.ts
+- server/shared/types/mcp-tools.ts
 - src/modules/quay/QuayPanel.tsx
 - src/modules/quay/tests/QuayPanel.test.tsx
 - tasks/gap-goal-counts-exclude-criterion-rows.md

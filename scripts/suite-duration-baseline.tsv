@@ -773,3 +773,9 @@
 # bare `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
 # dispatch top-8 probe until a real ledger round re-records it.
 1	server/shared/tests/provider-session-ownership-architecture.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/hook-state-instrument-visibility.test.ts
+# (gap-client-hook-state-instrument-visibility, added 2026-12-15: the instrument-visibility
+# criterion; no green ledger round contains it yet). Locally measured ~1.4 s wall for the bare
+# `npx tsx --test` form. The 1 ms row keeps a new file out of the dispatch top-8 probe until a real
+# ledger round re-records it.
+1	server/shared/tests/hook-state-instrument-visibility.test.ts
