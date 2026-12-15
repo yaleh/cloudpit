@@ -22,7 +22,9 @@ import {
   captureViewportAuthorization,
   createTranscriptViewportOperationOwner,
   isDataAuthorizationCurrent,
+  isNativeViewportOwner,
   settleViewportOperation,
+  settleViewportOperationToNative,
   settleViewportAuthorization,
   isViewportAuthorizationCurrent,
   noteViewportInput,
@@ -36,6 +38,19 @@ import {
   captureTranscriptSemanticAnchor,
   resolveTranscriptSemanticAnchor,
 } from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
+import {
+  PROGRAMMATIC_PLACEMENT_SETTLE_MS,
+  TAIL_VIEWPORT_ANCHOR,
+  clearSemanticAnchorScrollRange,
+  isAppOwnedMaintenanceKind,
+  isPanePinnedToTail,
+  isTailAnchoredOwner,
+  isTransientOperationKind,
+  preserveSemanticAnchorScrollRange,
+  restoreNativeAnchorCorrection,
+  useJavaScriptAnchorCorrection,
+  type TranscriptGeometry,
+} from '@/modules/chat-session/scroll/transcriptAnchorPolicy';
 
 /**
  * The transcript viewport's single owner: intent judgement, the DOM listeners
@@ -47,90 +62,6 @@ import {
  * the one write keeps is how the intent listener tells the app's moves from the
  * user's.
  */
-
-/** How long after a placement its reports still read as that placement settling, not as input. */
-const PROGRAMMATIC_PLACEMENT_SETTLE_MS = 200;
-
-/** The scroll container's laid-out geometry, as of one resize. */
-type TranscriptGeometry = {
-  scrollHeight: number;
-  clientHeight: number;
-};
-
-/**
- * The anchor a settled follow owns the viewport with when it is at the tail.
- *
- * `tail` is a position the viewport can keep by writing the bottom; a concrete
- * `message` anchor keeps a row where it was, which is the right thing for a
- * reader holding a reading position and the wrong thing for one at the bottom
- * (a growing last row would leave the pane behind). Settling an attached pane
- * that sits at its bottom to this anchor is what lets growth be followed at all.
- */
-const TAIL_VIEWPORT_ANCHOR: TranscriptViewportAnchor = { identity: 'tail', kind: 'tail', offset: 0 };
-
-/** Whether the pane currently rests on its own bottom, for a reader who has not left it. */
-function isPanePinnedToTail(pane: HTMLElement, detached: boolean): boolean {
-  if (detached) return false;
-  return pane.scrollHeight - pane.scrollTop - pane.clientHeight <= TRANSCRIPT_FOLLOW_TOLERANCE_PX;
-}
-
-/**
- * Whether the settled owner holds the tail rather than a concrete row.
- *
- * `bootstrap-unresolved` is the anchor an older settle left behind; it is read
- * as the tail too, so a viewport settled by that path is followed rather than
- * left inert forever.
- */
-function isTailAnchoredOwner(owner: TranscriptViewportOperation | null): boolean {
-  return owner?.kind === 'stable-anchor'
-    && (!owner.anchor || owner.anchor.kind === 'tail' || owner.anchor.kind === 'bootstrap-unresolved');
-}
-
-/** Adds temporary scroll range only when the preserved anchor lies beyond the pane's current clamp. */
-function preserveSemanticAnchorScrollRange(pane: HTMLElement, requestedTop: number): void {
-  const content = pane.querySelector<HTMLElement>('[data-transcript-content]');
-  if (!content) return;
-  const dataset = content.dataset as DOMStringMap & {
-    transcriptAnchorExtraPaddingBottom?: string;
-  };
-  const currentExtra = Number(dataset.transcriptAnchorExtraPaddingBottom ?? 0);
-  const unadjustedMax = Math.max(0, pane.scrollHeight - pane.clientHeight - currentExtra);
-  const nextExtra = Math.max(0, requestedTop - unadjustedMax);
-  if (Math.abs(nextExtra - currentExtra) < 0.5) return;
-
-  if (nextExtra > 0) {
-    content.style.setProperty('--transcript-anchor-scroll-range', `${nextExtra}px`);
-    dataset.transcriptAnchorExtraPaddingBottom = String(nextExtra);
-  } else {
-    content.style.removeProperty('--transcript-anchor-scroll-range');
-    delete dataset.transcriptAnchorExtraPaddingBottom;
-  }
-}
-
-function clearSemanticAnchorScrollRange(pane: HTMLElement | null): void {
-  const content = pane?.querySelector<HTMLElement>('[data-transcript-content]');
-  if (!content) return;
-  const dataset = content.dataset as DOMStringMap & {
-    transcriptAnchorExtraPaddingBottom?: string;
-  };
-  if (dataset.transcriptAnchorExtraPaddingBottom !== undefined) {
-    content.style.removeProperty('--transcript-anchor-scroll-range');
-    delete dataset.transcriptAnchorExtraPaddingBottom;
-  }
-}
-
-function useJavaScriptAnchorCorrection(pane: HTMLElement): void {
-  if (pane.dataset.transcriptAnchorOverflowValue === undefined) {
-    pane.dataset.transcriptAnchorOverflowValue = pane.style.overflowAnchor;
-  }
-  pane.style.overflowAnchor = 'none';
-}
-
-function restoreNativeAnchorCorrection(pane: HTMLElement | null): void {
-  if (!pane || pane.dataset.transcriptAnchorOverflowValue === undefined) return;
-  pane.style.overflowAnchor = pane.dataset.transcriptAnchorOverflowValue;
-  delete pane.dataset.transcriptAnchorOverflowValue;
-}
 
 /** What the controller needs from the session layer: readings, never a store. */
 export type TranscriptScrollControllerArgs = {
@@ -191,7 +122,7 @@ export type TranscriptScrollController = {
   scrollToBottom: () => void;
   /** The pane's scroll entry: geometry bookkeeping, then the session hook's checks. */
   handleScroll: () => void | Promise<void>;
-  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
+  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | 'prefetch' | null) => ScrollRestoreState | null;
   beginOperation: (kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => TranscriptViewportAuthorization;
   isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   isOperationViewportCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
@@ -380,12 +311,15 @@ export function transcriptScrollBody(
   const maintainSemanticAnchor = hooks.useCallback((followTail = true) => {
     const owner = viewportOwnerRef.current.active;
     const pane = containerRef.current;
-    if (
-      !argsRef.current.isActive
-      || !owner
-      || !pane
-      || !['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(owner.kind)
-    ) return;
+    if (!argsRef.current.isActive || !pane) return;
+    // Native-first: with no app-owned operation in charge the browser's own
+    // anchoring holds the reading position. Restore the inline policy so an
+    // operation that disabled it cannot leave it off for ordinary reading.
+    if (isNativeViewportOwner(owner)) {
+      restoreNativeAnchorCorrection(pane);
+      return;
+    }
+    if (!isAppOwnedMaintenanceKind(owner.kind)) return;
 
     // A settled owner with no concrete row to hold is at the tail: there is no
     // reading position to preserve, so the transcript's bottom is the only
@@ -492,7 +426,17 @@ export function transcriptScrollBody(
         : 0;
       previousGeometry = current.geometry;
       frameCount += 1;
-      if (stableFrames >= 3 || frameCount >= 40) return;
+      if (stableFrames >= 3 || frameCount >= 40) {
+        // The reading position this operation selected has settled. Hand the
+        // pane back to native anchoring so later row re-measurement costs no
+        // write; a tail-anchored follow keeps the tail for as long as it holds
+        // it, which is the one correction that must survive the settle.
+        if (!isTailAnchoredOwner(owner) && isTransientOperationKind(owner.kind)) {
+          const settled = settleViewportOperationToNative(viewportOwnerRef.current, owner);
+          if (settled) restoreNativeAnchorCorrection(containerRef.current);
+        }
+        return;
+      }
       anchorMaintenanceRef.current.frame = requestAnimationFrame(hold);
     };
     anchorMaintenanceRef.current.operationId = authorization.operationId;
@@ -580,7 +524,13 @@ export function transcriptScrollBody(
     const container = containerRef.current;
     const owner = viewportOwnerRef.current.active;
     if (owner?.kind === 'session-open') return null;
-    if (owner && ['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(owner.kind)) {
+    // Native-first: a plain gesture or the idle mode leaves growth to the
+    // browser's anchoring. Only an app-owned operation answers a resize.
+    if (isNativeViewportOwner(owner)) {
+      restoreNativeAnchorCorrection(container);
+      return null;
+    }
+    if (isAppOwnedMaintenanceKind(owner.kind)) {
       maintainSemanticAnchor();
       return null;
     }
@@ -628,7 +578,14 @@ export function transcriptScrollBody(
    */
   const followTranscriptGrowth = hooks.useCallback(() => {
     const currentOwner = viewportOwnerRef.current.active;
-    if (currentOwner && ['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(currentOwner.kind)) {
+    // Native-first: the browser's own anchoring answers an observer's growth;
+    // the app only follows a tail it deliberately holds or an operation's
+    // placement.
+    if (isNativeViewportOwner(currentOwner)) {
+      restoreNativeAnchorCorrection(containerRef.current);
+      return;
+    }
+    if (isAppOwnedMaintenanceKind(currentOwner.kind)) {
       if (isTailAnchoredOwner(currentOwner)) {
         // A tail-anchored follow answers an observer's growth one frame later,
         // the same deferral the ordinary path below uses: the frame a growth is
@@ -853,8 +810,11 @@ export function transcriptScrollBody(
     browserPanRef.current = false;
     gestureRef.current.inputTop = containerRef.current?.scrollTop ?? null;
     const anchor = readSemanticOwnerAnchor();
-    const pane = containerRef.current;
-    if (pane && anchor) useJavaScriptAnchorCorrection(pane);
+    // Native-first: a real gesture hands the pane to the browser's own
+    // anchoring. Only an operation that deliberately selects a new position
+    // (an older-page prepend, a jump, an explicit bottom) turns it back off,
+    // and only for as long as that operation owns the viewport.
+    restoreNativeAnchorCorrection(containerRef.current);
     noteViewportInput(viewportOwnerRef.current, kind, anchor);
   }, [readSemanticOwnerAnchor]);
   const onUserScrollPosition = hooks.useCallback(() => {
@@ -862,17 +822,25 @@ export function transcriptScrollBody(
   }, [readSemanticOwnerAnchor]);
   const onUserScrollEnd = hooks.useCallback(() => {
     const active = viewportOwnerRef.current.active;
+    // Only the gesture's own owner is settled here. An older-page operation
+    // (`prefetch`/`explicit-page`/`load-all`) may be in flight while the
+    // gesture quiets; settling it to native would drop the restore the prepend
+    // still owes. Its own hold settles it, and a restore settles through
+    // `placeRestoreAndHold`'s completion.
     if (!active || active.kind !== 'user-scroll') return;
     // A gesture that ended on the bottom re-attaches the follow: the tail is the
     // position the reader chose, and a row that grows under it must be followed.
-    // A gesture that ended anywhere else keeps the concrete row it stopped at.
+    // A gesture that ended anywhere else keeps the concrete row it stopped at,
+    // and the browser's anchoring holds it from here on.
     const pane = containerRef.current;
     if (pane && isPanePinnedToTail(pane, detachedRef.current)) {
       settleViewportOperation(viewportOwnerRef.current, active, TAIL_VIEWPORT_ANCHOR);
       rememberTailPinnedRow(pane);
       return;
     }
-    settleViewportOperation(viewportOwnerRef.current, active, readSemanticOwnerAnchor());
+    if (settleViewportOperationToNative(viewportOwnerRef.current, active)) {
+      restoreNativeAnchorCorrection(pane);
+    }
   }, [readSemanticOwnerAnchor, rememberTailPinnedRow]);
   transcriptScrollIntentListenersBody(hooks, {
     containerRef,
@@ -919,10 +887,19 @@ export function transcriptScrollBody(
           ),
           onSettled: () => {
             if (!pending.operationAuthorization) return;
-            const anchor = captureTranscriptSemanticAnchor(containerRef.current ?? container);
-            settleViewportAuthorization(viewportOwnerRef.current, pending.operationAuthorization, anchor
-              ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
-              : null);
+            if (!isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization)) return;
+            const pane = containerRef.current ?? container;
+            if (pane && isPanePinnedToTail(pane, detachedRef.current)) {
+              settleViewportAuthorization(viewportOwnerRef.current, pending.operationAuthorization, TAIL_VIEWPORT_ANCHOR);
+              rememberTailPinnedRow(pane);
+              return;
+            }
+            // The restore has settled: native anchoring holds the reading
+            // position from here on, exactly as it does after a plain gesture.
+            const active = viewportOwnerRef.current.active;
+            if (active && settleViewportOperationToNative(viewportOwnerRef.current, active)) {
+              restoreNativeAnchorCorrection(pane);
+            }
           },
         });
       }
@@ -1106,7 +1083,7 @@ export function transcriptScrollBody(
   }, [handleScroll]);
 
   const captureReadingPosition = hooks.useCallback(
-    (container?: HTMLDivElement | null, operationKind: 'restore' | 'explicit-page' | 'load-all' | null = 'restore'): ScrollRestoreState | null => {
+    (container?: HTMLDivElement | null, operationKind: 'restore' | 'explicit-page' | 'load-all' | 'prefetch' | null = 'restore'): ScrollRestoreState | null => {
       const node = container ?? containerRef.current;
       if (!node) return null;
       const semanticAnchor = captureTranscriptSemanticAnchor(node);
@@ -1114,14 +1091,22 @@ export function transcriptScrollBody(
         ? { identity: semanticAnchor.identity, kind: semanticAnchor.kind, offset: semanticAnchor.offset }
         : null;
       const current = viewportOwnerRef.current.active;
-      const operation = operationKind === null && current
-        ? current
-        : beginViewportOperation(viewportOwnerRef.current, {
-            sessionKey: argsRef.current.sessionKey ?? '',
-            kind: operationKind ?? 'restore',
-            anchor,
-          });
-      if (operationKind === null && current) updateViewportOperationAnchor(viewportOwnerRef.current, anchor);
+      // A reading position captured under native anchoring — a plain gesture, or
+      // the idle mode — has no app-owned operation to reuse. The page read that
+      // follows is an explicit operation, so it takes the pane back: otherwise
+      // the prepend would be left to the browser and the app would not hold the
+      // captured row while the older page lands.
+      let operation: TranscriptViewportOperation;
+      if (operationKind === null && current && !isNativeViewportOwner(current)) {
+        operation = current;
+        updateViewportOperationAnchor(viewportOwnerRef.current, anchor);
+      } else {
+        operation = beginViewportOperation(viewportOwnerRef.current, {
+          sessionKey: argsRef.current.sessionKey ?? '',
+          kind: operationKind ?? 'prefetch',
+          anchor,
+        });
+      }
       const active = viewportOwnerRef.current.active ?? operation;
       return {
         ...captureScrollRestoreState(node, viewportOwnerRef.current.inputSequence),

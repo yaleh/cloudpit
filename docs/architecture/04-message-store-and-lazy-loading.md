@@ -513,12 +513,21 @@ is a bare sized `div`, so it costs nothing to skip either way.
 
 **Scroll ownership is separate from row geometry.** `transcriptScrollController.ts` owns the
 semantic anchor and the sole `scrollTop` writer; `LazyMessageRow` owns measurement provenance.
-While a concrete semantic anchor is active, the pane temporarily disables native anchoring so
-Chromium cannot apply a second correction after the owner has written. If the desired coordinate
+Native-first is the default: while no app-owned operation is active the pane keeps
+browser-native anchoring, and ordinary gestures plus ordinary row re-measurement cost zero
+application writes. Only an explicit operation (first-open settle, older-page prepend/restore,
+Load Earlier/All, jump, explicit bottom, tail follow) temporarily disables native anchoring,
+and it restores the prior inline value once it has settled. If the desired coordinate
 falls beyond the browser's current clamp after reflow, a content pseudo-element adds only the
 missing scroll range. Both the native policy and compensation range are removed when the owner
-resets or an explicit jump/bottom selects a new anchor. Real Chromium coverage is in
-`e2e/transcript-follow.spec.ts`; component tests cover ownership boundaries.
+settles or an explicit jump/bottom selects a new anchor.
+
+`LazyMessageRow`'s measurement latch is kept current after layout confirmation: its
+`ResizeObserver` stays bound to the mounted subtree, and a real height change (a reply
+streaming, a work segment collapsing) updates the recorded height, so a later unmount stands
+the placeholder in at the height the content really rendered at instead of jumping from a
+stale one. Real Chromium coverage is in `e2e/transcript-follow.spec.ts`; component tests cover
+ownership boundaries and the latch in `transcriptNativeScroll.test.tsx`.
 
 ---
 

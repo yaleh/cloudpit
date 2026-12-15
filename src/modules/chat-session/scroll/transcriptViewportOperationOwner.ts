@@ -1,4 +1,6 @@
 export type TranscriptViewportOperationKind =
+  /** Browser-native scroll anchoring owns the pane; the app writes nothing. */
+  | 'native'
   | 'session-open'
   | 'user-scroll'
   | 'prefetch'
@@ -113,6 +115,22 @@ export function noteViewportInput(
 
 export const currentViewportOwner = (owner: TranscriptViewportOperationOwner) => owner.active;
 
+/**
+ * Whether the browser owns the pane's scroll anchoring right now.
+ *
+ * `native` is the explicit idle mode: the app wrote nothing and must not
+ * correct ordinary layout changes. A `user-scroll` owner is treated as native
+ * too — a gesture is the reader moving the pane, and native anchoring is what
+ * holds the reading position as rows above re-measure. Only an explicit
+ * operation (prepend/restore, load earlier/all, jump, bottom, first open) takes
+ * the pane back.
+ */
+export function isNativeViewportOwner(
+  owner: TranscriptViewportOperation | null | undefined,
+): owner is (TranscriptViewportOperation & { kind: 'native' | 'user-scroll' }) | null | undefined {
+  return owner === null || owner === undefined || owner.kind === 'native' || owner.kind === 'user-scroll';
+}
+
 export function updateViewportOperationAnchor(
   owner: TranscriptViewportOperationOwner,
   anchor: TranscriptViewportAnchor | null,
@@ -151,6 +169,26 @@ export function settleViewportOperation(
     sessionKey: operation.sessionKey,
     kind: 'stable-anchor',
     anchor,
+  });
+}
+
+/**
+ * Hands the pane back to browser-native anchoring.
+ *
+ * Called when an explicit operation has settled (an older-page prepend, a
+ * restore, a jump, an explicit bottom) and the reading position must be held
+ * by the browser again instead of by a correction hold that would write the
+ * pane on every later layout change.
+ */
+export function settleViewportOperationToNative(
+  owner: TranscriptViewportOperationOwner,
+  operation: TranscriptViewportOperation,
+): TranscriptViewportOperation | null {
+  if (owner.active?.id !== operation.id || owner.generation !== operation.generation) return null;
+  return activate(owner, {
+    sessionKey: operation.sessionKey,
+    kind: 'native',
+    anchor: null,
   });
 }
 
