@@ -61,14 +61,14 @@ The access token lives at `~/.config/cloudpit/inference.token` (file 0600, direc
 
 ## AC
 
-- [ ] `GET /api/settings/inference` returns exactly one provider, the fixed profiles `default` and `task-history`, a revision and `tokenSet`; it contains no legacy source, no key-file/environment-variable field and no token.
-- [ ] `PUT /api/settings/inference` validates the v2 document, proves `expectedRevision`/`If-Match`, writes atomically (directory 0700, file 0600), returns the new reading + revision, and answers 409 on a stale revision without touching any file.
-- [ ] The resolver exposes exactly `default` and `task-history`; any other profile id is refused with a stable code, and no generic profile create/delete/rename/draft endpoint or `initial-draft` route exists.
-- [ ] A non-blank token is written write-only to `~/.config/cloudpit/inference.token`; a blank save keeps the stored token; GET answers only `tokenSet`, and no token or secret path appears in a response, log, error or report.
-- [ ] reply-suggestions uses the shared provider + `profiles.default` for its gateway/model/timeout; its legacy flat gateway fields are ignored, and its remaining feature knobs stay in its own file.
-- [ ] Task-history generation uses `profiles.task-history` for model/timeout/output/temperature/batchSize/maxSectionChars/budget; `task-history-report.settings.json` and the project override are gone, and in-process generation, 202/409, failed-run and last-success behavior are unchanged.
-- [ ] `POST /test` performs exactly one small completion through the shared client with the configured token, returns model/protocol/latency/stop/usage, and returns a stable typed code on failure; it writes no report, task or session.
-- [ ] Legacy/CRUD code and the old v1 example are deleted; typecheck and the relevant architecture/import-cycle ratchets pass; a new server test file is present in `scripts/suite-duration-baseline.tsv`.
+- [x] `GET /api/settings/inference` returns exactly one provider, the fixed profiles `default` and `task-history`, a revision and `tokenSet`; it contains no legacy source, no key-file/environment-variable field and no token.
+- [x] `PUT /api/settings/inference` validates the v2 document, proves `expectedRevision`/`If-Match`, writes atomically (directory 0700, file 0600), returns the new reading + revision, and answers 409 on a stale revision without touching any file.
+- [x] The resolver exposes exactly `default` and `task-history`; any other profile id is refused with a stable code, and no generic profile create/delete/rename/draft endpoint or `initial-draft` route exists.
+- [x] A non-blank token is written write-only to `~/.config/cloudpit/inference.token`; a blank save keeps the stored token; GET answers only `tokenSet`, and no token or secret path appears in a response, log, error or report.
+- [x] reply-suggestions uses the shared provider + `profiles.default` for its gateway/model/timeout; its legacy flat gateway fields are ignored, and its remaining feature knobs stay in its own file.
+- [x] Task-history generation uses `profiles.task-history` for model/timeout/output/temperature/batchSize/maxSectionChars/budget; `task-history-report.settings.json` and the project override are gone, and in-process generation, 202/409, failed-run and last-success behavior are unchanged.
+- [x] `POST /test` performs exactly one small completion through the shared client with the configured token, returns model/protocol/latency/stop/usage, and returns a stable typed code on failure; it writes no report, task or session.
+- [x] Legacy/CRUD code and the old v1 example are deleted; typecheck and the relevant architecture/import-cycle ratchets pass; a new server test file is present in `scripts/suite-duration-baseline.tsv`.
 
 ## DoD
 
@@ -80,6 +80,7 @@ Against a temporary HOME with an explicit `INFERENCE_SETTINGS_PATH`, demonstrate
 - docs/evidence/THSR-010/ (new)
 - config/inference.settings.example.json
 - config/reply-suggestions.settings.example.json
+- config/task-history-report.settings.json (delete)
 - scripts/suite-duration-baseline.tsv
 - server/modules/llm-gateway/index.ts
 - server/modules/llm-gateway/inference-settings.types.ts
@@ -90,16 +91,42 @@ Against a temporary HOME with an explicit `INFERENCE_SETTINGS_PATH`, demonstrate
 - server/modules/llm-gateway/inference-profile.ts (simplify)
 - server/modules/llm-gateway/inference-profile-registry.ts (delete or rewrite)
 - server/modules/llm-gateway/inference-legacy-gateway.ts (delete)
+- server/modules/llm-gateway/inference-budget-guard.ts
 - server/modules/llm-gateway/inference-client.ts
 - server/modules/llm-gateway/inference-types.ts
 - server/modules/llm-gateway/tests/inference-settings.test.ts
+- server/modules/llm-gateway/tests/inference-settings.token.test.ts (new)
 - server/modules/llm-gateway/tests/inference-profile.test.ts
+- server/modules/llm-gateway/tests/inference-client.test.ts
+- server/modules/llm-gateway/tests/inference-budget-guard.test.ts
 - server/modules/reply-suggestions/reply-suggestions-settings.ts
 - server/modules/reply-suggestions/tests/reply-suggestions-settings.test.ts
+- server/modules/reply-suggestions/tests/reply-suggestions-debug-log.test.ts
+- server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts
+- server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite.test.ts
+- server/modules/reply-suggestions/tests/reply-suggestions-failure-reading.test.ts
+- server/modules/reply-suggestions/tests/reply-suggestions-routes.test.ts
+- server/modules/quay/index.ts
 - server/modules/quay/task-history-generation.settings.ts
 - server/modules/quay/task-history-generation.service.ts
 - server/modules/quay/task-history-report.refresh.service.ts
 - server/modules/quay/tests/task-history-generation.test.ts
 - server/modules/quay/tests/task-history-report.refresh.test.ts
+- server/modules/quay/tests/counter-voice.test.ts
+- server/modules/observation/tests/session-digest-llm.test.ts
 - server/modules/settings/settings.routes.ts
+- server/modules/settings/task-history-feature-settings.routes.ts (delete)
+- server/modules/settings/task-history-feature-settings.service.ts (delete)
+- server/modules/settings/tests/task-history-feature-settings.test.ts (delete)
 - server/shared/settings-file.ts
+
+## Evidence
+
+`docs/evidence/THSR-010/README.md` records the commands, exit codes and readings; `docs/evidence/THSR-010/probe.ts`
+is the re-runnable temporary-HOME demo (fake completion endpoint, empty GET -> PUT -> GET -> test, stale 409,
+invalid refusal, reply-suggestions on `default`, a real in-process task-history run on `task-history`).
+
+ADR-007 readings (measured in this worktree after the implementation commit):
+
+- L_G archguard: cycles=0 files=940 staticEdges=3840
+- L_D architecture-lineBudget: total=313994 pinned=314019
