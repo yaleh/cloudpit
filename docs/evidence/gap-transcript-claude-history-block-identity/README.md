@@ -33,8 +33,11 @@ window missed and the reply was drawn twice.
   two distinct same-text blocks carry different keys; a tool_use/tool_result
   pair shares one key; an unindexed row stays unkeyed.
 - `npx vitest run src/modules/chat/tests/echoSeparatedByToolRow.test.tsx src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts`
-  — 15/15. The mid-turn tail window (no user row, tool row between echo and live
+  — 22/22. The mid-turn tail window (no user row, tool row between echo and live
   copy) draws the reply once; the aligned and distinct-block controls stay green.
+  The cross-provider diagnostic file is shared with the sibling agy/merge tasks
+  after the develop merge; its Claude case now carries the persisted block key
+  and asserts one row, with the unkeyed shape kept as the legacy control.
 - `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-sessions.test.ts`
   — 34/34.
 - `npm run typecheck` — exit 0.
