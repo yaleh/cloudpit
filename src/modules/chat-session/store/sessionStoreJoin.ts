@@ -61,6 +61,26 @@ export function blockIdentityOf(message: NormalizedMessage): string | null {
 }
 
 /**
+ * Whether a row kind ends a thought's accumulation even when the next frame
+ * carries the same block key.
+ *
+ * A turn may think, act, then think again (a tool call between the two
+ * segments). Those are two blocks, not one: folding the second into the first
+ * would delete the boundary the tool row draws between them. Every other row
+ * kind (a body `stream_delta` flush, an optimistic echo) does not end a thought:
+ * the frames of one thought are delivered back to back, and a render flush that
+ * lands between two of them is not a new thought.
+ *
+ * One rule with two readers: `liveThoughtRowToExtend` folds the live frames
+ * with it, and {@link collapseBlockIdentityDuplicates} will not join two states
+ * of a thought across such a boundary. A thought's block key names a segment,
+ * not the whole turn.
+ */
+export function breaksThoughtSegment(kind: NormalizedMessage['kind']): boolean {
+  return kind === 'tool_use' || kind === 'tool_result';
+}
+
+/**
  * Drops a persisted page's repeated row ids, keeping the first copy.
  *
  * A page that names one row twice is a server-side duplicate, not two blocks:
@@ -116,6 +136,16 @@ export function collapseBlockIdentityDuplicates(
     }
     const existingIndex = at.get(identity);
     if (existingIndex === undefined) {
+      at.set(identity, out.length);
+      out.push(row);
+      continue;
+    }
+    // A thought's block key names one SEGMENT of a turn's reasoning, not the
+    // whole turn: `agy` stamps every segment with the same thought key, and a
+    // tool call between two segments is what makes them two blocks (see
+    // `breaksThoughtSegment`, the rule the live fold applies). Joining across
+    // that row would delete the second segment instead of de-duplicating it.
+    if (row.kind === 'thinking' && out.slice(existingIndex + 1).some((later) => breaksThoughtSegment(later.kind))) {
       at.set(identity, out.length);
       out.push(row);
       continue;

@@ -7,7 +7,7 @@
 import type { NormalizedMessage } from '@/shared/types';
 import { groupThinkingBursts, isLiveRowId } from '@/modules/chat-transcript';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
-import { blockIdentityOf, joinTranscriptRows, rejectDuplicateServerRowIds, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
+import { blockIdentityOf, breaksThoughtSegment, joinTranscriptRows, rejectDuplicateServerRowIds, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
 import { serverHasLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
 import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/store/sessionStoreDelivery';
@@ -138,21 +138,6 @@ export function computeMerged(
       telemetry,
     ),
   );
-}
-
-/**
- * Whether a row kind ends a thought's accumulation even when the next frame
- * carries the same block key.
- *
- * A turn may think, act, then think again (a tool call between the two
- * segments). Those are two blocks, not one: folding the second into the first
- * would delete the boundary the tool row draws between them. Every other row
- * kind (a body `stream_delta` flush, an optimistic echo) does not end a thought:
- * the frames of one thought are delivered back to back, and a render flush that
- * lands between two of them is not a new thought.
- */
-export function breaksThoughtSegment(kind: NormalizedMessage['kind']): boolean {
-  return kind === 'tool_use' || kind === 'tool_result';
 }
 
 /**

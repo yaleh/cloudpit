@@ -362,7 +362,7 @@ function ChatMessagesPane({
       if (!latestReplyItems || latestReplyItems.message !== message || !activeSessionId) {
         return undefined;
       }
-      const messageId = messageKey(message);
+      const messageId = messageAnchorId(message) ?? messageKey(message); // address, not render key
       const cached = cache.get(messageId);
       if (cached) {
         return cached;
