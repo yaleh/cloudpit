@@ -1,7 +1,7 @@
 ---
 id: gap-provider-launch-search-owner
 title: Encapsulate provider launch metadata and search
-status: ready
+status: done
 labels:
   - gap
 parent: null

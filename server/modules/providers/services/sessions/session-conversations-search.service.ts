@@ -157,6 +157,31 @@ type SearchRuntime = {
 };
 
 /**
+ * One provider's native conversation-search strategy.
+ *
+ * A provider whose runtime writes a transcript this service can parse registers
+ * a capability here; the shared orchestration then treats parseable providers as
+ * whatever the registry holds instead of naming them. `parse` owns the row
+ * format. `indexSessionsForFile` is the optional pre-index a parser needs when
+ * several app sessions share one transcript file — the shared scan still decides
+ * WHICH files to visit, the capability decides what its parser sees there.
+ *
+ * Absent capability means "this provider's transcript is not searchable", and a
+ * session row of that provider is dropped from the scan rather than parsed by a
+ * neighboring provider's reader.
+ */
+export interface ProviderConversationSearchCapability {
+  readonly provider: SearchableProvider;
+  parse(session: SearchableSessionRow, runtime: SearchRuntime): Promise<SessionConversationResult | null>;
+  indexSessionsForFile?(
+    provider: SearchableProvider,
+    fileKey: string,
+    sessions: SearchableSessionRow[],
+    runtime: SearchRuntime,
+  ): void;
+}
+
+/**
  * One candidate transcript file and its place in the scan order.
  *
  * `atMs` is the NEWEST activity instant among the sessions backed by this file
@@ -190,7 +215,6 @@ type ProjectBucket = {
   sessions: SearchableSessionRow[];
 };
 
-const SUPPORTED_PROVIDERS = new Set<SearchableProvider>(['claude', 'codex', 'agy']);
 const MAX_MATCHES_PER_SESSION = 2;
 const RIPGREP_FILE_CHUNK_SIZE = 40;
 const UNKNOWN_PROJECT_KEY = '__unknown_project__';
@@ -606,10 +630,10 @@ function normalizeSearchableSessions(rows: SessionRepositoryRow[]): SearchableSe
   const projectArchiveStateByPath = new Map<string, boolean>();
 
   for (const row of rows) {
-    const provider = row.provider as SearchableProvider;
-    if (!SUPPORTED_PROVIDERS.has(provider)) {
+    if (!isSearchableProvider(row.provider)) {
       continue;
     }
+    const provider = row.provider;
 
     const rawJsonlPath = typeof row.jsonl_path === 'string' ? row.jsonl_path.trim() : '';
     if (!rawJsonlPath) {
@@ -1138,20 +1162,62 @@ async function parseAgySessionMatches(
   };
 }
 
+/**
+ * The native transcript parsers, keyed by the provider id that owns them.
+ *
+ * Read-only lookup table rather than module state: every entry is a pure
+ * declaration over the provider's own transcript format, so the table is not
+ * mutated after this module evaluates. A provider that is not listed here has no
+ * native parser, and its session rows are not searchable — the explicit
+ * fail-closed answer, never a fallthrough to a neighboring provider's reader.
+ *
+ * The claude parser is the one entry that pre-indexes: several app sessions can
+ * share a single transcript file, and the parser resolves the rows it reads back
+ * to those sessions. That grouping is the claude capability's decision, taken
+ * through `indexSessionsForFile`, so the shared scan loop only walks the
+ * registry.
+ */
+const PROVIDER_CONVERSATION_SEARCH: Readonly<Record<string, ProviderConversationSearchCapability>> = Object.freeze({
+  claude: Object.freeze({
+    provider: 'claude',
+    parse: parseClaudeSessionMatches,
+    indexSessionsForFile(provider, fileKey, sessions, runtime) {
+      const providerSessions = sessions.filter((session) => session.provider === provider);
+      if (providerSessions.length > 0) {
+        runtime.claudeSessionsByFileKey.set(fileKey, providerSessions);
+      }
+    },
+  } satisfies ProviderConversationSearchCapability),
+  codex: Object.freeze({
+    provider: 'codex',
+    parse: parseCodexSessionMatches,
+  } satisfies ProviderConversationSearchCapability),
+  agy: Object.freeze({
+    provider: 'agy',
+    parse: parseAgySessionMatches,
+  } satisfies ProviderConversationSearchCapability),
+} satisfies Record<string, ProviderConversationSearchCapability>);
+
+/** The conversation-search strategy registered for `provider`, or undefined when it has none. */
+export function resolveProviderConversationSearch(
+  provider: string,
+): ProviderConversationSearchCapability | undefined {
+  return Object.prototype.hasOwnProperty.call(PROVIDER_CONVERSATION_SEARCH, provider)
+    ? PROVIDER_CONVERSATION_SEARCH[provider]
+    : undefined;
+}
+
+/** Whether a session row's provider has a registered native transcript parser. */
+export function isSearchableProvider(provider: string): provider is SearchableProvider {
+  return resolveProviderConversationSearch(provider) !== undefined;
+}
+
 async function parseSessionMatches(
   session: SearchableSessionRow,
   runtime: SearchRuntime,
 ): Promise<SessionConversationResult | null> {
-  if (session.provider === 'claude') {
-    return parseClaudeSessionMatches(session, runtime);
-  }
-  if (session.provider === 'codex') {
-    return parseCodexSessionMatches(session, runtime);
-  }
-  if (session.provider === 'agy') {
-    return parseAgySessionMatches(session, runtime);
-  }
-  return null;
+  const capability = resolveProviderConversationSearch(session.provider);
+  return capability === undefined ? null : capability.parse(session, runtime);
 }
 
 /**
@@ -1311,9 +1377,8 @@ export async function searchConversations(
   };
 
   for (const [fileKey, sessions] of sessionsByPathKey.entries()) {
-    const claudeSessions = sessions.filter((session) => session.provider === 'claude');
-    if (claudeSessions.length > 0) {
-      runtime.claudeSessionsByFileKey.set(fileKey, claudeSessions);
+    for (const capability of Object.values(PROVIDER_CONVERSATION_SEARCH)) {
+      capability.indexSessionsForFile?.(capability.provider, fileKey, sessions, runtime);
     }
   }
 
