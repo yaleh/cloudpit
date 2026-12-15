@@ -131,6 +131,13 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
+**2026-12-15T19:35:00.000Z — worker 未落地（exited-not-landed，外部阻塞：主检出脏树属于活跃会话）**
+
+- 本轮复核（合并 develop 后的 worktree，HEAD 80ded8c80）：host 根仍为 2 个直接文件（agy-host-driver.provider.ts、agy-edit-fork.service.ts），resident/turn/catalog 三个 leaf 目录存在，无 child → root 回边；`server-import-cycle-budget` 16/16、`cloudpit-goal-exit-gate` 3/3、`architecture-ratchet` 9/9 全部 pass，读数 `files=940 staticEdges=3840 dynamicEdges=7 sccs=[]`、`nodes=133` 与 Evidence 一致。anti-drift：41 actual files 全部在 Touches 内（OK）。verify-run：no-scoped-command-declared / not-evaluated（本任务无常规 scoped gate）。
+- 阻塞（与实现无关）：主检出 /data/home/yale/work/claudecodeui 仍有 13 个未提交路径（11 个 ` M` + 2 个 `??`，即下一条 Blocker 列出的同一批）。来源已定位为**活跃用户会话** `85475b06-ec5e-4a6d-89fe-c95d0d7f6842`（ListAgents 名「agy 会话 c5bc4998 的进展 [5cc22c]」）留在主检出的未提交 WIP；该会话本轮最后写入 `server/modules/quay/task-history-generation.model.ts`（03:14:57 +0800），03:20 后转 idle。任何 commit/stash 都不包含这些改动，故 worker 不得代为 stash/commit/checkout（见 shared-lessons `fan-in-ff-clean-check-tracked-modifications-need-owner`）。
+- 已执行的解阻尝试：03:12 / 03:15（+0800）两次经 SendMessage 通知该所有者会话；03:16–03:33 两次有界等待主检出变干净，均仍有 13 个路径。
+- 解除顺序：① 所有者会话提交或 stash 这 13 个路径；② 主检出 `git status --porcelain` 为空；③ 把本任务拉回 `ready` 重派（实现与 AC 已就绪，无需重写；worktree 分支已包含 develop，可直接 fan-in）。
+
 **2026-12-15T18:34:33.238Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
