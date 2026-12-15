@@ -1117,6 +1117,9 @@
     "viaTasks_other": "über {{count}} Aufgaben",
     "mentionedInMessage": "in einer Nachricht erwähnt",
     "mentionedAt": "Erwähnt {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} erreicht",
+    "awaitingAdjudication": "wartet auf Entscheidung",
+    "noAcLinked": "keine AC verknüpft",
     "openQuayPanel": "Quay-Panel öffnen",
     "projectCounts": "Projekt",
     "tasksCountLabel": "Aufgaben",
@@ -1164,7 +1167,10 @@
     "done": "Erledigt · {{count}}",
     "viaTasks": "über {{count}} Aufgabe(n)",
     "mentionedInMessage": "in einer Nachricht erwähnt",
-    "mentionedAt": "{{when}} erwähnt"
+    "mentionedAt": "{{when}} erwähnt",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} erreicht",
+    "awaitingAdjudication": "wartet auf Entscheidung",
+    "noAcLinked": "keine AC verknüpft"
   },
   "logDrawer": {
     "title": "Protokolle",

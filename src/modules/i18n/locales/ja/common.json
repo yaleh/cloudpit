@@ -1146,6 +1146,9 @@
     "viaTasks_other": "{{count}}件のタスク経由",
     "mentionedInMessage": "メッセージで言及",
     "mentionedAt": "{{when}}に言及",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 達成",
+    "awaitingAdjudication": "裁定待ち",
+    "noAcLinked": "関連 AC なし",
     "openQuayPanel": "Quayパネルを開く",
     "projectCounts": "プロジェクト",
     "tasksCountLabel": "タスク",
@@ -1193,7 +1196,10 @@
     "done": "完了 · {{count}}",
     "viaTasks": "{{count}} 件のタスク経由",
     "mentionedInMessage": "メッセージで言及",
-    "mentionedAt": "{{when}}に言及"
+    "mentionedAt": "{{when}}に言及",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 達成",
+    "awaitingAdjudication": "裁定待ち",
+    "noAcLinked": "関連 AC なし"
   },
   "logDrawer": {
     "title": "ログ",
