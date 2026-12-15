@@ -2,7 +2,7 @@
 id: THSR-006
 title: "Shared inference profiles: route THSR and reply-suggestions through
   llm-gateway"
-status: todo
+status: ready
 labels:
   - feature
   - architecture
