@@ -363,8 +363,17 @@ describe('locale key sets', () => {
   // useClaudeLevels` block to every locale (task
   // custom-claude-model-effort-phase2-model-library); the pin still catches any
   // later accidental add.
-  const EN_KEY_SET_DIGEST = '8df39cf8818fbf25451078ad749e7b7c20b0f681a9b5980545fba1c78a680c9e';
-  const ZH_KEY_SET_DIGEST = 'd889bfe17335d34a1f2f19c495cded448047993175811fae6a42ffd1cf794d00';
+  // Re-measured again on 2026-12-15 when the older-page retry/error state added
+  // the bar's `olderPageError` / `olderPageErrorNoProgress` / `retry` copy to
+  // every locale (task gap-older-page-retry-and-error-state); the pin still
+  // catches any later accidental add.
+  // Re-measured again on 2026-12-15 when the older-history progress reading moved
+  // from the folded drawn-row count to the raw persisted-row count: every locale
+  // added `session.messages.loadedOf` for the bar, while the completed-read notice
+  // keeps the drawn-row `showingOf` copy (task
+  // gap-older-history-progress-raw-row-units). The pin still catches an accidental add.
+  const EN_KEY_SET_DIGEST = '9130a9f2bd3c06d8a9505d0f488a696c224f78243a49735b139c9478ca59631f';
+  const ZH_KEY_SET_DIGEST = 'e1e6241708d85728f81d874e8fefe0fc1bff0a022de25853abc5115e351aaca3';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

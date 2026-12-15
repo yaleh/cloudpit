@@ -800,6 +800,12 @@
 # round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
 # included), so the row keeps a real reading.
 1260	server/modules/llm-gateway/tests/inference-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/session-execution-coordinator.test.ts
+# (gap-session-execution-coordinator, added 2026-12-15: the one session-level execution policy
+# criterion — start, mode change, interruption and disposal arms plus the refused-mode-change
+# negative control; no green ledger round contains it yet). One isolated bare
+# `npx tsx --test` run measured 9128 ms (tsx startup included), so the row keeps a real reading.
+9128	server/modules/providers/tests/session-execution-coordinator.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/settings/tests/task-history-feature-settings.test.ts
 # (THSR-009, added 2026-12-15: the server-level task-history feature block criterion; no green
 # ledger round contains it yet). One isolated bare run of the file measured 2185 ms (tsx startup
@@ -811,3 +817,7 @@
 # 7765 ms (tsx startup and a fresh SQLite schema included). It stays below the top-8 slowest
 # probe, so the dispatch order is unaffected.
 7765	server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+# (gap-architecture-ratchet-lower-stale-pins, added 2026-12-15: a new criterion file; no green ledger round
+# contains it yet). 4909 ms keeps it out of the top-8 slowest probe.
+4909	server/shared/tests/architecture-ratchet-pin-freshness.test.ts

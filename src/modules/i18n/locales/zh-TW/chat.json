@@ -277,13 +277,17 @@
     },
     "messages": {
       "showingOf": "顯示 {{shown}} / {{total}} 則訊息",
+      "loadedOf": "已載入 {{loaded}} / {{total}} 則訊息",
       "loadEarlier": "載入較早的訊息",
       "loadAll": "載入全部訊息",
       "loadingAll": "正在載入全部訊息...",
       "allLoaded": "全部訊息已載入",
       "perfWarning": "已載入全部訊息 - 捲動可能變慢。點擊「捲動到底部」恢復效能。",
       "showEarlier": "顯示更早的訊息",
-      "showAll": "顯示所有訊息"
+      "showAll": "顯示所有訊息",
+      "olderPageError": "無法載入較早的訊息",
+      "olderPageErrorNoProgress": "無法載入較早的訊息 — 歷史仍在變更",
+      "retry": "重試"
     }
   },
   "shell": {

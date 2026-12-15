@@ -434,7 +434,7 @@ function chatSessionBody(
         setIsLoadingMoreMessages(true);
         const windowRestore = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
         try {
-          await sessionStore.loadBefore(selectedSession.id, {
+          const read = await sessionStore.loadBefore(selectedSession.id, {
             limit: OLDER_MESSAGES_PAGE_SIZE,
             canRequest: () => isActiveRef.current
               && activeSessionIdRef.current === selectedSession.id
@@ -445,6 +445,7 @@ function chatSessionBody(
             windowRestore?.operationAuthorization
             && !isOperationDataCurrent(windowRestore.operationAuthorization)
           ) return false;
+          if (read?.aborted || read?.failure) return false;
           const after = sessionStore.getSessionSlot(selectedSession.id);
           if (after) {
             setHasMoreMessages(after.hasMore);
@@ -479,6 +480,7 @@ function chatSessionBody(
           ),
         });
         if (!isOperationDataCurrent(viewportAuthorization)) return false;
+        if (result?.aborted || result?.failure) return false;
         const { slot, prependedCount } = result;
         setHasMoreMessages(slot.hasMore);
         setTotalMessages(slot.total);
@@ -537,6 +539,11 @@ function chatSessionBody(
     loadOlderMessages,
   });
   const { loadOlderPage, fillShortWindow } = pagination;
+
+  const retryOlderPage = hooks.useCallback(() => {
+    if (sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') === 'all') void loadAllMessages();
+    else loadOlderPage();
+  }, [loadAllMessages, loadOlderPage, selectedSession, sessionStore]);
 
   const lifecycle = createChatSessionLifecycle({
     hooks,
@@ -675,7 +682,7 @@ function chatSessionBody(
     isLoadingSessionMessages,
     isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
+    totalMessages, loadedMessageCount: activeSessionId ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages?.length ?? 0 : 0,
     isUserScrolledUp,
     setIsUserScrolledUp,
     liveFrame, setLiveFrame,
@@ -689,6 +696,8 @@ function chatSessionBody(
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
+    olderPageError: sessionStore.getOlderPageFailure?.(selectedSession?.id ?? '') ?? null,
+    retryOlderPage,
     createDiff,
     scrollContainerRef,
     scrollContentRef,

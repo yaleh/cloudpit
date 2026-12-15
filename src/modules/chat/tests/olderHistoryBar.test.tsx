@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { initReactI18next } from 'react-i18next';
@@ -26,8 +26,14 @@ import enChat from '@/modules/i18n/locales/en/chat.json';
  *   precedence — loading first, then a network page, then a drawn window
  *   narrower than the held rows, else exhausted — and exactly one state at a
  *   time;
- * - `shown <= total`, including the observed realtime-over-total case where 355
- *   client rows sit against 314 persisted ones (never `Showing 355 of 314`);
+ * - the two units the bar reports: `loaded` counts raw persisted rows held (the
+ *   progress numerator, which can reach the total) and `shown` counts the folded
+ *   rows the transcript draws. A 319-row session that folds to 222 drawn rows
+ *   must read `222 / 319` as `20 / 319`-style progress, never a stalled
+ *   `222 / 319`;
+ * - `loaded <= total` / `shown <= total`, including the observed
+ *   realtime-over-total case where 355 client rows sit against 314 persisted
+ *   ones (never `Showing 355 of 314`);
  * - the vocabulary split: `Load earlier` / `Load all` in `page`, `Show earlier`
  *   / `Show all` in `local`, and nothing to press in `exhausted`;
  * - the marker: `[data-older-history]` renders once and always carries the
@@ -90,24 +96,33 @@ const buttonsOf = (view: { container: HTMLElement }): string[] =>
 
 /**
  * The capsule structure both settled states must publish: one count chip, one
- * progress track carrying the clamp, the visible `{shown} / {total}` reading
- * and the same phrase for screen readers.
+ * progress track carrying the raw-row clamp, the visible `{loaded} / {total}`
+ * reading and the same phrase for screen readers. The folded/drawn count is
+ * published separately on the marker, never as the progress reading.
  */
-const assertCapsule = (view: { container: HTMLElement }, shown: number, total: number) => {
+const assertCapsule = (
+  view: { container: HTMLElement },
+  reading: { loaded: number; shown: number; total: number },
+) => {
+  const { loaded, shown, total } = reading;
   const count = oneIn(view, '[data-older-history-count]');
   const progress = oneIn(view, '[data-older-history-progress]');
   assert.equal(progress.getAttribute('role'), 'progressbar');
   assert.equal(progress.getAttribute('aria-valuemin'), '0');
   assert.equal(progress.getAttribute('aria-valuemax'), String(total));
-  assert.equal(progress.getAttribute('aria-valuenow'), String(shown));
-  assert.equal(progress.getAttribute('aria-label'), `Showing ${shown} of ${total} messages`);
+  assert.equal(progress.getAttribute('aria-valuenow'), String(loaded), 'the track advances by raw persisted rows');
+  assert.equal(progress.getAttribute('aria-label'), `Loaded ${loaded} of ${total} messages`);
   assert.ok(
-    (count.textContent ?? '').includes(`${shown} / ${total}`),
-    `the count chip must show the tabular ${shown} / ${total} reading: ${count.textContent}`,
+    (count.textContent ?? '').includes(`${loaded} / ${total}`),
+    `the count chip must show the tabular ${loaded} / ${total} reading: ${count.textContent}`,
   );
   const srOnly = count.querySelector('.sr-only');
   assert.ok(srOnly, 'the count chip must carry an sr-only phrase');
-  assert.equal(srOnly?.textContent, `Showing ${shown} of ${total} messages`);
+  assert.equal(srOnly?.textContent, `Loaded ${loaded} of ${total} messages`);
+  const marker = oneIn(view, '[data-older-history]');
+  assert.equal(marker.getAttribute('data-older-history-loaded'), String(loaded));
+  assert.equal(marker.getAttribute('data-older-history-shown'), String(shown));
+  assert.equal(marker.getAttribute('data-older-history-total'), String(total));
 };
 
 describe('the older-history selector is one four-state reading', () => {
@@ -159,6 +174,7 @@ describe('the older-history selector is one four-state reading', () => {
       hasMoreMessages: true,
     });
     assert.equal(reading.state, 'page', 'the extra live rows must not invent a local window');
+    assert.equal(reading.loaded, 314, 'the raw progress clamps to the persisted total');
     assert.equal(reading.shown, 314, 'shown clamps to the persisted total');
     assert.equal(reading.total, 314);
     assert.equal(reading.remaining, 0);
@@ -167,11 +183,36 @@ describe('the older-history selector is one four-state reading', () => {
     const text = textOf(view);
     assert.ok(!text.includes('355 of 314'), `the bar must never render a count above its total: ${text}`);
     assert.ok(text.includes('314 of 314'), `the clamped count must still be readable: ${text}`);
+    assert.equal(oneIn(view, '[data-older-history]').getAttribute('data-older-history-loaded'), '314');
     assert.equal(oneIn(view, '[data-older-history]').getAttribute('data-older-history-shown'), '314');
     const progress = oneIn(view, '[data-older-history-progress]');
     assert.equal(progress.getAttribute('aria-valuenow'), '314', 'the track clamps to the persisted total');
     assert.equal(progress.getAttribute('aria-valuemax'), '314');
     assert.ok((textOf(view).match(/355 of 314/g) ?? []).length === 0);
+  });
+
+  it('(d2) progress counts raw persisted rows held, not folded drawn rows (raw 20 / folded 4 / total 319)', () => {
+    const overrides: Partial<OlderHistoryInput> = {
+      hasMoreMessages: true,
+      loadedMessageCount: 20,
+      heldMessageCount: 4,
+      drawnMessageCount: 4,
+      totalMessages: 319,
+    };
+    const reading = selectOlderHistory({ ...base, ...overrides });
+    assert.equal(reading.state, 'page');
+    assert.equal(reading.loaded, 20, 'the progress numerator is the raw persisted rows held');
+    assert.equal(reading.shown, 4, 'the folded/drawn count is a separate, smaller reading');
+    assert.equal(reading.total, 319);
+
+    const view = renderBar(overrides);
+    assertCapsule(view, { loaded: 20, shown: 4, total: 319 });
+    const text = textOf(view);
+    assert.ok(text.includes('20 / 319'), `the chip must show the raw progress: ${text}`);
+    assert.ok(!text.includes('4 / 319'), `the folded count must never be drawn as progress: ${text}`);
+    // The reading that used to stall: a folded draw of 4 out of 20 raw rows held
+    // must not be reported as `4 / 319` progress.
+    assert.equal(oneIn(view, '[data-older-history]').getAttribute('data-older-history'), 'page');
   });
 
   it('(e) no total reading falls back to the held count', () => {
@@ -186,7 +227,7 @@ describe('the older-history bar is the only surface that renders the reading', (
     const view = renderBar({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
     assert.deepEqual(markersOf(view), ['page'], 'exactly one marker');
     assert.deepEqual(buttonsOf(view), ['Load earlier messages', 'Load all messages (4800)']);
-    assertCapsule(view, 20, 4800);
+    assertCapsule(view, { loaded: 20, shown: 20, total: 4800 });
     assert.ok(!textOf(view).includes('Showing last'), 'the legacy two-link row must be gone');
     // The legacy row's doubled separator is gone: the bar uses a laid-out gap,
     // never two pipe characters in the copy.
@@ -197,8 +238,13 @@ describe('the older-history bar is the only surface that renders the reading', (
     const view = renderBar({ hasMoreMessages: false, heldMessageCount: 4800, drawnMessageCount: 100 });
     assert.deepEqual(markersOf(view), ['local'], 'exactly one marker');
     assert.deepEqual(buttonsOf(view), ['Show earlier messages', 'Show all messages']);
-    assertCapsule(view, 100, 4800);
-    assert.ok(textOf(view).includes('Showing 100 of 4800 messages'), textOf(view));
+    assertCapsule(view, { loaded: 4800, shown: 100, total: 4800 });
+    assert.ok(textOf(view).includes('Loaded 4800 of 4800 messages'), textOf(view));
+    assert.equal(
+      oneIn(view, '[data-older-history]').getAttribute('data-older-history-shown'),
+      '100',
+      'the folded drawn window is a separate reading from the raw progress',
+    );
   });
 
   it('(h) loading keeps the last count and draws no control to press twice', () => {
@@ -224,6 +270,148 @@ describe('the older-history bar is the only surface that renders the reading', (
     const view = renderBar({ hasMoreMessages: false, allMessagesLoaded: true, heldMessageCount: 355, drawnMessageCount: 100, totalMessages: 314 });
     assert.deepEqual(markersOf(view), ['local']);
     assert.ok(!textOf(view).includes('355 of 314'), textOf(view));
-    assert.ok(textOf(view).includes('Showing 100 of 314 messages'), textOf(view));
+    assert.ok(textOf(view).includes('Loaded 314 of 314 messages'), textOf(view));
+    assert.equal(
+      oneIn(view, '[data-older-history]').getAttribute('data-older-history-shown'),
+      '100',
+      'only the drawn window is narrower than the held rows',
+    );
+  });
+});
+
+/**
+ * The feedback surface the anchor restore made necessary: the control lives in
+ * the scroll content, so a prepend that keeps the reader's row in place carries
+ * the count and the completed-read chip out of view. The notice is drawn outside
+ * that content and is a status — never a second older-history control.
+ */
+describe('a load that scrolls the bar away still reports itself', () => {
+  const noticeOf = () => document.querySelector<HTMLElement>('[data-older-history-notice]');
+
+  /** Renders the bar inside a transcript pane, the way the pane mounts it. */
+  const renderInPane = (overrides: Partial<OlderHistoryInput> = {}, finished = false) =>
+    render(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, ...overrides })}
+          isLoadingAllMessages={Boolean(overrides.isLoadingAllMessages)}
+          loadAllJustFinished={finished}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+
+  it('an explicit older-page press leaves a count notice outside the scroll content', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    fireEvent.click(view.getByRole('button', { name: 'Load earlier messages' }));
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, isLoadingMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, heldMessageCount: 68, drawnMessageCount: 68, totalMessages: 4800 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+
+    const notice = noticeOf();
+    assert.ok(notice, 'the press must report itself outside the scroll content');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'page');
+    assert.equal(notice?.getAttribute('role'), 'status');
+    assert.ok((notice?.textContent ?? '').includes('Showing 68 of 4800 messages'), notice?.textContent ?? '');
+    // The status is not a control, and it must not become a second marker.
+    assert.equal(notice?.querySelectorAll('button').length, 0);
+    assert.equal(document.querySelectorAll('[data-older-history]').length, 1);
+  });
+
+  it('an automatic page reports only when the restore carried the bar out of view', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, isLoadingMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    // jsdom has no layout: a zero-height bar reads as outside the pane's
+    // viewport, which is the scrolled-away case this arm is about.
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, hasMoreMessages: true, heldMessageCount: 55, drawnMessageCount: 55, totalMessages: 4800 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    const notice = noticeOf();
+    assert.ok(notice, 'the automatic page must leave a notice the bar cannot');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'page');
+    assert.ok((notice?.textContent ?? '').includes('Showing 55 of 4800 messages'), notice?.textContent ?? '');
+  });
+
+  it('Load all reports completion from outside the scroll content', () => {
+    const view = renderInPane({ hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 });
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, isLoadingAllMessages: true, hasMoreMessages: true, heldMessageCount: 20, drawnMessageCount: 20 })}
+          isLoadingAllMessages
+          loadAllJustFinished={false}
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    view.rerender(
+      <div className="chat-messages-pane">
+        <OlderHistoryBar
+          olderHistory={selectOlderHistory({ ...base, allMessagesLoaded: true, heldMessageCount: 48, drawnMessageCount: 20, totalMessages: 48 })}
+          isLoadingAllMessages={false}
+          loadAllJustFinished
+          onLoadOlderPage={() => undefined}
+          onLoadAllMessages={() => undefined}
+          onShowEarlier={() => undefined}
+          onShowAll={() => undefined}
+        />
+      </div>,
+    );
+    const notice = noticeOf();
+    assert.ok(notice, 'the completed read must be visible outside the bar');
+    assert.equal(notice?.getAttribute('data-older-history-notice'), 'all');
+    assert.equal(notice?.textContent?.trim(), 'All messages loaded');
+    assert.equal(document.querySelectorAll('[data-older-history]').length, 1);
   });
 });

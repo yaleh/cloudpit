@@ -376,6 +376,9 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
+ * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES below compose after
+ * this merge. The budget is the union corpus measured on the merged tree, not
+ * either branch's stale reading; the final pin below is the re-measured union.
  * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
  * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
  * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
@@ -400,8 +403,21 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * are new real-behaviour asserts for this surface, not a copy of another
  * provider file and not shared-helper duplication; the only-shrinks rule still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-session-execution-coordinator):
+ * re-pinned 107,042 → 107,435 (+393), measured on the merged tree.
+ * `session-execution-coordinator.test.ts`
+ * is the criterion for the one session-level execution policy start, mode
+ * change, interruption and disposal share. It drives the real
+ * `providerRuntimeService.run` (resident and per-run dispatch), the real
+ * `sessionsService.switchSessionLifecycleMode` against the real host manager and
+ * repository (close-before-write ordering, no-op, busy refusal), the real
+ * `createChatControlService(...).abort`, and the coordinator's disposal
+ * delegation; the negative control pins that a refused mode change writes no row
+ * and closes no host. These are new behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_042;
+const PROVIDER_TEST_LOC_BUDGET = 107_435;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

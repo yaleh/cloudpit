@@ -254,13 +254,17 @@
     },
     "messages": {
       "showingOf": "{{total}}개 중 {{shown}}개 표시",
+      "loadedOf": "{{total}}개 중 {{loaded}}개 로드됨",
       "loadEarlier": "이전 메시지 로드",
       "loadAll": "모든 메시지 로드",
       "loadingAll": "모든 메시지 로딩 중...",
       "allLoaded": "모든 메시지 로드 완료",
       "perfWarning": "모든 메시지가 로드됨 - 스크롤이 느려질 수 있습니다. \"맨 아래로 스크롤\"을 클릭하면 성능이 복구됩니다.",
       "showEarlier": "이전 메시지 표시",
-      "showAll": "모든 메시지 표시"
+      "showAll": "모든 메시지 표시",
+      "olderPageError": "이전 메시지를 불러오지 못했습니다",
+      "olderPageErrorNoProgress": "이전 메시지를 불러오지 못했습니다 — 기록이 아직 변경 중입니다",
+      "retry": "다시 시도"
     }
   },
   "shell": {

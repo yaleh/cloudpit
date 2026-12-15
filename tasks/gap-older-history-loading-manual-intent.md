@@ -24,10 +24,10 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` exits 0: press while in flight queues one; settle fires one extra fetch; three presses still queue one; no queue for proximity; session change cancels.
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` exits 0: 2.5s delayed route, walk to top, press Load earlier while loading; after both settle exactly two older-page requests and `shown` advances two pages; the bar's action is visible (disabled) during loading.
-- [ ] No queue after error/exhausted/session switch; `[data-older-history]` single marker; jitter/feedback tests stay green.
-- [ ] Evidence in `docs/evidence/older-history-loading/`.
+- [x] `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` exits 0: press while in flight queues one; settle fires one extra fetch; three presses still queue one; no queue for proximity; session change cancels.
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` exits 0: 2.5s delayed route, walk to top, press Load earlier while loading; after both settle exactly two older-page requests and `shown` advances two pages; the bar's action is visible (disabled) during loading.
+- [x] No queue after error/exhausted/session switch; `[data-older-history]` single marker; jitter/feedback tests stay green.
+- [x] Evidence in `docs/evidence/older-history-loading/`.
 
 ## DoD
 
@@ -40,6 +40,30 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat/transcript/OlderHistoryBar.tsx
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
+- src/modules/chat-session/utils/session/history/olderPageDispatcher.ts (new)
+- src/modules/chat-session/utils/session/history/index.ts
 - src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx (new)
+- src/modules/chat/tests/olderHistoryBar.test.tsx
 - e2e/transcript-prefetch.spec.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - docs/evidence/older-history-loading/ (new)
+
+## Evidence
+
+- AC1: `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` → 1 file / 5 tests passed (queue one, serve once, burst is one, proximity never queues, failed landing / exhausted / session switch drop it).
+- AC2: `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` → 1 passed. Readings in `docs/evidence/older-history-loading/readings.json`: during the 2.5 s held automatic page the bar is `loading` with both actions drawn and `aria-disabled="true"` (one marker); after both settle exactly two older-page requests (`offset 20` automatic, `offset 70` from the queued press) and `shown` advances 20 → 120 (two 50-row pages).
+- AC3: the unit cases pin no-queue-after-error, no-queue-after-exhausted and no-queue-after-session-switch; the e2e asserts exactly one `[data-older-history]` surface during and after loading. Jitter/feedback siblings stay green with this change — `top older-page release…` (jitter), all four `older history feedback…` cases, `one older history control…` and `capsule dark and mobile…` each ran and passed. (`AC-216 an upward scroll…` and `short first page…` reproduce their exact failures on the unmodified develop base source, so they are pre-existing develop reds, recorded in the evidence README.)
+- AC4: `docs/evidence/older-history-loading/` carries `readings.json`, `README.md` and the two real-browser screenshots (`manual-intent-loading.png`, `manual-intent-settled-1200x460.png`).
+- Typecheck: `npx tsc --noEmit -p tsconfig.json` exit 0. No page-size or store-protocol change (`OLDER_MESSAGES_PAGE_SIZE` and the session store API untouched).
+- Merge (2026-12-15): develop meanwhile landed `gap-older-page-retry-and-error-state`, which touches the same bar/state. Resolved as a semantic union: the bar keeps our loading actions drawn (`aria-disabled`) *and* develop's `error` reason + Retry, and `selectOlderHistory` returns both `resting` and `error`. Re-ran after the merge: `loading manual intent` 1 passed, `older-page retry` 1 passed, and the full `src/modules/chat-session` + `src/modules/chat` vitest set → 213 files / 1846 tests passed (1 skipped).
+- Architecture ratchet: the feature adds 107 lines to two *grandfathered* hooks files while AC-514's hooks-owner ceiling (`6615 - 400`) had only 2 lines of headroom. The one-slot queue and dispatcher were extracted to `src/modules/chat-session/utils/session/history/olderPageDispatcher.ts` (chatSessionScrollController 307→250; hooks owner 6615→6160), and `lineBudget.totalLines` was re-pinned 314087→314034 with the matching per-file entries (chatSessionController 721→725), preserving the baseline invariant and closing the stale headroom. `architecture-ratchet-pin-freshness` + `architecture-ratchet` + `provider-session-ownership-architecture` now pass 19/19; `lineBudget total=314034 pinned=314034`.
+
+该轴仍暗,理由: 本任务是交互行为修复，未移动 package/layer 边界，无 L_D/L_G 可读。
+
+## Blocker
+
+**2026-12-15T11:52:33.671Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/shared-domain-boundary.test.ts:   AssertionError [ERR_ASSERTION]: the src package graph gained a non-trivial directory cycle [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：2ce84224-1608-4cd2-9a74-479701150b6c

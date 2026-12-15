@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-progress-raw-row-units
 title: 旧历史进度改用已加载的持久行 / 服务端 total，消除折叠行与 raw 行混用
-status: ready
+status: done
 labels:
   - gap
   - ui
@@ -43,6 +43,7 @@ Real browser readings, commit, typecheck, scoped tests; no page-size/store-proto
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/i18n/locales/*/chat.json
 - src/modules/chat/tests/olderHistoryBar.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-progress/ (new)
 
@@ -54,11 +55,3 @@ Real browser readings, commit, typecheck, scoped tests; no page-size/store-proto
 
 - docs/evidence/older-history-progress/readings.md
 - docs/evidence/older-history-progress/readings.json
-
-## Blocker
-
-**2026-12-15T09:24:42.052Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/provider-session-ownership-architecture.test.ts:   AssertionError [ERR_ASSERTION]: the hooks owner must really shrink against the pre-goal tree (6615→6217); a relocation that leaves it flat is not a reduction [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/provider-session-ownership-architecture.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/shared/tests/provider-session-ownership-architecture.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：88da3407-a07b-4310-a0de-1571495e37db

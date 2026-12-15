@@ -241,13 +241,17 @@
     },
     "messages": {
       "showingOf": "Visualizzati {{shown}} di {{total}} messaggi",
+      "loadedOf": "Caricati {{loaded}} di {{total}} messaggi",
       "loadEarlier": "Carica messaggi precedenti",
       "loadAll": "Carica tutti i messaggi",
       "loadingAll": "Caricamento di tutti i messaggi...",
       "allLoaded": "Tutti i messaggi caricati",
       "perfWarning": "Tutti i messaggi caricati — lo scorrimento potrebbe essere più lento. Clicca \"Scorri in basso\" per ripristinare le prestazioni.",
       "showEarlier": "Mostra messaggi precedenti",
-      "showAll": "Mostra tutti i messaggi"
+      "showAll": "Mostra tutti i messaggi",
+      "olderPageError": "Impossibile caricare i messaggi precedenti",
+      "olderPageErrorNoProgress": "Impossibile caricare i messaggi precedenti — la cronologia è ancora in aggiornamento",
+      "retry": "Riprova"
     }
   },
   "shell": {
