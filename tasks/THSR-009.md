@@ -65,15 +65,15 @@ Demonstrate from the Settings tab: edit the task-history profile/batch/budget, s
 ## ADR-007
 
 - L_G server-import-cycle-budget: cycles=0 maxScc=1
-- L_D architecture-lineBudget: total=314451 pinned=314842
+- L_D architecture-lineBudget: total=314557 pinned=314842
 
 ## Evidence
 
-2026-12-15, worktree `task/THSR-009` (forked from `develop`). Full record in `docs/evidence/THSR-009/README.md`.
+2026-12-15, worktree `task/THSR-009` (forked from `develop`; all readings re-measured AFTER merging develop). Full record in `docs/evidence/THSR-009/README.md`.
 
 - Precedence is ONE resolver (`task-history-generation.settings.ts::resolveTaskHistoryFeatureSettingsPath`) consumed by both the generation run and the Settings reading: env path > project `.quay` override > server-level `~/.config/cloudpit/task-history-report.settings.json` > shipped defaults.
 - Server criterion `server/modules/settings/tests/task-history-feature-settings.test.ts`: 6 pass / 0 fail (defaults + first save 0600, stale 409 byte-identical, runtime-parser validation, precedence, project override untouched, route ETag/409).
-- Run side `task-history-report.refresh.test.ts`: 4 pass / 0 fail, including the settingsPath precedence legs.
+- Run side `task-history-report.refresh.test.ts`: 4 pass / 0 fail, including the settingsPath precedence legs. Combined focused server run: 10 pass / 0 fail.
 - Frontend `InferenceSettingsTab.test.tsx`: 11 pass / 0 fail (section save under `expectedRevision`, project override named, conflict reload).
-- Real e2e `e2e/cockpit-task-history-report.spec.ts`: 11 passed (1.2m). Settings saved profile `default`, batch 7, section chars 2000 into the server-level file; a run in the override-free `thsr-ui-feature` project produced `provider={profile:"default",model:"fixture:reply-suggestions",protocol:"openai"}` and 2 extraction batches over 11 tasks (⌈11/7⌉); a save on the `thsr-ui-deep-link` board named its project override and left the project file byte-identical.
-- Typecheck client + server exit 0; architecture ratchets 47 pass / 0 fail.
+- Real e2e `e2e/cockpit-task-history-report.spec.ts`: 11 passed (1.2m), re-run after the develop merge. Settings saved profile `default`, batch 7, section chars 2000 into the server-level file (0600); a run in the override-free `thsr-ui-feature` project produced `provider={profile:"default",model:"fixture:reply-suggestions",protocol:"openai"}` and 2 extraction batches over 11 tasks (⌈11/7⌉); a save on the `thsr-ui-deep-link` board named its project override and left the project file byte-identical (batchSize 4).
+- Typecheck client + server exit 0. Architecture ratchets 47 pass / 0 fail: lineBudget total=314557 pinned=314842; server files=936 edges=3836 cycles=0 maxScc=1; src/shared cycles=0.
