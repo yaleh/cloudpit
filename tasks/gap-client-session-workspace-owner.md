@@ -1,7 +1,7 @@
 ---
 id: gap-client-session-workspace-owner
 title: Give client session facts one workspace owner
-status: ready
+status: done
 labels:
   - gap
 parent: null
