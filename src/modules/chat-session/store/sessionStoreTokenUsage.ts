@@ -111,11 +111,12 @@ export function pruneRealtimeSupersededByServer(
     }
   }
 
-  // The page is served unlabelled (a history read never stamps a live block's
-  // key); the labels this store already owns are what name a turn. Apply them
-  // BEFORE the membership pass decides which turn a live row belongs to — a
-  // turn's earlier rows are labelled from ITS refresh, and that label is the
-  // boundary the next (host-opened, user-row-less) turn is located against.
+  // A page whose provider stamps block identity (Claude) is labelled when it
+  // arrives; a provider without one leaves it unlabelled, and the labels this
+  // store already owns are what name a turn. Apply them BEFORE the membership
+  // pass decides which turn a live row belongs to — a turn's earlier rows are
+  // labelled from ITS refresh, and that label is the boundary the next
+  // (host-opened, user-row-less) turn is located against.
   // Applying them only on the way out would hand the pass a page on which the
   // earlier turn is indistinguishable from the one now streaming.
   const labelledServerMessages = withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId);

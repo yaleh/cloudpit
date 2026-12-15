@@ -1039,15 +1039,17 @@ test('a history read stamps every persisted assistant row with its turn identity
     const assistantKeys = assistantRows.map((message) => `${message.id}=${message.blockKey ?? '(none)'}`);
 
     // The pre-fix reading of this array was six `(none)` values; the assertion
-    // names the ids so a regression reports which row lost its identity.
+    // names the ids so a regression reports which row lost its identity. The
+    // turn half is the durable step anchor: the step_index of the row that
+    // OPENED the turn (0, 2, 4), not a transcript ordinal.
     assert.deepEqual(
       assistantRows.map((message) => message.blockKey),
       [
-        `agy-${sessionId}-1-1`,
+        `agy-${sessionId}-0-1`,
         `agy-${sessionId}-2-1`,
-        `agy-${sessionId}-3-1#thought`,
-        `agy-${sessionId}-3-1`,
-        `agy-${sessionId}-3-3`,
+        `agy-${sessionId}-4-1#thought`,
+        `agy-${sessionId}-4-1`,
+        `agy-${sessionId}-4-3`,
       ],
       `every persisted assistant row must carry its turn identity, got: ${assistantKeys.join(', ')}`,
     );
@@ -1064,28 +1066,28 @@ test('a history read stamps every persisted assistant row with its turn identity
     );
 
     // Identity is the turn half, not the whole key: the third turn's thought,
-    // first reply and closing reply share `agy-<session>-3` even though each
-    // names a different segment.
+    // first reply and closing reply share `agy-<session>-4` (the step index of
+    // the receipt that opened it) even though each names a different segment.
     const turnHalf = (blockKey: string | undefined) =>
       (blockKey ?? '').replace(/#thought$/, '').replace(/-\d+$/, '');
-    const thirdTurn = assistantRows.filter((message) => message.content === sharedBody && message.kind === 'text' && turnHalf(message.blockKey) === `agy-${sessionId}-3`);
+    const thirdTurn = assistantRows.filter((message) => message.content === sharedBody && message.kind === 'text' && turnHalf(message.blockKey) === `agy-${sessionId}-4`);
     assert.equal(thirdTurn.length, 1, 'the third turn has one text row at its first segment');
     assert.deepEqual(
       assistantRows
         .filter((message) => message.id === 'agy-thinking-5' || message.id === 'agy-assistant-5' || message.id === 'agy-assistant-8')
         .map((message) => turnHalf(message.blockKey)),
-      [`agy-${sessionId}-3`, `agy-${sessionId}-3`, `agy-${sessionId}-3`],
+      [`agy-${sessionId}-4`, `agy-${sessionId}-4`, `agy-${sessionId}-4`],
       'same-turn rows share one turn identity',
     );
     assert.equal(
       turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-1')?.blockKey),
-      `agy-${sessionId}-1`,
-      'the first turn keeps its own identity',
+      `agy-${sessionId}-0`,
+      'the first turn keeps its own identity (its prompt is step 0)',
     );
     assert.equal(
       turnHalf(assistantRows.find((message) => message.id === 'agy-assistant-3')?.blockKey),
       `agy-${sessionId}-2`,
-      'the first host-opened turn keeps its own identity',
+      'the first host-opened turn keeps its own identity (its receipt is step 2)',
     );
 
     // The three turns say exactly the same words; identity is the only thing

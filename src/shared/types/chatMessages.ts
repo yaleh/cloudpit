@@ -435,8 +435,10 @@ export type NormalizedMessage = {
    * value. It is what lets the store fold a block's fragments onto the single
    * row they settle into, instead of guessing by text equality and adjacency.
    *
-   * Provider history reads never set it, so its presence is also the signal
-   * that a row came off the wire rather than out of the transcript.
+   * Claude's history read sets it too, from the persisted row's own API
+   * `apiBlockIndex`, so a row read from the transcript and the live frame of
+   * the same block name it identically. Providers without block identity leave
+   * it unset.
    */
   blockKey?: string;
   /**

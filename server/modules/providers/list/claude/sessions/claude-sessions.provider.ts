@@ -26,6 +26,7 @@ import {
   parseLocalCommandPayload,
   readClaudeTranscriptMessage,
 } from '../lifecycle/claude-transcript-format.js';
+import { ClaudeToolCallBlockKeys, readClaudeApiBlockIndex } from './claude-history-block-identity.js';
 import { summarizeClaudeHistoryTokenUsage } from './claude-token-usage.provider.js';
 import { PROVIDER, formatDuration, formatTokenCount, readCommandLifecycleState } from './constants.js';
 import {
@@ -47,6 +48,12 @@ import {
 export class ClaudeSessionsProvider implements IProviderSessions {
   /** Claude's history reader parses the session row's JSONL transcript itself. */
   readonly transcriptFileBacked = true;
+
+  /**
+   * The block each tool call was normalized under, so its `tool_result` row can
+   * carry the same identity (see {@link ClaudeToolCallBlockKeys}).
+   */
+  private readonly toolCallBlockKeys = new ClaudeToolCallBlockKeys();
 
   /**
    * The prose one transcript row carries, for prose consumers that read the same
@@ -304,6 +311,11 @@ export class ClaudeSessionsProvider implements IProviderSessions {
         for (let partIndex = 0; partIndex < raw.message.content.length; partIndex++) {
           const part = raw.message.content[partIndex];
           if (part.type === 'tool_result') {
+            // The call this result answers was normalized first; sharing its
+            // block key is what lets the pair join by identity. A result whose
+            // call is not on this page keeps no key rather than inventing one.
+            const toolId = typeof part.tool_use_id === 'string' ? part.tool_use_id : '';
+            const blockKey = toolId ? this.toolCallBlockKeys.take(sessionId, toolId) : undefined;
             messages.push(createNormalizedMessage({
               id: `${baseId}_tr_${part.tool_use_id}`,
               sessionId,
@@ -314,6 +326,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               content: typeof part.content === 'string' ? part.content : JSON.stringify(part.content),
               isError: Boolean(part.is_error),
               toolUseResult: raw.toolUseResult,
+              ...(blockKey ? { blockKey } : {}),
             }));
           } else if (part.type === 'text') {
             const text = part.text || '';
@@ -512,9 +525,23 @@ export class ClaudeSessionsProvider implements IProviderSessions {
     }
 
     if (raw.message?.role === 'assistant' && raw.message?.content) {
+      // The block identity the live stream publishes for this content block.
+      //
+      // `apiBlockIndex` is the persisted row's own copy of the API content
+      // block index — the same index `content_block_start` carries — so the
+      // history row and its live frame name the block identically. A live
+      // settled record carries no such index (the forwarder stamps the block it
+      // has open), so it stays unkeyed here and the live path is unchanged.
+      const blockMessageId = typeof raw.message.id === 'string' && raw.message.id ? raw.message.id : null;
+      const apiBlockIndex = readClaudeApiBlockIndex(raw);
+      const blockKeyAt = (partIndex: number): string | undefined => (
+        blockMessageId && apiBlockIndex !== null ? `${blockMessageId}:${apiBlockIndex + partIndex}` : undefined
+      );
+
       if (Array.isArray(raw.message.content)) {
         let partIndex = 0;
         for (const part of raw.message.content) {
+          const blockKey = blockKeyAt(partIndex);
           if (part.type === 'text' && part.text) {
             messages.push(createNormalizedMessage({
               id: `${baseId}_${partIndex}`,
@@ -524,6 +551,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               kind: 'text',
               role: 'assistant',
               content: part.text,
+              ...(blockKey ? { blockKey } : {}),
             }));
           } else if (part.type === 'tool_use') {
             messages.push(createNormalizedMessage({
@@ -535,7 +563,13 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               toolName: part.name,
               toolInput: part.input,
               toolId: part.id,
+              ...(blockKey ? { blockKey } : {}),
             }));
+            // The result row names this call only by its id; remember the block
+            // so the `tool_result` the same call produced can carry it too.
+            if (blockKey && typeof part.id === 'string' && part.id) {
+              this.toolCallBlockKeys.remember(sessionId, part.id, blockKey);
+            }
           } else if (part.type === 'thinking' && part.thinking) {
             messages.push(createNormalizedMessage({
               id: `${baseId}_${partIndex}`,
@@ -544,11 +578,15 @@ export class ClaudeSessionsProvider implements IProviderSessions {
               provider: PROVIDER,
               kind: 'thinking',
               content: part.thinking,
+              ...(blockKey ? { blockKey } : {}),
             }));
           }
           partIndex++;
         }
       } else if (typeof raw.message.content === 'string') {
+        // String content is one block, so its index is 0 unless the row names
+        // one (a single-block message's row always does).
+        const blockKey = blockMessageId ? `${blockMessageId}:${apiBlockIndex ?? 0}` : undefined;
         messages.push(createNormalizedMessage({
           id: baseId,
           sessionId,
@@ -557,6 +595,7 @@ export class ClaudeSessionsProvider implements IProviderSessions {
           kind: 'text',
           role: 'assistant',
           content: raw.message.content,
+          ...(blockKey ? { blockKey } : {}),
         }));
       }
       return messages;

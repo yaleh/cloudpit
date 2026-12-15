@@ -167,15 +167,17 @@ test('(1) prefix + child render as one transcript, with the edited turn gone', a
     assert.deepEqual(prompts.map((message) => message.id), ['agy-user-0', 'agy-user-2', 'agy-user-4']);
 
     // The child's turn continues the parent's numbering, so its block keys do
-    // not collide with the prefix's turn 1/2.
+    // not collide with the prefix's turns. The turn half is the projected step
+    // index of the turn-opening row (0, 2, 4 — the same durable anchor the live
+    // driver reads from the file), not the transcript's turn ordinal.
     const blockKeys = read.messages
       .filter((message) => message.kind === 'text' && message.role === 'assistant')
       .map((message) => message.blockKey ?? null);
     assert.deepEqual(blockKeys, [
-      `agy-${SESSION_ID}-1-1`,
+      `agy-${SESSION_ID}-0-1`,
       `agy-${SESSION_ID}-2-1`,
-      `agy-${SESSION_ID}-3-1`,
-      `agy-${SESSION_ID}-3-2`,
+      `agy-${SESSION_ID}-4-1`,
+      `agy-${SESSION_ID}-4-2`,
     ]);
 
     // The child's tool call/output pair closes across the child turn.

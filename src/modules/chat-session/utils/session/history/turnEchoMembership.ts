@@ -79,10 +79,12 @@ export type ServerTurnRange = {
 /**
  * The rows of one turn's blocks, by the turn identity the page rows already carry.
  *
- * Rows of a turn are labelled with its block key once that turn's own refresh has
- * superseded its live copy (`pruneRealtimeSupersededByServer` hands the key to the
- * surviving row). This is the exact answer when it exists; `null` when the page
- * carries no row of this turn yet.
+ * Rows of a turn are labelled with its block key either by the provider's own
+ * history read (Claude stamps the persisted row from its API block index) or,
+ * for a provider that does not, once that turn's own refresh has superseded its
+ * live copy (`pruneRealtimeSupersededByServer` hands the key to the surviving
+ * row). This is the exact answer when it exists; `null` when the page carries
+ * no row of this turn yet.
  */
 function serverRowsByBlockIdentity(
   turnIdentity: string,
