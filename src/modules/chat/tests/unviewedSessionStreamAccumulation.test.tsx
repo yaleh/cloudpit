@@ -208,14 +208,14 @@ describe('a reply streaming in a session the reader is not viewing', () => {
     assert.equal(rows[1].content, 'second');
   });
 
-  it.fails('does not append a replayed run/seq frame twice', () => {
+  it('does not append a replayed run/seq frame twice', () => {
     const { dispatch, sessionStore } = renderChat();
     const replayed = delta(OTHER_SESSION, 'repeated section', 'turn-1:0', { runId: 'run-1', seq: 7 });
 
     // chat.subscribe attaches the live socket before replaying buffered events.
     // A frame produced in that interval is sent through both paths. The client
-    // currently records seq as the next subscribe cursor but never filters an
-    // already-consumed frame before its append-only delta reducer.
+    // filters an already-consumed `(sessionId, runId, seq)` before its
+    // append-only delta reducer, so the overlap contributes its text once.
     dispatch(replayed);
     dispatch(replayed);
     dispatch(streamEnd(OTHER_SESSION, 'turn-1:0'));
@@ -223,5 +223,66 @@ describe('a reply streaming in a session the reader is not viewing', () => {
     const rows = rowsOf(sessionStore, OTHER_SESSION);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].content, 'repeated section');
+  });
+
+  it('filters by delivery identity, never by message text', () => {
+    const { dispatch, sessionStore } = renderChat();
+    const frame = (
+      sessionId: string,
+      runId: string,
+      seq: number,
+      content: string,
+      blockKey: string,
+    ) => delta(sessionId, content, blockKey, { runId, seq });
+
+    // Two real frames that happen to carry the same bytes are two frames: the
+    // second must be accumulated, which is exactly what a text-keyed filter
+    // would get wrong.
+    dispatch(frame(OTHER_SESSION, 'run-1', 1, 'same', 'b:0'));
+    dispatch(frame(OTHER_SESSION, 'run-1', 2, 'same', 'b:0'));
+
+    // A different run restarts `seq` at 1, so its seq-2 frame is its own
+    // logical frame, not a repeat of run 1's.
+    dispatch(frame(OTHER_SESSION, 'run-2', 2, ' other-run', 'b:1'));
+
+    // Another session reusing the same (runId, seq) is another frame too.
+    dispatch(frame(VIEWED_SESSION, 'run-1', 1, 'viewer', 'a:0'));
+
+    // An unsequenced legacy frame has no identity to compare; a repeat still
+    // appends, preserving the pre-sequence behavior.
+    dispatch(delta(OTHER_SESSION, ' legacy', 'b:2'));
+    dispatch(delta(OTHER_SESSION, ' legacy', 'b:2'));
+
+    act(() => { vi.advanceTimersByTime(FLUSH_BUDGET_MS); });
+
+    const otherRows = rowsOf(sessionStore, OTHER_SESSION);
+    assert.deepEqual(
+      otherRows.map((row) => row.content),
+      ['samesame', ' other-run', ' legacy legacy'],
+      'only the repeated identity is dropped; same text, a new run, and legacy repeats all survive',
+    );
+    const viewedRows = rowsOf(sessionStore, VIEWED_SESSION);
+    assert.deepEqual(viewedRows.map((row) => row.content), ['viewer']);
+  });
+
+  it('replays the overlap without losing or repeating frames', () => {
+    const { dispatch, sessionStore } = renderChat();
+    const frame = (seq: number, content: string) =>
+      delta(OTHER_SESSION, content, 'b:0', { runId: 'run-1', seq });
+
+    // Live delivery: seq 1 and 2 arrive before the reconnect.
+    dispatch(frame(1, 'one'));
+    dispatch(frame(2, 'two'));
+
+    // Replay after a reconnect re-sends what the cursor covered plus the missed
+    // frame. The repeated 1 and 2 are consumed already; 3 is new.
+    dispatch(frame(1, 'one'));
+    dispatch(frame(2, 'two'));
+    dispatch(frame(3, 'three'));
+    dispatch(streamEnd(OTHER_SESSION, 'b:0'));
+
+    const rows = rowsOf(sessionStore, OTHER_SESSION);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].content, 'onetwothree', 'replay neither repeats nor loses a frame');
   });
 });

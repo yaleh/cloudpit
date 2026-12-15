@@ -203,6 +203,15 @@ export function useChatRealtimeHandlers({
    */
   const streamDirtyBucketsRef = useRef(new Map<string, Set<string>>());
 
+  /**
+   * Sequenced frames already consumed, keyed by session then `(runId, seq)`.
+   * Replay is per connection, so a reconnect can re-send a frame this client
+   * already applied; consumption is idempotent by identity, never by text (two
+   * real frames can share bytes). A frame with no `seq` predates the sequenced
+   * protocol and keeps its original append behavior.
+   */
+  const consumedSequencedFramesRef = useRef(new Map<string, Set<string>>());
+
   // Keep the latest pending-permission snapshot available to the websocket
   // listener so back-to-back permission events can dedupe and re-arm the
   // notification sound before React finishes a rerender.
@@ -350,6 +359,21 @@ export function useChatRealtimeHandlers({
       sessionStore.finalizeStreaming(sessionId, { blockKey });
     };
 
+    /** Whether this sequenced frame was already consumed, recording it otherwise. */
+    const consumeSequencedFrame = (sessionId: string, runId: unknown, seq: number): boolean => {
+      const identity = `${typeof runId === 'string' ? runId : ''}\u0000${seq}`;
+      let consumed = consumedSequencedFramesRef.current.get(sessionId);
+      if (!consumed) {
+        consumed = new Set();
+        consumedSequencedFramesRef.current.set(sessionId, consumed);
+      }
+      if (consumed.has(identity)) {
+        return true;
+      }
+      consumed.add(identity);
+      return false;
+    };
+
     const handleEvent = (msg: ServerEvent) => {
       if (!msg.kind) {
         return;
@@ -357,6 +381,12 @@ export function useChatRealtimeHandlers({
 
       const activeViewSessionId = activeViewSessionIdRef.current;
       const sid = (typeof msg.sessionId === 'string' && msg.sessionId) || activeViewSessionId;
+
+      // Drop an already-consumed `(sessionId, runId, seq)` before anything reads
+      // it, so an overlap is idempotent end to end without touching text/order.
+      if (sid && typeof msg.seq === 'number' && consumeSequencedFrame(sid, msg.runId, msg.seq)) {
+        return;
+      }
 
       // Record replay progress for every sequenced live event. The cursor is
       // run-aware: a frame from a run other than the stored one replaces the
