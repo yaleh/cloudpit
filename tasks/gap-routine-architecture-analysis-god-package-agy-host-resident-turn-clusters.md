@@ -66,7 +66,7 @@ Extract host/resident/ (agy-resident-state.ts, agy-resident-launch.ts) and host/
 size 维度（fileCount/entityCount）与 SCC 维度是本任务的可核交付。
 
 ADR-007 暗轴记录：
-- L_G server-import-cycle-budget: cycles=0 nodes=133 files=940 staticEdges=3840 dynamicEdges=7
+- L_G server-import-cycle-budget: cycles=0 nodes=134 files=942 staticEdges=3843 dynamicEdges=7
 - L_G archguard: cycles=0 (scope=server, host fileCount=2, host entityCount=3)
 
 证据（本 worktree 实跑）：
@@ -77,6 +77,14 @@ ADR-007 暗轴记录：
 - 13 个受影响 provider 测试 → 98/98 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
 - provider test LOC 棘轮（`provider-runtime-contract.test.ts`）：合并树实测 107,452，按该文件既有 RECORDED CHANGE 约定重钉 107,451 → 107,452（+1，来自 `agy-builtin-models.test.ts` 的 `'catalog'` 路径段）；单跑该判据 pass
 - `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
+
+**合并 develop 后复测（2026-12-16，收拾上一轮 fan-in 红）**：上一轮 suite 红是全局 lineBudget 棘轮（pin=313994 / measured=313998）与 261 行新文件越限；根因是 worktree 只合并到旧 develop。本轮把 develop（领先 73 个提交）重新并入 worktree，解 4 处冲突（`agy-host-update-router.ts` 取 resident/turn 路径 + develop 新增 `createAgyTurnKeyMinter`；`provider-runtime-contract.test.ts` LOC 预算取 note 并集 107,715→107,716；`architecture-ratchet.baseline.json` 以 develop 为底重钉三处 host 搬运路径、totalLines 重算；`server-import-cycle-budget.baseline.json` 取目录并集 nodeCount 131→134）后复测：
+- `architecture-ratchet.test.ts` + `architecture-ratchet-pin-freshness.test.ts` + `server-import-cycle-budget.test.ts` + `cloudpit-goal-exit-gate.test.ts` → 32/32 pass；实测 files=942 staticEdges=3843 dynamicEdges=7 nodes=134 cycles=0，unresolved internal=18 budget=19，totalLines 实测 314319 = pin
+- `provider-runtime-contract.test.ts` → 10/10 pass（LOC 预算 107,716 内）
+- 13 个受影响 provider 测试 → 88/88 pass
+- `npm run typecheck` → exit 0（root / server / scripts）
+- `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
+- anti-drift-touches-check → 40 个实际文件全部在声明的 Touches 内
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `god-package-agy-host-resident-turn-clusters`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置

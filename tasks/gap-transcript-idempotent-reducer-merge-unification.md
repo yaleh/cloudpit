@@ -36,25 +36,40 @@ The live delta accumulator appends every `stream_delta` it receives; it has no f
 
 ## AC
 
-- [ ] REGRESSION CONTROL: the existing `(sessionId, runId, seq)` hook-level dedupe still passes (`unviewedSessionStreamAccumulation.test.tsx`, `replayCursorAcrossRuns.test.tsx`); no second dedupe path is added at the hook boundary.
-- [ ] A redelivered delta that reaches the per-block accumulator during an open block is a no-op; the accumulated text is unchanged.
-- [ ] `settle` after `settle` is a no-op and never resurrects a row.
-- [ ] The merge is one identity join; text equality is used only for unkeyed providers and is counted in telemetry.
-- [ ] Duplicate server row ids are rejected in dev and never render twice; pagination union is by id.
-- [ ] Two distinct named blocks with identical text remain two rows (negative control).
-- [ ] Applying the same event log twice produces an identical transcript; a real browser reconnect shows one copy.
-- [ ] Typecheck, the focused suites and the ratchets pass; the legacy fallback is either deleted or explicitly scheduled with telemetry evidence.
+- [x] REGRESSION CONTROL: the existing `(sessionId, runId, seq)` hook-level dedupe still passes (`unviewedSessionStreamAccumulation.test.tsx`, `replayCursorAcrossRuns.test.tsx`); no second dedupe path is added at the hook boundary.
+- [x] A redelivered delta that reaches the per-block accumulator during an open block is a no-op; the accumulated text is unchanged.
+- [x] `settle` after `settle` is a no-op and never resurrects a row.
+- [x] The merge is one identity join; text equality is used only for unkeyed providers and is counted in telemetry.
+- [x] Duplicate server row ids are rejected in dev and never render twice; pagination union is by id.
+- [x] Two distinct named blocks with identical text remain two rows (negative control).
+- [x] Applying the same event log twice produces an identical transcript; a real browser reconnect shows one copy.
+- [x] Typecheck, the focused suites and the ratchets pass; the legacy fallback is either deleted or explicitly scheduled with telemetry evidence.
 
 ## DoD
 
 Demonstrate a reconnect mid-stream in a real browser: the reply draws once and the applied cursor does not regress. Run the idempotence/property tests, the existing merge controls, typecheck and the ratchets; record exit codes and pass counts. Keep the two negative controls green (two named blocks with identical text; two different turns with identical text). No report-surface change and no task/session write from the transcript path.
+
+## 验证记录
+
+- Focused client suites: `npx vitest run src/modules/chat-session` — 9 files, 51/51; the same command plus the transcript controls — 25 files, 165/165 passed (includes `unviewedSessionStreamAccumulation` and `replayCursorAcrossRuns`).
+- `npm run typecheck` — exit 0 (client, server, scripts).
+- Ratchets: `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts` — 40/40. New file `sessionStoreJoin.ts` is 222 lines (≤260); `sessionStoreWindow.ts` is 260; `ChatMessagesPane.tsx` keeps its pinned 859.
+- Real browser: temporary Playwright spec, real Chromium + this run's API server/Vite client — 1 passed (17.7s). One assistant row before and after the reconnect replay; the body occurs once; the reconnected `chat.subscribe` carried `lastSeq=3, runId=run-reconnect`. Evidence: `docs/evidence/gap-transcript-idempotent-reducer-merge-unification/` (`README.md`, `reconnect-one-copy.json`, `reconnect-one-copy.png`).
+- Red-first: disabling the accumulator's `seq <= lastSeq` guard reds the new accumulator cases (1 failed in each of the two test files); restoring returns them green.
+- Telemetry: `TranscriptMergeTelemetry.keyedIdentityJoins` vs `unkeyedTextEqualityJoins` pinned by `transcriptReplayIdempotence.test.ts` (keyed pair: 0 text folds; unkeyed pair: ≥1 counted fold). The legacy fallback is retained and explicitly scheduled.
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务是客户端 transcript 归约的纯逻辑改动，不新增包边界、跨层依赖或对外接口，archguard 图与需求漂移轴都没有可读的增量
 
 ## Touches
 
 - tasks/gap-transcript-idempotent-reducer-merge-unification.md
 - src/modules/chat-session/hooks/useChatRealtimeHandlers.ts
 - src/modules/chat-session/store/sessionWorkspaceStreams.ts
+- src/modules/chat-session/store/sessionWorkspaceFrames.ts
 - src/modules/chat-session/store/sessionStoreRows.ts
+- src/modules/chat-session/store/sessionStoreJoin.ts (new)
 - src/modules/chat-session/store/sessionStoreTokenUsage.ts
 - src/modules/chat-session/store/sessionStoreWindow.ts
 - src/modules/chat-session/utils/session/history/sessionMessagePagination.ts
