@@ -2,7 +2,7 @@
 id: gap-transcript-agy-durable-turn-identity
 title: "Transcript: derive agy turn identity from a durable anchor, not the
   driver serial"
-status: ready
+status: needs-human
 labels:
   - gap
   - defect
@@ -57,6 +57,7 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - `npx tsc --noEmit -p server/tsconfig.json`, `npm run typecheck` (frontend/server/scripts) **exit 0**.
 - `architecture-ratchet.test.ts` **9 pass**, `server-import-cycle-budget.test.ts` **16 pass** — the new file stays a 154-line leaf; host→acp already existed, so no SCC/cycle group changed; `agy-host-update-router.ts` is 260 lines (new-file ceiling 260).
 - oxlint on every changed file exit 0. No new server test file was added, so no `scripts/suite-duration-baseline.tsv` row is required.
+- **Round-2 ratchet repair (after merging develop).** The first exited-not-landed round left two stale global pins that the full suite red-ed: `architecture-ratchet-pin-freshness.test.ts` reported `lineBudget <total> pin=313994 measured=313993` (the reader's 641→640 had landed without re-pinning), and `provider-runtime-contract.test.ts` reported provider test LOC 107599 over the 107451 budget (the restart arms added 148 net lines). Re-pinned to the measured merged tree: baseline `lineBudget.totalLines` 313994→313993 with the grandfathered reader entry 641→640 (so the sum invariant holds), and the provider test budget 107451→107599 with a RECORDED CHANGE note. Re-run on the merged tree: `architecture-ratchet-pin-freshness.test.ts` **4 pass**, `architecture-ratchet.test.ts` **9 pass**, `provider-runtime-contract.test.ts` **10 pass**.
 
 **Real restart evidence (agy 1.5.31, gateway profile `tokyo-alpha`, model `v4.1flash`).** `docs/evidence/gap-transcript-agy-durable-turn-identity/` carries `README.md`, `readings.json` and the sanitized transcript screenshot (SHA-256 `545b937f…3421343`; project/conversation chrome cropped out). Server pid 2189582 ran turn 1 (live key `agy-ae6c6c74-…-0-1`, complete exitCode 0); the server was stopped and a new one started on the same DB/settings/HOME (pid 3144207, new agy child 3278563); turn 2 with the SAME reply text streamed live key `agy-ae6c6c74-…-2-1` while its persisted row `agy-assistant-4` carries exactly `agy-ae6c6c74-…-2-1` (the fresh process's serial would have minted `…-1-1`, naming no persisted turn). The persisted turn-1 reply keeps `…-0-1`; two turns with identical prose remain two rows. The real page draws two assistant leaves for the two turns and no third copy.
 
@@ -80,11 +81,47 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
 - src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
 - docs/evidence/gap-transcript-agy-durable-turn-identity/ (new)
+- server/shared/tests/architecture-ratchet.baseline.json
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 
 ## Blocker
 
-**2026-12-15T16:52:42.100Z — worker 未落地（exited-not-landed）**
+**2026-12-15T18:25:51.203Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313993 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：c6bbe3dd-5178-4558-864e-cd831c3ef26d
+- session_id：12defd2c-38b8-440b-8baf-7717ff938c0c
+
+## Needs-Human
+
+**执行 2026-12-15T18:25:52.495Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
+- run_id：wk-prod-anchor
+- session_id：12defd2c-38b8-440b-8baf-7717ff938c0c
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-transcript-agy-durable-turn-identity-wk-prod-anchor.log
