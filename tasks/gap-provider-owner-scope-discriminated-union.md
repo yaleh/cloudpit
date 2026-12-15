@@ -72,6 +72,17 @@ Re-verify round 2026-12-15 (after `git merge develop`, merge commit `f4d98a211`;
 - anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
 - `bash scripts/test.sh --list-files` → `suite-scope-check: PASS` (16 active, 1840 done/superseded skipped), confirming the prior `step=suite: # fail 1` cause (a stale worktree copy of `tasks/gap-vapid-keys-lazy-connection.md` still at `status: ready`, which tripped the scope guard for that other task) is resolved: the merged task file now carries develop's `status: done`.
 
+Re-verify round 3 — 2026-12-15 (second `git merge develop`, merge commit `9adc4b9d8`; conflict in `server/modules/providers/tests/provider-runtime-contract.test.ts` resolved with the Edit tool as the semantic union of both sides' RECORDED CHANGE notes):
+
+- Conflict resolution: develop added `gap-suite-live-database-write` +23 (106,440 → 106,463) while HEAD carried this task's +193 and `gap-claude-fork-anchor` +146. Union pin = 106,129 + 165 + 193 + 146 + 23 = **106,656**. `measureProviderTestLoc` on the merged tree reads exactly **106,656** (checked independently with a `readdirSync`/`readFileSync` walk reproducing the helper), so the pin is the real merged corpus, not a guess.
+- AC1 re-run → tests 4, pass 4, fail 0.
+- AC2 re-run → tests 4, pass 4, fail 0.
+- AC3 re-run → `npm run typecheck` exits 0 (`tsc --noEmit` over root, server and scripts).
+- LOC ratchet re-run (`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts`) → tests 10, pass 10, fail 0 under the 106,656 pin.
+- `bash scripts/suite-scope-check.sh` → `PASS — 13 active task(s) scanned` (1843 done/superseded skipped), so the prelude abort that red-ed the previous suite run no longer trips.
+- anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+- Driver `--verify-run` / `--verify-rerun`: `not-evaluated` / `verify-state-missing` because no scoped command is declared (`no-scoped-command-declared`); fan-in proceeds to the full suite.
+
 ## Blocker
 
 **2026-12-15T09:01:39.642Z — worker 未落地（exited-not-landed）**
