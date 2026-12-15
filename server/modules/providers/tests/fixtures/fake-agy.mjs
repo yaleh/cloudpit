@@ -27,7 +27,7 @@
  * (emitting `FAKE_ACP_WORKING` once) until that notification arrives, which is
  * what lets the criterion read "cancel while busy".
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -420,6 +420,45 @@ const persistTurn = ({ sessionId, cwd, prompt, thinking, body, stepIndex, second
   }
 };
 
+/**
+ * The next step index a persisted transcript ends at (`max step_index + 1`), or
+ * 0 when the conversation has written nothing. Real agy keeps this counter for
+ * the conversation across processes, so a `session/load` continues it.
+ */
+const transcriptStepCount = (conversationId) => {
+  const home = process.env.HOME;
+  if (!home || !conversationId) {
+    return 0;
+  }
+  const transcriptPath = path.join(
+    home,
+    '.gemini',
+    'antigravity-cli',
+    'brain',
+    conversationId,
+    '.system_generated',
+    'logs',
+    'transcript_full.jsonl',
+  );
+  try {
+    let max = -1;
+    for (const line of readFileSync(transcriptPath, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const row = JSON.parse(line);
+        if (typeof row?.step_index === 'number') {
+          max = Math.max(max, row.step_index);
+        }
+      } catch {
+        // A torn row cannot name the counter.
+      }
+    }
+    return max + 1;
+  } catch {
+    return 0;
+  }
+};
+
 const promptText = (params) => {
   const parts = Array.isArray(params?.prompt) ? params.prompt : [];
   return parts
@@ -433,6 +472,16 @@ const promptText = (params) => {
  */
 const runAcp = () => {
   const sessionId = randomUUID();
+  /**
+   * The ACP session the conversation is ACTUALLY on.
+   *
+   * `session/new` uses the process's fresh id; `session/load` moves the
+   * conversation onto the caller's existing id. The measured 1.5.28 server
+   * names every later `session/update` with that loaded id (evidence
+   * `docs/evidence/agy-token-usage/09-acp-session-load-resume.jsonl`), so a
+   * restored turn's frames must not keep the throwaway new-process id.
+   */
+  let activeSessionId = sessionId;
   let buffer = '';
   let nextServerRequestId = 1000;
   const pendingPermissions = new Map();
@@ -487,7 +536,7 @@ const runAcp = () => {
     writeLine({ jsonrpc: '2.0', id, error: { code, message } });
   const notify = (params) => writeLine({ jsonrpc: '2.0', method: 'session/update', params });
 
-  const emitUpdate = (update) => notify({ sessionId, update });
+  const emitUpdate = (update) => notify({ sessionId: activeSessionId, update });
   const update = (value) => emitUpdate(value);
   /** A `session/update` about a named session (a load answers with the caller's id). */
   const emitUpdateFor = (targetSessionId, value) =>
@@ -720,7 +769,7 @@ const runAcp = () => {
             id: permissionId,
             method: 'session/request_permission',
             params: {
-              sessionId,
+              sessionId: activeSessionId,
               toolCall,
               options: [
                 { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
@@ -868,7 +917,7 @@ const runAcp = () => {
 
     update({ sessionUpdate: 'usage_update', used: 42, size: 1048576 });
     persistTurn({
-      sessionId,
+      sessionId: activeSessionId,
       cwd: sessionCwd,
       prompt: text,
       thinking: persistedThinking,
@@ -973,6 +1022,7 @@ const runAcp = () => {
 
     if (message.method === 'session/new') {
       log({ event: 'request', method: 'session/new' });
+      activeSessionId = sessionId;
       sessionCwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
       respond(message.id, sessionResult(sessionId, currentModels(), currentModeId));
       // Measured order: the commands frame follows the session reply and
@@ -993,6 +1043,12 @@ const runAcp = () => {
         return;
       }
       const loadedSessionId = message.params?.sessionId || sessionId;
+      activeSessionId = loadedSessionId;
+      // A conversation's step counter is durable: the measured real CLI
+      // continues the transcript's numbering after a fresh process loads it
+      // (0–2 → 3–5). Mirroring that is what lets the restart criterion read a
+      // live key that names the persisted row of the resumed turn.
+      persistedStepIndex = transcriptStepCount(loadedSessionId);
       respond(message.id, sessionResult(loadedSessionId, currentModels(), currentModeId));
       emitUpdateFor(loadedSessionId, {
         sessionUpdate: 'available_commands_update',

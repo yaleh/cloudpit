@@ -2,7 +2,7 @@
 id: gap-transcript-idempotent-reducer-merge-unification
 title: "Transcript: make live frame application idempotent and unify the
   live/history merge by row identity"
-status: todo
+status: ready
 labels:
   - gap
   - architecture
