@@ -6,6 +6,7 @@ import { useInferenceProfiles } from '@/modules/settings/hooks/useInferenceProfi
 import InferenceEmptyState from '@/modules/settings/tabs/inference-settings/InferenceEmptyState';
 import ProfileEditor from '@/modules/settings/tabs/inference-settings/ProfileEditor';
 import ProfileList from '@/modules/settings/tabs/inference-settings/ProfileList';
+import TaskHistoryFeatureSection from '@/modules/settings/tabs/inference-settings/TaskHistoryFeatureSection';
 import { usedByFor } from '@/modules/settings/hooks/inferenceProfileModel';
 
 /**
@@ -26,7 +27,7 @@ const primaryButtonClass =
 const buttonClass =
   'rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50';
 
-export default function InferenceSettingsTab() {
+export default function InferenceSettingsTab({ projectId = null }: { projectId?: string | null } = {}) {
   const { t } = useTranslation('settings');
   const inference = useInferenceProfiles();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -207,6 +208,11 @@ export default function InferenceSettingsTab() {
             </button>
           </div>
         )}
+
+        <TaskHistoryFeatureSection
+          profileIds={reading.profiles.map((profile) => profile.id)}
+          projectId={projectId}
+        />
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
           <button

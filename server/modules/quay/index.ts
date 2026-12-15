@@ -162,6 +162,19 @@ export type {
   QuayFleetLivenessState,
   QuayFleetProjectLiveness,
 } from './fleet/index.js';
+// The task-history feature block: its parser and its ONE path precedence. Settings imports
+// these so the panel's "effective source" is the run's own resolution, not a copy.
+export {
+  projectTaskHistoryFeatureSettingsPath,
+  readTaskHistoryFeatureSettings,
+  resolveTaskHistoryFeatureSettingsPath,
+  serverTaskHistoryFeatureSettingsPath,
+  TASK_HISTORY_FEATURE_SCHEMA,
+} from './task-history-generation.settings.js';
+export type {
+  TaskHistoryFeatureSettings,
+  TaskHistoryFeatureSource,
+} from './task-history-generation.settings.js';
 
 import type { Express, RequestHandler } from 'express';
 import { quayRoutes as quayRoutesForComposition } from './quay.module.js';

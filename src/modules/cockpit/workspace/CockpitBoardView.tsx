@@ -159,6 +159,7 @@ export default function CockpitBoardView({
           isOpen
           onClose={() => setInferenceSettingsOpen(false)}
           initialTab="inference"
+          projectId={boardProjectId}
         />
       )}
     </div>
