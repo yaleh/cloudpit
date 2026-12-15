@@ -811,3 +811,7 @@
 # 7765 ms (tsx startup and a fresh SQLite schema included). It stays below the top-8 slowest
 # probe, so the dispatch order is unaffected.
 7765	server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+# (gap-architecture-ratchet-lower-stale-pins, added 2026-12-15: a new criterion file; no green ledger round
+# contains it yet). 4909 ms keeps it out of the top-8 slowest probe.
+4909	server/shared/tests/architecture-ratchet-pin-freshness.test.ts
