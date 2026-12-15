@@ -767,3 +767,9 @@
 # (gap-session-disposal-coordinator, added 2026-12-15: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/providers/tests/session-disposal-coordinator.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/provider-session-ownership-architecture.test.ts
+# (gap-provider-session-ownership-architecture-closeout, added 2026-12-15: the AC-514 architecture
+# contract criterion; no green ledger round contains it yet). Locally measured ~8.0 s wall for the
+# bare `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
+# dispatch top-8 probe until a real ledger round re-records it.
+1	server/shared/tests/provider-session-ownership-architecture.test.ts

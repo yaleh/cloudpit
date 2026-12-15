@@ -50,12 +50,14 @@ one of those two paths disagreeing with the other.
 | 4 | [The message store and lazy loading](./04-message-store-and-lazy-loading.md) | Where messages live in the client, and how a huge transcript loads without freezing the tab. |
 | 5 | [Scrolling](./05-scrolling.md) | Where the view sits, and why five different pieces of code move it. |
 | 6 | [Tool views](./06-tool-view.md) | How a tool call becomes UI. Last, because it needs the message model from 2 and 4. |
-| 7 | [Provider and session ownership](./07-provider-session-object-ownership.md) | How coding-agent variation and session/run/host lifecycles should be owned and evolved. |
+| 7 | [Provider and session ownership](./07-provider-session-object-ownership.md) | The shipped ownership boundaries for coding-agent variation, session execution/disposal, and the client session workspace — plus the [object diagram](./07-provider-session-object-ownership.puml) and the structural readings behind them. |
 
 **In a hurry?** Read 1 and 2.
 **Debugging something a user can see?** Start at 5 or 6.
 **Chasing a duplicated or vanishing message?** Start at 3, then 4.
-**Changing a coding-agent adapter or session lifecycle?** Start at 7, then read 2 and 3.
+**Changing a coding-agent adapter or session lifecycle?** Start at 7 (its object diagram is the
+ownership map), then read 2 and 3. The structural contract is
+`server/shared/tests/provider-session-ownership-architecture.test.ts`.
 
 ---
 

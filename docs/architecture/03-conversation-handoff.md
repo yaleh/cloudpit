@@ -55,26 +55,30 @@ rendered messages is [the realtime stream](./02-realtime-stream.md).
 
 | File | Role |
 | --- | --- |
-| `server/modules/providers/provider.routes.ts` | `POST /sessions` mints the app id; `GET /sessions/:id/messages`, `/sessions/:id/provider-id`, `/sessions/running`, `POST /sessions/:id/fork` |
-| `server/modules/providers/services/sessions.service.ts` | `createAppSession`, `resolveProviderSessionId`, `resolveEditAnchor`, `providerRewindsForEdit`, `rewindSessionForEdit`, `forkSessionById`, `fetchHistory`, `listRunningSessions` |
-| `server/modules/database/repositories/sessions.db.ts` | The one row that holds both ids, and every mutation of the mapping |
-| `server/modules/websocket/services/chat-session-writer.service.ts` | `ChatSessionWriter`: swallows `session_created`, captures the native id, fans out to every attached socket |
-| `server/modules/websocket/services/chat-run-registry.service.ts` | `startRun`, `attachConnection`, `replayEvents`, `completeRun`, `completeRunIfCurrent`; internally `decorateAndRecordEvent` and `recordProviderSessionId` |
-| `server/modules/websocket/services/chat-websocket.service.ts` | `handleChatSend`, `handleChatEditSend`, `handleChatSubscribe`, `handleChatAbort`, `dispatchRun`, `runDetachedChatTurn` |
+| `server/modules/providers/provider.routes.ts` | `POST /sessions` mints the app id (through the launch-metadata capability); `GET /sessions/:id/messages`, `/sessions/:id/provider-id`, `/sessions/running`, `POST /sessions/:id/fork` |
+| `server/modules/providers/services/sessions/sessions.service.ts` | `createAppSession`, `resolveProviderSessionId`, `resolveEditAnchor`, `providerRewindsForEdit`, `rewindSessionForEdit`, `forkSessionById`, `fetchHistory`, `listRunningSessions`; both archive/delete entry points delegate disposal |
+| `server/modules/providers/services/sessions/session-disposal.coordinator.ts` | The one session-level disposal policy used by single and bulk archive/delete (order: interruption, host release, transcripts, row mutation, `session.closed`) |
+| `server/modules/database/repositories/sessions/sessions.db.ts` | The one row that holds both ids, and every mutation of the mapping |
+| `server/modules/database/repositories/sessions/session-binding.db.ts` + `server/modules/database/session-binding.service.ts` | The provider-native id mapping and the run-entitlement check that decides whether a late announcement may still change it |
+| `server/modules/websocket/services/dispatch/chat-session-writer.service.ts` | `ChatSessionWriter`: swallows `session_created`, captures the native id, fans out to every attached socket |
+| `server/modules/websocket/services/dispatch/chat-run-registry.service.ts` | `startRun`, `attachConnection`, `replayEvents`, `completeRun`, `completeRunIfCurrent`; internally `decorateAndRecordEvent` and `recordProviderSessionId` |
+| `server/modules/websocket/services/dispatch/chat-websocket.service.ts` | `handleChatSend`, `handleChatEditSend`, `handleChatSubscribe`, `handleChatAbort`, `dispatchRun`, `runDetachedChatTurn` |
 | `server/modules/websocket/services/session-upsert-broadcast.service.ts` | `buildSessionUpsertedEvent` — the single builder of the sidebar delta |
-| `server/modules/providers/services/sessions-watcher.service.ts` | Watches provider directories, debounces, broadcasts upserts in batches |
-| `server/modules/providers/services/session-synchronizer.service.ts` | Shared full scan, per-file indexing, `pruneOrphanedSessions` |
+| `server/modules/providers/services/sessions/sessions-watcher.service.ts` | Watches provider directories (roots from the provider artifact strategy), debounces, broadcasts upserts in batches |
+| `server/modules/providers/services/sessions/session-synchronizer.service.ts` | Shared full scan, per-file indexing through the provider strategy, `pruneOrphanedSessions` |
+| `server/modules/providers/services/sessions/provider-artifact-strategy.ts` | The shared door to each provider's `sessionSynchronizer.artifacts` (roots, owner scope, file matching) |
 | `server/modules/providers/list/claude/claude-sessions.provider.ts` | `resolveEditAnchor` — walks `parentUuid` back to the previous assistant row |
 | `server/modules/providers/list/codex/codex-sessions.provider.ts` | `resolveEditAnchor` and `rewindSession` — forks the thread and repoints the session row |
 | `server/modules/providers/list/claude/claude-fork.provider.ts`, `.../codex/codex-fork.provider.ts` | Branch a conversation into an independent one |
-| `src/modules/chat/hooks/useChatComposerState.ts` | Allocates the session on the first send; builds `chat.send` and `chat.edit-send` |
-| `src/modules/chat/ChatInterface.tsx` | `handleSessionEstablished`, `handleWebSocketReconnect`, `handleForkFromMessage`, `lastSeqRef`, `statusCheckSentAtRef` |
-| `src/modules/chat/hooks/useChatSessionState.ts` | Subscribe-on-open, load-on-switch, the refresh coordinator, the New Session reset |
-| `src/modules/chat/hooks/useChatRealtimeHandlers.ts` | Routes frames into the store and the busy map |
-| `src/modules/chat/hooks/useSessionStore.ts` | Per-session slots, `appendRealtime`, `truncateAt`, `refreshLatestFromServer` |
-| `src/modules/chat/utils/sessionMessageReconciliation.ts` | `removeOptimisticUserEchoes` — retires local echoes against persisted rows |
-| `src/modules/chat/utils/messageHistoryRefreshCoordinator.ts` | Coalesces refresh signals; keeps hidden sessions dirty |
-| `src/modules/chat/utils/messageKeys.ts` | `getIntrinsicMessageKey` — stable React keys across re-fetches |
+| `src/modules/chat-composer/hooks/useChatComposerState.ts` | Allocates the session on the first send; builds `chat.send` and `chat.edit-send` |
+| `src/modules/chat/ChatInterface.tsx` | `handleSessionEstablished`, `handleWebSocketReconnect`, `handleForkFromMessage`; holds the refs the workspace mirrors |
+| `src/modules/chat-session/store/sessionWorkspaceStore.ts` (+ frames/streams) | Owns the session-keyed client facts, including the per-session replay cursor and subscribe timestamps |
+| `src/modules/chat-session/hooks/useChatSessionState.ts` | Subscribe-on-open, load-on-switch, the refresh coordinator, the New Session reset |
+| `src/modules/chat-session/hooks/useChatRealtimeHandlers.ts` | Attaches the app socket to the workspace and runs UI-only effects |
+| `src/modules/chat-session/hooks/useSessionStore.ts` | Hands the workspace out; per-session transcript slots, `appendRealtime`, `truncateAt`, `refreshLatestFromServer` |
+| `src/modules/chat-session/utils/session/history/sessionMessageReconciliation.ts` | `removeOptimisticUserEchoes` — retires local echoes against persisted rows |
+| `src/modules/chat-session/utils/session/delivery/messageHistoryRefreshCoordinator.ts` | Coalesces refresh signals; keeps hidden sessions dirty |
+| `src/modules/chat-transcript/utils/transcript/grouping/messageKeys.ts` | `getIntrinsicMessageKey` — stable React keys across re-fetches |
 | `src/shared/context/SessionProtectionContext.tsx`, `src/shared/hooks/useSessionProtection.ts` | The busy map: which sessions are producing a response |
 | `src/modules/project-workspace/hooks/useProjectsState.ts` | `registerOptimisticSession`, `upsertSessionIntoProject`, `handleNewSession` |
 
@@ -156,6 +160,29 @@ Only a provider that rewinds by branching reaches `Pending` again:
 `detachProviderSession` when nothing survives the cut. Claude never detaches — it re-runs
 with `resumeFromScratch` and the row is remapped when the SDK announces its new id.
 
+## Ownership after GOAL-063
+
+The identity rules above did not change: the app id is still minted before the first frame, the
+provider id still lives only on the server-side mapping, `session_created` is still swallowed, and
+every other frame is still rewritten to the app id. `server/shared/tests/provider-session-
+ownership-architecture.test.ts` drives the real gateway writer and run registry and asserts those
+facts (plus that no native id appears in any forwarded frame).
+
+What changed is **who decides the provider- and session-level policy**:
+
+| Decision | Owner now |
+| --- | --- |
+| Which transcript roots/owner scope/files a session comes from | The provider's `sessionSynchronizer.artifacts` strategy, read by `provider-artifact-strategy.ts`; the shared synchronizer/watcher only schedule, persist and broadcast |
+| Which launch/profile metadata a session records | A provider-owned launch-metadata capability; only agy declares one, so a provider without it records and restores nothing |
+| Which native transcript parser answers conversation search | A registered conversation-search capability (claude, codex, agy); an unregistered provider is explicitly unsearchable |
+| Whether an archive/delete may proceed, and in what order | `session-disposal.coordinator.ts`, called by both the single and bulk entry points; a failed host close keeps the durable row and reports the failure |
+| Where session-keyed client facts live | The `SessionWorkspace`; the socket stays app-scoped and the viewport owner stays separate |
+
+DSH ownership and authorization checks were deliberately kept as explicit provider-name branches;
+they are security policy, not provider variation. The one remaining shared dispatch outside that
+policy (Git commit-message provider selection) is documented in
+[provider and session ownership](./07-provider-session-object-ownership.md).
+
 ## Starting a new conversation
 
 **RULE: the id is allocated over REST before the first frame, so the sidebar row, the URL
@@ -218,14 +245,14 @@ holds a provider-native id.
 | Live subscription | The `chat.subscribe` effect in `useChatSessionState.ts` fires for B with B's `lastSeq`. A is never unsubscribed — there is no `chat.unsubscribe` frame, and the only server-side audience state is each run's connection set |
 | History | If B's slot has a `fetchedAt` and the session key matches, nothing is refetched; only `isStale` (`STALE_THRESHOLD_MS = 30_000`) may trigger a bounded tail refresh. Otherwise `fetchFromServer` loads the newest `SESSION_MESSAGES_PAGE_SIZE = 20` rows |
 | Scroll and pagination | Reset in the same load effect and by the scroll effects; see [scrolling](./05-scrolling.md) |
-| Streaming buffer | `resetStreamingState()` clears `streamTimerRef` and `accumulatedStreamRef`. These are per-`ChatInterface`, not per-slot |
+| Streaming buffer | The workspace's `sessionWorkspaceStreams.ts` keeps one bucket per session (and per block); a switch only re-points which bucket the pane's `streamTimerRef`/`accumulatedStreamRef` mirrors. `resetStreamingState()` clears those mirrors, not the stored buckets |
 
 A background run therefore keeps accumulating. Frames for A arrive on the same socket,
-`useChatRealtimeHandlers` reads `msg.sessionId`, and `sessionStore.appendRealtime(A, msg)`
-writes into A's slot, capped at `MAX_REALTIME_MESSAGES = 500`. Switching back renders what
-was collected. The store lives as long as `ChatInterface` is mounted, which is the whole
-time a project is selected: `WorkspaceMain` hides the chat tab with a `hidden` class instead
-of unmounting it.
+`sessionWorkspaceFrames.ts` reads `msg.sessionId`, and the store's `appendRealtime(A, msg)`
+writes into A's slot, capped at `MAX_REALTIME_MESSAGES = 500`; A's streaming text coalesces in
+A's own bucket. Switching back renders what was collected. The store lives as long as
+`ChatInterface` is mounted, which is the whole time a project is selected: `WorkspaceMain`
+hides the chat tab with a `hidden` class instead of unmounting it.
 
 "New Session" is not a switch. `handleNewSession` selects the project, clears
 `selectedSession`, navigates to `/` and increments `newSessionTrigger`, which drives a
