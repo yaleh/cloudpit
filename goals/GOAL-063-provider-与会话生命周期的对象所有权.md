@@ -1,11 +1,18 @@
 ---
 id: GOAL-063
 title: Provider 与会话生命周期的对象所有权
-status: draft
+status: active
 kind: goal
 origin: User request to operationalize
   docs/architecture/07-provider-session-object-ownership.md as an active Quay
   goal with implementation tasks.
+activatedAt: 2026-12-15T03:19:43.731Z
+statusLog:
+  - at: 2026-12-15T03:19:43.731Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
 ---
 ## 范围
 
