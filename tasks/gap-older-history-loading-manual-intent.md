@@ -54,3 +54,11 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - Typecheck: `npx tsc --noEmit -p tsconfig.json` exit 0. No page-size or store-protocol change (`OLDER_MESSAGES_PAGE_SIZE` and the session store API untouched).
 
 该轴仍暗,理由: 本任务是交互行为修复，未移动 package/layer 边界，无 L_D/L_G 可读。
+
+## Blocker
+
+**2026-12-15T11:05:25.753Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314111 measured=314218 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：1179245e-8e3c-4cdd-9577-58e580a85f92
