@@ -70,8 +70,16 @@ Configure only the shared inference settings (or the legacy reply-suggestions fa
 - scripts/task-history-refresh.test.mjs
 - scripts/task-history-report.mjs
 - scripts/task-history-provider.mjs
-- server/modules/inference/ (new: types, profile value object, registry, client, budget, errors, index)
-- server/modules/inference/tests/ (new: profile, client, budget)
+- server/modules/inference/index.ts (new)
+- server/modules/inference/inference-types.ts (new)
+- server/modules/inference/inference-errors.ts (new)
+- server/modules/inference/inference-profile.ts (new)
+- server/modules/inference/inference-profile-registry.ts (new)
+- server/modules/inference/inference-client.ts (new)
+- server/modules/inference/inference-budget-guard.ts (new)
+- server/modules/inference/tests/inference-profile.test.ts (new)
+- server/modules/inference/tests/inference-client.test.ts (new)
+- server/modules/inference/tests/inference-budget-guard.test.ts (new)
 - server/modules/llm-gateway/llm-client.ts
 - server/modules/llm-gateway/llm-protocols.ts
 - server/modules/reply-suggestions/reply-suggestions-client.ts
