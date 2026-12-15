@@ -66,3 +66,11 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 - src/shared/types/chatMessages.ts
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-claude-history-block-identity/ (new)
+
+## Blocker
+
+**2026-12-15T16:13:45.129Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107567 exceeds the 107451-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：96baabb3-f73f-43c4-a2aa-14bd756feb42
