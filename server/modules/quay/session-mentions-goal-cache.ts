@@ -15,8 +15,15 @@
  * A successful EMPTY array is a reading and is cached like any other: it says the store really
  * holds no goals, which is different from "the read failed".
  *
- * Consumers: `session-mentions.service.ts` (its one verb) and
- * `server/modules/quay/tests/session-mentions.test.ts` (the TTL / single-flight / failure cases).
+ * FRESHNESS BEYOND THE TTL: every cache hit also compares the goal carriers' identity
+ * (file count + max mtime). A goal written mid-TTL changes that identity, so the very next
+ * request re-reads instead of showing a stale status for the rest of the window. An identity
+ * that cannot be read is treated as "cannot tell" and fails OPEN to the cached reading — a
+ * stat failure must never be mistaken for an empty store. The TTL remains the upper bound.
+ *
+ * Consumers: `session-mentions.service.ts` (its one verb), `quay.module.ts` (the identity
+ * injection) and `server/modules/quay/tests/session-mentions.test.ts` (the TTL / single-flight /
+ * failure / identity-invalidation cases).
  */
 
 /** How long one project's successful `goal list --json` reading stays fresh in-process. */
@@ -36,18 +43,30 @@ export type SessionMentionsGoalCacheReading<T> = {
 export type SessionMentionsGoalCacheDependencies<T> = {
   /** Reads one project's goal rows; `null` means the read failed. */
   readGoalRows(projectPath: string): Promise<readonly T[] | null>;
+  /**
+   * A cheap identity for the project's goal carriers (file count + max mtime), or `null` when
+   * it cannot be read. A CHANGED identity invalidates a warm entry early; an unreadable one
+   * (`null`) means "cannot tell" and fails OPEN — the cached reading is used rather than
+   * treating a stat failure as an empty store. Injected so the cache never hard-codes the
+   * goal-carrier layout.
+   */
+  readIdentity(projectPath: string): string | null;
   now(): number;
 };
 
-/** The cache's one verb: read a project's goal rows through the cache. */
+/** The cache's verbs: read a project's goal rows through the cache, or drop its warm entry. */
 export type SessionMentionsGoalCache<T> = {
   read(projectPath: string): Promise<SessionMentionsGoalCacheReading<T>>;
+  /** Forgets one project's warm entry; the next read spawns the CLI. */
+  invalidate(projectPath: string): void;
 };
 
 /** One cached successful reading. */
 type CachedGoalRows<T> = {
   rows: readonly T[];
   observedAtMs: number;
+  /** The carrier identity sampled when the read started, or `null` when it could not be read. */
+  identity: string | null;
 };
 
 /**
@@ -61,11 +80,39 @@ export function createSessionMentionsGoalCache<T>(
   /** The spawn a request is currently waiting on, so concurrent requests join it. */
   const inFlight = new Map<string, Promise<readonly T[] | null>>();
 
+  /** Samples the carrier identity, turning a throwing reader into the "cannot tell" `null`. */
+  const readIdentity = (projectPath: string): string | null => {
+    try {
+      return dependencies.readIdentity(projectPath);
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Whether a warm entry may still answer this request. `true` when the carrier identity is
+   * unchanged, and also when EITHER side is `null` — an unreadable identity is "cannot tell",
+   * not "the store changed", so it must fail OPEN to the cached reading.
+   */
+  const identityMatches = (entry: CachedGoalRows<T>, projectPath: string): boolean => {
+    if (entry.identity === null) {
+      return true;
+    }
+    const current = readIdentity(projectPath);
+    return current === null || current === entry.identity;
+  };
+
   const read = async (projectPath: string): Promise<SessionMentionsGoalCacheReading<T>> => {
     const entry = cached.get(projectPath);
-    if (entry !== undefined && dependencies.now() - entry.observedAtMs < SESSION_MENTIONS_GOAL_CACHE_TTL_MS) {
+    if (
+      entry !== undefined
+      && dependencies.now() - entry.observedAtMs < SESSION_MENTIONS_GOAL_CACHE_TTL_MS
+      && identityMatches(entry, projectPath)
+    ) {
       return { rows: entry.rows, source: 'cache' };
     }
+    // Either the TTL expired or the carriers changed; either way the entry is no longer a reading.
+    cached.delete(projectPath);
 
     const pending = inFlight.get(projectPath);
     if (pending !== undefined) {
@@ -73,13 +120,17 @@ export function createSessionMentionsGoalCache<T>(
       return { rows: await pending, source: 'cli' };
     }
 
+    // Sample the identity BEFORE the spawn: a carrier that changes during the read then differs
+    // from the stored identity on the next request and triggers a re-read. Sampling afterwards
+    // could pin the OLD rows under the NEW identity for a whole TTL.
+    const identityAtReadStart = readIdentity(projectPath);
     const spawn = dependencies.readGoalRows(projectPath);
     inFlight.set(projectPath, spawn);
     try {
       const rows = await spawn;
       // Only a successful read is remembered; a `null` must be retried, never cached as empty.
       if (rows !== null) {
-        cached.set(projectPath, { rows, observedAtMs: dependencies.now() });
+        cached.set(projectPath, { rows, observedAtMs: dependencies.now(), identity: identityAtReadStart });
       }
       return { rows, source: 'cli' };
     } finally {
@@ -87,5 +138,10 @@ export function createSessionMentionsGoalCache<T>(
     }
   };
 
-  return { read };
+  /** Drops one project's warm reading; the next request spawns regardless of identity/TTL. */
+  const invalidate = (projectPath: string): void => {
+    cached.delete(projectPath);
+  };
+
+  return { read, invalidate };
 }

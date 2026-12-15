@@ -1,7 +1,7 @@
 ---
 id: gap-goal-read-no-body-cache-freshness
 title: goal 读数薄投影与缓存保鲜：goal list --no-body 能力探测 + goal 缓存按 carrier identity 提前失效
-status: ready
+status: done
 labels:
   - gap
 parent: null

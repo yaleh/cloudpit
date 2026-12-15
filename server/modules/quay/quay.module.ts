@@ -12,7 +12,7 @@ import { findApplicationRoot, getModuleDirectory } from '@/shared/utils.js';
 import { createQuayFleetProjectIdResolver } from './fleet/quay-fleet-project-id.js';
 import { createQuayFleetRegistry } from './fleet/quay-fleet-registry.js';
 import { DEFAULT_INITIATIVE_AUDIT_RATIO, createQuayInitiatives } from './fleet/quay-initiatives.js';
-import { createQuayCapabilities, type QuayEntrypointIdentity } from './task/quay-capabilities.js';
+import { createQuayCapabilities, goalListReadCommand, type QuayEntrypointIdentity } from './task/quay-capabilities.js';
 import { createQuayDispatchCarrier } from './quay-dispatch-carrier.js';
 import {
   QUAY_COMMAND_TIMEOUT_MS,
@@ -555,6 +555,37 @@ function parseGoalRowsForMentions(stdout: string): SessionMentionsGoalRow[] | nu
 }
 
 /**
+ * The goal carrier directory's cheap identity: how many `.md` records it holds plus the newest
+ * mtime among them. A goal write (status flip, new AC, re-file) bumps one or both, which is
+ * exactly the event the mention cache must notice; reading N mtimes directly is far cheaper
+ * than re-parsing the goal bodies. A missing/unreadable directory answers `null` (the cache
+ * then fails OPEN), never a fabricated `0:0` that would look like an empty store.
+ */
+function readGoalCarrierIdentity(projectPath: string): string | null {
+  try {
+    const goalsDir = path.join(projectPath, 'goals');
+    let count = 0;
+    let newestMtimeMs = 0;
+    for (const name of fs.readdirSync(goalsDir)) {
+      if (!name.endsWith('.md')) continue;
+      try {
+        const stats = fs.statSync(path.join(goalsDir, name));
+        if (!stats.isFile()) continue;
+        count += 1;
+        if (stats.mtimeMs > newestMtimeMs) newestMtimeMs = stats.mtimeMs;
+      } catch {
+        // A record removed between readdir and stat cannot contribute; the next identity read
+        // sees the settled directory.
+        continue;
+      }
+    }
+    return `${count}:${newestMtimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The session's mention reading: which tasks and goals the conversation's prose names.
  *
  * Its two vocabulary reads reuse the display service's whitelisted command boundary (so the
@@ -582,9 +613,16 @@ export const sessionMentions = createSessionMentionsService({
     return result.ok ? parseTaskRowsForMentions(result.stdout) : null;
   },
   readGoalRows: async (projectPath) => {
-    const result = await quayService.runQuayCommand(projectPath, ['goal', 'list', '--json']);
+    // The thin `--no-body` projection when the project's CLI positively supports it, the full
+    // records otherwise (absent / unknown / not-yet-probed all fall back). The capability probe
+    // is cached per entrypoint identity, so this adds no spawn to a warm project.
+    const capabilities = await quayCapabilities.probe(projectPath);
+    const result = await quayService.runQuayCommand(projectPath, goalListReadCommand(capabilities));
     return result.ok ? parseGoalRowsForMentions(result.stdout) : null;
   },
+  // The goal carrier identity the mention cache compares on every hit, so a goal written inside
+  // the 60 s TTL is re-read on the next open instead of being hidden by a warm entry.
+  readGoalCarrierIdentity,
   // The event-fresh index arm: when the project's monitor is `active` and the index is `ready`,
   // the mention reading joins those rows (which carry `goal_ac`) with zero CLI spawns. The read
   // is also this project's activity signal, so a popover open keeps its own monitor alive.
