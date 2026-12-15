@@ -166,7 +166,7 @@ export function computeMerged(
     return groupThinkingBursts(dedupeAdjacentAssistantEchoes(server));
   }
   if (server.length === 0) {
-    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(realtime));
+    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(removeOptimisticUserEchoes(server, realtime, serverWindowStart)));
   }
 
   const serverIds = new Set(server.map((message) => message.id));

@@ -2,7 +2,7 @@
 id: gap-ac185-empty-server-skips-user-echo-retire
 title: AC-185 空历史会话重发仍画出两条同文用户行：computeMerged 在 serverMessages 为空时提前返回、跳过
   removeOptimisticUserEchoes，realtime 里已持久化的回声撤不回乐观行
-status: ready
+status: done
 labels:
   - gap
   - defect

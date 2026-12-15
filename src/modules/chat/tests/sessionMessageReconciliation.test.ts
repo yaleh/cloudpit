@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { NormalizedMessage } from '@/shared/types';
-import { removeOptimisticUserEchoes } from '@/modules/chat-session';
+import { mergeSessionRows, removeOptimisticUserEchoes } from '@/modules/chat-session';
 
 const createUserMessage = (
   id: string,
@@ -164,6 +164,46 @@ test('two real same-text sends with one persisted echo keep the unpaired row', (
   assert.deepEqual(
     removeOptimisticUserEchoes([], [firstLocal, secondLocal, persisted]),
     [secondLocal, persisted],
+  );
+});
+
+test('the merge retires the optimistic retry row when the history page is empty', () => {
+  // The shape that regressed: the send is retried and the server pushes the
+  // persisted echo over the socket before the REST history page lands, so the
+  // merge sees `serverMessages=[]`. The projection must still run the retirement
+  // step on the realtime-only list; the early return used to skip it and the
+  // optimistic row survived beside its own persisted echo.
+  const local = createUserMessage('local_retry', '2026-10-02T09:50:24.375Z', {
+    content: 'the retried text',
+  });
+  const socketEcho = createUserMessage('6915f537_text_0', '2026-10-02T09:50:25.655Z', {
+    content: 'the retried text',
+  });
+
+  assert.deepEqual(
+    mergeSessionRows([], [local, socketEcho]).map((message) => message.id),
+    ['6915f537_text_0'],
+  );
+});
+
+test('the merge keeps the unpaired row of two real same-text sends with an empty history page', () => {
+  // One-to-one, through the merge this time: a persisted echo retires exactly
+  // one optimistic row. Two genuine sends of the same words — the second is a
+  // different message the user actually sent — and only the first has an echo,
+  // so the second must remain even on the realtime-only branch.
+  const firstLocal = createUserMessage('local_first', '2026-10-02T09:50:24.000Z', {
+    content: 'ok',
+  });
+  const secondLocal = createUserMessage('local_second', '2026-10-02T09:50:26.000Z', {
+    content: 'ok',
+  });
+  const persisted = createUserMessage('claude_first', '2026-10-02T09:50:24.500Z', {
+    content: 'ok',
+  });
+
+  assert.deepEqual(
+    mergeSessionRows([], [firstLocal, secondLocal, persisted]).map((message) => message.id),
+    ['local_second', 'claude_first'],
   );
 });
 
