@@ -1,7 +1,7 @@
 ---
 id: THSR-008
 title: "Settings -> Inference: create/edit profiles and deep-link the report panel"
-status: ready
+status: done
 labels:
   - feature
   - cockpit
@@ -65,7 +65,14 @@ Record a real browser run starting from an empty inference document: open Settin
 - src/shared/types/settings.ts
 - src/modules/i18n/locales/en/settings.json
 - src/modules/i18n/locales/zh-CN/settings.json
+- server/modules/providers/list/codex/codex-models.provider.ts
 
 ## ADR-007
 
 该轴仍暗,理由:本任务只做 Settings 推理面板与报告面板接线，未新增或改变架构层级关系，未产生 archguard L_D/L_G 读数（已跑仓库 architecture-ratchet 且全绿）。
+
+## Evidence
+
+2026-12-15 re-verify after the suite-red round (prior blocker: three cockpit test files red with `useTheme must be used within a ThemeProvider`). Root cause: `CockpitBoardView` rendered `<Settings>` unconditionally, and `Settings` calls `useSettingsController` -> `useTheme()` before its `isOpen` null return, so every cockpit harness without a ThemeProvider threw. Fix (`cb52bc31f`): mount the dialog only while open. Re-runs after merging develop (`4b9958001`): cockpit 66/66 (`CockpitStage` 39, `ObservationWall` 22, `CockpitDeepLink` 5); `InferenceSettingsTab` 9/9, `taskHistoryReport` 11/11, `settingsControllerCodeEditor` 5/5; client `tsc --noEmit -p tsconfig.json` exit 0; anti-drift Touches check OK (30 files, all declared).
+
+2026-12-15 suite-red round 2 (prior blocker: `server/modules/providers/tests/provider-models.service.test.ts` red on "the predefined Codex catalog equals the packaged CLI account catalog", added `gpt-6.3-astra` to the expected account catalog). Root cause is develop-wide environment drift, not the Inference diff (the branch has no changes under `server/modules/providers`): the signed-in account's live `model/list` refresh on `@openai/codex 0.166.0` now returns 9 visible models, and `CODEX_PREDEFINED_MODELS` still curated the 2026-12-08 reading of 8. Re-measured the account catalog with a throwaway `CODEX_HOME` holding only `auth.json` and copied the new row verbatim (`gpt-6.3-astra`, `GPT-6.3-Astra`, description "Our most capable and intuitive model.", default effort `low`, efforts low/medium/high/xhigh/max/ultra); `DEFAULT` stays `gpt-6.2-sol` (priority 1 in the refresh). File declared in `## Touches`. Verification: `provider-models.service.test.ts` 38/38 (was 37/38), `src/modules/chat/tests/chatProviderModels.test.ts` 12/12.

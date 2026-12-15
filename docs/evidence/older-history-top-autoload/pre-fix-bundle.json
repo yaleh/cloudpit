@@ -1,0 +1,93 @@
+{
+  "label": "pre-fix-bundle",
+  "baseUrl": "http://127.0.0.1:3001",
+  "sessionId": "69763cde-5e99-4a86-8db2-27c28dfc8e43",
+  "viewport": {
+    "width": 1200,
+    "height": 460
+  },
+  "opened": {
+    "scrollTop": 793,
+    "clientHeight": 258,
+    "scrollHeight": 1051,
+    "rows": 3,
+    "barState": "page",
+    "shown": "20",
+    "total": "224",
+    "markerCount": 1
+  },
+  "atTop": {
+    "scrollTop": 0,
+    "clientHeight": 258,
+    "scrollHeight": 3664,
+    "rows": 6,
+    "barState": "page",
+    "shown": "70",
+    "total": "224",
+    "markerCount": 1
+  },
+  "settled": {
+    "scrollTop": 0,
+    "clientHeight": 258,
+    "scrollHeight": 3664,
+    "rows": 6,
+    "barState": "page",
+    "shown": "70",
+    "total": "224",
+    "markerCount": 1
+  },
+  "requestsAtTop": [
+    {
+      "t": 1131,
+      "limit": 20,
+      "offset": 0,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 236,
+      "rows": 0,
+      "barState": null,
+      "shown": -1,
+      "status": 200
+    },
+    {
+      "t": 4290,
+      "limit": 50,
+      "offset": 20,
+      "topAtStart": 370,
+      "clientHeight": 258,
+      "scrollHeight": 1051,
+      "rows": 3,
+      "barState": "loading",
+      "shown": 20,
+      "status": 200
+    }
+  ],
+  "requestsAfter": [
+    {
+      "t": 1131,
+      "limit": 20,
+      "offset": 0,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 236,
+      "rows": 0,
+      "barState": null,
+      "shown": -1,
+      "status": 200
+    },
+    {
+      "t": 4290,
+      "limit": 50,
+      "offset": 20,
+      "topAtStart": 370,
+      "clientHeight": 258,
+      "scrollHeight": 1051,
+      "rows": 3,
+      "barState": "loading",
+      "shown": 20,
+      "status": 200
+    }
+  ],
+  "nextRequest": [],
+  "noDownScrollSent": true
+}

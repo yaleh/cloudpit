@@ -1,0 +1,70 @@
+{
+  "task": "gap-older-history-control-feedback-surface",
+  "capturedAt": "2026-12-15T17:16:00Z",
+  "browser": "Chromium (Playwright 1.63.0) against the real server + Vite client, isolated e2e data dir",
+  "command": "npx playwright test e2e/transcript-prefetch.spec.ts -g \"older history feedback\"",
+  "result": "4 passed (35.5s)",
+  "viewports": {
+    "desktop": { "width": 1200, "height": 460 },
+    "phone": { "width": 390, "height": 844 }
+  },
+  "surface": {
+    "inFlowControl": "[data-older-history] (exactly one in every case)",
+    "notice": "[data-older-history-notice=page|all], role=status, aria-live=polite, portalled outside the scroll content"
+  },
+  "explicitLoadEarlier": {
+    "viewport": { "width": 1200, "height": 460 },
+    "pressAtScrollTop": 0,
+    "request": { "offset": 70, "limit": 50 },
+    "landedAtMs": 11630.5,
+    "noticeAtMs": 11654.3,
+    "noticeWithinMsOfLanding": 23.8,
+    "noticeText": "Showing 120 of 4800 messages",
+    "noticeVisibleAtLanding": true,
+    "noticeStillVisibleAt2500ms": true,
+    "barVisibleAfterLanding": false,
+    "anchor": {
+      "kind": "work-segment-header",
+      "identity": "e2e-transcript-jump-3547_1:assistant:0",
+      "offsetBeforePx": 90,
+      "offsetAtRestorePlacementPx": 89.91,
+      "restorePlacementDriftPx": 0.09,
+      "settledOffsetAfterLazyMountPx": 87.09
+    },
+    "appPaneWrites": [
+      { "value": 4151, "t": 11620 },
+      { "value": 4949, "t": 11652 },
+      { "value": 4646, "t": 11657 },
+      { "value": 4351, "t": 11669 },
+      { "value": 4202, "t": 11680 }
+    ]
+  },
+  "loadAll1200x460": {
+    "viewport": { "width": 1200, "height": 460 },
+    "countBefore": "70 / 4800",
+    "noticeText": "All messages loaded",
+    "visibleAt300ms": true,
+    "visibleAt2000ms": true,
+    "noticeInViewportAtBothSamples": true,
+    "olderHistoryControlCount": 1
+  },
+  "loadAll390x844": {
+    "viewport": { "width": 390, "height": 844 },
+    "noticeText": "All messages loaded",
+    "visibleAt300ms": true,
+    "visibleAt2000ms": true,
+    "noticeInViewportAtBothSamples": true,
+    "olderHistoryControlCount": 1
+  },
+  "automaticOlderPage": {
+    "viewport": { "width": 1200, "height": 460 },
+    "requestedAt": { "offset": 20, "scrollTop": 444 },
+    "landedAtMs": 4721.4,
+    "noticeAtMs": 4735.9,
+    "noticeWithinMsOfLanding": 14.5,
+    "noticeText": "Showing 70 of 4800 messages",
+    "noticeVisible": true,
+    "barVisibleAfterLanding": false
+  },
+  "disclosure": "The restore-placement anchor drift is <=0.1px. After the prepend commits, rows above the anchor re-latch their placeholder heights as they mount near the viewport (scrollHeight 10751 -> 11697 -> 11244 -> 10949 in the same trace), and the settled offset moves a few px (87.09 vs 90 here) without the app writing a further correction. That virtualisation churn is pre-existing and independent of the notice; the notice is a fixed, pointer-events-none portal and the bar's own box stays 58px throughout the trace. Separately, the AC-216 prefetch drift case is already red on the merged develop baseline in this checkout: a clean detached worktree at develop 841cc7609 run with `-g \"AC-216\"` reports the same anchor drift 294.71875px (offset 15 -> -279.71875), and the 'short first page' case is likewise red there (scrollHeight 4646 > clientHeight 3976). Both are develop-red before this task's changes; this slice neither introduced nor changes them, and the restore path is outside this task's Touches. The AC-110 'one older history control' and 'capsule dark and mobile' cases are green on this tree."
+}

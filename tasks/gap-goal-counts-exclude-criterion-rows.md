@@ -1,7 +1,7 @@
 ---
 id: gap-goal-counts-exclude-criterion-rows
 title: Quay goal 统计只数 kind=goal：criterion 行不再计入 Goals/Stage goals，也不再画 50% 状态条
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -49,6 +49,18 @@ depends_on:
 - AC4: `npm run typecheck` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（24 warning / 0 error）；`rg -n "QUAY_GOAL_STATUS_PERCENT" src server` 无输出（exit 1）。
 - UI DoD（截图 `tmp/ui-dod/01-quay-panel.png`、`tmp/ui-dod/02-project-band.png`）：Stage goals DOM 文本 `STAGE GOALS / 2 achieved / GOAL-002 … ACHIEVED / GOAL-001 … ACHIEVED`，无 AC 行、无 bar；Project band `PROJECT / … / Goals / achieved 2`。3001 当前服务的是 develop 代码（修复未合入），所以页面证据取自同一 server/client 源码在 worktree 构建、连真实 meta-cc store 的隔离实例（server 16487 / client 5199），而不是 3001 的旧 bundle；合并后 3001 重建即同一读法。
 
+### 2026-12-15 重派复验（merge develop 2599df0ff 后，branch tip 8e89df2d8）
+
+前次 fan-in 在 suite 阶段以 `# fail 1` 未落地；读 `.quay/fan-in-suite-…log` 的失败是 worktree 合并前 develop 上另一任务 `gap-vapid-keys-lazy-connection` 的 `suite-scope-check: VIOLATION(b)`（与本任务改动无关）。本 branch 合并当前 develop（该任务已 done，扫描跳过）后：`bash scripts/suite-scope-check.sh` → PASS（17 active tasks，0 violation）。
+
+- AC1 重跑：`npx tsx --tsconfig server/tsconfig.json --test server/modules/quay/tests/quay.service.test.ts` → tests 47 / pass 46 / fail 0 / skipped 1（唯一 skip 是 worktree 未安装 quay plugin 的 `lanes` 用例）。
+- AC2 重跑：`npx vitest run src/modules/quay/tests/QuayPanel.test.tsx` → 40/40 passed。
+- AC4 重跑：`npm run typecheck` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（warning only，0 error）；`rg -n "QUAY_GOAL_STATUS_PERCENT" src server` 无输出（exit 1）。
+- AC3 重跑（merged tree `npm run build:server` 后起隔离实例 server 16488，真实 meta-cc store）：`GET /api/quay/1d07818e-59d3-459e-b298-21fa3528e287/snapshot?hours=3` → http 200，
+  `"goals":{"total":2,"achieved":2,"breakdown":{"byStatus":{"achieved":2},"recent":[{"id":"GOAL-002","kind":"goal","status":"achieved"},{"id":"GOAL-001","kind":"goal","status":"achieved"}]}}`。
+  同刻对照组：在 `/data/home/yale/work/meta-cc` 直读 `quay goal list --json` = 4 行（AC-001 criterion active、AC-002 criterion achieved、GOAL-001 goal achieved、GOAL-002 goal achieved）⇒ 过滤把 4 行收成 2 个 goal、`recent` 无 `AC-`。口径漂移同上：AC 字面写 active 1 · achieved 1，执行时 GOAL-002 已被 goal 侧判 achieved，真实读数是 active 0 · achieved 2；可固定的判据是 criterion 排除与 total 4→2。
+- UI DoD 重跑（merged tree，Vite dev 5213 → 隔离 server 16488；截图 `tmp/ui-dod-merged/01-quay-panel.png`、`tmp/ui-dod-merged/02-project-band.png`）：Stage goals DOM `"STAGE GOALS\n\n2 achieved\n\nGOAL-002 … ACHIEVED …\nGOAL-001 … ACHIEVED …"`，ROWS=2，HAS_AC=false，BARS=0，HTML_HAS_50=false，COUNTS=`2 achieved`；Project band `"PROJECT\n…\nGoals\nachieved 2"`，GOAL_BADGES=`[{status:achieved,count:2}]`；page errors 无。
+
 该轴仍暗,理由:本任务只改快照汇总的过滤谓词与 Stage goals 的行过滤，未新增或移动模块边界、依赖边与包结构，架构轴没有本任务可归因的读数。
 
 ## Touches
@@ -60,11 +72,3 @@ depends_on:
 - src/modules/quay/QuayPanel.tsx
 - src/modules/quay/tests/QuayPanel.test.tsx
 - tasks/gap-goal-counts-exclude-criterion-rows.md
-
-## Blocker
-
-**2026-12-15T07:36:07.913Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: # fail 1
-- run_id：wk-prod-anchor
-- session_id：2040132a-9966-4d84-bd63-c1c33e46b0fe

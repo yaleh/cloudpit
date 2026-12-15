@@ -11,7 +11,10 @@ import type {
   CockpitCardProviderDiagnostic,
 } from '@/shared/types';
 import { i18n } from '@/modules/i18n';
-import CockpitColumn, { CockpitColumnRegion } from '@/modules/cockpit/workspace/CockpitColumn';
+import CockpitColumn, {
+  CockpitColumnKeyListener,
+  CockpitColumnRegion,
+} from '@/modules/cockpit/workspace/CockpitColumn';
 import CockpitHeaderButton from '@/modules/cockpit/workspace/CockpitHeaderButton';
 import { createCockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
 import type { CockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
@@ -218,6 +221,172 @@ function TestBinding({ fixture: f, children }: { fixture: Fixture; children: Rea
 
 beforeAll(async () => {
   await i18n.changeLanguage('en');
+});
+
+/**
+ * The shipped window listener for a fixture controller.
+ *
+ * Production mounts it inside `CockpitColumnBoundary`; that boundary also builds its own card
+ * controller over real transports, so the criterion mounts the same component here.
+ */
+function KeysHost({ controller }: { controller: CockpitColumnController }) {
+  return <CockpitColumnKeyListener controller={controller} />;
+}
+
+/** A window bubble probe: reads `defaultPrevented` after the shipped listener has run. */
+function collectKeyEvents(): KeyboardEvent[] {
+  const records: KeyboardEvent[] = [];
+  window.addEventListener('keydown', (event) => records.push(event));
+  return records;
+}
+
+describe('keyboard ownership', () => {
+  it('leaves ArrowUp/Down to a focused transcript inside the session area', async () => {
+    const f = await fixture({ expanded: true });
+    const selectCard = vi.spyOn(f.cards, 'selectCard');
+    render(
+      <TestBinding fixture={f}>
+        <KeysHost controller={f.column} />
+        <CockpitColumnRegion>
+          <div data-testid="transcript" tabIndex={-1} />
+        </CockpitColumnRegion>
+      </TestBinding>,
+    );
+
+    const transcript = screen.getByTestId('transcript');
+    transcript.focus();
+    const records = collectKeyEvents();
+
+    fireEvent.keyDown(transcript, { key: 'ArrowDown' });
+    fireEvent.keyDown(transcript, { key: 'ArrowUp' });
+    fireEvent.keyDown(transcript, { key: 'PageDown' });
+    fireEvent.keyDown(transcript, { key: 'PageUp' });
+
+    const readings = records.map((event) => ({
+      key: event.key,
+      defaultPrevented: event.defaultPrevented,
+      active: (document.activeElement as HTMLElement | null)?.tagName ?? 'none',
+    }));
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(`[session-area] ${JSON.stringify(readings)} selectedCardId=${f.cards.getSnapshot().selectedCardId}`);
+    expect(readings.map((reading) => reading.defaultPrevented)).toEqual([false, false, false, false]);
+    expect(selectCard).not.toHaveBeenCalled();
+    // The listener never reached the controller: the selection is exactly where loading left it.
+    expect(f.cards.getSnapshot().selectedCardId).toBe('c1');
+  });
+
+  it('navigates cards when focus is inside the column frame', async () => {
+    const f = await fixture({ expanded: true });
+    render(
+      <TestBinding fixture={f}>
+        <KeysHost controller={f.column} />
+        <CockpitColumnRegion>
+          <div data-testid="transcript" tabIndex={-1} />
+        </CockpitColumnRegion>
+      </TestBinding>,
+    );
+
+    const column = screen.getByTestId('cockpit-column');
+    expect(column.hasAttribute('data-cockpit-column-root')).toBe(true);
+    const focusTarget = within(column).getByTestId('cockpit-column-collapse');
+    focusTarget.focus();
+    const records = collectKeyEvents();
+
+    fireEvent.keyDown(focusTarget, { key: 'ArrowDown' });
+    const afterDown = f.cards.getSnapshot().selectedCardId;
+    fireEvent.keyDown(focusTarget, { key: 'ArrowUp' });
+    const afterUp = f.cards.getSnapshot().selectedCardId;
+
+    const readings = records.map((event) => ({
+      key: event.key,
+      defaultPrevented: event.defaultPrevented,
+    }));
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(`[column] ${JSON.stringify(readings)} afterDown=${afterDown} afterUp=${afterUp}`);
+    expect(readings).toEqual([
+      { key: 'ArrowDown', defaultPrevented: true },
+      { key: 'ArrowUp', defaultPrevented: true },
+    ]);
+    expect(afterDown).toBe('c2');
+    expect(afterUp).toBe('c1');
+  });
+
+  it('navigates cards when nothing owns the focus (the body is the resting owner)', async () => {
+    const f = await fixture({ expanded: true });
+    render(
+      <TestBinding fixture={f}>
+        <KeysHost controller={f.column} />
+        <CockpitColumnRegion>
+          <div data-testid="transcript" tabIndex={-1} />
+        </CockpitColumnRegion>
+      </TestBinding>,
+    );
+
+    const records = collectKeyEvents();
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[body] defaultPrevented=${records[0]?.defaultPrevented} selectedCardId=${f.cards.getSnapshot().selectedCardId}`,
+    );
+    expect(records[0]?.defaultPrevented).toBe(true);
+    expect(f.cards.getSnapshot().selectedCardId).toBe('c2');
+  });
+
+  it('consumes no arrow from anywhere while the column is collapsed', async () => {
+    const f = await fixture({ expanded: false });
+    render(
+      <TestBinding fixture={f}>
+        <KeysHost controller={f.column} />
+        <CockpitColumnRegion>
+          <div data-testid="transcript" tabIndex={-1} />
+        </CockpitColumnRegion>
+      </TestBinding>,
+    );
+
+    expect(screen.queryByTestId('cockpit-column')).toBeNull();
+    const transcript = screen.getByTestId('transcript');
+    transcript.focus();
+    const records = collectKeyEvents();
+
+    fireEvent.keyDown(transcript, { key: 'ArrowDown' });
+    // Drop the focus owner so the body is the active element; a collapsed column must still refuse.
+    transcript.blur();
+    fireEvent.keyDown(document.body, { key: 'ArrowUp' });
+    const readings = records.map((event) => ({
+      key: event.key,
+      defaultPrevented: event.defaultPrevented,
+    }));
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(`[collapsed] ${JSON.stringify(readings)} selectedCardId=${f.cards.getSnapshot().selectedCardId}`);
+    expect(readings).toEqual([
+      { key: 'ArrowDown', defaultPrevented: false },
+      { key: 'ArrowUp', defaultPrevented: false },
+    ]);
+    expect(f.cards.getSnapshot().selectedCardId).toBe('c1');
+  });
+
+  it('leaves the column’s own textarea every key, arrows included', async () => {
+    const f = await fixture({ expanded: true });
+    render(
+      <TestBinding fixture={f}>
+        <KeysHost controller={f.column} />
+        <CockpitColumnRegion>
+          <div data-testid="transcript" tabIndex={-1} />
+        </CockpitColumnRegion>
+      </TestBinding>,
+    );
+
+    const textarea = within(screen.getByTestId('cockpit-column')).getByRole('textbox');
+    textarea.focus();
+    const records = collectKeyEvents();
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[column-input] defaultPrevented=${records[0]?.defaultPrevented} selectedCardId=${f.cards.getSnapshot().selectedCardId}`,
+    );
+    expect(records[0]?.defaultPrevented).toBe(false);
+    expect(f.cards.getSnapshot().selectedCardId).toBe('c1');
+  });
 });
 
 describe('collapsed', () => {

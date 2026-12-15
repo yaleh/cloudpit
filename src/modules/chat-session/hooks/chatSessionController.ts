@@ -49,6 +49,7 @@ import {
   INITIAL_DRAWN_MESSAGES,
 } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import { createChatSessionScroll, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionScrollController';
+import type { OlderPageHold } from '@/modules/chat-session/hooks/chatSessionScrollController';
 import { createChatSessionLifecycle } from '@/modules/chat-session/hooks/chatSessionLifecycleController';
 import { createChatSessionJump } from '@/modules/chat-session/hooks/chatSessionJumpController';
 
@@ -112,12 +113,17 @@ function chatSessionBody(
   const isLoadingNewerRef = hooks.useRef(false);
   const allMessagesLoadedRef = hooks.useRef(false);
   /**
-   * The scroll position an older-page fetch was armed at, or null when none is in flight or
-   * pending. Held as the position rather than a bare flag so the release can be "the anchor
-   * restore moved the viewport back down past where the fetch started" — a flag released on a
-   * fixed threshold would stall on a pane whose prepended page is shorter than the prefetch band.
+   * The position an older-page fetch was armed at and the trusted-input sequence that armed it,
+   * or null when none is in flight or pending.
+   *
+   * The position is kept rather than a bare flag so the release can be "the anchor restore moved
+   * the viewport back down past where the fetch started" — a flag released on a fixed threshold
+   * would stall on a pane whose prepended page is shorter than the prefetch band. The position
+   * alone is not enough at the top: a reader who stays there has nowhere below the arming position
+   * to move to, so the hold also follows the gesture — a newer trusted input is a new gesture and
+   * releases it (see `dispatchOlderPage`).
    */
-  const topLoadLockRef = hooks.useRef<number | null>(null);
+  const topLoadLockRef = hooks.useRef<OlderPageHold | null>(null);
   const messagesOffsetRef = hooks.useRef(0);
   const lastLoadedSessionKeyRef = hooks.useRef<string | null>(null);
   /**
@@ -339,6 +345,7 @@ function chatSessionBody(
     setIsUserScrolledUp,
     isJumpActive,
     isReaderDetached,
+    readInputSequence,
     placeAtBottom,
     scrollToBottom,
     captureReadingPosition,
@@ -522,6 +529,7 @@ function chatSessionBody(
     isLoadingMoreRef,
     isLoadingNewerRef,
     topLoadLockRef,
+    readInputSequence,
     messagesOffsetRef,
     scrollContainerRef,
     captureReadingPosition,

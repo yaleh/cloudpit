@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   closeConnection,
@@ -52,4 +55,47 @@ test('notification payload uses the app session id for a provider session id', a
     assert.equal(payload.data.sessionId, 'app-session-1');
     assert.match(payload.data.tag, /app-session-1/);
   });
+});
+
+test('importing the notifications barrel does not open the database connection', async () => {
+  // Regression for the module-level `getConnection()` in vapid-keys.service.ts:
+  // the import used to open the shared connection at module-evaluation time and
+  // freeze DATABASE_PATH at whatever it was then. The probe runs in a real
+  // subprocess because this process has already opened a connection of its own,
+  // so only a fresh process can observe what the import did.
+  const repositoryRoot = path.resolve(fileURLToPath(new URL('../../../../', import.meta.url)));
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'vapid-lazy-connection-'));
+  const databasePathBeforeImport = path.join(temporaryDirectory, 'before-import.db');
+  const databasePathAfterImport = path.join(temporaryDirectory, 'after-import.db');
+
+  const probeSource = [
+    "process.env.DATABASE_PATH = process.env.PROBE_DATABASE_PATH_BEFORE_IMPORT;",
+    "await import('@/modules/notifications/index.js');",
+    "process.env.DATABASE_PATH = process.env.PROBE_DATABASE_PATH_AFTER_IMPORT;",
+    "const { getConnection } = await import('@/modules/database/core/index.js');",
+    'console.log(getConnection().name);',
+  ].join('\n');
+
+  try {
+    const stdout = execFileSync(process.execPath, ['--import', 'tsx', '-e', probeSource], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        TSX_TSCONFIG_PATH: path.join(repositoryRoot, 'server/tsconfig.json'),
+        PROBE_DATABASE_PATH_BEFORE_IMPORT: databasePathBeforeImport,
+        PROBE_DATABASE_PATH_AFTER_IMPORT: databasePathAfterImport,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    assert.equal(stdout.trim(), databasePathAfterImport);
+    assert.equal(
+      existsSync(databasePathBeforeImport),
+      false,
+      'importing the notifications barrel must not create the pre-import database file'
+    );
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
 });

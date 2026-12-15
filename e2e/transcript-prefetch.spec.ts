@@ -335,6 +335,218 @@ const readPaneWrites = (page: Page): Promise<PaneWrite[]> =>
     )) as PaneWrite[],
   );
 
+/**
+ * Samples the two readings the feedback criterion is about: when the loaded
+ * share grew (the page landed), when the out-of-scroller notice appeared, and
+ * whether the in-flow bar was still inside the pane at that moment.
+ *
+ * The notice is transient, so the observations are monotonic: once the notice
+ * has been seen on screen the sampler keeps that fact rather than overwriting it
+ * with a later frame in which it has already expired.
+ */
+type OlderHistoryFeedbackReading = {
+  baselineShown: number | null;
+  landedAt: number | null;
+  noticeAt: number | null;
+  noticeText: string | null;
+  noticeSeen: boolean;
+  barVisibleAfterLanding: boolean | null;
+};
+
+const installOlderHistoryFeedbackSampler = () => {
+  const state: OlderHistoryFeedbackReading = {
+    baselineShown: null,
+    landedAt: null,
+    noticeAt: null,
+    noticeText: null,
+    noticeSeen: false,
+    barVisibleAfterLanding: null,
+  };
+  (window as unknown as { __olderHistoryFeedback?: OlderHistoryFeedbackReading }).__olderHistoryFeedback = state;
+  const shownOf = () => {
+    const marker = document.querySelector('[data-older-history-shown]');
+    return marker ? Number(marker.getAttribute('data-older-history-shown')) : null;
+  };
+  state.baselineShown = shownOf();
+  const startedAt = performance.now();
+  const tick = () => {
+    const shown = shownOf();
+    if (state.landedAt === null && state.baselineShown !== null && shown !== null && shown > state.baselineShown) {
+      state.landedAt = performance.now();
+    }
+    const notice = document.querySelector('[data-older-history-notice]') as HTMLElement | null;
+    if (notice) {
+      if (state.noticeAt === null) state.noticeAt = performance.now();
+      state.noticeText = notice.textContent;
+      const box = notice.getBoundingClientRect();
+      if (box.height > 0 && box.bottom > 0 && box.top < window.innerHeight) state.noticeSeen = true;
+    }
+    if (state.landedAt !== null) {
+      const pane = document.querySelector('.chat-messages-pane');
+      const bar = document.querySelector('[data-older-history]') as HTMLElement | null;
+      if (pane && bar) {
+        const paneBox = pane.getBoundingClientRect();
+        const barBox = bar.getBoundingClientRect();
+        state.barVisibleAfterLanding = barBox.height > 0 && barBox.bottom > paneBox.top && barBox.top < paneBox.bottom;
+      }
+    }
+    const now = performance.now();
+    if (now - startedAt < 8_000 && (state.landedAt === null || now - state.landedAt < 6_000)) {
+      requestAnimationFrame(tick);
+    }
+  };
+  requestAnimationFrame(tick);
+};
+
+const readOlderHistoryFeedback = (page: Page): Promise<OlderHistoryFeedbackReading | null> =>
+  page.evaluate(() => JSON.parse(JSON.stringify(
+    (window as unknown as { __olderHistoryFeedback?: OlderHistoryFeedbackReading }).__olderHistoryFeedback ?? null,
+  )));
+
+/** Waits until the sampler has seen the loaded share grow, or fails naming the wait. */
+const waitForOlderHistoryLanding = async (page: Page): Promise<OlderHistoryFeedbackReading> => {
+  let reading: OlderHistoryFeedbackReading | null = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    reading = await readOlderHistoryFeedback(page);
+    if (reading?.landedAt !== null && reading?.landedAt !== undefined) return reading;
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`the older page never landed (${JSON.stringify(reading)})`);
+};
+
+/**
+ * The reading anchor the transcript itself captures before a prepend: the first
+ * permanent row wrapper at the pane's top edge (the same element the app's
+ * semantic restore resolves). A work segment is anchored by its first member.
+ */
+type TranscriptSemanticObservation = {
+  kind: 'message' | 'work-segment-header';
+  identity: string | null;
+  offset: number;
+};
+
+const readTranscriptSemanticAnchor = (page: Page): Promise<TranscriptSemanticObservation | null> =>
+  page.evaluate(() => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const paneTop = pane.getBoundingClientRect().top;
+    const wrappers = Array.from(
+      pane.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]'),
+    );
+    const selected = wrappers
+      .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.bottom >= paneTop)
+      .sort((left, right) => left.rect.top - right.rect.top)[0];
+    if (!selected) return null;
+    const raw = selected.element.dataset.transcriptAnchorMembers;
+    let members: string[] = [];
+    try {
+      const parsed: unknown = JSON.parse(raw ?? 'null');
+      if (Array.isArray(parsed)) members = parsed.filter((value): value is string => typeof value === 'string');
+    } catch {
+      members = (raw ?? '').split(/\s+/).filter(Boolean);
+    }
+    return {
+      kind: members.length > 0 ? 'work-segment-header' as const : 'message' as const,
+      identity: members.length > 0 ? members[0]! : (selected.element.dataset.transcriptViewportId ?? null),
+      offset: selected.rect.top - paneTop,
+    };
+  });
+
+/** The same wrapper's offset after the prepend, resolved by identity. */
+const readTranscriptAnchorOffset = (page: Page, anchor: TranscriptSemanticObservation): Promise<number | null> =>
+  page.evaluate((target) => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const paneTop = pane.getBoundingClientRect().top;
+    const wrappers = Array.from(
+      pane.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]'),
+    );
+    const parseMembers = (value: string | undefined): string[] => {
+      if (!value) return [];
+      try {
+        const parsed: unknown = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed.filter((member): member is string => typeof member === 'string') : [];
+      } catch {
+        return value.split(/\s+/).filter(Boolean);
+      }
+    };
+    const element = wrappers.find((candidate) => (
+      target.kind === 'message'
+        ? candidate.dataset.transcriptViewportId === target.identity
+        : parseMembers(candidate.dataset.transcriptAnchorMembers).includes(target.identity ?? '')
+    ));
+    return element ? element.getBoundingClientRect().top - paneTop : null;
+  }, anchor);
+
+type AnchorTraceFrame = {
+  t: number;
+  barHeight: number;
+  barState: string | null;
+  scrollTop: number;
+  scrollHeight: number;
+  anchorOffset: number | null;
+};
+
+/**
+ * Frame-by-frame trace of the anchored wrapper, the bar's box/state and the
+ * pane's geometry, so a drift can be attributed to the bar's own re-layout or
+ * to a later placeholder-estimate change above the anchor.
+ */
+const installAnchorTraceSampler = (anchor: TranscriptSemanticObservation) => {
+  const frames: AnchorTraceFrame[] = [];
+  (window as unknown as { __anchorTrace?: AnchorTraceFrame[] }).__anchorTrace = frames;
+  const startedAt = performance.now();
+  const parseMembers = (value: string | undefined): string[] => {
+    if (!value) return [];
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.filter((member): member is string => typeof member === 'string') : [];
+    } catch {
+      return value.split(/\s+/).filter(Boolean);
+    }
+  };
+  const read = (): AnchorTraceFrame | null => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+    const bar = document.querySelector('[data-older-history]') as HTMLElement | null;
+    if (!pane || !bar) return null;
+    const paneTop = pane.getBoundingClientRect().top;
+    const element = Array.from(
+      pane.querySelectorAll<HTMLElement>('[data-transcript-viewport-id], [data-transcript-anchor-members]'),
+    ).find((candidate) => (
+      anchor.kind === 'message'
+        ? candidate.dataset.transcriptViewportId === anchor.identity
+        : parseMembers(candidate.dataset.transcriptAnchorMembers).includes(anchor.identity ?? '')
+    ));
+    return {
+      t: Math.round(performance.now() - startedAt),
+      barHeight: Math.round(bar.getBoundingClientRect().height * 100) / 100,
+      barState: bar.getAttribute('data-older-history'),
+      scrollTop: Math.round(pane.scrollTop),
+      scrollHeight: Math.round(pane.scrollHeight),
+      anchorOffset: element ? Math.round((element.getBoundingClientRect().top - paneTop) * 100) / 100 : null,
+    };
+  };
+  const tick = () => {
+    const frame = read();
+    if (frame) {
+      const last = frames[frames.length - 1];
+      const changed = !last
+        || last.barHeight !== frame.barHeight
+        || last.barState !== frame.barState
+        || last.scrollTop !== frame.scrollTop
+        || last.scrollHeight !== frame.scrollHeight
+        || last.anchorOffset !== frame.anchorOffset;
+      if (changed) frames.push(frame);
+    }
+    if (performance.now() - startedAt < 5_000) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+};
+
+const readAnchorTrace = (page: Page): Promise<AnchorTraceFrame[]> =>
+  page.evaluate(() => JSON.parse(JSON.stringify(
+    (window as unknown as { __anchorTrace?: AnchorTraceFrame[] }).__anchorTrace ?? [],
+  )));
+
 test.describe.configure({ timeout: 120_000 });
 
 test.describe('transcript prefetch before the edge', () => {
@@ -463,6 +675,148 @@ test.describe('transcript prefetch before the edge', () => {
       new Set(offsets).size,
       `no older page may be requested twice (offsets ${JSON.stringify(offsets)})`,
     ).toBe(offsets.length);
+  });
+
+  /**
+   * The top release.
+   *
+   * The upward prefetch arms the offset it asked from and used to release only when the anchor
+   * restore carried the viewport below that offset. A reader who stays at the loaded window's top
+   * has nowhere below to move to: the first auto page lands, the hold stays armed, and every later
+   * gesture up is read as the same arrival. The reading below is the reader's own path — wheel up
+   * until the loaded rows' top, wait out the gesture quiet window, then one more wheel-up from
+   * `scrollTop = 0` — with no down-scroll anywhere. It must issue the next older page and grow the
+   * bar's `shown`.
+   *
+   * The same case then holds the viewport after an explicit `Load earlier` press and presses
+   * PageDown/PageUp: the jitter fix (the gesture owns the viewport; no correction hold over input)
+   * must still write no `scrollTop` at all, and the single older-history marker must survive.
+   */
+  test('top older-page release: a new wheel-up at the loaded top asks again without a down-scroll', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const opened = await waitForSettledPane(page);
+    expect(
+      opened.scrollTop,
+      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight}), or the first page below is not the gesture's`,
+    ).toBeGreaterThan(2 * opened.clientHeight);
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installPaneWriteRecorder);
+    await pointAtPane(page);
+
+    /** The bar's own `shown` reading, whether the control is in `page` or `exhausted` state. */
+    const readShown = () => page.evaluate(() => {
+      const marker = document.querySelector('[data-older-history-shown]');
+      return marker ? Number(marker.getAttribute('data-older-history-shown')) : null;
+    });
+    const readMarkerCount = () => page.evaluate(
+      () => document.querySelectorAll('[data-older-history]').length,
+    );
+
+    // Scroll to the loaded rows' top. Home is a real input whose default action
+    // animates the pane up; the first older page is asked for on the way, while
+    // that gesture still owns the viewport. That is the shape that leaves the
+    // armed hold behind above the request offset: the landing's anchor restore is
+    // deliberately skipped over the moving gesture, so nothing moves the viewport
+    // below the offset the page was asked from.
+    await page.locator(PANE).focus();
+    await page.keyboard.press('Home');
+    const step = Math.max(120, Math.round(opened.clientHeight / 2));
+    let reachedTop = false;
+    for (let round = 0; round < 4 && !reachedTop; round += 1) {
+      await page.waitForTimeout(500);
+      const settled = await waitForSettledPane(page);
+      reachedTop = settled.scrollTop < 1;
+      if (!reachedTop) {
+        await page.keyboard.press('Home');
+      }
+    }
+    expect(reachedTop, 'the Home gesture has to reach the loaded window top').toBe(true);
+    // The gesture window is 200ms; the settle above already spans it, and this
+    // makes the quiet explicit for the reading.
+    await page.waitForTimeout(250);
+
+    // The first auto page was asked for on the way up, by the same upward gesture.
+    const requestsAtTop = await readOlderPageRequests(page);
+    expect(
+      requestsAtTop.length,
+      `scrolling up to the top must have issued an older-page request (${JSON.stringify(requestsAtTop)})`,
+    ).toBeGreaterThan(0);
+    const shownAtTop = await readShown();
+    expect(shownAtTop, 'the older-history bar has to report the loaded share').not.toBeNull();
+    const top = await readGeometry(page);
+    expect(top.scrollTop, 'the quiet pane has to be at the top before the new gesture').toBeLessThan(1);
+
+    // One new wheel-up, after the gesture quiet window, with no down-scroll. It is a new trusted
+    // input, so the session layer must not treat it as the arrival the first page answered.
+    await pointAtPane(page);
+    await page.mouse.wheel(0, -step);
+    let requestsAfter = requestsAtTop;
+    for (let attempt = 0; attempt < 80 && requestsAfter.length <= requestsAtTop.length; attempt += 1) {
+      await page.waitForTimeout(100);
+      requestsAfter = await readOlderPageRequests(page);
+    }
+    const nextPage = requestsAfter.slice(requestsAtTop.length);
+    console.log(`top older-page release readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight) },
+      atTop: { scrollTop: Math.round(top.scrollTop), shown: shownAtTop },
+      firstAuto: requestsAtTop.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
+      next: nextPage.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
+    })}`);
+    expect(
+      nextPage.length,
+      `one new wheel-up at the top must issue exactly one older page, with no down-scroll (first ${JSON.stringify(requestsAtTop)}, then ${JSON.stringify(requestsAfter)})`,
+    ).toBe(1);
+    expect(
+      nextPage[0].scrollTop,
+      `the new page must be asked for at the top, not after a down-scroll (asked at scrollTop ${nextPage[0].scrollTop})`,
+    ).toBeLessThan(1);
+    expect(nextPage[0].offset, 'the new page must be the next older page').not.toBe(requestsAtTop[requestsAtTop.length - 1].offset);
+
+    let shownAfter = shownAtTop!;
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      shownAfter = (await readShown()) ?? shownAfter;
+      if (shownAfter > shownAtTop!) break;
+      await page.waitForTimeout(100);
+    }
+    expect(
+      shownAfter,
+      `the released page must grow the loaded share (shown ${shownAtTop} → ${shownAfter})`,
+    ).toBeGreaterThan(shownAtTop!);
+    await waitForSettledPane(page);
+
+    // The jitter fix, after an explicit older page. The control sits over the loaded rows, so
+    // pressing it scrolls the pane up to it first; let that and its restore settle before
+    // taking the keyboard reading. PageDown/PageUp then move the pane themselves, and the app
+    // must write nothing over the gesture that holds it.
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(loadEarlier).toBeVisible({ timeout: 15_000 });
+    const beforePress = await readOlderPageRequests(page);
+    await loadEarlier.click();
+    let afterPress = beforePress;
+    for (let attempt = 0; attempt < 80 && afterPress.length <= beforePress.length; attempt += 1) {
+      await page.waitForTimeout(100);
+      afterPress = await readOlderPageRequests(page);
+    }
+    expect(afterPress.length, 'the press must load exactly one older page').toBe(beforePress.length + 1);
+    await waitForSettledPane(page);
+
+    const keyStart = await page.evaluate(() => Math.round(performance.now()));
+    await page.locator(PANE).focus();
+    await page.keyboard.press('PageDown');
+    await page.waitForTimeout(120);
+    await page.keyboard.press('PageUp');
+    await page.waitForTimeout(120);
+    const keyWrites = (await readPaneWrites(page)).filter((write) => write.isPane && write.t >= keyStart);
+    console.log(`top older-page release key arm ${JSON.stringify({ keyWrites })}`);
+    expect(
+      keyWrites,
+      `PageDown/PageUp after Load earlier must write no pane offset (${JSON.stringify(keyWrites)})`,
+    ).toEqual([]);
+    expect(await readMarkerCount(), 'exactly one older-history marker must remain').toBe(1);
   });
 
   // AC: direction intent and the explicit control, on a first page that cannot
@@ -796,7 +1150,10 @@ test.describe('transcript prefetch before the edge', () => {
     const allBox = await showAll.boundingBox();
     expect(chipBox, 'the count chip must be drawn on a phone').not.toBeNull();
     expect(capsuleBox, 'the capsule must be drawn on a phone').not.toBeNull();
-    await expect(page.getByText('All messages loaded'), 'the completed-read chip shares the first row').toBeVisible();
+    await expect(
+      page.locator('[data-older-history]').getByText('All messages loaded'),
+      'the completed-read chip shares the first row',
+    ).toBeVisible();
     const metaRow = await capsule.locator('> div').first().boundingBox();
     expect(metaRow, 'the check/count row must be drawn').not.toBeNull();
     expect(
@@ -816,5 +1173,269 @@ test.describe('transcript prefetch before the edge', () => {
       ).toBeLessThanOrEqual(1);
     }
     await marker.screenshot({ path: 'docs/evidence/older-history-bar/capsule-mobile.png' });
+  });
+
+  // The feedback visibility criterion (different from the AC-216 anchor restore,
+  // which must survive): the bar rides inside the scroll content, so the restore
+  // that keeps the reader's row in place carries the count and the completed
+  // chip above the viewport. A press must still leave feedback on screen.
+  test('older history feedback: an explicit Load earlier leaves a visible count and its anchor after the restore', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    await waitForSettledPane(page);
+
+    // Reach the loaded top through real input, so the rows that come on screen
+    // are mounted rather than left as placeholders — the anchor restore reads
+    // real geometry. Home also runs the automatic prefetch on the way; that page
+    // settles before the explicit press below.
+    await page.locator(PANE).focus();
+    await page.keyboard.press('Home');
+    let reachedTop = false;
+    for (let round = 0; round < 5 && !reachedTop; round += 1) {
+      await page.waitForTimeout(500);
+      const settled = await waitForSettledPane(page);
+      reachedTop = settled.scrollTop < 1;
+      if (!reachedTop) await page.keyboard.press('Home');
+    }
+    expect(reachedTop, 'the Home gesture has to reach the loaded window top').toBe(true);
+    // The gesture window is 200 ms; the settle above already spans it.
+    await page.waitForTimeout(250);
+    await waitForSettledPane(page);
+
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(loadEarlier, 'the loaded top must still offer a network older page').toBeVisible({ timeout: 15_000 });
+
+    // The app's own reading anchor: the first permanent row wrapper at the
+    // pane's top edge. The restore preserves this wrapper's offset; measuring an
+    // inner message row would also see a segment's internal header re-layout.
+    const anchor = await readTranscriptSemanticAnchor(page);
+    expect(anchor, 'a row wrapper must be on screen to anchor the restore').not.toBeNull();
+    expect(anchor!.identity, 'the anchor wrapper must carry an identity').not.toBeNull();
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installPaneWriteRecorder);
+    // Reaching the top may have left the automatic page's notice on screen.
+    // Clear it, so the notice timestamps below belong to this press alone.
+    await page.evaluate(() => { window.dispatchEvent(new Event('pointerdown')); });
+    await expect(page.locator('[data-older-history-notice]'), 'the previous notice must be gone').toHaveCount(0);
+    await page.evaluate(installOlderHistoryFeedbackSampler);
+    await page.evaluate(installAnchorTraceSampler, anchor!);
+    await loadEarlier.click();
+
+    const landed = await waitForOlderHistoryLanding(page);
+    let reading = landed;
+    for (let attempt = 0; attempt < 20 && !reading.noticeSeen; attempt += 1) {
+      await page.waitForTimeout(20);
+      reading = (await readOlderHistoryFeedback(page)) ?? reading;
+    }
+    // The criterion's first half: a visible count/notice within 200 ms of the landing.
+    expect(reading.noticeAt, 'a count notice must be drawn after the page lands').not.toBeNull();
+    expect(
+      reading.noticeAt! - reading.landedAt!,
+      `the notice must appear within 200 ms of the landing (landed ${reading.landedAt}, notice ${reading.noticeAt})`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(reading.noticeAt! - reading.landedAt!).toBeLessThanOrEqual(200);
+    expect(reading.noticeSeen, 'the notice must be inside the viewport, not only in the DOM').toBe(true);
+    expect(reading.noticeText ?? '', 'the notice must report the updated loaded count').toContain('Showing');
+
+    // ...and the second half: the notice survives the criterion's full 2.5 s.
+    await page.waitForTimeout(2_500);
+    const notice = page.locator('[data-older-history-notice]');
+    await expect(notice, 'the notice must remain visible for at least 2.5 s').toBeVisible();
+    await expect(notice).toBeInViewport();
+    expect(await page.locator('[data-older-history]').count(), 'exactly one older-history control').toBe(1);
+
+    // The anchor restore itself is not traded away for the notice (AC-216).
+    // The drift is read at the placement the restore makes once the prepended
+    // window commits — the app's own reading position. Rows above the anchor
+    // then re-latch their placeholder heights as they mount near the viewport,
+    // which moves the content under an otherwise-settled restore; that late
+    // virtualisation churn is recorded below rather than attributed to the
+    // placement.
+    await waitForSettledPane(page);
+    const anchorAfter = await readTranscriptAnchorOffset(page, anchor!);
+    const requests = await readOlderPageRequests(page);
+    expect(requests.length, 'the press must issue exactly one older page').toBe(1);
+    const diagnostics = await page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+      const bar = document.querySelector('[data-older-history]') as HTMLElement;
+      const paneBox = pane.getBoundingClientRect();
+      const barBox = bar.getBoundingClientRect();
+      return {
+        scrollTop: Math.round(pane.scrollTop),
+        scrollHeight: Math.round(pane.scrollHeight),
+        clientHeight: pane.clientHeight,
+        barTop: Math.round(barBox.top - paneBox.top),
+        barHeight: Math.round(barBox.height),
+        barState: bar.getAttribute('data-older-history'),
+      };
+    });
+    const paneWrites = (await readPaneWrites(page)).filter((write) => write.isPane);
+    const anchorTrace = await readAnchorTrace(page);
+    const loadingFrameIndex = anchorTrace.findIndex((frame) => frame.barState === 'loading');
+    const placement = anchorTrace
+      .slice(Math.max(0, loadingFrameIndex))
+      .find((frame) => frame.scrollTop > 0 && frame.anchorOffset !== null);
+    console.log(`older history feedback explicit trace ${JSON.stringify(anchorTrace)}`);
+    console.log(`older history feedback explicit diagnostics ${JSON.stringify({
+      anchor,
+      placement,
+      settledAnchorOffset: anchorAfter,
+      requests: requests.map((request) => ({
+        offset: request.offset,
+        scrollTop: Math.round(request.scrollTop),
+        anchorStamp: request.anchorStamp,
+        anchorOffset: request.anchorOffset,
+      })),
+      diagnostics,
+      paneWrites: paneWrites.map((write) => ({ value: Math.round(write.value), t: write.t })),
+    })}`);
+    expect(
+      placement,
+      `the restore must place the viewport after the prepend (${JSON.stringify(diagnostics)})`,
+    ).toBeDefined();
+    expect(
+      paneWrites.length,
+      'the prepend must re-place the viewport with the app\'s own restore write',
+    ).toBeGreaterThan(0);
+    const drift = Math.abs(placement!.anchorOffset! - anchor!.offset);
+    expect(
+      drift,
+      `the restore must leave the anchored wrapper where it was (offset ${anchor!.offset} → ${placement!.anchorOffset}, drift ${drift}px)`,
+    ).toBeLessThanOrEqual(DRIFT_PX);
+    expect(anchorAfter, 'the anchored wrapper must still be drawn').not.toBeNull();
+
+    console.log(`older history feedback explicit readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      landedAt: reading.landedAt,
+      noticeAt: reading.noticeAt,
+      noticeText: reading.noticeText,
+      barVisibleAfterLanding: reading.barVisibleAfterLanding,
+      drift,
+    })}`);
+    await page.screenshot({ path: 'docs/evidence/older-history-feedback/explicit-load-earlier-1200x460.png' });
+  });
+
+  test('older history feedback: Load all keeps All messages loaded on screen at 1200x460', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    await waitForSettledPane(page);
+    await page.locator(PANE).evaluate((pane) => { (pane as HTMLElement).scrollTop = 0; });
+    await page.waitForTimeout(400);
+    await waitForSettledPane(page);
+
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+    await expect(loadAll, 'the completed read must be offered at the loaded top').toBeVisible({ timeout: 15_000 });
+    const before = await page.locator('[data-older-history-count]').textContent();
+    await loadAll.click();
+
+    const notice = page.locator('[data-older-history-notice="all"]');
+    await expect(notice, 'the completed read must be drawn outside the scroll content').toBeVisible({ timeout: 90_000 });
+    await expect(notice).toHaveAttribute('role', 'status');
+    await expect(notice).toContainText('All messages loaded');
+    await expect(notice).toBeInViewport();
+
+    await page.waitForTimeout(300);
+    await expect(notice, 'All messages loaded must still be visible at t=300ms').toBeVisible();
+    await expect(notice).toBeInViewport();
+    await page.waitForTimeout(1_700);
+    await expect(notice, 'All messages loaded must still be visible at t=2000ms').toBeVisible();
+    await expect(notice).toBeInViewport();
+
+    expect(await page.locator('[data-older-history]').count(), 'no second older-history control').toBe(1);
+    console.log(`older history feedback load-all readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      before,
+      noticeText: await notice.textContent(),
+    })}`);
+    await page.screenshot({ path: 'docs/evidence/older-history-feedback/load-all-1200x460.png' });
+  });
+
+  test('older history feedback: Load all keeps All messages loaded on screen at 390x844', async ({ page }) => {
+    // The bar is reachable at the tall desktop viewport; the completed notice is
+    // then read after a phone-sized viewport change, with no gesture in between.
+    await page.setViewportSize(VIEWPORT_SHORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    await waitForSettledPane(page);
+
+    const loadAll = page.getByRole('button', { name: /Load all messages/ });
+    await expect(loadAll, 'the completed read must be offered in the tall pane').toBeVisible({ timeout: 15_000 });
+    await loadAll.click();
+
+    const notice = page.locator('[data-older-history-notice="all"]');
+    await expect(notice, 'the completed read must be drawn outside the scroll content').toBeVisible({ timeout: 90_000 });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(notice, 'All messages loaded must be visible at the phone width').toBeInViewport();
+    await page.waitForTimeout(300);
+    await expect(notice, 'All messages loaded must still be visible at t=300ms on a phone').toBeVisible();
+    await expect(notice).toBeInViewport();
+    await page.waitForTimeout(1_700);
+    await expect(notice, 'All messages loaded must still be visible at t=2000ms on a phone').toBeVisible();
+    await expect(notice).toBeInViewport();
+
+    expect(await page.locator('[data-older-history]').count(), 'no second older-history control').toBe(1);
+    console.log(`older history feedback load-all phone readings ${JSON.stringify({
+      viewport: { width: 390, height: 844 },
+      noticeText: await notice.textContent(),
+    })}`);
+    await page.screenshot({ path: 'docs/evidence/older-history-feedback/load-all-390x844.png' });
+  });
+
+  test('older history feedback: an automatic older page surfaces a notice once the bar scrolls away', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    const opened = await waitForSettledPane(page);
+    expect(
+      opened.scrollTop,
+      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight})`,
+    ).toBeGreaterThan(2 * opened.clientHeight);
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installOlderHistoryFeedbackSampler);
+    await pointAtPane(page);
+
+    const step = Math.max(80, Math.round(opened.clientHeight / 3));
+    let older: HistoryRequest[] = [];
+    for (let attempt = 0; attempt < 100 && older.length === 0; attempt += 1) {
+      await page.mouse.wheel(0, -step);
+      await page.waitForTimeout(140);
+      older = await readOlderPageRequests(page);
+    }
+    expect(older.length, 'the upward wheel must issue an older page').toBeGreaterThan(0);
+    expect(
+      older[0].scrollTop,
+      `the automatic page must be armed with the bar off screen (asked at scrollTop ${older[0].scrollTop})`,
+    ).toBeGreaterThan(opened.clientHeight);
+
+    let reading = await waitForOlderHistoryLanding(page);
+    for (let attempt = 0; attempt < 20 && !reading.noticeSeen; attempt += 1) {
+      await page.waitForTimeout(20);
+      reading = (await readOlderHistoryFeedback(page)) ?? reading;
+    }
+    await waitForSettledPane(page);
+    reading = (await readOlderHistoryFeedback(page)) ?? reading;
+
+    expect(reading.noticeAt, 'the automatic page must not leave the bar as the only feedback').not.toBeNull();
+    expect(reading.noticeSeen, 'the notice must be visible, not only in the DOM').toBe(true);
+    expect(reading.noticeText ?? '', 'the notice must report the loaded share').toContain('Showing');
+    expect(
+      reading.barVisibleAfterLanding,
+      'the prepend must have carried the in-flow bar out of view, or the bar itself is the feedback',
+    ).toBe(false);
+
+    console.log(`older history feedback automatic readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      requestedAt: older.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
+      landedAt: reading.landedAt,
+      noticeAt: reading.noticeAt,
+      noticeText: reading.noticeText,
+      barVisibleAfterLanding: reading.barVisibleAfterLanding,
+    })}`);
+    await page.screenshot({ path: 'docs/evidence/older-history-feedback/auto-page-1200x460.png' });
   });
 });

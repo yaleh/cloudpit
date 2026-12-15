@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-top-autoload-release
 title: 顶部自动旧页的 armed lock 按 gesture 释放，不再依赖请求时 scrollTop 门槛
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -30,11 +30,11 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/transcriptTopAutoloadRelease.test.tsx` exits 0; cases: same-gesture hold, new-gesture release, proximity release, in-flight guard, no request storm.
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "top older-page release"` exits 0: long session, scroll to top, first auto page, then a new wheel-up gesture at `scrollTop=0` (quiet >200ms) issues a second older-page request and `shown` increases, with no down-scroll.
-- [ ] Real browser on `69763cde`: after the first auto page, a new up gesture at the top loads the next page; the old down-100/200 probes are no longer required; down/up past the old threshold and the `Load earlier` control still work.
-- [ ] Regression: after Load earlier, PageDown/PageUp produce 0 app `scrollTop` writes (jitter fix intact); `[data-older-history]` count is exactly 1.
-- [ ] Evidence: `docs/evidence/older-history-top-autoload/` contains request ledger (`topAtStart`, offset, status, shown) for one Claude and one agy session plus readings/screenshots.
+- [x] `npx vitest run src/modules/chat/tests/transcriptTopAutoloadRelease.test.tsx` exits 0; cases: same-gesture hold, new-gesture release, proximity release, in-flight guard, no request storm.
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "top older-page release"` exits 0: long session, scroll to top, first auto page, then a new wheel-up gesture at `scrollTop=0` (quiet >200ms) issues a second older-page request and `shown` increases, with no down-scroll.
+- [x] Real browser on `69763cde`: after the first auto page, a new up gesture at the top loads the next page; the old down-100/200 probes are no longer required; down/up past the old threshold and the `Load earlier` control still work.
+- [x] Regression: after Load earlier, PageDown/PageUp produce 0 app `scrollTop` writes (jitter fix intact); `[data-older-history]` count is exactly 1.
+- [x] Evidence: `docs/evidence/older-history-top-autoload/` contains request ledger (`topAtStart`, offset, status, shown) for one Claude and one agy session plus readings/screenshots.
 
 ## DoD
 
@@ -47,6 +47,19 @@ Real browser readings on the rebuilt bundle, commit on the task branch, `npm run
 - src/modules/chat-session/utils/session/history/sessionMessagePagination.ts
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts
+- src/modules/chat-session/scroll/transcriptScrollController.ts
+- src/modules/chat-session/index.ts
 - src/modules/chat/tests/transcriptTopAutoloadRelease.test.tsx (new)
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-top-autoload/ (new)
+
+## Evidence
+
+- implementation commit on the task branch: `a02efc2d7 fix(chat-session): release the older-page hold per gesture at the top`.
+- AC1: `npx vitest run src/modules/chat/tests/transcriptTopAutoloadRelease.test.tsx` → 5/5 pass (same-gesture hold, new-gesture release, proximity release, in-flight guard, top fallback/no-storm). On the pre-fix source the same file is 2/5 red: "a new trusted input releases the hold even at or above the armed offset" and "the top fallback releases a landing that did not move down, without a request storm".
+- AC2: `npx playwright test e2e/transcript-prefetch.spec.ts -g "top older-page release"` → 1 passed. Reading: opened scrollTop=1627/clientHeight=236 outside the band; first older page `offset=20` at `topAtStart=286`; settled at `scrollTop=0`, `shown=70`; one wheel-up after the quiet window → `offset=70` at `topAtStart=0`, `shown` 70→120. On the pre-fix source the same case fails at "one new wheel-up at the top must issue exactly one older page" (0 requests).
+- AC3 (real browser, live API + real transcripts; read-only, one page per reading): `claude.json` on 69763cde → first `offset=20` at `topAtStart=432` (200), at top `scrollTop=0`/`shown=70`, one new wheel-up → `offset=70` at `topAtStart=0` (200), settled `shown=120`; `pre-fix-bundle.json` on the same session and gesture (served bundle `index-DgDUChdo.js`, dist 14:16) → `nextRequest: []`, settled still `shown=70`/`scrollTop=0`. Fixed source served from this worktree by Vite on :5199 proxying the live :3001 API (current source, not the stale dist bundle); no down-scroll sent in any reading. The same case's e2e leg presses `Load earlier`, loads exactly one more page, then PageDown/PageUp.
+- AC4: the e2e's post-`Load earlier` key arm reports `keyWrites: []` (0 app `scrollTop` writes during PageDown/PageUp) and `[data-older-history]` count 1 in every reading.
+- AC5: `docs/evidence/older-history-top-autoload/` has `claude.json`, `agy.json` (ed60867b, first `offset=20` at `topAtStart=223`, at top `shown=77`, new wheel-up `offset=70` at `topAtStart=0`, settled `shown=130`), `pre-fix-bundle.json`, the `*-top-before/after.png` screenshots, and `readings.md`. Every ledger carries `topAtStart`, offset, HTTP status, `shown`, client/scroll heights, rows and bar state.
+- Regression readings: `npm run typecheck` green (client+server+scripts); `npm run lint` exit 0; scoped unit files 88/88 green; `architecture-ratchet.test.ts` + `frontend-import-cycle-budget.test.ts` 24/24 green (the hold/sequence change adds no hook slot — `hookStateHeavy` stays 22 — and `transcriptScrollController.ts` stays at its 1269-line baseline). AC-110 e2e passes. AC-216 is red on the base tree in this environment as well (identical `drift 294.71875px` with and without this change), so the drift reading is pre-existing debt, not a regression of this change; the older-history-bar screenshots the spec rewrites were reverted.
+- L_G archguard: src_module_cycles=0 src_directory_cycles=0 static_file_edges=2636 (frontend-import-cycle-budget.test.ts green on this tree)

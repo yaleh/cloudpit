@@ -9,6 +9,7 @@ import type { DshTranscriptRootOptions } from
   '@/modules/providers/list/dsh/sessions/session-synchronizer.js';
 import type {
   IProviderSessionArtifactStrategy,
+  ProviderOwnerArtifactScope,
   ProviderSessionArtifactScope,
 } from '@/shared/interfaces.js';
 
@@ -24,7 +25,9 @@ import type {
  *
  * Reading a root never implies permission to read another owner's root: a
  * foreign path is refused by the synchronizer's own root containment check, and
- * `synchronizeArtifactFile` refuses an absent owner outright.
+ * `synchronizeArtifactFile` refuses an absent owner outright — a process scope
+ * is not an authorization this strategy accepts, so it is refused rather than
+ * coerced into one.
  *
  * The account-home layout: journals live under
  * `.local/share/cloudpit/dsh/users/<id>/sessions` and the marker that a user
@@ -43,12 +46,18 @@ export function createDshSessionArtifactStrategy(
   const accountHome = (): string => options.homeDir?.() ?? process.env.HOME ?? os.homedir();
   const isValidOwner = (ownerUserId: number | undefined): ownerUserId is number =>
     typeof ownerUserId === 'number' && Number.isSafeInteger(ownerUserId) && ownerUserId > 0;
-  const scopeFor = (ownerUserId: number): ProviderSessionArtifactScope => ({
+  const scopeFor = (ownerUserId: number): ProviderOwnerArtifactScope => ({
+    kind: 'owner',
     rootPath: path.join(accountHome(), DSH_OWNER_SESSIONS_HOME, String(ownerUserId), DSH_SESSIONS_DIRECTORY),
     ownerUserId,
   });
-  const synchronizerFor = (scope: ProviderSessionArtifactScope): DshTranscriptSessionSynchronizer =>
+  // The synchronizer is built from the owner arm only: a process scope has no
+  // owner id to build one with, so the type system makes "scan the process
+  // globally for an owner-scoped provider" unwritable here.
+  const synchronizerFor = (scope: ProviderOwnerArtifactScope): DshTranscriptSessionSynchronizer =>
     new DshTranscriptSessionSynchronizer({ ownerUserId: scope.ownerUserId, sessionsRoot: scope.rootPath });
+  const ownerScopeOf = (scope: ProviderSessionArtifactScope): ProviderOwnerArtifactScope | null =>
+    scope.kind === 'owner' && isValidOwner(scope.ownerUserId) ? scope : null;
   const initializedOwnerIds = (): number[] => {
     let rows: Array<{ id: number }>;
     try {
@@ -69,6 +78,8 @@ export function createDshSessionArtifactStrategy(
   };
 
   return {
+    // DSH artifacts are per-owner journals; every read is an authorization.
+    ownerScope: 'required',
     // DSH rows point at a journal inside an owner tree; the shared prune cannot
     // decide from one path whether the owner's whole root is still mounted.
     prunesTranscriptPaths: false,
@@ -77,9 +88,13 @@ export function createDshSessionArtifactStrategy(
     listScopes: () => initializedOwnerIds().map(scopeFor),
     resolveOwnerScope: (ownerUserId) => (isValidOwner(ownerUserId) ? scopeFor(ownerUserId) : null),
     isArtifactFile: (filePath) => filePath.endsWith('.jsonl'),
-    synchronizeScope: async (scope, since) =>
-      isValidOwner(scope.ownerUserId) ? synchronizerFor(scope).synchronize(since) : 0,
-    synchronizeArtifactFile: async (ownerUserId, filePath) =>
-      isValidOwner(ownerUserId) ? synchronizerFor(scopeFor(ownerUserId)).synchronizeFile(filePath) : null,
+    synchronizeScope: async (scope, since) => {
+      const ownerScope = ownerScopeOf(scope);
+      return ownerScope ? synchronizerFor(ownerScope).synchronize(since) : 0;
+    },
+    synchronizeArtifactFile: async (scope, filePath) => {
+      const ownerScope = ownerScopeOf(scope);
+      return ownerScope ? synchronizerFor(ownerScope).synchronizeFile(filePath) : null;
+    },
   };
 }

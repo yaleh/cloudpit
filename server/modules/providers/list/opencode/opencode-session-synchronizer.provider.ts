@@ -51,11 +51,13 @@ export class OpenCodeSessionSynchronizer implements IProviderSessionSynchronizer
    * to judge them.
    */
   readonly artifacts: IProviderSessionArtifactStrategy = {
+    // OpenCode's store is process-global; an owner id is not an authorization.
+    ownerScope: 'none',
     prunesTranscriptPaths: false,
-    listScopes: () => [{ rootPath: path.dirname(getOpenCodeDatabasePath()) }],
+    listScopes: () => [{ kind: 'process', rootPath: path.dirname(getOpenCodeDatabasePath()) }],
     isArtifactFile: (filePath) => path.basename(filePath) === 'opencode.db',
     synchronizeScope: (_scope, since) => this.synchronize(since),
-    synchronizeArtifactFile: (_ownerUserId, filePath) => this.synchronizeFile(filePath),
+    synchronizeArtifactFile: (_scope, filePath) => this.synchronizeFile(filePath),
   };
 
   /**

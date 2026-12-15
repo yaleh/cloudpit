@@ -24,10 +24,10 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` exits 0: press while in flight queues one; settle fires one extra fetch; three presses still queue one; no queue for proximity; session change cancels.
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` exits 0: 2.5s delayed route, walk to top, press Load earlier while loading; after both settle exactly two older-page requests and `shown` advances two pages; the bar's action is visible (disabled) during loading.
-- [ ] No queue after error/exhausted/session switch; `[data-older-history]` single marker; jitter/feedback tests stay green.
-- [ ] Evidence in `docs/evidence/older-history-loading/`.
+- [x] `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` exits 0: press while in flight queues one; settle fires one extra fetch; three presses still queue one; no queue for proximity; session change cancels.
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` exits 0: 2.5s delayed route, walk to top, press Load earlier while loading; after both settle exactly two older-page requests and `shown` advances two pages; the bar's action is visible (disabled) during loading.
+- [x] No queue after error/exhausted/session switch; `[data-older-history]` single marker; jitter/feedback tests stay green.
+- [x] Evidence in `docs/evidence/older-history-loading/`.
 
 ## DoD
 
@@ -41,5 +41,16 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - src/modules/chat/transcript/OlderHistoryBar.tsx
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
 - src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx (new)
+- src/modules/chat/tests/olderHistoryBar.test.tsx
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-loading/ (new)
+
+## Evidence
+
+- AC1: `npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx` → 1 file / 5 tests passed (queue one, serve once, burst is one, proximity never queues, failed landing / exhausted / session switch drop it).
+- AC2: `npx playwright test e2e/transcript-prefetch.spec.ts -g "loading manual intent"` → 1 passed. Readings in `docs/evidence/older-history-loading/readings.json`: during the 2.5 s held automatic page the bar is `loading` with both actions drawn and `aria-disabled="true"` (one marker); after both settle exactly two older-page requests (`offset 20` automatic, `offset 70` from the queued press) and `shown` advances 20 → 120 (two 50-row pages).
+- AC3: the unit cases pin no-queue-after-error, no-queue-after-exhausted and no-queue-after-session-switch; the e2e asserts exactly one `[data-older-history]` surface during and after loading. Jitter/feedback siblings stay green with this change — `top older-page release…` (jitter), all four `older history feedback…` cases, `one older history control…` and `capsule dark and mobile…` each ran and passed. (`AC-216 an upward scroll…` and `short first page…` reproduce their exact failures on the unmodified develop base source, so they are pre-existing develop reds, recorded in the evidence README.)
+- AC4: `docs/evidence/older-history-loading/` carries `readings.json`, `README.md` and the two real-browser screenshots (`manual-intent-loading.png`, `manual-intent-settled-1200x460.png`).
+- Typecheck: `npx tsc --noEmit -p tsconfig.json` exit 0. No page-size or store-protocol change (`OLDER_MESSAGES_PAGE_SIZE` and the session store API untouched).
+
+该轴仍暗,理由: 本任务是交互行为修复，未移动 package/layer 边界，无 L_D/L_G 可读。
