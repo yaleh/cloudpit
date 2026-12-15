@@ -43,6 +43,7 @@ Real browser readings, commit, typecheck, scoped tests; no page-size/store-proto
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/i18n/locales/*/chat.json
 - src/modules/chat/tests/olderHistoryBar.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-progress/ (new)
 
