@@ -1535,8 +1535,15 @@ export const sessionsService = {
     // would let a caller name a provider whose matrix does list `resident` and
     // store that mode on a session running under one that does not, which is
     // exactly the write this refusal exists to stop.
-    const owner = session.provider as LLMProvider;
-    const declared = providerCapabilitiesService.getProviderCapabilities(owner).lifecycleModes;
+    //
+    // The read goes through `resolveLifecycleModes` rather than dereferencing
+    // the union table: a row's provider can be a runtime-registered id (the
+    // debug agent), which has no union row. The resolver reads the union matrix
+    // first and the runtime declarations second, so such a provider is refused
+    // on its OWN declaration — or with the documented 409 when it declared
+    // nothing — instead of a TypeError from a missing row.
+    const owner = session.provider;
+    const declared = providerCapabilitiesService.resolveLifecycleModes(owner);
     if (!declared.includes(mode)) {
       throw new AppError(
         `Provider "${owner}" does not implement "${mode}" lifecycle mode.`,

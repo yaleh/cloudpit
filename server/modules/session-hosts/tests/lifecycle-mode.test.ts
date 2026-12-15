@@ -30,15 +30,27 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import express, {
   type NextFunction,
   type Request as ExpressRequest,
   type Response as ExpressResponse,
 } from 'express';
+import { register } from 'tsx/esm/api';
 
 import type { IProviderFork, IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type { HostCloseReason, HostMode, LLMProvider, ProcessHost } from '@/shared/types.js';
+
+// AC-517's criterion is the literal bare command
+// `npx tsx --test server/modules/session-hosts/tests/lifecycle-mode.test.ts`
+// from the repo root. It passes no `--tsconfig`, so tsx resolves `@/` against
+// the ROOT tsconfig, which maps it to `src/*` — and every `@/modules/…` value
+// import below would die with `ERR_MODULE_NOT_FOUND` before the first test.
+// Registering `server/tsconfig.json` here (before the dynamic `@/` imports,
+// which is why this file already loads them dynamically) keeps the bare command
+// green; the repo suite still hands tsx the same config through its runner.
+register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta.url)) });
 
 const TEST_JWT_SECRET = 'lifecycle-mode-test-secret';
 process.env.JWT_SECRET = TEST_JWT_SECRET;

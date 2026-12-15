@@ -353,8 +353,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * lines are the registration call and the import restructure, not a copy of
  * another provider file and not shared-helper duplication. Only-shrinks still
  * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-capability-lookup-soundness):
+ * re-pinned 105,904 → 106,129 (+225). The task adds one real criterion file,
+ * `provider-capability-lookup-soundness.test.ts` (219 lines, 220 after the
+ * trailing newline): four arms that read the honest capability lookup, the
+ * debug-provider 409 (never a TypeError) and a runtime-declared provider
+ * honoured through the resolver. The remaining +5 lines are the `NonNullable`
+ * alias in `provider-capability-truth-drift.test.ts`, whose `CapabilityRow`
+ * derives from the now-honest return type. These are new behaviour asserts for
+ * this task, not copies of another provider file and not shared-helper
+ * duplication; only-shrinks still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_904;
+const PROVIDER_TEST_LOC_BUDGET = 106_129;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

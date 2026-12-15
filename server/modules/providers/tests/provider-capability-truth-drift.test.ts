@@ -43,7 +43,12 @@ const FRONTEND_MIRROR = 'src/modules/chat-session/hooks/useChatProviderState.ts'
 
 const read = (relative: string): string => fs.readFileSync(path.join(REPO_ROOT, relative), 'utf8');
 
-type CapabilityRow = ReturnType<typeof providerCapabilitiesService.getProviderCapabilities>;
+/**
+ * A union provider's static row. `NonNullable` because the service's honest
+ * signature also answers `undefined` for a runtime-registered id; this guard
+ * only ever indexes it with union ids (`dsh`, `agy`), which the table covers.
+ */
+type CapabilityRow = NonNullable<ReturnType<typeof providerCapabilitiesService.getProviderCapabilities>>;
 type CapabilityTable = Record<string, CapabilityRow>;
 
 /**
