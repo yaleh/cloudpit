@@ -27,19 +27,30 @@
  * therefore adds no edge in either direction.
  */
 import type { IProvider } from '@/shared/interfaces.js';
+import type { ProviderDescriptor } from '@/shared/types.js';
 
 /**
- * The two registry verbs a provider service needs.
+ * The registry verbs a provider service needs.
  *
  * `resolveProvider` throws the registry's own `UNSUPPORTED_PROVIDER` `AppError`
  * for an unknown id; the port forwards that behaviour unchanged rather than
- * restating it. A consumer that needs registry state beyond these two verbs
- * should extend this contract deliberately — the narrow surface is what keeps
- * the dependency one-way.
+ * restating it. `resolveProviderDescriptor` is the typed execution descriptor
+ * (declared lifecycle modes + the resident turn entry the mounted driver
+ * serves), which the runtime dispatch reads instead of recombining the
+ * capability table with a driver-shape check. A consumer that needs registry
+ * state beyond these verbs should extend this contract deliberately — the
+ * narrow surface is what keeps the dependency one-way.
  */
 export type ProviderRegistryPort = {
   listProviders(): IProvider[];
   resolveProvider(provider: string): IProvider;
+  /**
+   * The typed execution descriptor for one registered id, when the install
+   * carries it. Optional so the many focused criteria that install only the two
+   * resolution verbs keep compiling; an absent reading is composed from the
+   * provider object the caller already resolved.
+   */
+  resolveProviderDescriptor?(provider: string): ProviderDescriptor | undefined;
 };
 
 /**

@@ -2,6 +2,7 @@ import type { Express, RequestHandler } from 'express';
 
 import type { HostMode, LLMProvider } from '@/shared/types.js';
 import {
+    installProviderHostComposition,
     providerRegistry,
     providerRuntimeService,
     readClaudeSessionOccupancy,
@@ -24,6 +25,13 @@ export function createSessionHostsComposition(input: {
     authenticateToken: RequestHandler;
 }) {
     const { app, authenticateToken } = input;
+    // The composition root is the one place that sees both the provider registry
+    // and the session-host manager. A resident provider driver takes the manager
+    // as a CONSTRUCTOR INPUT from here rather than importing the process-wide
+    // singleton while the providers module evaluates — the dependency is explicit
+    // and a criterion can install its own manager and observe the driver it
+    // reaches.
+    installProviderHostComposition({ sessionHostManager });
     const routerDeps: Parameters<typeof createSessionHostsRouter>[0] = {
     sessionHostManager,
     readSession: (sessionId) => sessionsService.readSessionLifecycle(sessionId),

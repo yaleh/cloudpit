@@ -194,6 +194,15 @@ export {
 // Consumed by the websocket module's chat handler and by AC-197's criterion.
 export { readSessionForegroundToolUseId } from './list/claude/runtime/index.js';
 export { providerRegistry } from './provider.registry.js';
+// installProviderHostComposition: the explicit composition-root seam for the
+// host lifecycle dependency a resident provider driver is constructed with.
+// `session-hosts-wiring.ts` (the one file that sees both this module and the
+// session-host manager) installs it, so the driver never captures the
+// process-wide singleton at module load.
+export {
+  installProviderHostComposition,
+  type ProviderHostComposition,
+} from './provider-host-composition.js';
 // providerRoutes: the module's HTTP face. Mounted by `server/index.ts`, and by
 // the lifecycle-mode criterion, which has to drive the real
 // `PUT /:provider/sessions/:sessionId/lifecycle-mode` route (and read its
