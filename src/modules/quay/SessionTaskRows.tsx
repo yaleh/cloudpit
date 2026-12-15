@@ -7,7 +7,6 @@ import type {
 } from '@/shared/types';
 import {
   QUAY_DEFAULT_TASK_STATUS_BADGE_CLASS,
-  QUAY_GOAL_STATUS_PERCENT,
   QUAY_IN_FLIGHT_PHASE_META,
   QUAY_TASK_BADGE_BASE_CLASS,
   QUAY_TASK_STATUS_BADGE_CLASSES,
@@ -33,6 +32,12 @@ export type SessionMentionsLabels = {
   viaTasks: (count: number) => string;
   mentionedInMessage: string;
   mentionedAt: (when: string) => string;
+  /** "AC 1/2 achieved" — the goal's own criteria tally, never a status constant. */
+  criteriaAchieved: (achieved: number, total: number) => string;
+  /** Shown on an active goal whose own criteria are all achieved but which is not adjudicated. */
+  awaitingAdjudication: string;
+  /** Shown in place of a bar when the goal has no criteria linked to it at all. */
+  noAcLinked: string;
 };
 
 /** The task row's sort bucket: in-flight first, then work that needs a person, then the rest. */
@@ -138,8 +143,13 @@ export function TaskRow({
 }
 
 /**
- * One goal row, drawn in the Stage goals card's shape: id, status, title, progress bar (never
- * for an achieved goal) and how the session reached it.
+ * One goal row, drawn in the Stage goals card's shape: id, status, title, a criteria-progress bar
+ * (never for an achieved goal, never for a goal whose criteria could not be read) and how the
+ * session reached it.
+ *
+ * The bar's width is the goal's own measured criteria ratio, not a status constant: an active
+ * goal whose criteria are all achieved is 100 % while still reading `active` until a person
+ * adjudicates it.
  */
 export function SessionGoalRow({
   goal,
@@ -152,6 +162,14 @@ export function SessionGoalRow({
   labels: SessionMentionsLabels;
   testIdPrefix: string;
 }) {
+  const criteriaTotal = goal.criteriaTotal;
+  const criteriaAchieved = goal.criteriaAchieved;
+  // `null` is "could not read", not zero: it draws no bar and claims nothing about criteria.
+  const hasCriteria = criteriaTotal !== null && criteriaTotal > 0 && criteriaAchieved !== null;
+  const barWidth = hasCriteria ? Math.min(100, Math.max(0, (criteriaAchieved / criteriaTotal) * 100)) : 0;
+  const awaitingAdjudication = goal.status === 'active' && hasCriteria
+    && criteriaAchieved === criteriaTotal;
+
   return (
     <li>
       <button
@@ -169,12 +187,14 @@ export function SessionGoalRow({
           {goal.title}
         </span>
         {/* An achieved goal has nothing left to complete, so its bar would be a full-width wall
-            of colour saying the same thing in every row. The status text stays authoritative. */}
-        {goal.status !== 'achieved' && (
+            of colour saying the same thing in every row. A goal with no criteria linked (or an
+            unreadable goal list) draws no bar either — a 0 % trough would claim it has criteria. */}
+        {goal.status !== 'achieved' && hasCriteria && (
           <span className="mt-1 block h-1.5 w-full overflow-hidden rounded bg-muted" data-testid={`${testIdPrefix}-goal-bar`}>
             <span
               className="block h-full rounded bg-primary"
-              style={{ width: `${QUAY_GOAL_STATUS_PERCENT[goal.status] ?? 0}%` }}
+              data-testid={`${testIdPrefix}-goal-bar-fill`}
+              style={{ width: `${barWidth}%` }}
             />
           </span>
         )}
@@ -183,6 +203,21 @@ export function SessionGoalRow({
             ? labels.viaTasks(goal.viaTaskCount)
             : labels.mentionedInMessage}
         </span>
+        {criteriaTotal === 0 && (
+          <span className="text-[10px] text-muted-foreground" data-testid={`${testIdPrefix}-goal-no-ac`}>
+            {labels.noAcLinked}
+          </span>
+        )}
+        {hasCriteria && (
+          <span className="text-[10px] text-muted-foreground" data-testid={`${testIdPrefix}-goal-criteria`}>
+            {labels.criteriaAchieved(criteriaAchieved, criteriaTotal)}
+          </span>
+        )}
+        {awaitingAdjudication && (
+          <span className="text-[10px] text-amber-700 dark:text-amber-300" data-testid={`${testIdPrefix}-goal-awaiting-adjudication`}>
+            {labels.awaitingAdjudication}
+          </span>
+        )}
       </button>
     </li>
   );

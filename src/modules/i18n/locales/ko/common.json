@@ -1146,6 +1146,9 @@
     "viaTasks_other": "{{count}}개 작업을 통해",
     "mentionedInMessage": "메시지에서 언급됨",
     "mentionedAt": "{{when}}에 언급됨",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 달성",
+    "awaitingAdjudication": "판정 대기 중",
+    "noAcLinked": "연결된 AC 없음",
     "openQuayPanel": "Quay 패널 열기",
     "projectCounts": "프로젝트",
     "tasksCountLabel": "태스크",
@@ -1193,7 +1196,10 @@
     "done": "완료 · {{count}}",
     "viaTasks": "{{count}}개 작업 경유",
     "mentionedInMessage": "메시지에서 언급됨",
-    "mentionedAt": "{{when}}에 언급됨"
+    "mentionedAt": "{{when}}에 언급됨",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 달성",
+    "awaitingAdjudication": "판정 대기 중",
+    "noAcLinked": "연결된 AC 없음"
   },
   "logDrawer": {
     "title": "로그",

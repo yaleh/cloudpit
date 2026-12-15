@@ -69,8 +69,12 @@ A new provider is one implementation plus one registration. Shared orchestration
 
 ## Blocker
 
-**2026-12-15T06:47:02.814Z — worker 未落地（exited-not-landed）**
+**2026-12-15T07:10:57.673Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 106441 exceeds the 106069-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/debug-agent/tests/debug-agent-gate.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-profile-launch-restore.test.ts,server/modules/debug-agent/tests/debug-agent-gate.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-profile-launch-restore.test.ts changed=-]
+- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
+CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
+Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：e1ff88a9-93ce-44f2-82cc-b6081d5e4b90
+- session_id：f519c8f8-27a4-42ff-b90a-732c9007bb12

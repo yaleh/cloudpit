@@ -1146,6 +1146,9 @@
     "viaTasks_other": "經由 {{count}} 個任務",
     "mentionedInMessage": "在訊息中提及",
     "mentionedAt": "{{when}}提及",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 已達成",
+    "awaitingAdjudication": "待裁定",
+    "noAcLinked": "無關聯 AC",
     "openQuayPanel": "開啟 Quay 面板",
     "projectCounts": "專案",
     "tasksCountLabel": "任務",
@@ -1193,7 +1196,10 @@
     "done": "已完成 · {{count}}",
     "viaTasks": "經由 {{count}} 個任務",
     "mentionedInMessage": "在訊息中提及",
-    "mentionedAt": "{{when}}提及"
+    "mentionedAt": "{{when}}提及",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} 已達成",
+    "awaitingAdjudication": "待裁定",
+    "noAcLinked": "無關聯 AC"
   },
   "logDrawer": {
     "title": "日誌",

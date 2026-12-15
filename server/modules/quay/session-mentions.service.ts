@@ -106,6 +106,17 @@ export type SessionMentionGoalReading = {
   viaTaskCount: number;
   /** Whether the goal's own id appeared in the message text. */
   mentionedDirectly: boolean;
+  /**
+   * How many criterion rows (`kind === 'criterion'`) point at this goal. A criterion whose status
+   * is `superseded` or `retired` is not work the goal still carries and is not counted, and the
+   * same criterion row counts once even if the store repeats it.
+   *
+   * `null` when the goal list could not be read: an unreadable vocabulary is not the same fact as
+   * "this goal has no criteria", so no count is fabricated.
+   */
+  criteriaTotal: number | null;
+  /** How many of {@link criteriaTotal} are `achieved`; `null` on the same unreadable-read arm. */
+  criteriaAchieved: number | null;
 };
 
 /** The whole reading the route returns and the title-bar popover renders. */
@@ -488,10 +499,26 @@ export function createSessionMentionsService(
 
     const goalsById = new Map<string, SessionMentionsGoalRow>();
     const goalIdByCriterion = new Map<string, string>();
+    // Per-goal criterion counts, read from the same rows in the same pass. Only a criterion that
+    // points at a goal counts, retired work does not count, and one criterion row counts once.
+    const criteriaByGoal = new Map<string, { total: number; achieved: number }>();
+    const countedCriteria = new Set<string>();
     for (const row of goalRows ?? []) {
       if (row.kind === 'criterion') {
         if (row.goal !== null && row.goal.trim() !== '') {
           goalIdByCriterion.set(row.id.toUpperCase(), row.goal);
+          const criterionKey = row.id.toUpperCase();
+          if (!countedCriteria.has(criterionKey)) {
+            countedCriteria.add(criterionKey);
+            const criterionStatus = row.status.trim().toLowerCase();
+            if (criterionStatus !== 'superseded' && criterionStatus !== 'retired') {
+              const goalKey = row.goal.trim().toLowerCase();
+              const tally = criteriaByGoal.get(goalKey) ?? { total: 0, achieved: 0 };
+              tally.total += 1;
+              if (criterionStatus === 'achieved') tally.achieved += 1;
+              criteriaByGoal.set(goalKey, tally);
+            }
+          }
         }
         continue;
       }
@@ -548,13 +575,20 @@ export function createSessionMentionsService(
     }
 
     const goals: SessionMentionGoalReading[] = [...goalTally.values()]
-      .map(({ goalRow, viaTaskCount, mentionedDirectly }) => ({
-        goalId: goalRow.id,
-        title: goalRow.title,
-        status: goalRow.status,
-        viaTaskCount,
-        mentionedDirectly,
-      }))
+      .map(({ goalRow, viaTaskCount, mentionedDirectly }) => {
+        const criteria = criteriaByGoal.get(goalRow.id.toLowerCase());
+        return {
+          goalId: goalRow.id,
+          title: goalRow.title,
+          status: goalRow.status,
+          viaTaskCount,
+          mentionedDirectly,
+          // A goal row only exists when the goal list was readable, but keeping the null arm
+          // explicit here is what stops a future caller from reading `null` as "0 criteria".
+          criteriaTotal: goalRows === null ? null : (criteria?.total ?? 0),
+          criteriaAchieved: goalRows === null ? null : (criteria?.achieved ?? 0),
+        };
+      })
       .sort(compareGoalReadings);
 
     return {

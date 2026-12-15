@@ -1119,6 +1119,9 @@
     "viaTasks_other": "через {{count}} задачи",
     "mentionedInMessage": "упомянута в сообщении",
     "mentionedAt": "Упомянута {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} достигнуто",
+    "awaitingAdjudication": "ожидает решения",
+    "noAcLinked": "нет связанных AC",
     "openQuayPanel": "Открыть панель Quay",
     "projectCounts": "Проект",
     "tasksCountLabel": "Задачи",
@@ -1166,7 +1169,10 @@
     "done": "Готово · {{count}}",
     "viaTasks": "через {{count}} задач(и)",
     "mentionedInMessage": "упомянуто в сообщении",
-    "mentionedAt": "Упомянуто {{when}}"
+    "mentionedAt": "Упомянуто {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} достигнуто",
+    "awaitingAdjudication": "ожидает решения",
+    "noAcLinked": "нет связанных AC"
   },
   "logDrawer": {
     "title": "Журналы",

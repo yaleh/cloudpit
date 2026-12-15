@@ -12,7 +12,6 @@ import type {
   QuayViewContract,
 } from '@/shared/types';
 import {
-  QUAY_GOAL_STATUS_PERCENT,
   QUAY_IN_FLIGHT_PHASE_META,
   QUAY_TASK_BADGE_BASE_CLASS,
 } from '@/shared/constants';
@@ -423,15 +422,11 @@ function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
                     {goal.title}
                   </div>
                   {/*
-                    An achieved goal has nothing left to complete: a full-width 100% bar is a
-                    wall of colour that says the same thing in every row. Only unfinished
-                    statuses draw a progress bar; the status text still says 「achieved」.
+                    No progress bar here. The snapshot's goal rows carry no measured completion
+                    ratio (and, before the kind filter lands, they include criterion rows as
+                    well), so a status-derived bar was a constant dressed up as a reading. The
+                    status text is the only thing this card can honestly say per row.
                   */}
-                  {goal.status !== 'achieved' && (
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-muted" data-testid="quay-panel-stage-goals-bar">
-                      <div className="h-full rounded bg-primary" style={{ width: `${QUAY_GOAL_STATUS_PERCENT[goal.status] ?? 0}%` }} />
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>

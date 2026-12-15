@@ -1,7 +1,7 @@
 ---
 id: gap-provider-capability-lookup-soundness
 title: Make provider capability reads honest for runtime providers
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -47,14 +47,6 @@ No caller can dereference a capability row the store does not have. A runtime-re
 
 ## ADR-007 dark-axis
 该轴仍暗,理由:本任务只把 provider 能力读取改为诚实返回（union 全量 / string 可缺）并把会话生命周期改读 resolveLifecycleModes，未新增或拆分模块目录、未新增依赖边，L_D 与 L_G 没有新的量化读数；architecture-ratchet 与 server-import-cycle-budget 读数不变。
-
-## Blocker
-
-**2026-12-15T06:06:29.535Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：`sessions.service.ts` 1612→1619 触发 oversize 棘轮（基线内只许降）。修法已写入 Plan 第 2 步：把生命周期解析搬进 `session-lifecycle-mode.ts`，服务只委托。
-- run_id：wk-prod-anchor
-- session_id：4783c0d3-d794-4511-becf-8c4f999e00b5
 
 ## Evidence
 
