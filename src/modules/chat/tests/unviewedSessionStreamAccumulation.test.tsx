@@ -42,7 +42,12 @@ const FLUSH_BUDGET_MS = 500;
 // Module scope, so the handler's effect is not rebound by a new object identity.
 const selectedSession = { id: VIEWED_SESSION } as ProjectSession;
 
-const delta = (sessionId: string, content: string, blockKey?: string): ServerEvent => ({
+const delta = (
+  sessionId: string,
+  content: string,
+  blockKey?: string,
+  sequence?: { runId: string; seq: number },
+): ServerEvent => ({
   kind: 'stream_delta',
   sessionId,
   content,
@@ -50,6 +55,7 @@ const delta = (sessionId: string, content: string, blockKey?: string): ServerEve
   // one. Pinned so the two sessions' rows do not sort against a live clock.
   timestamp: '2026-01-01T00:00:00.000Z',
   ...(blockKey ? { blockKey } : {}),
+  ...(sequence ?? {}),
 });
 
 const streamEnd = (sessionId: string, blockKey?: string): ServerEvent => ({
@@ -200,5 +206,22 @@ describe('a reply streaming in a session the reader is not viewing', () => {
     assert.equal(rows[0].content, 'first ');
     assert.equal(rows[1].kind, 'stream_delta', 'the block the frame did not name keeps streaming');
     assert.equal(rows[1].content, 'second');
+  });
+
+  it.fails('does not append a replayed run/seq frame twice', () => {
+    const { dispatch, sessionStore } = renderChat();
+    const replayed = delta(OTHER_SESSION, 'repeated section', 'turn-1:0', { runId: 'run-1', seq: 7 });
+
+    // chat.subscribe attaches the live socket before replaying buffered events.
+    // A frame produced in that interval is sent through both paths. The client
+    // currently records seq as the next subscribe cursor but never filters an
+    // already-consumed frame before its append-only delta reducer.
+    dispatch(replayed);
+    dispatch(replayed);
+    dispatch(streamEnd(OTHER_SESSION, 'turn-1:0'));
+
+    const rows = rowsOf(sessionStore, OTHER_SESSION);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].content, 'repeated section');
   });
 });

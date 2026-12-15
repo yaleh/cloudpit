@@ -677,6 +677,60 @@ test('chat.subscribe names the current run in the ack and replays from a stale r
   });
 });
 
+test('known subscribe race: a frame after attach but before replay is delivered twice', async () => {
+  await withIsolatedDatabase(async () => {
+    sessionsDb.createAppSession('app-subscribe-race', 'agy', '/workspace/demo');
+    const run = chatRunRegistry.startRun({
+      appSessionId: 'app-subscribe-race',
+      provider: 'agy',
+      providerSessionId: 'agy-session',
+      connection: null,
+      userId: 'user-1',
+    });
+    assert.ok(run);
+
+    const socket = createFakeSocket();
+    let injected = false;
+    const send = socket.send;
+    socket.send = (data: string) => {
+      send(data);
+      const frame = JSON.parse(data) as Record<string, unknown>;
+      // The handler attaches this socket before its ack, then reads the replay
+      // buffer. A frame emitted while the ack is sent reaches both paths.
+      if (frame.kind === 'chat_subscribed' && !injected) {
+        injected = true;
+        run.writer.send({
+          kind: 'stream_delta',
+          provider: 'agy',
+          sessionId: 'agy-session',
+          content: 'report text',
+          blockKey: 'turn-1:0',
+        });
+      }
+    };
+
+    handleChatConnection(
+      socket as never,
+      { user: { id: 1 } } as never,
+      {
+        runtime: { getPendingApprovalsForSession: () => [] } as never,
+        sessionHostManager: { attachViewer: () => {} } as never,
+      },
+    );
+    const handleMessage = socket.listeners('message')[0] as (raw: string) => Promise<void>;
+    await handleMessage(JSON.stringify({
+      type: 'chat.subscribe',
+      sessions: [{ sessionId: 'app-subscribe-race', lastSeq: 0, runId: run.runId }],
+    }));
+
+    const copies = socket.frames.filter((frame) =>
+      frame.kind === 'stream_delta' && frame.runId === run.runId && frame.seq === 1,
+    );
+    assert.equal(copies.length, 2, 'one frame is sent live and then in replay');
+    assert.deepEqual(copies.map((frame) => frame.content), ['report text', 'report text']);
+  });
+});
+
 
 test('a late provider id from the pre-edit host cannot rewrite the binding', async () => {
   await withIsolatedDatabase(async () => {
