@@ -43,6 +43,7 @@ The pins the goal's evidence cites are the measured values, so the next regressi
 - Measurement drift note: the goal origin recorded `lineBudget.totalLines` 314710 at an earlier tree; the merged tree measures 314124, which is the value pinned here. Plan step 1 requires re-measuring the merged tree, so the newer reading is the honest one.
 - Census note: `lineBudget.totalLines` is the asserted sum of the grandfathered census (`readLineBudget`), so pinning the total to the measurement required re-recording the drifted census counts from the same measurement. One appended RECORDED CHANGE paragraph names every old→new census reading (15 had drifted above their committed count while the total-only check let them pass; the total still fell). Existing note paragraphs are preserved verbatim.
 - Implementation commit: 7649d5165 on `task/gap-architecture-ratchet-lower-stale-pins`.
+- Fix round (2026-12-15, after the first fan-in suite red): the re-pin had DROPPED the three zero-valued entries (`provider-runtime`, `resident-launch-options`, `session-synchronizer`), and `server/shared/tests/provider-session-ownership-architecture.test.ts` (GOAL-063/AC-514) asserts every one of its five targeted files is still pinned. The entries are retained at 0 (pin=measured=0) so the file stays in the ratchet's asserted set; the note says "entry retained at 0" instead of "entry removed". Re-ran that test → exit 0 (6/6 pass), plus AC1/AC2/AC3 above → exit 0. Commit 49ed0480c.
 - ADR-007 dark axis:
 该轴仍暗,理由:本任务只按既有棘轮读数重钉基线与新增 freshness 判据，未运行 archguard 的 L_D/L_G 全量测量。
 
