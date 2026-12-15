@@ -424,8 +424,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a byte changes, so the explicit measured version set cannot be widened by
  * accident. These are real refusal asserts for this surface, not copied
  * provider code; only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-claude-history-block-identity):
+ * re-pinned 107,451 → 107,567 (+116), measured on the merged tree.
+ * `claude-stream-block-key.test.ts` gains the history half of the block
+ * identity: the persisted assistant row carries the stateless
+ * `<message.id>:<partIndex>` key equal to the live frame's, a writer holding an
+ * open block does not leak its key into a concurrent history normalize, the
+ * `tool_use`/`tool_result` pair shares one key, and the mid-turn tail-window
+ * negative control (no turn-opening user row) retires the live copy instead of
+ * drawing it twice. These are real behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_451;
+const PROVIDER_TEST_LOC_BUDGET = 107_567;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
