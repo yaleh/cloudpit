@@ -72,8 +72,8 @@ Record a real browser run starting from an empty inference document: open Settin
 
 ## Blocker
 
-**2026-12-15T08:04:13.525Z — worker 未落地（exited-not-landed）**
+**2026-12-15T08:42:11.608Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: # fail 1
+- 未落地原因：step=suite: __PERFILE__ duration_ms=743 server/modules/providers/tests/provider-models.service.test.ts passed=false end_ms=1797323767406 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/cockpit/tests/CockpitDeepLink.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/ObservationWall.test.tsx,src/modules/cockpit/tests/CockpitDeepLink.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/ObservationWall.test.tsx changed=-]
 - run_id：wk-prod-anchor
-- session_id：b0a85b97-6982-4ab7-b303-33d8d4ad8295
+- session_id：dd9f7f53-3f73-475f-8f90-424d87d69fd2
