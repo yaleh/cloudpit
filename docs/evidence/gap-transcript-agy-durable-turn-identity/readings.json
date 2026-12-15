@@ -1,0 +1,81 @@
+{
+  "measuredAt": "2026-12-15T16:42:00.725Z",
+  "agyVersion": "1.5.31",
+  "serviceProfileId": "tokyo-alpha",
+  "model": "v4.1flash",
+  "appSessionId": "ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f",
+  "providerSessionId": "bc4e8048-1d8d-4943-b7ef-b6d40f07156b",
+  "driverRestart": {
+    "beforeServerPid": 2189582,
+    "afterServerPid": 3144207,
+    "afterAgyChildPid": 3278563
+  },
+  "turn1": {
+    "prompt": "Say exactly: DURABLE_ANCHOR_SAME_REPLY",
+    "complete": {
+      "exitCode": 0,
+      "success": true
+    },
+    "liveBlockKeys": [
+      "agy-ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f-0-1"
+    ],
+    "errorFrames": 0
+  },
+  "turn2AfterDriverRestart": {
+    "prompt": "Say exactly: DURABLE_ANCHOR_SAME_REPLY",
+    "complete": {
+      "exitCode": 0,
+      "success": true
+    },
+    "liveBlockKeys": [
+      "agy-ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f-2-1"
+    ],
+    "inMemoryTurnSerial": 1,
+    "prefixSerialKeyThatWouldNotJoin": "agy-ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f-1-1",
+    "errorFrames": 0
+  },
+  "persistedRows": [
+    {
+      "id": "agy-assistant-1",
+      "content": "DURABLE_ANCHOR_SAME_REPLY",
+      "blockKey": "agy-ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f-0-1"
+    },
+    {
+      "id": "agy-assistant-4",
+      "content": "DURABLE_ANCHOR_SAME_REPLY",
+      "blockKey": "agy-ae6c6c74-5c7d-4928-a182-9dd2e99b3c9f-2-1"
+    }
+  ],
+  "transcriptSteps": [
+    {
+      "stepIndex": 0,
+      "type": "USER_INPUT"
+    },
+    {
+      "stepIndex": 1,
+      "type": "PLANNER_RESPONSE"
+    },
+    {
+      "stepIndex": 2,
+      "type": "USER_INPUT"
+    },
+    {
+      "stepIndex": 3,
+      "type": "SYSTEM_MESSAGE"
+    },
+    {
+      "stepIndex": 4,
+      "type": "PLANNER_RESPONSE"
+    }
+  ],
+  "browser": {
+    "assistantLeavesWithReply": 2,
+    "screenshot": "resumed-turn-drawn-once.png",
+    "screenshotSha256": "545b937ff1a3494f6e5b582209247bd1614fdf8fddaec1a2563fc41803421343",
+    "sidebarCropped": true
+  },
+  "readings": {
+    "liveKeyEqualsPersistedTurnHalf": true,
+    "twoTurnsWithIdenticalTextHaveDifferentTurnHalves": true
+  }
+}

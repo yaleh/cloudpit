@@ -472,6 +472,89 @@ describe('the same shapes on frames the server did not key', () => {
   });
 });
 
+describe('agy durable turn anchor across a driver restart', () => {
+  const SAME = 'the reply both turns happen to give';
+  /** Step 9 is the step the resumed prompt occupies in the transcript. */
+  const RESUMED = `agy-${SID}-9-1`;
+  /** The earlier turn's anchor: its prompt was step 5. */
+  const EARLIER = `agy-${SID}-5-1`;
+
+  it('draws the resumed reply once when the live key shares the persisted step anchor', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // The live row a fresh driver process streams after `session/load`: it read
+    // the prompt's step from the transcript instead of restarting its serial.
+    vi.setSystemTime(BASE);
+    act(() => {
+      store.updateStreaming(SID, SAME, 'agy', { blockKey: RESUMED, timestamp: at(0) });
+    });
+    vi.setSystemTime(BASE + 700);
+    act(() => {
+      store.updateStreaming(SID, SAME, 'agy', { blockKey: RESUMED, timestamp: at(700) });
+      store.finalizeStreaming(SID, { blockKey: RESUMED });
+    });
+
+    // The refresh brings the persisted row of the SAME turn under the SAME
+    // durable anchor, with a tool row after it.
+    sessionMessages.mockResolvedValue(historyOf([
+      userRow('u-turn-9', -1000),
+      msg({
+        id: 'srv-turn-9',
+        kind: 'text',
+        role: 'assistant',
+        content: SAME,
+        blockKey: RESUMED,
+        timestamp: at(100),
+      }),
+      toolRow('srv-tool-9', 120),
+    ]));
+    await act(async () => {
+      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+
+    const rows = store.getMessages(SID);
+    assert.equal(
+      rowsWithText(rows, SAME).length,
+      1,
+      `the resumed reply must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rowsWithText(rows, SAME)[0].id,
+      'srv-turn-9',
+      `the persisted row of the same turn must survive, got: ${describeOrder(rows)}`,
+    );
+  });
+
+  it('keeps two different turns that read the same as two replies', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // Turn 5's persisted reply and turn 9's live reply say exactly the same
+    // words; the durable anchors differ, so identity — not text — decides.
+    act(() => {
+      store.appendRealtime(SID, msg({
+        id: 'srv-turn-5',
+        kind: 'text',
+        role: 'assistant',
+        content: SAME,
+        blockKey: EARLIER,
+        timestamp: at(100),
+      }));
+    });
+    act(() => { store.appendRealtime(SID, toolRow('srv-tool-5', 150)); });
+    act(() => { store.appendRealtime(SID, userRow('u-turn-9', 200)); });
+    streamBlock(view, { blockKey: RESUMED, segment: SAME, terminalId: 'srv-turn-9', terminalAt: 300, settleAt: 400 });
+
+    const rows = store.getMessages(SID);
+    assert.equal(
+      rowsWithText(rows, SAME).length,
+      2,
+      `two turn anchors are two replies however alike they read, got: ${describeOrder(rows)}`,
+    );
+  });
+});
+
 describe('controls that must hold before and after any fix', () => {
   it('already collapses the same pair when no tool row sits between them', async () => {
     const view = await freshStore();

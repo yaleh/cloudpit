@@ -14,18 +14,23 @@ import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
  * The persisted page and the live row are joined by the block identity the
  * provider mints (or, when history carries none, by the same-turn text search):
  *
- *   agy live    `agy-<appSessionId>-<driver turnSerial>-<segment>`
- *   agy history `agy-<sessionId>-<transcript turn ordinal>-<segment>`
+ *   agy live    `agy-<appSessionId>-<durable step anchor>-<segment>`
+ *   agy history `agy-<sessionId>-<turn-opening step_index>-<segment>`
  *   claude live `<message.id>:<block index>`; claude history carries no key.
  *
- * They agree only while both count the same turns. A conversation resumed into a
- * FRESH driver process numbers its new turns from 1 again, while the transcript
- * reader keeps counting from the top of the file. This file pins the ends:
+ * The two agy halves agree because BOTH are the transcript's durable step
+ * counter: the driver reads the step the prompt is about to occupy from the
+ * same file before it writes it. They no longer depend on two turn counters
+ * agreeing — a conversation resumed into a FRESH driver process used to number
+ * its live turns from one again while the transcript kept counting from the
+ * top, so the live row named an older turn than the persisted row of the same
+ * reply. This file pins the ends:
  *
  *   1. aligned identity — the live copy is retired and the reply draws once;
- *   2. reset serial     — the live copy is NOT retired (its turn identity names
- *                         an older turn), the persisted row carries a different
- *                         identity, and the merge draws the same prose twice;
+ *   2. reset serial     — a live key that still names an older turn is NOT
+ *                         retired (the join is by identity, never by text), so
+ *                         the same prose is drawn twice: that is exactly why
+ *                         the driver must mint the durable anchor;
  *   3. claude fallback  — the same-turn text search needs the turn's user row
  *                         in the page; a mid-turn tail window loses it;
  *   4. replay/duplicate — accumulation is not idempotent, and rows separated by
@@ -97,9 +102,35 @@ describe('agy live/persisted reply identity', () => {
     );
   });
 
-  it('driver restart: live serial 1 names an older turn, so the live copy survives', () => {
-    // The transcript is on turn 9; the current reply is persisted under `agy-9-1`.
-    // The live driver restarted and minted `agy-1-1` for this same reply.
+  it('driver restart: the durable step anchor retires the live copy of the resumed turn', () => {
+    // The transcript is on step 9; the live driver restarted, resumed the
+    // conversation, and read the SAME step from the transcript before writing
+    // the prompt, so both rows carry `agy-9-1`.
+    const server = [
+      userRow('u-turn-9', 0),
+      serverReply('srv-turn-9', 'agy-9-1', 100),
+    ];
+    const live = liveReply('agy-9-1', 200);
+
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
+    assert.equal(
+      pruned.realtimeMessages.length,
+      0,
+      'the persisted row of the resumed turn must own the reply',
+    );
+    assert.equal(
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
+      1,
+      'the reply resumed across a driver restart draws once',
+    );
+  });
+
+  it('a reset serial alone cannot join: identity, not text, makes the pair', () => {
+    // What the driver used to mint in a fresh process: `agy-1-1` for a reply
+    // the transcript persisted under `agy-9-1`. The two copies name different
+    // turns, so the merge must NOT fold them by their identical prose — the
+    // fix belongs in the key the driver mints (the durable step anchor), never
+    // in a text guess here.
     const server = [
       userRow('u-turn-9', 0),
       serverReply('srv-turn-9', 'agy-9-1', 100),
@@ -110,28 +141,12 @@ describe('agy live/persisted reply identity', () => {
     assert.equal(
       pruned.realtimeMessages.length,
       1,
-      'CURRENT BEHAVIOUR: the live row is kept because its turn identity names turn 1',
+      'a mismatched turn identity keeps the live row: the join is by identity',
     );
-
-    const merged = computeMerged(pruned.serverMessages, pruned.realtimeMessages);
-    assert.equal(
-      assistantTexts(merged).length,
-      2,
-      'CURRENT BEHAVIOUR: the same reply is drawn twice (live `agy-1-1` + persisted `agy-9-1`)',
-    );
-  });
-
-  it.fails('desired: the reset serial must not draw the same reply twice', () => {
-    const server = [
-      userRow('u-turn-9', 0),
-      serverReply('srv-turn-9', 'agy-9-1', 100),
-    ];
-    const live = liveReply('agy-1-1', 200);
-
-    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
     assert.equal(
       assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
-      1,
+      2,
+      'whether this double-draws follows the driver minting the durable anchor',
     );
   });
 });
