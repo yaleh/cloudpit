@@ -83,8 +83,10 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 
 ## Blocker
 
-**2026-12-15T23:39:51.859Z — worker 未落地（exited-not-landed）**
+**2026-12-15T23:50:42.017Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - src/modules/chat/tests/agyThinkingBeforeBody.test.tsx: AssertionError [ERR_ASSERTION]: think → act → think must draw two blocks, got: thinking:rt-thought-a1 → tool_use:call-1 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/agyThinkingBeforeBody.test.tsx,src/modules/chat/tests/replyItemReferences.test.tsx,src/modules/chat/tests/agyThinkingBeforeBody.test.tsx,src/modules/chat/tests/replyItemReferences.test.tsx changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-transcript-idempotent-reducer-merge-unification.md）⇒ 判惰性，⛔ 未调分类器
+fan-in-ff-merge: FF FAILED — fatal: Not possible to fast-forward, aborting.; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
+fan-in-ff-merge: measure ff_only_locked=false
 - run_id：wk-prod-anchor
-- session_id：5990c7ae-57dd-47e6-a54e-3072bc901ac9
+- session_id：2a785f05-b9ac-4df3-a8c2-5ebe1f6a48be
