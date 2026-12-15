@@ -95,4 +95,8 @@ Re-verify round 4 — final HEAD `002c58fc6` (third `git merge develop`, bring-i
 
 ## Blocker
 
-（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；该任务已在 develop 变为 `status: done`，`suite-scope-check: PASS`。2026-12-15T09:01:39 的 exited-not-landed 是 `merge-develop` 在 `provider-runtime-contract.test.ts` 的冲突，已在本轮按语义并集解决并提交，三轮 AC 复验全绿。fan-in 全量 suite 由 driver 执行。）
+**2026-12-15T09:34:44.188Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=19287 server/modules/mcp-gateway/tests/mcp-session-lifecycle.test.ts passed=false end_ms=1797326748069 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/mcp-gateway/tests/mcp-session-lifecycle.test.ts,server/modules/mcp-gateway/tests/mcp-session-lifecycle.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：84463c60-27ac-4eaa-b63c-abdd2642b4f8

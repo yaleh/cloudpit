@@ -1,0 +1,695 @@
+{
+  "task": "gap-suite-live-database-residue-cleanup",
+  "generatedAt": "2026-12-15T09:23:47.987Z",
+  "database": {
+    "path": "/home/yale/.cloudpit/auth.db",
+    "kind": "live (operator instance; NOT a copy)",
+    "journalMode": "wal",
+    "busyTimeoutMs": 5000
+  },
+  "execution": {
+    "at": "2026-12-15T09:19:38.327Z",
+    "finishedAt": "2026-12-15T09:19:38.334Z",
+    "exitCode": 0,
+    "transaction": "BEGIN; DELETE sessions; DELETE projects; COMMIT;",
+    "sql": "BEGIN;\nDELETE FROM sessions\n WHERE project_path LIKE '%/codebuddy-route-gate-%/home/work/gate-project';\nDELETE FROM projects\n WHERE custom_project_name = 'gate-project'\n   AND (project_path LIKE '/var/tmp/quay-suite-tmp-%'\n        OR project_path LIKE '/tmp/codebuddy-route-gate-%');\nCOMMIT;",
+    "deleted": {
+      "sessionsDeleted": 1,
+      "projectsDeleted": 52
+    }
+  },
+  "before": {
+    "at": "2026-12-15T09:19:38.327Z",
+    "sessionsGate": 1,
+    "projectsGate": 52,
+    "sessionsTotal": 8771,
+    "projectsTotal": 127,
+    "projectNameDistribution": [
+      {
+        "n": "ac-agy-address-ws",
+        "c": 1
+      },
+      {
+        "n": "ads-knowledge-space",
+        "c": 1
+      },
+      {
+        "n": "agy-bypass-dod-workspace",
+        "c": 1
+      },
+      {
+        "n": "agy-cap-probe",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-guarded-batch.tV4asi",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-guarded-batch2.V7owBl",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-idle-batch.zBgUQs",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-idle20.8gdzZD",
+        "c": 1
+      },
+      {
+        "n": "agy-dod-workspace",
+        "c": 1
+      },
+      {
+        "n": "agy-gateway-verify",
+        "c": 1
+      },
+      {
+        "n": "agy-mode-probe",
+        "c": 1
+      },
+      {
+        "n": "agy-v41-probe",
+        "c": 1
+      },
+      {
+        "n": "archguard",
+        "c": 1
+      },
+      {
+        "n": "cantus",
+        "c": 1
+      },
+      {
+        "n": "cbtok-free",
+        "c": 1
+      },
+      {
+        "n": "cbtok-print",
+        "c": 1
+      },
+      {
+        "n": "cbtok-probe",
+        "c": 1
+      },
+      {
+        "n": "cbtok-probe2",
+        "c": 1
+      },
+      {
+        "n": "claudecodeui",
+        "c": 1
+      },
+      {
+        "n": "cloudpit-ac5",
+        "c": 1
+      },
+      {
+        "n": "codebuddy-image-real-MVoSlX",
+        "c": 1
+      },
+      {
+        "n": "codex-xproc-zf6Ha3",
+        "c": 1
+      },
+      {
+        "n": "codex-xproc2-MuGIwz",
+        "c": 1
+      },
+      {
+        "n": "dsi-pro-jliJmi",
+        "c": 1
+      },
+      {
+        "n": "dsi-pro-mmMJUv",
+        "c": 1
+      },
+      {
+        "n": "dsi-score-FmsP4w",
+        "c": 1
+      },
+      {
+        "n": "dsi-score-nys6ws",
+        "c": 1
+      },
+      {
+        "n": "falcon",
+        "c": 1
+      },
+      {
+        "n": "flare-av-demo",
+        "c": 1
+      },
+      {
+        "n": "flare-ext",
+        "c": 1
+      },
+      {
+        "n": "gate-project",
+        "c": 52
+      },
+      {
+        "n": "gemini-live-scribe",
+        "c": 1
+      },
+      {
+        "n": "held-out",
+        "c": 1
+      },
+      {
+        "n": "intentflow",
+        "c": 1
+      },
+      {
+        "n": "lan",
+        "c": 1
+      },
+      {
+        "n": "lv-probe-proj",
+        "c": 1
+      },
+      {
+        "n": "md",
+        "c": 1
+      },
+      {
+        "n": "mdctx",
+        "c": 1
+      },
+      {
+        "n": "meta-cc",
+        "c": 1
+      },
+      {
+        "n": "personal-dsi",
+        "c": 1
+      },
+      {
+        "n": "plantuml-js",
+        "c": 1
+      },
+      {
+        "n": "ppwr",
+        "c": 1
+      },
+      {
+        "n": "proj",
+        "c": 1
+      },
+      {
+        "n": "proj-dis",
+        "c": 1
+      },
+      {
+        "n": "proj-open",
+        "c": 1
+      },
+      {
+        "n": "quay",
+        "c": 2
+      },
+      {
+        "n": "quay-dogfood-goal030",
+        "c": 1
+      },
+      {
+        "n": "quay-dsi",
+        "c": 1
+      },
+      {
+        "n": "quay-fleet",
+        "c": 1
+      },
+      {
+        "n": "quay-scratch",
+        "c": 1
+      },
+      {
+        "n": "raw",
+        "c": 1
+      },
+      {
+        "n": "rv565",
+        "c": 1
+      },
+      {
+        "n": "sql",
+        "c": 2
+      },
+      {
+        "n": "tailscale",
+        "c": 1
+      },
+      {
+        "n": "terrain-pack",
+        "c": 1
+      },
+      {
+        "n": "tmp",
+        "c": 1
+      },
+      {
+        "n": "work",
+        "c": 2
+      },
+      {
+        "n": "workspace",
+        "c": 3
+      },
+      {
+        "n": "ws",
+        "c": 8
+      },
+      {
+        "n": "ws-agy",
+        "c": 1
+      },
+      {
+        "n": "ws-claude",
+        "c": 1
+      },
+      {
+        "n": "ws-claude-task",
+        "c": 1
+      },
+      {
+        "n": "ws-codebuddy",
+        "c": 1
+      },
+      {
+        "n": "ws-codebuddy-task",
+        "c": 1
+      }
+    ],
+    "projectNameDistributionSha256": "409cab06193477634a68875d4d5307b31a9a96d560dcb428a334936a38325963",
+    "otherDistributionSha256": "663b4f21b23904c8cbf0d901beda4d709139e99f3ca9522ca7dddf07e2b38fc6",
+    "sessionsGateIds": [
+      "03f27ac4-b789-48a9-bc5c-c223e55f5581"
+    ],
+    "projectsGatePaths": [
+      "/tmp/codebuddy-route-gate-sPA2vp/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-068DHe/codebuddy-route-gate-UXWRjL/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-6BsD5I/codebuddy-route-gate-nbt3lh/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-7RoAee/codebuddy-route-gate-iJujNL/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-8AY99K/codebuddy-route-gate-hEdMxl/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-8M1aTT/codebuddy-route-gate-9IxUop/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-9WeECB/codebuddy-route-gate-OUzJ6W/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-9qJIsV/codebuddy-route-gate-xkH0Me/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-BZj6bl/codebuddy-route-gate-Wqmxji/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-C8R8TT/codebuddy-route-gate-Ou1xPF/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-E2f9Lq/codebuddy-route-gate-k2Y1Wk/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-G6ycqL/codebuddy-route-gate-EJf1zW/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-GW1yVO/codebuddy-route-gate-XG7AVZ/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-GqNVGT/codebuddy-route-gate-gt2ATn/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-IAsl4I/codebuddy-route-gate-GMrzFG/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-KrNcGh/codebuddy-route-gate-KoyDjg/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-LRGTIh/codebuddy-route-gate-aMuPli/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-LasxlE/codebuddy-route-gate-4MhxMe/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-LvzeMa/codebuddy-route-gate-yG9XrA/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-Lzd4jy/codebuddy-route-gate-41snyR/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-MNLhZ6/codebuddy-route-gate-gnDkQW/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-MY0eF4/codebuddy-route-gate-oBp9xn/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-Np3tJH/codebuddy-route-gate-RTWUdB/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-QUQNPn/codebuddy-route-gate-Oxorfy/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-QtOMVe/codebuddy-route-gate-XLflYv/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-SBqAin/codebuddy-route-gate-pTbYEH/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-VGA4cB/codebuddy-route-gate-8mjfTz/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-VelAJ9/codebuddy-route-gate-gPEjRS/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-VliGFK/codebuddy-route-gate-Po9nOf/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-Y1ed3u/codebuddy-route-gate-jeluvI/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-YdT224/codebuddy-route-gate-GQlrPT/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-cQKFfr/codebuddy-route-gate-jlAi9x/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-gitgym/codebuddy-route-gate-TVXEFR/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-glf39j/codebuddy-route-gate-jSNSsw/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-j1QzQ7/codebuddy-route-gate-0oqYiu/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-jx89qb/codebuddy-route-gate-L25Hav/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-kB4z4t/codebuddy-route-gate-5yWeGq/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-mT6SR3/codebuddy-route-gate-QhtuXb/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-okT17I/codebuddy-route-gate-nlkyIz/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-qeV5ZJ/codebuddy-route-gate-MREuh3/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-qlS0Mf/codebuddy-route-gate-fDM1av/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-sP71FO/codebuddy-route-gate-fSsq5y/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-ugvC6e/codebuddy-route-gate-LLj78P/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-ulHiCY/codebuddy-route-gate-j8m8Ha/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-v9RKA9/codebuddy-route-gate-fCq9yN/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-vMlpml/codebuddy-route-gate-LbCM7A/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-vv6oZO/codebuddy-route-gate-W2D0MW/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-x1l4fP/codebuddy-route-gate-MZcUT1/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-x9VSIE/codebuddy-route-gate-IwgNmx/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-yAReRX/codebuddy-route-gate-c7Qokb/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-zHRrtR/codebuddy-route-gate-fSP7pn/home/work/gate-project",
+      "/var/tmp/quay-suite-tmp-zilMpd/codebuddy-route-gate-WXPFFv/home/work/gate-project"
+    ]
+  },
+  "after": {
+    "at": "2026-12-15T09:19:38.334Z",
+    "sessionsGate": 0,
+    "projectsGate": 0,
+    "sessionsTotal": 8770,
+    "projectsTotal": 75,
+    "projectNameDistribution": [
+      {
+        "n": "ac-agy-address-ws",
+        "c": 1
+      },
+      {
+        "n": "ads-knowledge-space",
+        "c": 1
+      },
+      {
+        "n": "agy-bypass-dod-workspace",
+        "c": 1
+      },
+      {
+        "n": "agy-cap-probe",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-guarded-batch.tV4asi",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-guarded-batch2.V7owBl",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-idle-batch.zBgUQs",
+        "c": 1
+      },
+      {
+        "n": "agy-collab-idle20.8gdzZD",
+        "c": 1
+      },
+      {
+        "n": "agy-dod-workspace",
+        "c": 1
+      },
+      {
+        "n": "agy-gateway-verify",
+        "c": 1
+      },
+      {
+        "n": "agy-mode-probe",
+        "c": 1
+      },
+      {
+        "n": "agy-v41-probe",
+        "c": 1
+      },
+      {
+        "n": "archguard",
+        "c": 1
+      },
+      {
+        "n": "cantus",
+        "c": 1
+      },
+      {
+        "n": "cbtok-free",
+        "c": 1
+      },
+      {
+        "n": "cbtok-print",
+        "c": 1
+      },
+      {
+        "n": "cbtok-probe",
+        "c": 1
+      },
+      {
+        "n": "cbtok-probe2",
+        "c": 1
+      },
+      {
+        "n": "claudecodeui",
+        "c": 1
+      },
+      {
+        "n": "cloudpit-ac5",
+        "c": 1
+      },
+      {
+        "n": "codebuddy-image-real-MVoSlX",
+        "c": 1
+      },
+      {
+        "n": "codex-xproc-zf6Ha3",
+        "c": 1
+      },
+      {
+        "n": "codex-xproc2-MuGIwz",
+        "c": 1
+      },
+      {
+        "n": "dsi-pro-jliJmi",
+        "c": 1
+      },
+      {
+        "n": "dsi-pro-mmMJUv",
+        "c": 1
+      },
+      {
+        "n": "dsi-score-FmsP4w",
+        "c": 1
+      },
+      {
+        "n": "dsi-score-nys6ws",
+        "c": 1
+      },
+      {
+        "n": "falcon",
+        "c": 1
+      },
+      {
+        "n": "flare-av-demo",
+        "c": 1
+      },
+      {
+        "n": "flare-ext",
+        "c": 1
+      },
+      {
+        "n": "gemini-live-scribe",
+        "c": 1
+      },
+      {
+        "n": "held-out",
+        "c": 1
+      },
+      {
+        "n": "intentflow",
+        "c": 1
+      },
+      {
+        "n": "lan",
+        "c": 1
+      },
+      {
+        "n": "lv-probe-proj",
+        "c": 1
+      },
+      {
+        "n": "md",
+        "c": 1
+      },
+      {
+        "n": "mdctx",
+        "c": 1
+      },
+      {
+        "n": "meta-cc",
+        "c": 1
+      },
+      {
+        "n": "personal-dsi",
+        "c": 1
+      },
+      {
+        "n": "plantuml-js",
+        "c": 1
+      },
+      {
+        "n": "ppwr",
+        "c": 1
+      },
+      {
+        "n": "proj",
+        "c": 1
+      },
+      {
+        "n": "proj-dis",
+        "c": 1
+      },
+      {
+        "n": "proj-open",
+        "c": 1
+      },
+      {
+        "n": "quay",
+        "c": 2
+      },
+      {
+        "n": "quay-dogfood-goal030",
+        "c": 1
+      },
+      {
+        "n": "quay-dsi",
+        "c": 1
+      },
+      {
+        "n": "quay-fleet",
+        "c": 1
+      },
+      {
+        "n": "quay-scratch",
+        "c": 1
+      },
+      {
+        "n": "raw",
+        "c": 1
+      },
+      {
+        "n": "rv565",
+        "c": 1
+      },
+      {
+        "n": "sql",
+        "c": 2
+      },
+      {
+        "n": "tailscale",
+        "c": 1
+      },
+      {
+        "n": "terrain-pack",
+        "c": 1
+      },
+      {
+        "n": "tmp",
+        "c": 1
+      },
+      {
+        "n": "work",
+        "c": 2
+      },
+      {
+        "n": "workspace",
+        "c": 3
+      },
+      {
+        "n": "ws",
+        "c": 8
+      },
+      {
+        "n": "ws-agy",
+        "c": 1
+      },
+      {
+        "n": "ws-claude",
+        "c": 1
+      },
+      {
+        "n": "ws-claude-task",
+        "c": 1
+      },
+      {
+        "n": "ws-codebuddy",
+        "c": 1
+      },
+      {
+        "n": "ws-codebuddy-task",
+        "c": 1
+      }
+    ],
+    "projectNameDistributionSha256": "663b4f21b23904c8cbf0d901beda4d709139e99f3ca9522ca7dddf07e2b38fc6",
+    "otherDistributionSha256": "663b4f21b23904c8cbf0d901beda4d709139e99f3ca9522ca7dddf07e2b38fc6",
+    "projectsGatePaths": []
+  },
+  "deltas": {
+    "sessions": 1,
+    "projects": 52,
+    "expectedSessions": 1,
+    "expectedProjects": 52,
+    "matchesDeletedRows": true,
+    "otherProjectNameDistributionUnchanged": true
+  },
+  "fullTextScan": {
+    "needle": "codebuddy-route-gate",
+    "before": {
+      "at": "2026-12-15T09:08:34.427Z",
+      "dbPath": "/home/yale/.cloudpit/auth.db",
+      "needle": "codebuddy-route-gate",
+      "tablesScanned": 32,
+      "hitTableCount": 2,
+      "hits": [
+        {
+          "table": "projects",
+          "rows": 52,
+          "columns": {
+            "project_path": 52
+          }
+        },
+        {
+          "table": "sessions",
+          "rows": 1,
+          "columns": {
+            "project_path": 1
+          }
+        }
+      ]
+    },
+    "after": {
+      "at": "2026-12-15T09:19:46.348Z",
+      "dbPath": "/home/yale/.cloudpit/auth.db",
+      "needle": "codebuddy-route-gate",
+      "tablesScanned": 32,
+      "hits": [],
+      "hitTableCount": 0
+    }
+  },
+  "stabilityWindow": {
+    "at": "2026-12-15T09:23:33.291Z",
+    "sessionsGate": 0,
+    "projectsGate": 0,
+    "sessionsTotal": 8770,
+    "projectsTotal": 75,
+    "note": "4 minutes after the transaction, with a claudecodeui bucket suite running from worktree gap-older-history-progress-raw-row-units (which contains the write fix); no new gate residue appeared."
+  },
+  "dom": {
+    "url": "http://localhost:3001/",
+    "serverPid": 78362,
+    "before": {
+      "at": "2026-12-15T09:19:25.351Z",
+      "temporaryGroupCounts": "89 · 54 missing on disk",
+      "sidebarHasGateProject": false,
+      "apiProjects": 126,
+      "apiGateProjects": 52,
+      "screenshot": "/tmp/gate-residue-cleanup/before-sidebar.png"
+    },
+    "after": {
+      "at": "2026-12-15T09:19:53.647Z",
+      "temporaryGroupCounts": "37 · 2 missing on disk",
+      "sidebarHasGateProject": false,
+      "apiProjects": 74,
+      "apiGateProjects": 0,
+      "screenshot": "/tmp/gate-residue-cleanup/after-sidebar.png"
+    }
+  },
+  "preconditions": {
+    "writeFixTask": {
+      "id": "gap-suite-live-database-write",
+      "status": "done"
+    },
+    "pgrepLiteral": {
+      "command": "pgrep -af 'scripts/test.sh'",
+      "empty": false,
+      "explanation": "Not empty on this shared host: the matches are (a) root-owned processes in a foreign namespace, (b) other quay/claudecodeui tasks' bucket suites, and (c) this worker's own claude prompt, which embeds the literal string. The running claudecodeui suite (worktree gap-older-history-progress-raw-row-units) contains `unset DATABASE_PATH` + the suite-owned provisioned DB, i.e. it cannot write the live file. The substantive condition (no suite writing gate residue) is proven by the unchanged gate counts across a 9-minute pre-window (09:08:20Z 1/52 → 09:17:31Z 1/52) and the post-window (0/0 at 09:19:38Z and 09:23:33Z)."
+    }
+  },
+  "nonGoals": [
+    "no non-gate temporary project deleted",
+    "no TTL implemented",
+    "users/access_tokens untouched"
+  ]
+}
