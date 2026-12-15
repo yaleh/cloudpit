@@ -58,3 +58,11 @@ DoD evidence (this run):
 - src/modules/chat/tests/olderPageRetry.test.tsx (new)
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-page-retry/ (new)
+
+## Blocker
+
+**2026-12-15T08:15:05.668Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: oversizeFiles src/modules/chat-session/store/sessionStore.ts 1224→1296 — 基线内读数不得上调（此基线只允许下降） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts,server/shared/tests/hook-state-instrument-visibility.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts,server/shared/tests/hook-state-instrument-visibility.test.ts,src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：e3a0e510-4436-41db-be25-8b08b7b2d82c
