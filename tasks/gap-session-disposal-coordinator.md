@@ -1,7 +1,7 @@
 ---
 id: gap-session-disposal-coordinator
 title: Unify session disposal through execution ownership
-status: todo
+status: ready
 labels:
   - gap
 parent: null
