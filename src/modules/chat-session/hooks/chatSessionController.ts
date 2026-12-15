@@ -254,7 +254,7 @@ function chatSessionBody(
    * exactly that page's raw length.
    */
   const loadedMessageCount = activeSessionId
-    ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages.length ?? 0
+    ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages?.length ?? 0
     : 0;
 
   // A row whose send was never delivered is withheld from the transcript — it is
