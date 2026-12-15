@@ -341,8 +341,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * or printed reading changed, and this is not a copy of another provider file
  * nor shared-helper duplication. Only-shrinks still binds the corpus going
  * forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test):
+ * re-pinned 105,888 → 105,904 (+16 on top of AC-510's +16; the two sibling
+ * self-registrations compose after merge). AC-509's goal criterion runs
+ * `session-disposal-coordinator.test.ts` with the literal bare command from the
+ * repo root, where the root tsconfig maps `@/*` to `src/*`. The file now
+ * registers `server/tsconfig.json` through `tsx/esm/api` before evaluating its
+ * `@/` value imports (which became top-level dynamic imports; the type-only
+ * imports stay static and are erased), so module evaluation no longer dies with
+ * `ERR_MODULE_NOT_FOUND`. The five behaviour arms are unchanged — the added
+ * lines are the registration call and the import restructure, not a copy of
+ * another provider file and not shared-helper duplication. Only-shrinks still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_888;
+const PROVIDER_TEST_LOC_BUDGET = 105_904;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

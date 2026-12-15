@@ -2,7 +2,7 @@
 id: gap-ac509-bare-tsx-disposal-coordinator-test
 title: AC-509 判据裸 tsx 命令仍红：session-disposal-coordinator 契约测试在模块求值期解析 @/ 别名，须自注册
   server tsconfig
-status: ready
+status: done
 labels:
   - gap
   - defect
