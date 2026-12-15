@@ -773,6 +773,11 @@
 # bare `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
 # dispatch top-8 probe until a real ledger round re-records it.
 1	server/shared/tests/provider-session-ownership-architecture.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-capability-lookup-soundness.test.ts
+# (gap-provider-capability-lookup-soundness, added 2026-12-15: a new criterion file; no green ledger
+# round contains it yet). Locally measured 4517 ms for the bare `npx tsx --test` form (tsx startup
+# included). It stays below the top-8 slowest probe, so the dispatch order is unaffected.
+4517	server/modules/providers/tests/provider-capability-lookup-soundness.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-artifact-strategy-failure.test.ts
 # (gap-provider-artifact-strategy-failure-surface, added 2026-12-15: the artifact-strategy failure
 # criterion; no green ledger round contains it yet). The file's own isolated bare run measured
@@ -784,3 +789,8 @@
 # `npx tsx --test` form. The 1 ms row keeps a new file out of the dispatch top-8 probe until a real
 # ledger round re-records it.
 1	server/shared/tests/hook-state-instrument-visibility.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.test.ts
+# (THSR-007, added 2026-12-15: the Settings → Inference service/route criterion; no green ledger
+# round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
+# included), so the row keeps a real reading.
+1260	server/modules/llm-gateway/tests/inference-settings.test.ts

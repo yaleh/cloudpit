@@ -591,12 +591,36 @@ function copyRuntimeCapabilities(
 }
 
 /**
+ * The static capability row of one provider id.
+ *
+ * TWO overloads, because the table is total over `LLMProvider` and silent for
+ * everything else. A union id is guaranteed a row (`PROVIDER_CAPABILITIES` is a
+ * `Record<LLMProvider, …>`), so reading one stays total at the type level. A
+ * provider id outside the union — the runtime-registered debug agent, a plugin
+ * host — has no static row at all, and the honest answer is `undefined` rather
+ * than a `ProviderCapabilities` the store cannot produce.
+ *
+ * Absence, not a thrown `AppError`, is deliberate. The callers that can be
+ * handed a non-union id (`cockpit-session-start.executor.ts`, the MCP session
+ * tools, the resident stop/background controls) already read this with optional
+ * chaining and treat "no row" as "no declared capability". Throwing would turn
+ * a debug-agent cockpit start into a 500 — the exact failure this read is being
+ * fixed to remove — and would force every tolerant caller to enumerate which
+ * ids are safe. The runtime registry is the separate, declared source for those
+ * providers' lifecycle facts (`resolveLifecycleModes` reads it); this function
+ * never invents one.
+ */
+function readStaticProviderCapabilities(provider: LLMProvider): ProviderCapabilities;
+function readStaticProviderCapabilities(provider: string): ProviderCapabilities | undefined;
+function readStaticProviderCapabilities(provider: string): ProviderCapabilities | undefined {
+  return (PROVIDER_CAPABILITIES as Record<string, ProviderCapabilities | undefined>)[provider];
+}
+
+/**
  * Application service exposing the provider capability matrix.
  */
 export const providerCapabilitiesService = {
-  getProviderCapabilities(provider: LLMProvider): ProviderCapabilities {
-    return PROVIDER_CAPABILITIES[provider];
-  },
+  getProviderCapabilities: readStaticProviderCapabilities,
 
   /**
    * The lifecycle mode a new session of `provider` is created with when the

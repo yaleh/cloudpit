@@ -79,12 +79,11 @@ depends_on: []
 
 ## Blocker
 
-**2026-12-15T06:25:20.854Z — worker 未落地（exited-not-landed）**
+**2026-12-15T07:03:55.549Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - src/modules/cockpit/tests/CockpitStage.test.tsx: AssertionError: expected true to be false // Object.is equality [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/modules/quay/session-mentions.service.ts
+Auto-merging server/modules/quay/tests/session-mentions.test.ts
+CONFLICT (content): Merge conflict in server/modules/quay/tests/session-mentions.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：5cee9b85-1070-4ced-a295-b36e83913bf0
-
-**2026-12-15 — 第二轮修复（本会话）**
-
-- CockpitStage.test.tsx 为 sibling pin 过期（非生产回归）：Stage goals 的 status 派生 bar 已按 AC4 移除，该文件断言 draft 行仍画 bar。已把断言同步为「无任何 status 派生 bar」，并把该文件加入 `## Touches`。
+- session_id：89f617ab-b146-4f95-a02a-8048c74970a9
