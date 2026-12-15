@@ -70,11 +70,11 @@ ADR-007 暗轴记录：
 - L_G archguard: cycles=0 (scope=server, host fileCount=2, host entityCount=3)
 
 证据（本 worktree 实跑）：
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16/16 pass，`sccs=[]`
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 19/19 pass（含 goal-exit-gate 同跑），`sccs=[]`
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3 pass
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9/9 pass（line-budget census 三处已按原读数重键，totalLines 313994 不变）
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts` → 13/13 pass（line-budget census 三处已按原读数重键；合并 develop 后按 AC-394 RECORDED CHANGE 约定将 `server/modules/llm-gateway/llm-protocols.ts` 363→367、`totalLines` 313994→313998 —— develop 6b67ebfec 的截断诊断 +4 行，见 Blocker 续做轮记录）
 - `npm run typecheck` → exit 0（root / server / scripts 三段）
-- 受影响 provider 测试 35/35 与 57/57 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
+- 13 个受影响 provider 测试 → 98/98 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
 - provider test LOC 棘轮（`provider-runtime-contract.test.ts`）：合并树实测 107,452，按该文件既有 RECORDED CHANGE 约定重钉 107,451 → 107,452（+1，来自 `agy-builtin-models.test.ts` 的 `'catalog'` 路径段）；单跑该判据 pass
 - `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
 
@@ -136,3 +136,9 @@ ADR-007 暗轴记录：
 - 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313998 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts]
 - run_id：wk-prod-anchor
 - session_id：34f98774-49ed-4c57-98c6-b1f67a3dbeea
+
+**2026-12-16 — 续做轮：suite 红已修（基线重录，未改产品代码）**
+
+- 根因：develop `6b67ebfec`（task-history 推理截断诊断）向 `server/modules/llm-gateway/llm-protocols.ts` 增加 4 行，但未重录 line-budget pin；本任务合并 develop 后实测 313998 > pin 313994。
+- 处置：按 baseline note 的 AC-394 RECORDED CHANGE 约定重录 `server/shared/tests/architecture-ratchet.baseline.json`（`llm-protocols.ts` 363→367、`totalLines` 313994→313998，note 记录旧→新读数与理由）；该文件已在本任务 `## Touches` 内。
+- 复跑：`architecture-ratchet.test.ts` 9/9 + `architecture-ratchet-pin-freshness.test.ts` 4/4、`server-import-cycle-budget.test.ts` + `cloudpit-goal-exit-gate.test.ts` 19/19、13 个受影响 provider 测试 98/98、`npm run typecheck` exit 0。
