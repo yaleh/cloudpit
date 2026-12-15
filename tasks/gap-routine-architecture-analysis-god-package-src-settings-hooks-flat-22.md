@@ -77,3 +77,21 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 - `src/modules/settings/tabs/inference-settings/TaskHistoryCard.tsx`
 - `src/modules/settings/tests/InferenceSettingsTab.test.tsx`
 - `tasks/gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22.md`
+
+## Blocker
+
+**2026-12-15T16:41:02.679Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+- run_id：wk-prod-anchor
+- session_id：3882576e-8fe9-4d91-991b-7859a246aa28
