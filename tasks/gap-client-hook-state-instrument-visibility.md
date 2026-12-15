@@ -26,12 +26,21 @@ goal_ac: AC-520
 5. Do the ownership migration before tightening the instrument; tightening first would turn the 22-call cluster into a baseline-external violation and force a forbidden baseline widening.
 
 ## AC
-- [ ] `npx tsx --test server/shared/tests/hook-state-instrument-visibility.test.ts` exits 0: the instrument counts property-access `hooks.useState`/`hooks.useRef` calls (positive control), reports the real `chatSessionController.ts` reading, and a synthetic +1 reds.
-- [ ] `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` exits 0 with `hookStateHeavy` still non-empty.
-- [ ] `npm run typecheck` exits 0.
+- [x] `npx tsx --test server/shared/tests/hook-state-instrument-visibility.test.ts` exits 0: the instrument counts property-access `hooks.useState`/`hooks.useRef` calls (positive control), reports the real `chatSessionController.ts` reading, and a synthetic +1 reds.
+- [x] `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` exits 0 with `hookStateHeavy` still non-empty.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 The mechanical ratchet measures the syntactic form the code actually uses, so relocating a hook body cannot hide a state cluster. The real controller reading is visible and does not widen the baseline; the hand-written listener set is replaced by the shared primitive.
+
+## 验证记录
+
+- AC1 `npx tsx --test server/shared/tests/hook-state-instrument-visibility.test.ts`: pass 4 / fail 0. Positive control runtime form (`hooks.useState`/`hooks.useRef`) = 20 calls at the floor; below-floor = 0; lookalike `useStatefulWidget` = 0; real `chatSessionController.ts` reading = 22 (baseline pin 22); synthetic +1 = 23 and reds `22→23`.
+- AC2 `npx tsx --test server/shared/tests/architecture-ratchet.test.ts`: pass 9 / fail 0. `hookStateHeavy` non-empty (5 pins: chatSessionController 22, voiceRealtimeController 62, projectsController 22, legacy CockpitPage 32 / useSidebarController 35); no violation line printed.
+- AC3 `npm run typecheck`: exit 0 (client, server, scripts projects).
+- Regression: `npx vitest run` over the SessionProtectionProvider importers = 5 files / 23 tests pass; the new test is covered by `scripts/suite-duration-baseline.tsv` (reseal `--check`: coverage 90.08%, row present).
+- Touches: `anti-drift-touches-check --merge-target develop` → ANTI-DRIFT OK, 5 actual files all within the 7 declared globs; develop merged into the worktree without conflicts before this reading.
+- L_G architecture-ratchet: violations=0 lineBudgetTotal=314226 lineBudgetPinned=314842 hookStateHeavyPins=5 duplicateGroupsServer=0 duplicateGroupsSrc=0 duplicateGroupsShared=0
 
 ## Touches
 - tasks/gap-client-hook-state-instrument-visibility.md
