@@ -66,9 +66,10 @@ Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules' imported from /dat
 ## Evidence
 
 - AC1（裸判据命令，cwd=worktree 根，`env -u TSX_TSCONFIG_PATH`）：`ℹ tests 4 / ℹ pass 4 / ℹ fail 0`，exit 0。
-- AC2（机械读数）：`grep -c "from '@/" … == 0`；`await import('@/` 命中行 173/178/183/184/185/186，均 > `async function runProbe` 行 166；`grep -c "^test('"` == 4；spawn 参数为 `[tsxCli, '--tsconfig', 'server/tsconfig.json', THIS_FILE]`（`--tsconfig` 与 `server/tsconfig.json` 逐字相邻）。父进程四条 test 体内无 `@/` 字面量。
+- AC2（机械读数）：`grep -c "from '@/" … == 0`；`await import('@/` 命中行 173/178/183/184/185/186，均 > `async function runProbe` 行 166；`grep -c "^test('"` == 4；spawn 参数为 `[tsxCli, '--tsconfig', 'server/tsconfig.json', THIS_FILE]`（`--tsconfig` 与 `server/tsconfig.json` 逐字相邻）。父进程四条 test 体内无 `@/` 字面量（仅顶层 65-66 行为 type-only `import('@/…')` 类型别名，esbuild 擦除）。
 - AC3（负控制）：把 `search.totalMatches` 期望 3 → 4 ⇒ 裸命令 exit 1，失败用例名逐字 `conversation search parses each provider through its registered capability`；`git checkout -- <file>` 还原后同一命令 `tests 4 / pass 4 / fail 0` exit 0，`git status --porcelain -- <file>` 为空。
-- AC4（连带门）：本文件 + `provider-runtime-contract.test.ts` canonical runner 合并 `tests 14 / pass 14 / fail 0`，exit 0；`npm run typecheck`（tsconfig + server/tsconfig + scripts/tsconfig）exit 0。`PROVIDER_TEST_LOC_BUDGET` 按 RECORDED CHANGE 重钉 105,303 → 105,534（+231；708 行文件读 709）。
+- AC4（连带门）：本文件 + `provider-runtime-contract.test.ts` canonical runner 合并 `tests 14 / pass 14 / fail 0`，exit 0；`npm run typecheck`（tsconfig + server/tsconfig + scripts/tsconfig）exit 0。合并 develop 后 provider 测试语料实测 105,872 行；本文件按 RECORDED CHANGE 在 develop 的 105,641 之上重钉 105,641 → 105,872（+231；708 行文件读 709）。
+- merge-develop（2026-12-15）：`provider-runtime-contract.test.ts` 的 `PROVIDER_TEST_LOC_BUDGET` 注释与常量在 develop 侧（+338 disposal coordinator、105,641）与分支侧（AC-511 +231、105,534）冲突；按语义并集保留全部五条 delta（+230/+137/+478/+338/+231）并取实测合并读数 105,872，ratchet 用例在合并后仍 14/14 通过。
 - 判据实现面未改：`git diff -- tsconfig.json server/tsconfig.json` 为空（未放宽任何别名映射）。
 - ADR-007 暗轴：本任务只改判据文件的模块求值形状（父进程 spawn 子探针），未触及架构分层读数。
 该轴仍暗,理由:仅测试判据的父/子进程求值形状变化，架构分层读数（L_D/L_G）无新增量，不适用本轴。
@@ -82,3 +83,14 @@ AC-511 的判据命令在本任务 worktree 真实 exit 0（裸命令，4/4）�
 - tasks/gap-ac511-bare-tsx-launch-search-probe.md
 - server/modules/providers/tests/provider-launch-search-owner.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
+
+## Blocker
+
+**2026-12-15T04:48:00.754Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：632f31c7-5adb-4c2b-86fd-200e7e2081cd
+- 本轮已解决：冲突按语义并集解决并 `git commit --no-edit` 完成 merge（commit 95af92fad），drawer 保留历史记录。
