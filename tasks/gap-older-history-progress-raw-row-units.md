@@ -55,11 +55,3 @@ Real browser readings, commit, typecheck, scoped tests; no page-size/store-proto
 
 - docs/evidence/older-history-progress/readings.md
 - docs/evidence/older-history-progress/readings.json
-
-## Blocker
-
-**2026-12-15T11:45:13.448Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314087 measured=314088 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：995b446b-4998-4cf9-896d-1b5618a7d44d
