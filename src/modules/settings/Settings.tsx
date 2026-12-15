@@ -38,7 +38,7 @@ type DesktopNotificationsState = {
   lastError?: string | null;
 };
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
-function Settings({ isOpen, onClose, projects = [], initialTab = 'agents', projectId = null }: SettingsProps) {
+function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
@@ -247,7 +247,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents', proje
 
               {activeTab === 'tasks' && <TasksSettingsTab />}
 
-              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab projectId={projectId} />}
+              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab />}
 
               {activeTab === 'browser' && <BrowserUseSettingsTab />}
 

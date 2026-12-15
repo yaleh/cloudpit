@@ -62,19 +62,21 @@ const generation: Record<'generate' | 'fail', ProjectFixture> = {
   generate: { workspace: '', name: 'thsr-generate', projectId: '' },
   fail: { workspace: '', name: 'thsr-generate-fail', projectId: '' },
 };
-/** THSR-008: a project indexed before the test, so the product-created document can generate. */
+/** THSR-011: a project indexed before the test, so the product-created document can generate. */
 const uiSetup: ProjectFixture = { workspace: '', name: 'thsr-ui-setup', projectId: '' };
-/** THSR-008: a clean project whose unconfigured refusal drives the report panel's deep link. */
+/** THSR-011: a clean project whose unconfigured refusal drives the report panel's deep link. */
 const uiDeepLink: ProjectFixture = { workspace: '', name: 'thsr-ui-deep-link', projectId: '' };
-/** THSR-009: a project with NO local feature settings, so the server-level Settings block applies. */
+/** THSR-011: a second project whose run proves the report profile's batch plan came from the v2 document. */
 const uiFeature: ProjectFixture = { workspace: '', name: 'thsr-ui-feature', projectId: '' };
 /** The shared document the e2e server's isolated HOME resolves; it must not exist before Save. */
 const SHARED_INFERENCE_PATH = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.settings.json');
-/** THSR-009: the server-level feature block Settings edits for `uiFeature`. */
-const SERVER_FEATURE_SETTINGS = path.join(DATA_DIR, '.config', 'cloudpit', 'task-history-report.settings.json');
-const INFERENCE_KEY_DIR = path.join(DATA_DIR, '.config', 'cloudpit', 'inference-keys');
-const UI_SECRET_DEFAULT = 'e2e-secret-default-8f3c';
-const UI_SECRET_TASK_HISTORY = 'e2e-secret-task-history-5a91';
+/** The v2 write-only token file (0600) beside the document. */
+const SHARED_TOKEN_PATH = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.token');
+/** The v1 key-file directory THSR-010 deleted; it must never reappear. */
+const LEGACY_KEY_DIR = path.join(DATA_DIR, '.config', 'cloudpit', 'inference-keys');
+/** The v1 feature block THSR-010 deleted; it must never reappear. */
+const LEGACY_FEATURE_SETTINGS = path.join(DATA_DIR, '.config', 'cloudpit', 'task-history-report.settings.json');
+const UI_SECRET = 'e2e-inference-token-8f3c';
 
 const FIXTURE = path.join(process.cwd(), 'scripts', '__fixtures__', 'task-history');
 const RECORDED_PROVIDER = path.join(FIXTURE, 'recorded-model', 'provider.mjs');
@@ -227,6 +229,17 @@ async function startFakeCompletionServer(): Promise<void> {
         res.end(JSON.stringify({ error: { message: 'forced e2e failure' } }));
         return;
       }
+      // The Provider card's `Test connection` sends one tiny natural-language probe (the server's
+      // INFERENCE_TEST_REQUEST), not a report prompt: answer it directly instead of replaying the
+      // recorded report provider, which expects a JSON prompt on stdin.
+      if (user.includes('Reply with the single word OK.')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: 'OK' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 5, completion_tokens: 1 },
+        }));
+        return;
+      }
       // The generate arm must stay observable as "running" long enough for a 409.
       const delay = model === GENERATED_MODEL ? 600 : 0;
       setTimeout(() => {
@@ -257,10 +270,10 @@ async function startFakeCompletionServer(): Promise<void> {
 
 /**
  * Turns a project workspace into one a real in-process generation run can read: the frozen-10
- * fixture task store and its events, and a feature settings block that names the shared
- * `task-history` profile (with a per-project model override).
+ * fixture task store and its events. THSR-010/011 removed the project-local feature settings
+ * file: the v2 `profiles.task-history` document is the only source of the report's knobs.
  */
-function seedGenerationProject(workspace: string, model: string, options: { featureSettings?: boolean } = {}): void {
+function seedGenerationProject(workspace: string): void {
   const quay = path.join(workspace, '.quay');
   fs.mkdirSync(quay, { recursive: true });
   fs.writeFileSync(path.join(quay, 'config.yml'), 'project: fixture\n');
@@ -276,15 +289,6 @@ function seedGenerationProject(workspace: string, model: string, options: { feat
       return JSON.stringify({ ...event, at, recordedAt: at });
     });
   fs.writeFileSync(path.join(quay, 'task-status-events.jsonl'), `${events.join('\n')}\n`);
-
-  if (options.featureSettings === false) return;
-  fs.writeFileSync(path.join(quay, 'task-history-report.settings.json'), `${JSON.stringify({
-    schema: 'task-history-report-settings/v2',
-    profile: 'task-history',
-    model,
-    batchSize: 4,
-    maxSectionChars: 4000,
-  }, null, 2)}\n`);
 }
 
 function hashTree(root: string): string {
@@ -389,14 +393,14 @@ test.beforeAll(async () => {
   uiDeepLink.workspace = path.join(FIXTURE_HOME, uiDeepLink.name);
   uiFeature.workspace = path.join(FIXTURE_HOME, uiFeature.name);
   await startFakeCompletionServer();
-  seedGenerationProject(generation.generate.workspace, GENERATED_MODEL);
-  seedGenerationProject(generation.fail.workspace, FAILED_MODEL);
-  seedGenerationProject(uiSetup.workspace, GENERATED_MODEL);
-  seedGenerationProject(uiDeepLink.workspace, GENERATED_MODEL);
-  // THSR-009: this project has no `.quay` feature file — the Settings-edited server-level block
-  // is the one a generation run must read.
-  seedGenerationProject(uiFeature.workspace, GENERATED_MODEL, { featureSettings: false });
-  fs.rmSync(SERVER_FEATURE_SETTINGS, { force: true });
+  seedGenerationProject(generation.generate.workspace);
+  seedGenerationProject(generation.fail.workspace);
+  seedGenerationProject(uiSetup.workspace);
+  seedGenerationProject(uiDeepLink.workspace);
+  seedGenerationProject(uiFeature.workspace);
+  fs.rmSync(SHARED_INFERENCE_PATH, { force: true });
+  fs.rmSync(SHARED_TOKEN_PATH, { force: true });
+  fs.rmSync(LEGACY_FEATURE_SETTINGS, { force: true });
   seedRun(generation.fail.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
 
   const bootstrap = await request.newContext({ baseURL });
@@ -619,104 +623,120 @@ async function openInferenceSettings(page: Page): Promise<void> {
   await expect(surface).not.toHaveAttribute('data-inference-status', 'loading', { timeout: 30_000 });
 }
 
-test('a real browser creates both profiles from an empty document and generates a fresh report', async ({ browser }) => {
+/** The v2 document as the fixture reads it. The token never lives here. */
+type SharedInferenceDocument = {
+  schema?: string;
+  provider?: { protocol?: string; baseUrl?: string };
+  profiles?: Record<string, Record<string, unknown>>;
+};
+
+function readSharedDocument(): SharedInferenceDocument {
+  return JSON.parse(fs.readFileSync(SHARED_INFERENCE_PATH, 'utf8')) as SharedInferenceDocument;
+}
+
+/**
+ * A TEST-OWNED write of the v2 document, used only by the refusal arms (an upstream failure, an
+ * exhausted run budget). The product flow above never calls this: it proves the UI's own Save is
+ * what creates and updates the document.
+ */
+function mutateSharedDocument(mutate: (document: SharedInferenceDocument) => void): void {
+  const document = readSharedDocument();
+  mutate(document);
+  fs.writeFileSync(SHARED_INFERENCE_PATH, `${JSON.stringify(document, null, 2)}\n`);
+}
+
+
+test('a real browser sets up inference from an empty document through three cards and generates a fresh report', async ({ browser }) => {
   expect(fs.existsSync(SHARED_INFERENCE_PATH), 'the run starts with no shared inference document').toBe(false);
   const { page, close } = await openWorkspace(browser);
   try {
     await openInferenceSettings(page);
 
-    // The sidebar lists the tab, and the empty state declares source/revision/status.
+    // The sidebar lists the tab, and the empty state is the SAME three cards.
     await expect(page.locator('[data-settings-tab="inference"]')).toHaveCount(2); // desktop + mobile
     const surface = page.locator('[data-inference-settings]');
     await expect(surface).toHaveAttribute('data-inference-source', 'none');
     await expect(surface).toHaveAttribute('data-inference-status', 'unconfigured');
     await expect(page.locator('[data-inference-revision-badge]')).toHaveText('missing');
+    await expect(page.locator('[data-inference-card]')).toHaveCount(3);
+    for (const card of ['provider', 'reply-suggestions', 'task-history']) {
+      await expect(page.locator(`[data-inference-card="${card}"]`)).toBeVisible();
+    }
+    // No profile CRUD, no import, no legacy warning, no key-file/env-var field, no raw JSON.
+    for (const removed of [
+      '[data-inference-add]', '[data-inference-profile]', '[data-inference-setup-defaults]',
+      '[data-inference-import-legacy]', '[data-inference-legacy-in-effect]',
+    ]) {
+      await expect(page.locator(removed)).toHaveCount(0);
+    }
+    await expect(page.getByText(/Import from reply-suggestions|legacy gateway|key file|environment variable|raw JSON/i)).toHaveCount(0);
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-empty.png'), fullPage: true });
 
-    // Both drafts are a review: opening and editing them writes nothing.
-    await page.locator('[data-inference-setup-defaults]').click();
-    await expect(page.locator('[data-inference-editor]')).toHaveCount(2);
-    const fill = async (id: string, values: Record<string, string>): Promise<void> => {
-      const editor = page.locator(`[data-inference-editor="${id}"]`);
-      for (const [field, value] of Object.entries(values)) {
-        await editor.locator(`[data-inference-field="${field}"]`).fill(value);
-      }
+    // Enter the provider token and both model sections; nothing is written before Save.
+    const fill = async (id: string, value: string): Promise<void> => {
+      await page.locator(`[data-inference-field="${id}"]`).fill(value);
     };
-    await fill('default', {
-      baseUrl: fakeBaseUrl,
-      model: 'fixture:reply-suggestions',
-      secret: UI_SECRET_DEFAULT,
-    });
-    // THSR-009 selects this profile for the task-history run, so it must speak the fake
-    // endpoint's OpenAI wire dialect (the empty-state draft defaults to anthropic).
-    await page.locator('[data-inference-editor="default"] [data-inference-field="protocol"]').selectOption('openai');
-    await fill('task-history', {
-      baseUrl: fakeBaseUrl,
-      model: GENERATED_MODEL,
-      secret: UI_SECRET_TASK_HISTORY,
-    });
+    await page.locator('[data-inference-field="protocol"]').selectOption('openai');
+    await fill('baseUrl', fakeBaseUrl);
+    await fill('token', UI_SECRET);
+    await fill('default.model', 'fixture:reply-suggestions');
+    await fill('task-history.model', GENERATED_MODEL);
+    await fill('task-history.batchSize', '7');
+    await fill('task-history.maxSectionChars', '2000');
     expect(fs.existsSync(SHARED_INFERENCE_PATH), 'no document exists before the UI Save').toBe(false);
-    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-editor.png'), fullPage: true });
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-cards.png'), fullPage: true });
 
-    await page.locator('[data-inference-save]').click();
-    await expect(page.locator('[data-inference-profile="default"]')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-inference-profile="task-history"]')).toBeVisible();
-    await expect(surface).toHaveAttribute('data-inference-source', 'file');
+    await page.locator('[data-inference-save="provider"]').click();
+    await expect(surface).toHaveAttribute('data-inference-source', 'file', { timeout: 30_000 });
     await expect(surface).toHaveAttribute('data-inference-status', 'configured');
+    await expect(page.locator('[data-inference-revision-badge]')).not.toHaveText('missing');
+    // A stored token reads only "Token saved" + Replace; the write-only input is gone.
+    await expect(page.locator('[data-inference-token-status]')).toHaveAttribute('data-inference-token-status', 'set');
+    await expect(page.locator('[data-inference-token-replace]')).toBeVisible();
+    await expect(page.locator('[data-inference-field="token"]')).toHaveCount(0);
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-saved.png'), fullPage: true });
 
-    // The product wrote the document, and the write-only secrets live in their 0600 key files.
-    const sharedDocument = JSON.parse(fs.readFileSync(SHARED_INFERENCE_PATH, 'utf8')) as {
-      schema?: string;
-      profiles?: Record<string, { baseUrl?: string; model?: string }>;
-    };
-    expect(sharedDocument.schema).toBe('inference-settings/v1');
+    // The PRODUCT wrote the v2 document: one provider, two fixed profiles, no token inside.
+    const sharedDocument = readSharedDocument();
+    expect(sharedDocument.schema).toBe('inference-settings/v2');
+    expect(sharedDocument.provider).toEqual({ protocol: 'openai', baseUrl: fakeBaseUrl });
     expect(sharedDocument.profiles?.['task-history']?.model).toBe(GENERATED_MODEL);
     expect(sharedDocument.profiles?.default?.model).toBe('fixture:reply-suggestions');
-    for (const [id, secret] of [['default', UI_SECRET_DEFAULT], ['task-history', UI_SECRET_TASK_HISTORY]] as const) {
-      const keyFile = path.join(INFERENCE_KEY_DIR, `${id}.key`);
-      expect(fs.existsSync(keyFile), `${id}.key exists`).toBe(true);
-      expect(fs.readFileSync(keyFile, 'utf8')).toBe(secret);
-      expect(fs.statSync(keyFile).mode & 0o777).toBe(0o600);
-    }
+    expect(sharedDocument.profiles?.['task-history']?.batchSize).toBe(7);
+    expect(sharedDocument.profiles?.['task-history']?.maxSectionChars).toBe(2000);
+    expect(fs.readFileSync(SHARED_INFERENCE_PATH, 'utf8').includes(UI_SECRET), 'the token is not in the document').toBe(false);
+    // The token is a write-only 0600 file; no v1 key-file directory exists.
+    expect(fs.readFileSync(SHARED_TOKEN_PATH, 'utf8').trim()).toBe(UI_SECRET);
+    expect(fs.statSync(SHARED_TOKEN_PATH).mode & 0o777).toBe(0o600);
+    expect(fs.existsSync(LEGACY_KEY_DIR), 'no v1 key-file directory is created').toBe(false);
+    expect(fs.existsSync(LEGACY_FEATURE_SETTINGS), 'no v1 feature settings file is created').toBe(false);
 
-    // THSR-009: the SAME tab edits the server-level task-history block. The project fixtures
-    // keep their own `.quay` files; this save must create ONLY the server-level document.
-    const feature = page.locator('[data-task-history-feature]');
-    await feature.waitFor({ state: 'visible', timeout: 30_000 });
-    const localFeatureFiles = [uiSetup.workspace, uiDeepLink.workspace, generation.generate.workspace]
-      .map((workspace) => path.join(workspace, '.quay', 'task-history-report.settings.json'));
-    const localBefore = localFeatureFiles.map((file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null));
-    expect(fs.existsSync(SERVER_FEATURE_SETTINGS), 'no server-level feature block before the save').toBe(false);
-    await page.locator('[data-task-history-field="profile"]').selectOption('default');
-    await page.locator('[data-task-history-field="batchSize"]').fill('7');
-    await page.locator('[data-task-history-field="maxSectionChars"]').fill('2000');
-    await page.locator('[data-task-history-save]').click();
-    await expect(page.locator('[data-task-history-revision-badge]')).not.toHaveText('missing', { timeout: 30_000 });
-    const featureDocument = JSON.parse(fs.readFileSync(SERVER_FEATURE_SETTINGS, 'utf8')) as {
-      schema?: string; profile?: string; batchSize?: number; maxSectionChars?: number;
-    };
-    expect(featureDocument.schema).toBe('task-history-report-settings/v2');
-    expect(featureDocument.profile).toBe('default');
-    expect(featureDocument.batchSize).toBe(7);
-    expect(featureDocument.maxSectionChars).toBe(2000);
-    expect(localFeatureFiles.map((file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)))
-      .toEqual(localBefore);
-    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-saved.png'), fullPage: true });
+    // Test connection is one small completion through the saved provider: it names model and
+    // latency, and it neither saves the document nor generates a report.
+    const revisionBeforeTest = await page.locator('[data-inference-revision-badge]').textContent();
+    await page.locator('[data-inference-test="provider"]').click();
+    await expect(page.locator('[data-inference-test-result="ok"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-inference-test-result="ok"]')).toContainText('fixture:reply-suggestions');
+    await expect(page.locator('[data-inference-revision-badge]')).toHaveText(revisionBeforeTest ?? '');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-test-connection.png'), fullPage: true });
 
-    // No secret value and no settings path are rendered anywhere in the page.
+    // No secret value and no settings/token path are rendered anywhere in the page.
     const rendered = await page.evaluate(() => document.body.innerText);
-    for (const forbidden of [UI_SECRET_DEFAULT, UI_SECRET_TASK_HISTORY, '.config/cloudpit', 'inference.settings.json', 'inference-keys', 'task-history-report.settings.json']) {
+    for (const forbidden of [
+      UI_SECRET, '.config/cloudpit', 'inference.settings.json', 'inference.token',
+      'task-history-report.settings.json', 'inference-keys', 'Import from reply-suggestions',
+    ]) {
       expect(rendered, `the page never renders ${forbidden}`).not.toContain(forbidden);
     }
 
-    // Mobile remains usable: the pill bar carries the tab and the same panel renders at 390×844.
+    // Mobile remains usable: the pill bar carries the tab and the same three cards render.
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileTab = page.locator('[data-settings-tab="inference"]').last();
     await expect(mobileTab).toBeVisible();
     await mobileTab.click();
     await expect(page.locator('[data-inference-settings]')).toBeVisible();
-    await expect(page.locator('[data-inference-profile="default"]')).toBeVisible();
+    await expect(page.locator('[data-inference-card]')).toHaveCount(3);
+    await expect(page.locator('[data-inference-card="task-history"]')).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -745,8 +765,8 @@ test('a real browser creates both profiles from an empty document and generates 
     expect(manifest.provider?.profile).toBe('task-history');
     expect(manifest.provider?.model).toBe(GENERATED_MODEL);
 
-    // THSR-009: with no project-local override, the run reads the Settings-edited server block.
-    // The profile selection and the batch size are visible in the installed run record.
+    // The v2 document is the ONLY feature source: a second project with no local settings uses
+    // the same task-history profile, including the batch plan saved in the Task history card.
     const featureTasks = hashTree(path.join(uiFeature.workspace, 'tasks'));
     await navigateClientBounded(
       page,
@@ -758,9 +778,9 @@ test('a real browser creates both profiles from an empty document and generates 
     await expect(featureReport).toHaveAttribute('data-report-state', 'none');
     await page.locator('[data-testid="task-history-generate"]').click();
     await expect(featureReport).toHaveAttribute('data-report-state', 'fresh', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="task-history-provenance"]')).toContainText('fixture:reply-suggestions');
+    await expect(page.locator('[data-testid="task-history-provenance"]')).toContainText(GENERATED_MODEL);
     const featureDirs = runDirectories(uiFeature.workspace);
-    expect(featureDirs.length, 'one settings-driven run is installed').toBe(1);
+    expect(featureDirs.length, 'one document-driven run is installed').toBe(1);
     const runRecord = JSON.parse(fs.readFileSync(
       path.join(uiFeature.workspace, '.quay', 'task-history-reports', featureDirs[0] ?? '', 'run-record.json'), 'utf8',
     )) as {
@@ -770,8 +790,8 @@ test('a real browser creates both profiles from an empty document and generates 
     const extraction = (runRecord.batches ?? []).filter((batch) => batch.pass === 'task-extraction');
     expect(extraction.length, 'batchSize=7 over the 11-task fixture is 2 extraction batches').toBe(2);
     expect(extraction.flatMap((batch) => batch.taskIds ?? [])).toHaveLength(11);
-    expect(runRecord.provider?.profile, 'the Settings-selected profile is the one the run used').toBe('default');
-    expect(runRecord.provider?.model).toBe('fixture:reply-suggestions');
+    expect(runRecord.provider?.profile, 'the report profile is the one the run used').toBe('task-history');
+    expect(runRecord.provider?.model).toBe(GENERATED_MODEL);
     expect(hashTree(path.join(uiFeature.workspace, 'tasks')), 'the run never writes the task store').toBe(featureTasks);
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-generated.png'), fullPage: true });
   } finally {
@@ -779,39 +799,29 @@ test('a real browser creates both profiles from an empty document and generates 
   }
 });
 
-test('the report panel deep link opens Settings → Inference with the task-history profile ready', async ({ browser }) => {
+test('the report panel deep link opens Settings → Inference focused on the Task history report card', async ({ browser }) => {
   const { page, close } = await openBoard(browser, uiDeepLink.projectId);
   const backup = `${SHARED_INFERENCE_PATH}.e2e-deep-link-bak`;
   try {
-    // No document: a real Generate answers `profile-unconfigured` (the panel's own button is
-    // the only entry driven here). The document is restored before the next test.
+    // No document: a real Generate answers `profile-unconfigured`; the panel's own action is the
+    // only entry driven here. The document is restored before the next test.
     fs.renameSync(SHARED_INFERENCE_PATH, backup);
     await page.locator('[data-testid="task-history-generate"]').click();
     await expect(page.locator('[data-testid="task-history-generation-failure"]')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-testid="task-history-generation-guidance"]')).toContainText('Settings → Inference');
+    await expect(page.locator('[data-testid="task-history-generation-guidance"]')).toContainText('Set up inference in Settings');
     const setup = page.locator('[data-testid="task-history-setup-inference"]');
     await expect(setup).toBeVisible();
+    await expect(setup).toContainText('Set up inference in Settings');
     await setup.click();
 
     await expect(page.locator('[data-inference-settings]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-inference-settings]')).toHaveAttribute('data-inference-source', 'none');
-    await expect(page.locator('[data-inference-editor="task-history"]')).toBeVisible({ timeout: 30_000 });
-
-    // THSR-009: this project carries its own `.quay` feature file; opening Settings from its
-    // board names that override, and a save here still writes only the server-level document.
-    const override = page.locator('[data-task-history-project-override]');
-    await expect(override).toBeVisible({ timeout: 30_000 });
-    await expect(override).toHaveAttribute('data-task-history-project-path', uiDeepLink.workspace);
-    const localFeature = path.join(uiDeepLink.workspace, '.quay', 'task-history-report.settings.json');
-    const localBytes = fs.readFileSync(localFeature, 'utf8');
-    const revisionBadge = page.locator('[data-task-history-revision-badge]');
-    const revisionBefore = await revisionBadge.textContent();
-    await page.locator('[data-task-history-field="batchSize"]').fill('8');
-    await page.locator('[data-task-history-save]').click();
-    await expect(revisionBadge).not.toHaveText(revisionBefore ?? '', { timeout: 30_000 });
-    expect(fs.readFileSync(localFeature, 'utf8'), 'the project override is never rewritten').toBe(localBytes);
-    await expect(override).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, 'inference-task-history-override.png'), fullPage: true });
+    // The action opens the tab FOCUSED on the Task history report card, not on a profile editor.
+    const taskHistory = page.locator('[data-inference-card="task-history"]');
+    await expect(taskHistory).toBeVisible({ timeout: 30_000 });
+    await expect(taskHistory).toHaveAttribute('data-inference-focused', 'true');
+    await expect(page.locator('[data-inference-card="provider"]')).toHaveAttribute('data-inference-focused', 'false');
+    await expect(page.locator('[data-inference-card="reply-suggestions"]')).toHaveAttribute('data-inference-focused', 'false');
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-deep-link.png'), fullPage: true });
   } finally {
     fs.renameSync(backup, SHARED_INFERENCE_PATH);
@@ -826,37 +836,39 @@ test('a stale Settings editor gets a readable conflict and reloads the latest re
     await openInferenceSettings(page);
     const revisionBefore = await page.locator('[data-inference-revision-badge]').textContent();
 
-    // Another editor saves first. It uses the same product route and the revision it read, so
+    // Another editor saves first through the same product route with the revision it read, so
     // the page below is genuinely stale — the arm is about the page's reaction, not the writer.
     const api = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
     try {
       const readingNow = await (await api.get('/api/settings/inference')).json() as {
         revision: string;
-        profiles: Array<Record<string, unknown>>;
+        provider: Record<string, unknown>;
+        profiles: Record<string, Record<string, unknown>>;
       };
-      // A real content change: the revision is the document's content hash, so an identical
-      // save would keep the same revision and no conflict would exist.
-      const profiles = readingNow.profiles.map((profile) => (
-        profile.id === 'default' ? { ...profile, model: 'fixture:reply-suggestions-v2' } : profile
-      ));
+      // A real content change: the revision is the document's content hash.
       const bumped = await api.put('/api/settings/inference', {
-        data: { expectedRevision: readingNow.revision, profiles },
+        data: {
+          expectedRevision: readingNow.revision,
+          provider: readingNow.provider,
+          profiles: {
+            ...readingNow.profiles,
+            default: { ...readingNow.profiles.default, model: 'fixture:reply-suggestions-v2' },
+          },
+        },
       });
       expect(bumped.status()).toBe(200);
     } finally {
       await api.dispose();
     }
 
-    // The page's stale revision is refused and reloaded instead of overwriting.
-    await page.locator('[data-inference-edit="default"]').click();
-    const model = page.locator('[data-inference-editor="default"] [data-inference-field="model"]');
-    await expect(model).toBeVisible();
+    // The page's stale revision is refused and the latest reading is reloaded, not overwritten.
+    const model = page.locator('[data-inference-field="default.model"]');
     await expect(model).toBeEditable();
     await model.fill('fixture:reply-suggestions-v3');
-    await page.locator('[data-inference-save]').click();
+    await page.locator('[data-inference-save="reply-suggestions"]').click();
     await expect(page.locator('[data-inference-conflict]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-inference-revision-badge]')).not.toHaveText(revisionBefore ?? '');
-    await expect(page.locator('[data-inference-profile="default"]')).toContainText('fixture:reply-suggestions-v2');
+    await expect(page.locator('[data-inference-field="default.model"]')).toHaveValue('fixture:reply-suggestions-v2');
     await page.screenshot({ path: path.join(SHOT_DIR, 'inference-conflict.png'), fullPage: true });
   } finally {
     await close();
@@ -919,6 +931,7 @@ test('Generate runs a real generation without a page reload, and a second trigge
 
 test('a forced upstream failure and each typed refusal keep the last successful report and name an actionable reason', async ({ browser }) => {
   const workspace = generation.fail.workspace;
+  const originalDocument = fs.readFileSync(SHARED_INFERENCE_PATH, 'utf8');
   const { page, close } = await openBoard(browser, generation.fail.projectId);
   try {
     const surface = page.locator('[data-testid="cockpit-task-history-report"]');
@@ -927,6 +940,10 @@ test('a forced upstream failure and each typed refusal keep the last successful 
     await expect(button).toHaveText('Regenerate');
     await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-generate-fail interpretation');
 
+    // 1. A real upstream failure: the v2 task-history profile names the failing model.
+    mutateSharedDocument((document) => {
+      document.profiles!['task-history']!.model = FAILED_MODEL;
+    });
     await button.click();
     await expect(button).toHaveText('Generating…');
     await expect(surface).toHaveAttribute('data-generation-state', 'failed', { timeout: 30_000 });
@@ -948,15 +965,8 @@ test('a forced upstream failure and each typed refusal keep the last successful 
     const failed = manifests.find((manifest) => manifest.status === 'failed');
     expect(failed?.errorCode, 'the failed run manifest names the upstream failure').toBe('upstream-http');
 
-    // THSR-006: each typed refusal is surfaced as an actionable reason while the last
-    // successful report stays visible. All three run on the same page (one browser boot).
-    const sharedSettings = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.settings.json');
-    const featureSettings = path.join(workspace, '.quay', 'task-history-report.settings.json');
-    const writeFeature = (extra: Record<string, unknown>): void => {
-      fs.writeFileSync(featureSettings, `${JSON.stringify({
-        schema: 'task-history-report-settings/v2', profile: 'task-history', ...extra,
-      }, null, 2)}\n`);
-    };
+    // 2. Each typed refusal is surfaced as an actionable reason while the last successful report
+    // stays visible. They run on the same page (one browser boot).
     const generationFailure = page.locator('[data-testid="task-history-generation-failure"]');
     const guidance = page.locator('[data-testid="task-history-generation-guidance"]');
     const runOnce = async (code: string): Promise<void> => {
@@ -968,27 +978,26 @@ test('a forced upstream failure and each typed refusal keep the last successful 
       await expect(button).toBeEnabled();
     };
 
-    // 1. No shared document at all: a typed reason, never a settings-file path.
-    fs.renameSync(sharedSettings, `${sharedSettings}.e2e-bak`);
+    // No shared document at all: a typed reason, never a settings-file path.
+    fs.renameSync(SHARED_INFERENCE_PATH, `${SHARED_INFERENCE_PATH}.e2e-bak`);
     try {
       await runOnce('profile-unconfigured');
       await expect(guidance).toContainText('not configured');
       await expect(generationFailure).not.toContainText('.json');
     } finally {
-      fs.renameSync(`${sharedSettings}.e2e-bak`, sharedSettings);
+      fs.renameSync(`${SHARED_INFERENCE_PATH}.e2e-bak`, SHARED_INFERENCE_PATH);
     }
 
-    // 2. The requested output ceiling is above the profile's declared capability.
-    writeFeature({ model: GENERATED_MODEL, maxOutputTokens: 999999 });
-    await runOnce('capability-missing');
-    await expect(guidance).toContainText('capability');
-
-    // 3. A per-run token budget smaller than one answer.
-    writeFeature({ model: GENERATED_MODEL, budget: { maxOutputTokensPerRun: 1 } });
+    // A per-run output budget smaller than one answer.
+    mutateSharedDocument((document) => {
+      document.profiles!['task-history']!.model = GENERATED_MODEL;
+      document.profiles!['task-history']!.budget = { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 1 };
+    });
     await runOnce('budget-exceeded');
     await expect(guidance).toContainText('budget');
     await page.screenshot({ path: path.join(SHOT_DIR, 'generation-refusals.png'), fullPage: true });
   } finally {
+    fs.writeFileSync(SHARED_INFERENCE_PATH, originalDocument);
     await close();
   }
 });

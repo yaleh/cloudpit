@@ -27,9 +27,9 @@ import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSe
 const INFERENCE_FOCUS_STORAGE_KEY = 'cloudpit.inference.focus-profile';
 
 const GENERATION_GUIDANCE: Record<string, string> = {
-  'profile-unconfigured': 'The task-history report\'s inference profile is not configured yet. Set it up in Settings → Inference, then retry.',
-  'profile-not-found': 'The configured inference profile no longer exists. Choose one in Settings → Inference, then retry.',
-  'profile-invalid': 'The inference settings are invalid. Fix the named profile in Settings → Inference, then retry.',
+  'profile-unconfigured': 'Inference is not configured yet. Set up inference in Settings, then generate the report again.',
+  'profile-not-found': 'The inference settings no longer name this profile. Set up inference in Settings, then retry.',
+  'profile-invalid': 'The inference settings are invalid. Fix them in Settings → Inference, then retry.',
   'capability-missing': 'The inference profile cannot serve this report (context, output or structured-output capability). Choose a more capable profile.',
   'budget-exceeded': 'The inference budget for this run is exhausted. Raise the profile or feature budget and retry.',
 };
@@ -57,7 +57,7 @@ function InferenceSetupAction({ onOpen }: { onOpen: () => void }) {
       data-testid="task-history-setup-inference"
       onClick={onOpen}
     >
-      Set up in Settings → Inference
+      Set up inference in Settings
     </button>
   );
 }

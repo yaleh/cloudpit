@@ -8,20 +8,20 @@ import { beforeEach, test, vi } from 'vitest';
 
 import InferenceSettingsTab from '@/modules/settings/tabs/InferenceSettingsTab';
 import type {
-  InferenceProfileReading,
+  InferenceProfileSettings,
   InferenceSettingsReading,
-} from '@/modules/settings/hooks/useInferenceProfiles';
-import type { TaskHistoryFeatureReading } from '@/modules/settings/hooks/useTaskHistoryFeatureSettings';
+} from '@/modules/settings/hooks/inferenceProfileModel';
 import type * as SharedApi from '@/shared/api';
 
 /**
- * Settings → Inference: the shared inference document's first-class panel.
+ * Settings → Inference: exactly three cards over the one v2 document.
  *
  * THE HTTP SEAM IS STUBBED, THE ENVELOPE IS REAL. `authenticatedFetch` is replaced; `readApiJson`
  * stays the production one, so a 409 travels through the same parsing a real revision conflict
- * does. The cases assert what the panel DID: the initial draft is a review (no PUT), Save carries
- * `expectedRevision`, a stale save conflicts and reloads, field errors land on the field the
- * server named, and a secret value never reaches the DOM or a save body that did not type one.
+ * does. The cases assert what the panel DID: three cards and no profile CRUD; the empty state
+ * creates the document on Save and never before; the token is write-only; both profile cards
+ * save the same document with the revision it was read at; a stale save conflicts and reloads;
+ * Test connection is one call that never writes; the deep link focuses the task-history card.
  */
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -36,47 +36,49 @@ vi.mock('@/shared/api', async (importOriginal) => {
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal() as object),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => (
+    options === undefined ? key : `${key}:${JSON.stringify(options)}`
+  ) }),
 }));
 
 function json(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
 }
 
-function profile(id: string, overrides: Partial<InferenceProfileReading> = {}): InferenceProfileReading {
+function profile(overrides: Partial<InferenceProfileSettings> = {}): InferenceProfileSettings {
   return {
-    id,
-    protocol: 'openai',
-    baseUrl: 'http://127.0.0.1:8080/v1',
-    model: `fixture:${id}`,
-    authScheme: '',
-    apiKeyFile: '~/.config/cloudpit/gateway.key',
-    apiKeyVar: '',
-    timeoutMs: 120000,
-    maxOutputTokens: 4000,
-    temperature: 0.2,
-    budget: { callsPerMinute: 30, callsPerDay: 3000, maxOutputTokensPerRun: 200000 },
-    capabilities: { structuredOutput: 'json-schema', maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
-    credential: { set: true, masked: '••••••' },
+    model: 'fixture:model',
+    timeoutMs: 5000,
+    maxOutputTokens: 2000,
+    temperature: 0.3,
+    budget: { callsPerMinute: 30, callsPerDay: 3000 },
     ...overrides,
   };
 }
 
 function reading(overrides: Partial<InferenceSettingsReading> = {}): InferenceSettingsReading {
-  return { source: 'file', revision: 'rev-1', profiles: [profile('default'), profile('task-history')], warnings: [], legacy: null, ...overrides };
-}
-
-/** The server-level task-history feature block the section reads beside the profiles. */
-function featureReading(overrides: Partial<TaskHistoryFeatureReading> = {}): TaskHistoryFeatureReading {
   return {
-    revision: 'feature-rev-1',
-    source: 'defaults',
-    settings: { profileId: 'task-history', batchSize: 4, maxSectionChars: 4000, overrides: {} },
-    envConfigured: false,
-    problem: null,
-    project: null,
+    revision: 'rev-1',
+    provider: { protocol: 'openai', baseUrl: 'http://127.0.0.1:8080/v1' },
+    profiles: {
+      default: profile(),
+      'task-history': profile({
+        timeoutMs: 300000,
+        maxOutputTokens: 8000,
+        temperature: 0.2,
+        batchSize: 4,
+        maxSectionChars: 4000,
+        budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+      }),
+    },
+    tokenSet: true,
+    warnings: [],
     ...overrides,
   };
+}
+
+function emptyReading(): InferenceSettingsReading {
+  return reading({ revision: 'missing', tokenSet: false, warnings: ['no access token is configured'] });
 }
 
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
@@ -94,299 +96,209 @@ function install(...answers: Array<(call: Call) => Response | undefined>): Call[
       const answer = candidate(call);
       if (answer !== undefined) return answer;
     }
-    // The task-history feature block has its own route. Answer it after the caller's own
-    // candidates (so a case can override it), but before failing: its GET/PUT must never
-    // reach the inference-document predicates above.
-    if (call.url.includes('/api/settings/inference/task-history')) {
-      return json(featureReading(call.method === 'PUT' ? { revision: 'feature-rev-2' } : {}));
-    }
     throw new Error(`unexpected request ${call.method} ${call.url}`);
   });
   return calls;
 }
 
+function field(container: HTMLElement, id: string): HTMLInputElement {
+  return container.querySelector(`[data-inference-field="${id}"]`) as HTMLInputElement;
+}
+
+function saveButton(container: HTMLElement, card: string): HTMLElement {
+  return container.querySelector(`[data-inference-save="${card}"]`) as HTMLElement;
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
+  window.sessionStorage.clear();
 });
 
-test('an absent document is an empty state with both creations, and Save is the only writer', async () => {
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ source: 'none', revision: 'missing', profiles: [] })) : undefined,
-    (call) => call.url.endsWith('/initial-draft') && call.body?.source === 'defaults'
-      ? json({ source: 'defaults', profiles: [profile('default', { credential: { set: false, masked: '••••••' } }), profile('task-history', { credential: { set: false, masked: '••••••' } })], warnings: [] })
-      : undefined,
-    (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-2' })) : undefined,
-  );
+test('renders exactly the three cards, with no profile list, import, legacy or key-path field', async () => {
+  install((call) => call.method === 'GET' ? json(emptyReading()) : undefined);
   const view = render(<InferenceSettingsTab />);
 
-  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-empty]')));
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
+  const cards = [...view.container.querySelectorAll('[data-inference-card]')] as HTMLElement[];
+  assert.deepEqual(cards.map((card) => card.getAttribute('data-inference-card')), [
+    'provider', 'reply-suggestions', 'task-history',
+  ]);
   const root = view.container.querySelector('[data-inference-settings]') as HTMLElement;
   assert.equal(root.getAttribute('data-inference-source'), 'none');
   assert.equal(root.getAttribute('data-inference-status'), 'unconfigured');
   assert.equal(view.container.querySelector('[data-inference-revision-badge]')?.textContent, 'missing');
-  assert.equal(view.getByText('inference.empty.defaultsAction') !== null, true);
 
-  fireEvent.click(view.container.querySelector('[data-inference-setup-defaults]') as HTMLElement);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-editor]').length, 2));
-  assert.equal(calls.some((call) => call.method === 'PUT'), false, 'the review writes nothing');
+  const text = view.container.textContent ?? '';
+  assert.equal(/Import from reply-suggestions|legacy gateway|Add profile|Delete profile|raw JSON/i.test(text), false);
+  assert.equal(/key file|environment variable|apiKeyFile|apiKeyVar/i.test(text), false);
+  for (const removed of ['data-inference-add', 'data-inference-profile', 'data-inference-setup-defaults', 'data-inference-editor']) {
+    assert.equal(view.container.querySelector(`[${removed}]`), null, `${removed} is gone`);
+  }
+});
 
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
+test('the empty state is usable: token plus both models save into the new document', async () => {
+  const next = reading({ revision: 'rev-2', tokenSet: true });
+  const calls = install(
+    (call) => call.method === 'GET' ? json(emptyReading()) : undefined,
+    (call) => call.method === 'PUT' ? json(next) : undefined,
+  );
+  const view = render(<InferenceSettingsTab />);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
+  assert.equal(calls.some((call) => call.method === 'PUT'), false, 'opening the tab writes nothing');
+
+  fireEvent.change(field(view.container, 'baseUrl'), { target: { value: 'http://127.0.0.1:9000/v1' } });
+  fireEvent.change(field(view.container, 'protocol'), { target: { value: 'openai' } });
+  fireEvent.change(field(view.container, 'token'), { target: { value: 'secret-token-xyz' } });
+  fireEvent.change(field(view.container, 'default.model'), { target: { value: 'fixture:reply' } });
+  fireEvent.change(field(view.container, 'task-history.model'), { target: { value: 'fixture:report' } });
+  fireEvent.click(saveButton(view.container, 'provider'));
+
   await waitFor(() => assert.ok(calls.some((call) => call.method === 'PUT')));
   const put = calls.find((call) => call.method === 'PUT');
   assert.ok(put !== undefined);
   assert.equal(put.body?.expectedRevision, 'missing');
-  const profiles = (put.body?.profiles ?? []) as Array<{ id: string }>;
-  assert.deepEqual(profiles.map((entry) => entry.id), ['default', 'task-history']);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 2));
+  assert.deepEqual(put.body?.provider, { protocol: 'openai', baseUrl: 'http://127.0.0.1:9000/v1' });
+  assert.equal(put.body?.token, 'secret-token-xyz');
+  const profiles = put.body?.profiles as Record<string, Record<string, unknown>>;
+  assert.equal(profiles.default?.model, 'fixture:reply');
+  assert.equal(profiles['task-history']?.model, 'fixture:report');
+  assert.equal(profiles.default?.batchSize, undefined, 'the batch plan belongs to task-history only');
+
+  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-token-replace]')));
+  assert.equal(view.container.textContent?.includes('secret-token-xyz'), false, 'the token is never rendered');
+  assert.equal(view.container.querySelector('[data-inference-field="token"]'), null);
 });
 
-test('a legacy gateway is imported into an editable review, nothing written until Save', async () => {
-  const legacy = { present: true, complete: true, problems: [], profile: profile('default') };
+test('both profile cards save the same document with the revision the reading carried', async () => {
   const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ source: 'legacy', revision: 'missing', profiles: [], legacy })) : undefined,
-    (call) => call.url.endsWith('/initial-draft') && call.body?.source === 'legacy'
-      ? json({ source: 'legacy', profiles: [profile('default')], warnings: [] })
-      : undefined,
-    (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-legacy' })) : undefined,
+    (call) => call.method === 'GET' ? json(reading({ revision: 'rev-7' })) : undefined,
+    (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-8' })) : undefined,
   );
   const view = render(<InferenceSettingsTab />);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
 
-  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-import-legacy]')));
-  assert.ok(view.container.querySelector('[data-inference-legacy-in-effect]'), 'the legacy source is explained');
-  fireEvent.click(view.container.querySelector('[data-inference-import-legacy]') as HTMLElement);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-editor]').length, 1));
-  assert.equal(calls.some((call) => call.method === 'PUT'), false);
+  fireEvent.change(field(view.container, 'default.model'), { target: { value: 'fixture:reply-v2' } });
+  fireEvent.change(field(view.container, 'task-history.batchSize'), { target: { value: '7' } });
+  fireEvent.change(field(view.container, 'task-history.maxOutputTokensPerRun'), { target: { value: '12345' } });
+  fireEvent.click(saveButton(view.container, 'task-history'));
 
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
-  await waitFor(() => assert.equal(calls.filter((call) => call.method === 'PUT').length, 1));
-});
-
-test('the list names status, protocol/model, budget and the feature that uses each profile', async () => {
-  install((call) => call.method === 'GET' && !call.url.includes('task-history')
-    ? json(reading({ profiles: [profile('default'), profile('task-history', { credential: { set: false, masked: '••••••' } })] }))
-    : undefined);
-  const view = render(<InferenceSettingsTab />);
-
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 2));
-  const rows = [...view.container.querySelectorAll('[data-inference-profile]')] as HTMLElement[];
-  const byId = new Map(rows.map((row) => [row.getAttribute('data-profile-id'), row]));
-  assert.equal(byId.get('default')?.getAttribute('data-profile-status'), 'ready');
-  assert.equal(byId.get('default')?.getAttribute('data-profile-used-by'), 'reply-suggestions');
-  assert.equal(byId.get('task-history')?.getAttribute('data-profile-status'), 'missing-key');
-  assert.equal(byId.get('task-history')?.getAttribute('data-profile-used-by'), 'task-history-report');
-  assert.match(byId.get('default')?.textContent ?? '', /inference\.list\.budget/);
-  assert.equal(JSON.stringify(byId.get('default')?.textContent).includes('~/.config'), false, 'no settings path is rendered');
-});
-
-test('editing, deleting and saving use the revision; a used profile needs an explicit confirmation', async () => {
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
-    (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-2', profiles: [profile('task-history', { model: 'edited-model' })] })) : undefined,
-  );
-  const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 2));
-
-  fireEvent.click(view.container.querySelector('[data-inference-edit="default"]') as HTMLElement);
-  const modelInput = view.container.querySelector('[data-inference-editor="default"] [data-inference-field="model"]') as HTMLInputElement;
-  fireEvent.change(modelInput, { target: { value: 'edited-model' } });
-
-  // A profile a feature requires asks first, even though an unused one is removed directly.
-  fireEvent.click(view.container.querySelector('[data-inference-delete="default"]') as HTMLElement);
-  assert.ok(view.container.querySelector('[data-inference-delete-confirm="default"]'));
-  fireEvent.click(view.container.querySelector('[data-inference-delete-cancel]') as HTMLElement);
-  assert.equal(view.container.querySelector('[data-inference-profile="default"]') !== null, true);
-
-  fireEvent.click(view.container.querySelector('[data-inference-delete="default"]') as HTMLElement);
-  fireEvent.click(view.container.querySelector('[data-inference-delete-confirm-button="default"]') as HTMLElement);
-  assert.equal(view.container.querySelector('[data-inference-profile="default"]'), null);
-
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
   await waitFor(() => assert.ok(calls.some((call) => call.method === 'PUT')));
   const put = calls.find((call) => call.method === 'PUT');
   assert.ok(put !== undefined);
-  assert.equal(put.body?.expectedRevision, 'rev-1');
-  const profiles = (put.body?.profiles ?? []) as Array<{ id: string }>;
-  assert.deepEqual(profiles.map((entry) => entry.id), ['task-history']);
+  assert.equal(put.body?.expectedRevision, 'rev-7');
+  assert.equal(put.body?.token, undefined, 'a blank token never travels');
+  const profiles = put.body?.profiles as Record<string, Record<string, unknown>>;
+  assert.equal(profiles.default?.model, 'fixture:reply-v2');
+  assert.equal(profiles['task-history']?.batchSize, 7);
+  assert.deepEqual(profiles['task-history']?.budget, {
+    callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 12345,
+  });
+  await waitFor(() => assert.equal(
+    (view.container.querySelector('[data-inference-settings]') as HTMLElement).getAttribute('data-inference-revision'),
+    'rev-8',
+  ));
 });
 
-test('local validation and a server conflict are both drawn; a conflict reloads instead of overwriting', async () => {
-  let getCount = 0;
+test('a stale save is a readable conflict and reloads the latest reading', async () => {
+  let gets = 0;
   const calls = install(
     (call) => {
-      if (call.method !== 'GET' || call.url.includes('task-history')) return undefined;
-      getCount += 1;
-      return json(reading({ revision: `rev-${getCount}` }));
+      if (call.method !== 'GET') return undefined;
+      gets += 1;
+      return json(gets === 1
+        ? reading({ revision: 'rev-1' })
+        : reading({ revision: 'rev-2', provider: { protocol: 'anthropic', baseUrl: 'http://127.0.0.1:26510/' } }));
     },
     (call) => call.method === 'PUT'
-      ? json({ success: false, error: { code: 'REVISION_CONFLICT', message: 'the inference settings changed since they were read; reload and save again' } }, 409)
+      ? json({ success: false, error: { code: 'REVISION_CONFLICT', message: 'the inference settings changed since they were read' } }, 409)
       : undefined,
   );
   const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 2));
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
 
-  fireEvent.click(view.container.querySelector('[data-inference-edit="default"]') as HTMLElement);
-  const baseUrl = view.container.querySelector('[data-inference-editor="default"] [data-inference-field="baseUrl"]') as HTMLInputElement;
-  fireEvent.change(baseUrl, { target: { value: '' } });
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
-  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-field-error="baseUrl"]')));
-  assert.equal(calls.some((call) => call.method === 'PUT'), false, 'invalid fields never reach the server');
+  fireEvent.change(field(view.container, 'baseUrl'), { target: { value: 'http://127.0.0.1:9999/v1' } });
+  fireEvent.click(saveButton(view.container, 'provider'));
 
-  fireEvent.change(baseUrl, { target: { value: 'http://127.0.0.1:9000/v1' } });
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
   await waitFor(() => assert.ok(view.container.querySelector('[data-inference-conflict]')));
-  await waitFor(() => assert.equal(getCount, 2));
+  await waitFor(() => assert.equal(gets, 2));
   const root = view.container.querySelector('[data-inference-settings]') as HTMLElement;
   assert.equal(root.getAttribute('data-inference-revision'), 'rev-2');
+  assert.equal(field(view.container, 'baseUrl').value, 'http://127.0.0.1:26510/', 'the latest reading replaced the stale draft');
+  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1, 'only the refused save was sent');
 });
 
-test('a server profile-invalid refusal lands on the field it names', async () => {
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
-    (call) => call.method === 'PUT' ? json({
-      success: false,
-      error: { code: 'profile-invalid', message: 'inference profile default has an invalid budget.callsPerMinute' },
-    }, 400) : undefined,
-  );
+test('field-level validation stops an invalid save before any request', async () => {
+  const calls = install((call) => call.method === 'GET' ? json(reading()) : undefined);
   const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 1));
-  fireEvent.click(view.container.querySelector('[data-inference-edit="default"]') as HTMLElement);
-  const model = view.container.querySelector('[data-inference-editor="default"] [data-inference-field="model"]') as HTMLInputElement;
-  fireEvent.change(model, { target: { value: 'fixture:server-refused' } });
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
 
-  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-field-error="budget.callsPerMinute"]')));
-  const field = view.container.querySelector('[data-inference-field="budget.callsPerMinute"]') as HTMLInputElement;
-  assert.equal(field.getAttribute('aria-invalid'), 'true');
-  assert.match(view.container.querySelector('[data-inference-save-error]')?.textContent ?? '', /profile-invalid/);
-  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
+  fireEvent.change(field(view.container, 'default.model'), { target: { value: '' } });
+  fireEvent.click(saveButton(view.container, 'reply-suggestions'));
+  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-field-error="default.model"]')));
+  assert.equal(calls.some((call) => call.method === 'PUT'), false);
 });
 
-test('the one-call Test probes the draft, states its cost, and never saves', async () => {
+test('Test connection performs one completion, shows model/latency or a typed failure, and never saves', async () => {
   const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
-    (call) => call.url.endsWith('/test') ? json({
+    (call) => call.method === 'GET' ? json(reading()) : undefined,
+    (call) => call.url.endsWith('/api/settings/inference/test') ? json({
       ok: true,
       profileId: 'default',
       protocol: 'openai',
-      model: 'fixture:default',
-      latencyMs: 12,
+      model: 'fixture:probe-model',
+      latencyMs: 42,
       stopReason: 'stop',
-      usage: { inputTokens: 10, outputTokens: 2 },
+      usage: { inputTokens: 8, outputTokens: 1 },
       text: 'OK',
     }) : undefined,
   );
   const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 1));
-  fireEvent.click(view.container.querySelector('[data-inference-edit="default"]') as HTMLElement);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
 
-  assert.match(view.container.querySelector('[data-inference-test-cost]')?.textContent ?? '', /inference\.editor\.testCost/);
-  fireEvent.click(view.container.querySelector('[data-inference-test]') as HTMLElement);
+  fireEvent.click(view.container.querySelector('[data-inference-test="provider"]') as HTMLElement);
   await waitFor(() => assert.ok(view.container.querySelector('[data-inference-test-result="ok"]')));
-  assert.match(view.container.querySelector('[data-inference-test-result="ok"]')?.textContent ?? '', /inference\.editor\.testOk/);
-
-  const probe = calls.find((call) => call.url.endsWith('/test'));
+  const result = view.container.querySelector('[data-inference-test-result="ok"]')?.textContent ?? '';
+  assert.match(result, /fixture:probe-model/);
+  assert.match(result, /42/);
+  const probe = calls.find((call) => call.url.endsWith('/api/settings/inference/test'));
   assert.ok(probe !== undefined);
-  const probeProfile = (probe.body?.profile ?? {}) as { id?: string };
-  assert.equal(probeProfile.id, 'default');
+  assert.deepEqual(probe.body, { profileId: 'default' });
   assert.equal(calls.some((call) => call.method === 'PUT'), false, 'a test never writes the document');
 });
 
-test('a secret is write-only: a stored secret is never rendered and a blank field never travels', async () => {
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading({ profiles: [profile('default')] })) : undefined,
-    (call) => call.method === 'PUT' ? json(reading({ revision: 'rev-2', profiles: [profile('default')] })) : undefined,
+test('a typed test failure is drawn without a settings path', async () => {
+  install(
+    (call) => call.method === 'GET' ? json(reading()) : undefined,
+    (call) => call.url.endsWith('/api/settings/inference/test') ? json({
+      ok: false, profileId: 'default', latencyMs: 5, code: 'upstream-http', message: 'the upstream call failed (HTTP 500)',
+    }) : undefined,
   );
   const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-profile]').length, 1));
-
-  fireEvent.click(view.container.querySelector('[data-inference-edit="default"]') as HTMLElement);
-  const secret = view.container.querySelector('[data-inference-field="secret"]') as HTMLInputElement;
-  assert.equal(secret.value, '', 'the write-only input starts blank');
-  assert.equal(view.container.textContent?.includes('••••••'), false, 'the mask is a reading, not a rendered value');
-  assert.equal(view.container.textContent?.includes('~/.config/cloudpit/gateway.key'), false);
-
-  // A valid edit marks the page dirty; the blank secret must still be omitted from the save.
-  const model = view.container.querySelector('[data-inference-editor="default"] [data-inference-field="model"]') as HTMLInputElement;
-  fireEvent.change(model, { target: { value: 'fixture:edited' } });
-  fireEvent.click(view.container.querySelector('[data-inference-save]') as HTMLElement);
-  await waitFor(() => assert.ok(calls.some((call) => call.method === 'PUT')));
-  const put = calls.find((call) => call.method === 'PUT');
-  assert.ok(put !== undefined);
-  const sent = ((put.body?.profiles ?? []) as Array<Record<string, unknown>>)[0];
-  assert.equal(sent?.secret, undefined, 'a blank secret keeps the stored key and is omitted');
-  assert.equal(JSON.stringify(sent).includes('••••••'), false);
+  await waitFor(() => assert.equal(view.container.querySelectorAll('[data-inference-card]').length, 3));
+  fireEvent.click(view.container.querySelector('[data-inference-test="provider"]') as HTMLElement);
+  await waitFor(() => assert.ok(view.container.querySelector('[data-inference-test-result="failed"]')));
+  const text = view.container.querySelector('[data-inference-test-result="failed"]')?.textContent ?? '';
+  assert.match(text, /upstream-http/);
+  assert.equal(/\.config\/cloudpit|inference\.settings\.json/.test(text), false);
 });
 
-test('the task-history block edits the server-level file, names a project override, and saves under its own revision', async () => {
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
-    (call) => call.url.includes('/api/settings/inference/task-history') && call.method === 'GET'
-      ? json(featureReading({
-        source: 'server',
-        revision: 'feature-rev-7',
-        settings: { profileId: 'task-history', batchSize: 4, maxSectionChars: 4000, overrides: {} },
-        project: {
-          projectId: 'p-1', projectPath: '/repo/project', overridePresent: true,
-          effectiveSource: 'project', effective: { profileId: 'task-history', batchSize: 9, maxSectionChars: 4000, overrides: {} },
-          problem: null,
-        },
-      }))
-      : undefined,
-  );
-  const view = render(<InferenceSettingsTab projectId="p-1" />);
-  await waitFor(() => assert.ok(view.container.querySelector('[data-task-history-feature]')));
-  const feature = view.container.querySelector('[data-task-history-feature]') as HTMLElement;
-
-  // The project override is NAMED and the effective reading is the project's, not the editable one.
-  const override = view.container.querySelector('[data-task-history-project-override]') as HTMLElement;
-  assert.equal(override.getAttribute('data-task-history-project-path'), '/repo/project');
-  assert.match(override.textContent ?? '', /inference\.taskHistory\.projectOverride/);
-  assert.equal(feature.getAttribute('data-task-history-source'), 'server');
-  assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-7');
-  const effective = view.container.querySelector('[data-task-history-effective]') as HTMLElement;
-  assert.equal(effective.getAttribute('data-task-history-effective-source'), 'project');
-  assert.equal(effective.getAttribute('data-task-history-effective-batch'), '9');
-
-  const batchSize = view.container.querySelector('[data-task-history-field="batchSize"]') as HTMLInputElement;
-  assert.equal(batchSize.value, '4', 'the form edits the server-level block, not the override');
-  fireEvent.change(batchSize, { target: { value: '7' } });
-  fireEvent.click(view.container.querySelector('[data-task-history-save]') as HTMLElement);
-
-  await waitFor(() => assert.ok(calls.some((call) => call.method === 'PUT' && call.url.includes('task-history'))));
-  const put = calls.find((call) => call.method === 'PUT' && call.url.includes('task-history'));
-  assert.ok(put !== undefined);
-  assert.equal(put.body?.expectedRevision, 'feature-rev-7');
-  assert.equal(put.body?.batchSize, 7);
-  assert.equal(put.body?.profile, 'task-history');
-  assert.equal(put.url.includes('projectId=p-1'), true, 'the project context travels for the override warning');
-});
-
-test('a stale task-history save is a readable conflict and the latest reading is reloaded', async () => {
-  let featureGets = 0;
-  const calls = install(
-    (call) => call.method === 'GET' && !call.url.includes('task-history') ? json(reading()) : undefined,
-    (call) => {
-      if (!call.url.includes('/api/settings/inference/task-history')) return undefined;
-      if (call.method === 'GET') {
-        featureGets += 1;
-        return json(featureReading({ source: 'server', revision: `feature-rev-${featureGets}` }));
-      }
-      return json({ success: false, error: { code: 'REVISION_CONFLICT', message: 'the task-history feature settings changed' } }, 409);
-    },
-  );
+test('the report panel deep link focuses the Task history report card', async () => {
+  window.sessionStorage.setItem('cloudpit.inference.focus-profile', 'task-history');
+  install((call) => call.method === 'GET' ? json(emptyReading()) : undefined);
   const view = render(<InferenceSettingsTab />);
-  await waitFor(() => assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-1'));
 
-  fireEvent.change(view.container.querySelector('[data-task-history-field="batchSize"]') as HTMLElement, { target: { value: '6' } });
-  fireEvent.click(view.container.querySelector('[data-task-history-save]') as HTMLElement);
-
-  await waitFor(() => assert.ok(view.container.querySelector('[data-task-history-conflict]')));
-  await waitFor(() => assert.equal(view.container.querySelector('[data-task-history-revision-badge]')?.textContent, 'feature-rev-2'));
-  assert.equal(featureGets, 2, 'the stale editor reloads instead of overwriting');
-  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1, 'only the refused save was sent');
+  await waitFor(() => assert.equal(
+    view.container.querySelector('[data-inference-card="task-history"]')?.getAttribute('data-inference-focused'),
+    'true',
+  ));
+  assert.equal(
+    view.container.querySelector('[data-inference-card="provider"]')?.getAttribute('data-inference-focused'),
+    'false',
+  );
+  assert.equal(window.sessionStorage.getItem('cloudpit.inference.focus-profile'), null, 'the intent is one-shot');
 });
 
-test('every key the panel reads is localized in English and Simplified Chinese', () => {
+test('every key the three cards read is localized in English and Simplified Chinese', () => {
   const localesDir = resolve(process.cwd(), 'src', 'modules', 'i18n', 'locales');
   const load = (locale: string): Record<string, unknown> => JSON.parse(
     readFileSync(resolve(localesDir, locale, 'settings.json'), 'utf8'),
@@ -404,11 +316,12 @@ test('every key the panel reads is localized in English and Simplified Chinese',
   assert.equal(typeof (chinese.mainTabs as Record<string, unknown>)?.inference, 'string', 'zh-CN mainTabs.inference is declared');
   const englishKeys = flatten(english.inference, '', []).sort();
   const chineseKeys = flatten(chinese.inference, '', []).sort();
-  // Literal anchors keep a locale from dropping a key while both files agree.
   for (const required of [
-    'title', 'description', 'source.none', 'status.unconfigured', 'empty.defaultsAction',
-    'empty.legacyAction', 'list.usedBy', 'list.deleteUsedWarning', 'editor.secretLabel',
-    'editor.testCost', 'editor.fieldInvalid', 'features.task-history-report',
+    'title', 'description', 'status.unconfigured', 'status.configured', 'fieldInvalid',
+    'provider.title', 'provider.protocolLabel', 'provider.baseUrlLabel', 'provider.tokenLabel',
+    'provider.tokenSaved', 'provider.replace', 'provider.test', 'provider.testOk', 'provider.testFailed',
+    'replySuggestions.title', 'taskHistory.title', 'taskHistory.batchSizeLabel',
+    'taskHistory.maxSectionCharsLabel', 'maxOutputTokensPerRunLabel',
   ]) {
     assert.ok(englishKeys.includes(required), `en.inference.${required} exists`);
     assert.ok(chineseKeys.includes(required), `zh-CN.inference.${required} exists`);

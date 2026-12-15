@@ -1,134 +1,180 @@
+/**
+ * The editable projection of the v2 inference document, and the ONE validator the panel uses.
+ *
+ * NUMBERS TRAVEL AS STRINGS while editing (an `<input>` can be empty or half-typed), so every
+ * numeric knob is parsed back here before a save. The bounds mirror the server's validator
+ * (`server/modules/llm-gateway/inference-settings.profiles.ts`), so an obvious mistake never
+ * makes a round trip; the server remains the authority.
+ *
+ * THE SAVE BODY IS THE DOCUMENT. There is one `{ provider, profiles }` shape and one revision:
+ * a provider save, a reply-suggestions save and a task-history save all PUT the same whole
+ * document. A blank token is omitted (keep the stored one), never sent as an empty secret.
+ */
 import type {
-  InferenceProfileDraft,
-  InferenceProfileReading,
+  InferenceBudget,
+  InferenceProfileId,
+  InferenceProfileSettings,
   InferenceSettingsReading,
 } from '@/modules/settings/hooks/inferenceProfileModel';
 
-/**
- * The editable draft projection and its validation vocabulary.
- *
- * A draft is the reading plus a write-only `secret` (always blank on load). Validation mirrors the
- * runtime's field bounds so a mistake is drawn at the field that owns it; the server still proves
- * the whole document before storing it.
- */
+export type ProfileDraft = {
+  model: string;
+  timeoutMs: string;
+  maxOutputTokens: string;
+  temperature: string;
+  callsPerMinute: string;
+  callsPerDay: string;
+  batchSize: string;
+  maxSectionChars: string;
+  maxOutputTokensPerRun: string;
+};
 
-/** The projection used by every load and save answer; `secret` always starts blank. */
-export function draftFrom(reading: InferenceProfileReading): InferenceProfileDraft {
+export type InferenceDraft = {
+  protocol: 'anthropic' | 'openai';
+  baseUrl: string;
+  /** Starts blank: a blank save keeps the stored token, and the value is never read back. */
+  token: string;
+  default: ProfileDraft;
+  'task-history': ProfileDraft;
+};
+
+/** The field key a card reads for its error marker (`default.model`, `baseUrl`, …). */
+export function profileFieldKey(id: InferenceProfileId, field: keyof ProfileDraft): string {
+  return `${id}.${field}`;
+}
+
+function profileDraft(settings: InferenceProfileSettings): ProfileDraft {
   return {
-    ...reading,
-    budget: { ...reading.budget },
-    capabilities: { ...reading.capabilities },
-    secret: '',
+    model: settings.model,
+    timeoutMs: String(settings.timeoutMs),
+    maxOutputTokens: String(settings.maxOutputTokens),
+    temperature: String(settings.temperature),
+    callsPerMinute: String(settings.budget.callsPerMinute),
+    callsPerDay: String(settings.budget.callsPerDay),
+    batchSize: settings.batchSize === undefined ? '' : String(settings.batchSize),
+    maxSectionChars: settings.maxSectionChars === undefined ? '' : String(settings.maxSectionChars),
+    maxOutputTokensPerRun: settings.budget.maxOutputTokensPerRun === undefined
+      ? ''
+      : String(settings.budget.maxOutputTokensPerRun),
   };
 }
 
-export function draftsFrom(reading: InferenceSettingsReading): InferenceProfileDraft[] {
-  return reading.profiles.map(draftFrom);
-}
-
-/** A blank profile for the Add action, seeded with the runtime's own defaults. */
-export function blankDraft(): InferenceProfileDraft {
+/** The reading, projected into the three cards' editable strings. */
+export function draftFromReading(reading: InferenceSettingsReading): InferenceDraft {
   return {
-    id: '',
-    protocol: 'openai',
-    baseUrl: 'http://127.0.0.1:8080/v1',
-    model: '',
-    authScheme: '',
-    apiKeyFile: '~/.config/cloudpit/gateway.key',
-    apiKeyVar: '',
-    timeoutMs: 120000,
-    maxOutputTokens: 4000,
-    temperature: 0.2,
-    budget: { callsPerMinute: 30, callsPerDay: 3000, maxOutputTokensPerRun: 200000 },
-    capabilities: { structuredOutput: 'json-schema', maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
-    credential: { set: false, masked: '••••••' },
-    secret: '',
+    protocol: reading.provider.protocol,
+    baseUrl: reading.provider.baseUrl,
+    token: '',
+    default: profileDraft(reading.profiles.default),
+    'task-history': profileDraft(reading.profiles['task-history']),
   };
 }
 
-/** The PATCH a PUT carries: the writable fields only, plus the typed secret when one exists. */
-export function wireProfile(draft: InferenceProfileDraft): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    id: draft.id.trim(),
-    protocol: draft.protocol,
-    baseUrl: draft.baseUrl.trim(),
-    model: draft.model.trim(),
-    authScheme: draft.authScheme,
-    apiKeyFile: draft.apiKeyFile.trim(),
-    apiKeyVar: draft.apiKeyVar.trim(),
-    timeoutMs: draft.timeoutMs,
-    maxOutputTokens: draft.maxOutputTokens,
-    temperature: draft.temperature,
-    budget: draft.budget,
-    capabilities: draft.capabilities,
-  };
-  // Write-only: a blank field keeps the stored key and never travels in the body.
-  if (draft.secret.trim() !== '') body.secret = draft.secret;
-  return body;
+/** A required integer in `[minimum, maximum]`, or `null` when the text is not one. */
+function integerText(value: string, minimum: number, maximum: number): number | null {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) return null;
+  return parsed;
 }
 
-const PROTOCOLS = ['anthropic', 'openai'] as const;
-const AUTH_SCHEMES = ['', 'x-api-key', 'bearer'] as const;
-const STRUCTURED_OUTPUT_MODES = ['json-schema', 'json-mode', 'prompt-only'] as const;
-
-function numberProblem(value: number, minimum: number, maximum: number, integer: boolean): string | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 'must be a finite number';
-  if (integer && !Number.isInteger(value)) return 'must be an integer';
-  if (value < minimum || value > maximum) return `must be between ${minimum} and ${maximum}`;
-  return null;
+function temperatureText(value: string): number | null {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 2) return null;
+  return parsed;
 }
 
-/**
- * The client-side half of validation. The server is still the authority (its save re-reads the
- * candidate through the runtime registry); this catches the mistakes the server reports as one
- * profile-wide `profile-invalid` so they can be drawn at the field that owns them.
- */
-export function validateDrafts(drafts: readonly InferenceProfileDraft[]): Record<string, string> {
+function validateProfile(id: InferenceProfileId, draft: ProfileDraft): Record<string, string> {
   const problems: Record<string, string> = {};
-  const seen = new Set<string>();
-  for (const draft of drafts) {
-    const id = draft.id.trim();
-    if (id === '') problems[`${draft.id}.id`] = 'id-required';
-    else if (!/^[A-Za-z0-9._-]+$/.test(id)) problems[`${id}.id`] = 'id-invalid';
-    else if (seen.has(id)) problems[`${id}.id`] = 'id-duplicate';
-    seen.add(id);
-    if (!PROTOCOLS.includes(draft.protocol)) problems[`${id}.protocol`] = 'protocol-invalid';
-    if (!AUTH_SCHEMES.includes(draft.authScheme)) problems[`${id}.authScheme`] = 'auth-scheme-invalid';
-    if (draft.baseUrl.trim() === '') problems[`${id}.baseUrl`] = 'base-url-required';
-    else if (!/^https?:\/\//.test(draft.baseUrl.trim())) problems[`${id}.baseUrl`] = 'base-url-invalid';
-    if (draft.model.trim() === '') problems[`${id}.model`] = 'model-required';
-    if (draft.apiKeyFile.trim() === '' && draft.secret.trim() === '') problems[`${id}.apiKeyFile`] = 'credential-required';
-    const numeric: Array<[string, number, number, number, boolean]> = [
-      ['timeoutMs', draft.timeoutMs, 1, 600000, true],
-      ['maxOutputTokens', draft.maxOutputTokens, 1, 32768, true],
-      ['temperature', draft.temperature, 0, 2, false],
-      ['budget.callsPerMinute', draft.budget.callsPerMinute, 1, 1_000_000, true],
-      ['budget.callsPerDay', draft.budget.callsPerDay, 1, 1_000_000, true],
-      ['budget.maxOutputTokensPerRun', draft.budget.maxOutputTokensPerRun, 1, 1_000_000, true],
-      ['capabilities.maxContextTokens', draft.capabilities.maxContextTokens, 1, 1_000_000, true],
-      ['capabilities.maxOutputTokens', draft.capabilities.maxOutputTokens, 1, 1_000_000, true],
-    ];
-    for (const [key, value, minimum, maximum, integer] of numeric) {
-      const problem = numberProblem(value, minimum, maximum, integer);
-      if (problem !== null) problems[`${id}.${key}`] = problem;
-    }
-    if (!STRUCTURED_OUTPUT_MODES.includes(draft.capabilities.structuredOutput)) {
-      problems[`${id}.capabilities.structuredOutput`] = 'structured-output-invalid';
+  const set = (field: keyof ProfileDraft): void => {
+    problems[profileFieldKey(id, field)] = 'invalid';
+  };
+  if (draft.model.trim() === '') set('model');
+  if (integerText(draft.timeoutMs, 1, 600_000) === null) set('timeoutMs');
+  if (integerText(draft.maxOutputTokens, 1, 32_768) === null) set('maxOutputTokens');
+  if (temperatureText(draft.temperature) === null) set('temperature');
+  if (integerText(draft.callsPerMinute, 1, 100_000) === null) set('callsPerMinute');
+  if (integerText(draft.callsPerDay, 1, 1_000_000) === null) set('callsPerDay');
+  if (id === 'task-history') {
+    if (integerText(draft.batchSize, 1, 100) === null) set('batchSize');
+    if (integerText(draft.maxSectionChars, 1, 1_000_000) === null) set('maxSectionChars');
+    // The run cap is optional: blank keeps the shipped/default value rather than sending 0.
+    if (draft.maxOutputTokensPerRun.trim() !== '' && integerText(draft.maxOutputTokensPerRun, 1, 100_000_000) === null) {
+      set('maxOutputTokensPerRun');
     }
   }
   return problems;
 }
 
-/** Maps the server's one-profile-wide message onto the field it names, when it names one. */
-export function serverFieldProblem(message: string): { id: string | null; field: string | null } {
-  const named = /inference profile ([A-Za-z0-9._-]+) has an invalid ([A-Za-z0-9.]+)/.exec(message);
-  if (named !== null) return { id: named[1] ?? null, field: named[2] ?? null };
-  const backticked = /inference profile ([A-Za-z0-9._-]+) is invalid: `([^`]+)`/.exec(message);
-  if (backticked !== null) return { id: backticked[1] ?? null, field: backticked[2] ?? null };
-  const plain = /inference profile ([A-Za-z0-9._-]+) is invalid: ([A-Za-z0-9.]+) must be/.exec(message);
-  if (plain !== null) return { id: plain[1] ?? null, field: plain[2] ?? null };
-  if (/credential named by apiKeyFile/.test(message)) return { id: null, field: 'apiKeyFile' };
-  const unknown = /unknown field\(s\): ([A-Za-z0-9._,-]+)/.exec(message);
-  if (unknown !== null) return { id: null, field: (unknown[1] ?? '').split(',')[0]?.trim() || null };
-  return { id: null, field: null };
+/** Every field problem the panel can catch without a request; `{}` means "safe to save". */
+export function validateDraft(draft: InferenceDraft): Record<string, string> {
+  if (draft.baseUrl.trim() === '') return { baseUrl: 'invalid' };
+  return {
+    ...validateProfile('default', draft.default),
+    ...validateProfile('task-history', draft['task-history']),
+  };
+}
+
+function budgetOf(draft: ProfileDraft, id: InferenceProfileId): InferenceBudget {
+  const budget: InferenceBudget = {
+    callsPerMinute: Number(draft.callsPerMinute),
+    callsPerDay: Number(draft.callsPerDay),
+  };
+  if (id === 'task-history' && draft.maxOutputTokensPerRun.trim() !== '') {
+    budget.maxOutputTokensPerRun = Number(draft.maxOutputTokensPerRun);
+  }
+  return budget;
+}
+
+function profileBody(id: InferenceProfileId, draft: ProfileDraft): Record<string, unknown> {
+  const profile: Record<string, unknown> = {
+    model: draft.model.trim(),
+    timeoutMs: Number(draft.timeoutMs),
+    maxOutputTokens: Number(draft.maxOutputTokens),
+    temperature: Number(draft.temperature),
+    budget: budgetOf(draft, id),
+  };
+  if (id === 'task-history') {
+    profile.batchSize = Number(draft.batchSize);
+    profile.maxSectionChars = Number(draft.maxSectionChars);
+  }
+  return profile;
+}
+
+/**
+ * The exact `PUT` body. Call it only after `validateDraft` answered `{}` — the number parses
+ * below assume a validated draft. A blank token is omitted, not sent as an empty string.
+ */
+export function draftBody(
+  expectedRevision: string,
+  draft: InferenceDraft,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    expectedRevision,
+    provider: { protocol: draft.protocol, baseUrl: draft.baseUrl.trim() },
+    profiles: {
+      default: profileBody('default', draft.default),
+      'task-history': profileBody('task-history', draft['task-history']),
+    },
+  };
+  const token = draft.token.trim();
+  if (token !== '') body.token = token;
+  return body;
+}
+
+/** The draft after one card-level patch; the other cards are untouched. */
+export function withProviderPatch(
+  draft: InferenceDraft,
+  patch: Partial<Pick<InferenceDraft, 'protocol' | 'baseUrl' | 'token'>>,
+): InferenceDraft {
+  return { ...draft, ...patch };
+}
+
+export function withProfilePatch(
+  draft: InferenceDraft,
+  id: InferenceProfileId,
+  patch: Partial<ProfileDraft>,
+): InferenceDraft {
+  return { ...draft, [id]: { ...draft[id], ...patch } };
 }
