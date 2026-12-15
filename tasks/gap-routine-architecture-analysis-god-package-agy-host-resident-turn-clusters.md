@@ -75,6 +75,7 @@ ADR-007 暗轴记录：
 - `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9/9 pass（line-budget census 三处已按原读数重键，totalLines 313994 不变）
 - `npm run typecheck` → exit 0（root / server / scripts 三段）
 - 受影响 provider 测试 35/35 与 57/57 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
+- provider test LOC 棘轮（`provider-runtime-contract.test.ts`）：合并树实测 107,452，按该文件既有 RECORDED CHANGE 约定重钉 107,451 → 107,452（+1，来自 `agy-builtin-models.test.ts` 的 `'catalog'` 路径段）；单跑该判据 pass
 - `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
 
 ## AC
@@ -118,6 +119,7 @@ ADR-007 暗轴记录：
 - `server/modules/providers/tests/agy-resident-acp.test.ts`
 - `server/modules/providers/tests/agy-route-fallback.test.ts`
 - `server/modules/providers/tests/agy-turn-model-advertisement.test.ts`
+- `server/modules/providers/tests/provider-runtime-contract.test.ts`
 - `server/modules/providers/tests/provider.routes.test.ts`
 - `server/modules/settings/agy-custom-endpoint.store.ts`
 - `server/shared/tests/architecture-ratchet.baseline.json`
