@@ -1,7 +1,7 @@
 ---
 id: gap-older-history-loading-manual-intent
 title: loading 期间保留旧历史手动入口，并合并一次显式点击意图
-status: ready
+status: done
 labels:
   - gap
   - ui
