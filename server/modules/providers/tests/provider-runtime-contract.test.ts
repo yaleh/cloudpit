@@ -300,12 +300,23 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
- * MERGED UNION (2026-12-15): three additive deltas on the same 104,458 base —
- * this branch's criterion (+230), develop's AC-512 rewrite (+137) and
- * develop's launch-search criterion (+478) — compose to the measured merged
- * corpus reading below (105,303); the touched test files are disjoint.
+ * MERGED UNION (2026-12-15): four additive deltas on the same 104,458 base —
+ * this branch's artifact-owner criterion (+230), develop's AC-512 rewrite
+ * (+137), develop's launch-search criterion (+478) and this branch's disposal
+ * coordinator criterion (+338; the helper counts the trailing newline, so the
+ * 337-line file reads 338). The measured merged corpus reading below (105,641)
+ * is the source of truth; the touched test files are disjoint.
+ * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
+ * `session-disposal-coordinator.test.ts` drives the single-session and bulk
+ * archive/delete entry points through the one disposal policy: idle, active
+ * per-run (refused), resident host (released before the row moves), failed
+ * host close (row and identity retained), and the close → files → row → event
+ * ordering, all against the real session service and host manager. These are
+ * new real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_303;
+const PROVIDER_TEST_LOC_BUDGET = 105_641;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
