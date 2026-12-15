@@ -70,10 +70,6 @@ Record a real browser run starting from an empty inference document: open Settin
 
 该轴仍暗,理由:本任务只做 Settings 推理面板与报告面板接线，未新增或改变架构层级关系，未产生 archguard L_D/L_G 读数（已跑仓库 architecture-ratchet 且全绿）。
 
-## Blocker
+## Evidence
 
-**2026-12-15T08:42:11.608Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=743 server/modules/providers/tests/provider-models.service.test.ts passed=false end_ms=1797323767406 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/cockpit/tests/CockpitDeepLink.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/ObservationWall.test.tsx,src/modules/cockpit/tests/CockpitDeepLink.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/ObservationWall.test.tsx changed=-]
-- run_id：wk-prod-anchor
-- session_id：dd9f7f53-3f73-475f-8f90-424d87d69fd2
+2026-12-15 re-verify after the suite-red round (prior blocker: three cockpit test files red with `useTheme must be used within a ThemeProvider`). Root cause: `CockpitBoardView` rendered `<Settings>` unconditionally, and `Settings` calls `useSettingsController` -> `useTheme()` before its `isOpen` null return, so every cockpit harness without a ThemeProvider threw. Fix (`cb52bc31f`): mount the dialog only while open. Re-runs after merging develop (`4b9958001`): cockpit 66/66 (`CockpitStage` 39, `ObservationWall` 22, `CockpitDeepLink` 5); `InferenceSettingsTab` 9/9, `taskHistoryReport` 11/11, `settingsControllerCodeEditor` 5/5; client `tsc --noEmit -p tsconfig.json` exit 0; anti-drift Touches check OK (30 files, all declared).
