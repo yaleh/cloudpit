@@ -9,7 +9,7 @@
  */
 import { sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
-import type { AnyRecord, LLMProvider } from '@/shared/types.js';
+import type { AnyRecord, LLMProvider, SessionLaunchSelection } from '@/shared/types.js';
 
 /**
  * Assembles the launch bag for one session's resident process.
@@ -64,14 +64,86 @@ export async function defaultResidentLaunchOptions(
 }
 
 /**
+ * The launch metadata one provider persists and reads back for a session.
+ *
+ * Providers differ here: agy binds a session to the service profile (and model)
+ * its offer belonged to, while every other provider has no such identity to
+ * record. Stating that difference as a provider-owned capability keeps both the
+ * creation route and the restore assembly from naming a provider: they ask the
+ * registry for the strategy and persist/read whatever it declares.
+ *
+ * Absence is the fail-closed answer — a provider with no capability records
+ * nothing at creation and reports no recorded profile at restore, even if a
+ * row carries a leftover value.
+ */
+export interface IProviderLaunchMetadata {
+  /** Persists the provider-specific metadata a session is created under. */
+  bindSessionMetadata(input: {
+    sessionId: string;
+    selection: Pick<SessionLaunchSelection, 'model' | 'serviceProfileId'>;
+  }): void;
+  /** The service profile this session's row recorded, or null when it has none. */
+  recordedServiceProfileId(sessionId: string): string | null;
+}
+
+/**
+ * Launch-metadata strategies, keyed by the provider id that owns them.
+ *
+ * A read-only lookup table rather than module state: the strategies are pure
+ * declarations over the session row store, so nothing mutates the table after
+ * this module evaluates.
+ */
+const PROVIDER_LAUNCH_METADATA: Readonly<Record<string, IProviderLaunchMetadata>> = Object.freeze({
+  agy: Object.freeze({
+    bindSessionMetadata({ sessionId, selection }) {
+      // A profile-only binding is not an identity agy can restore: the model is
+      // half of the offer the session was created under. The creation route used
+      // to state this as `selection.model && selection.serviceProfileId`; the
+      // predicate is the capability's now.
+      if (!selection.model || !selection.serviceProfileId) {
+        return;
+      }
+      sessionProfileBindingDb.write(sessionId, {
+        model: selection.model,
+        serviceProfileId: selection.serviceProfileId,
+      });
+    },
+    recordedServiceProfileId(sessionId) {
+      const recorded = sessionProfileBindingDb.read(sessionId)?.service_profile_id;
+      return typeof recorded === 'string' && recorded.trim() !== '' ? recorded.trim() : null;
+    },
+  } satisfies IProviderLaunchMetadata),
+} satisfies Record<string, IProviderLaunchMetadata>);
+
+/** The launch-metadata strategy registered for `provider`, or undefined when it has none. */
+export function resolveProviderLaunchMetadata(provider: string): IProviderLaunchMetadata | undefined {
+  return Object.prototype.hasOwnProperty.call(PROVIDER_LAUNCH_METADATA, provider)
+    ? PROVIDER_LAUNCH_METADATA[provider]
+    : undefined;
+}
+
+/**
+ * Persists whatever launch metadata the provider's own strategy records.
+ *
+ * The creation route calls this instead of branching on the provider id; a
+ * provider with no capability is a no-op, so an unrelated selection can never
+ * write another provider's binding column.
+ */
+export function bindProviderLaunchMetadata(
+  provider: LLMProvider,
+  sessionId: string,
+  selection: Pick<SessionLaunchSelection, 'model' | 'serviceProfileId'>,
+): void {
+  resolveProviderLaunchMetadata(provider)?.bindSessionMetadata({ sessionId, selection });
+}
+
+/**
  * The service profile this session's row recorded, or null when it has none.
  *
- * Only agy persists one (`service_profile_id`), so every other provider answers
+ * Only agy registers a launch-metadata strategy, so every other provider answers
  * null without reading the column. The row is the sole source: the picker's
  * current value and the profiles' configured order are not inputs.
  */
 export function recordedServiceProfileId(provider: LLMProvider, sessionId: string): string | null {
-  if (provider !== 'agy') return null;
-  const recorded = sessionProfileBindingDb.read(sessionId)?.service_profile_id;
-  return typeof recorded === 'string' && recorded.trim() !== '' ? recorded.trim() : null;
+  return resolveProviderLaunchMetadata(provider)?.recordedServiceProfileId(sessionId) ?? null;
 }

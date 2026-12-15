@@ -279,8 +279,23 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * at module evaluation; the added lines are that reading's typed shape and
  * per-test parsing/assertions, not a copy of another provider file and not
  * shared-helper duplication. Only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-launch-search-owner):
+ * re-pinned 104,458 → 104,936 (+478; the helper counts the trailing newline, so
+ * the 477-line file reads 478). `provider-launch-search-owner.test.ts` drives the
+ * launch-metadata and conversation-search capability registries: agy's binding
+ * positive/negative arms, the two line/branch negative controls, the
+ * session-creation ROUTE persisting through the capability (and a provider
+ * without one refusing to write), one real transcript per native parser, an
+ * unsupported provider staying unsearchable, and the shared-caller source
+ * reading with the scanner's own controls. These are new real-behaviour asserts
+ * for this provider surface, not a copy of another provider file and not
+ * shared-helper duplication; the only-shrinks rule still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, merge of the above two): re-pinned to the merged
+ * corpus reading below; both deltas are additive because the AC-512 rewrite and
+ * the launch-search file touch disjoint test files.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_595;
+const PROVIDER_TEST_LOC_BUDGET = 105_073;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
