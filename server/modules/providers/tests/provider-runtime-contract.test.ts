@@ -300,12 +300,24 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
- * MERGED UNION (2026-12-15): three additive deltas on the same 104,458 base —
- * this branch's criterion (+230), develop's AC-512 rewrite (+137) and
- * develop's launch-search criterion (+478) — compose to the measured merged
- * corpus reading below (105,303); the touched test files are disjoint.
+ * MERGED UNION (2026-12-15): five additive deltas on the same 104,458 base —
+ * the artifact-owner criterion (+230), develop's AC-512 rewrite (+137),
+ * develop's launch-search criterion (+478), develop's disposal coordinator
+ * criterion (+338; the helper counts the trailing newline, so the 337-line
+ * file reads 338) and this branch's AC-511 criterion (+231) — compose to the
+ * measured merged corpus reading below (105,872); the touched test files are
+ * disjoint.
+ * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
+ * `session-disposal-coordinator.test.ts` drives the single-session and bulk
+ * archive/delete entry points through the one disposal policy: idle, active
+ * per-run (refused), resident host (released before the row moves), failed
+ * host close (row and identity retained), and the close → files → row → event
+ * ordering, all against the real session service and host manager. These are
+ * new real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  * RECORDED CHANGE (2026-12-15, gap-ac511-bare-tsx-launch-search-probe):
- * re-pinned 105,303 → 105,534 (+231; the 708-line file reads 709 after the
+ * re-pinned 105,641 → 105,872 (+231; the 708-line file reads 709 after the
  * trailing newline, up from 477/478). AC-511's goal criterion runs
  * `provider-launch-search-owner.test.ts` with the literal bare command from the
  * repo root, where the root tsconfig maps `@/*` to `src/*`. Its production
@@ -317,7 +329,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * another provider file and not shared-helper duplication. Only-shrinks still
  * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_534;
+const PROVIDER_TEST_LOC_BUDGET = 105_872;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
