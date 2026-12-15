@@ -48,14 +48,14 @@ One session-level policy decides ordering and failure for start, interrupt, chan
 
 ## ADR-007 深轴记录
 
-- L_G server-import-cycle-budget: directorySccs=0 nodes=130 unresolvedInternal=18 nonLiteralDynamic=2 (budget 19) — measured on the task tree after the coordinator import edges; the coordinator sits beside `provider-runtime.service.ts` so the sessions subpackage is not re-imported by its parent (AC-394).
+- L_G server-import-cycle-budget: directorySccs=0 nodes=130 unresolvedInternal=18 nonLiteralDynamic=2 (budget 19) — measured on the merged task tree after the coordinator import edges; the coordinator sits beside `provider-runtime.service.ts` so the sessions subpackage is not re-imported by its parent (AC-394).
 
 ## 验证记录
 
 - `npx tsx --test server/modules/providers/tests/session-execution-coordinator.test.ts` → exit 0 (5/5 pass: start, mode-change, interrupt, dispose arms + the refused-mode-change negative control). Red-first reading on the pre-change tree: exit 1, `ERR_MODULE_NOT_FOUND` for the coordinator module (nothing to import).
 - `npx tsx --test server/modules/providers/tests/session-disposal-coordinator.test.ts` → exit 0 (5/5 pass: idle, active per-run, resident host, close failure, ordering).
 - `npm run typecheck` → exit 0 (root tsconfig + server/tsconfig.json + scripts/tsconfig.json).
-- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → exit 0 (9/9); lineBudget total 314272 ≤ pinned 314842.
-- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → exit 0 (16/16).
+- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → exit 0 (9/9); lineBudget total 314337 ≤ pinned 314842 (re-measured after merging develop).
+- `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → exit 0 (16/16, measured after merging develop).
 - `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → exit 0 (10/10; PROVIDER_TEST_LOC_BUDGET re-pinned 106,294 → 106,687 for the new criterion file).
 - `bash scripts/with-memory-cap.sh npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` → exit 0 (20/20; duration-baseline row appended).
