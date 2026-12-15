@@ -51,14 +51,18 @@ Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules' imported from /dat
 
 ## AC
 
-- [ ] AC1 判据字面命令转绿：`npx tsx --test server/modules/providers/tests/provider-descriptor-consistency.test.ts`（不带 `--tsconfig`、不设 `TSX_TSCONFIG_PATH`）exit 0，输出 `ℹ tests 6`、`ℹ pass 6`、`ℹ fail 0`。
-- [ ] AC2 父进程不再依赖 `@/` 值别名：`grep -c "from '@/" server/modules/providers/tests/provider-descriptor-consistency.test.ts` == 0；子进程 spawn 参数含 `--tsconfig` 与 `server/tsconfig.json`（grep 命中）；六条 test 名称仍在（`grep -c "^  test('"` == 6）。
-- [ ] AC3 断言承重（负控制）：临时把父进程里 cursor 的期望 `lifecycleModes` 从 `['per-run']` 改成 `['resident']`，重跑 AC1 命令 ⇒ exit ≠ 0 且失败用例名含 `no host driver is described as per-run only`；还原后同一命令 exit 0，`git status --porcelain` 对该文件为空。
-- [ ] AC4 连带门：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-descriptor-consistency.test.ts` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0（若 provider 测试语料行数增长，已按 RECORDED CHANGE 重钉 `PROVIDER_TEST_LOC_BUDGET` 并记录 old→new）；`npm run typecheck` exit 0。
+- [x] AC1 判据字面命令转绿：`npx tsx --test server/modules/providers/tests/provider-descriptor-consistency.test.ts`（不带 `--tsconfig`、不设 `TSX_TSCONFIG_PATH`）exit 0，输出 `ℹ tests 6`、`ℹ pass 6`、`ℹ fail 0`。
+- [x] AC2 父进程不再依赖 `@/` 值别名：`grep -c "from '@/" server/modules/providers/tests/provider-descriptor-consistency.test.ts` == 0；子进程 spawn 参数含 `--tsconfig` 与 `server/tsconfig.json`（grep 命中）；六条 test 名称仍在（`grep -c "^  test('"` == 6）。
+- [x] AC3 断言承重（负控制）：临时把父进程里 cursor 的期望 `lifecycleModes` 从 `['per-run']` 改成 `['resident']`，重跑 AC1 命令 ⇒ exit ≠ 0 且失败用例名含 `no host driver is described as per-run only`；还原后同一命令 exit 0，`git status --porcelain` 对该文件为空。
+- [x] AC4 连带门：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-descriptor-consistency.test.ts` exit 0；`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0（若 provider 测试语料行数增长，已按 RECORDED CHANGE 重钉 `PROVIDER_TEST_LOC_BUDGET` 并记录 old→new）；`npm run typecheck` exit 0。
 
 ## DoD
 
 AC-512 的判据命令在本任务 worktree 真实 exit 0（裸命令，6/6），合入 develop 后 driver 的独立复跑把 AC-512 从 fail 读成 pass；测试仍通过子进程真实驱动 `providerRegistry` / `providerCapabilitiesService` / Codex driver（无假表、无 skip、无放宽期望），debug 组合仍在 `DEBUG_AGENT=1` 子进程中测量；`git diff -- tsconfig.json server/tsconfig.json` 为空（不放宽任何别名映射）。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只把 AC-512 判据文件的求值期别名值导入搬进已有子进程探针并重钉 provider 测试 LOC 预算（104,458→104,595），未改生产模块依赖边、包分层或导入图，未取得 L_D/L_G 结构读数。
 
 ## Touches
 - server/modules/providers/tests/provider-descriptor-consistency.test.ts
