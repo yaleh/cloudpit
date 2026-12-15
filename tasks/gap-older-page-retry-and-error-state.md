@@ -67,8 +67,10 @@ DoD evidence (this run):
 
 ## Blocker
 
-**2026-12-15T11:13:30.840Z — worker 未落地（exited-not-landed）**
+**2026-12-15T11:25:33.114Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314111 measured=314087 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M docs/evidence/gap-agy-fork-real-acceptance.json
+fan-in-ff-merge:   ?? prototypes/
 - run_id：wk-prod-anchor
-- session_id：2d2b2eee-7984-4590-a153-5448be31f635
+- session_id：0e56e843-4c10-4bb8-a3e6-9500ca6e5767
