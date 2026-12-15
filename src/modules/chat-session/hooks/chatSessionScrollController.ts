@@ -37,6 +37,21 @@ export { SHORT_WINDOW_FILL_MAX_PAGES, ATTACHED_LATEST_FILL_MAX_PAGES, createAtta
  */
 export type OlderPageHold = { at: number; sequence: number };
 
+/**
+ * One explicit `control` press that arrived while an older page was already in
+ * flight.
+ *
+ * Only the explicit control queues: a proximity prefetch is re-derived from the
+ * next scroll report, and direction intent is a gesture the reader can repeat,
+ * so neither may turn an in-flight page into a second one. The record carries
+ * the session and data generation the press belonged to, so a press cannot be
+ * served after a session switch or a viewport takeover.
+ */
+export type QueuedControlIntent = {
+  sessionId: string | null;
+  authorization: TranscriptViewportAuthorization | null;
+};
+
 export type ChatSessionScrollArgs = {
   hooks: ReactFreeHooks;
   isActive: boolean;
@@ -73,6 +88,12 @@ export type ChatSessionScroll = {
   loadOlderPage: () => void;
   /** Extends a short detached jump window until it fills the pane or reaches the tail. */
   fillShortWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
+  /**
+   * Drops a queued explicit press without issuing it — the session switch and
+   * new-session reset path call this; the drain also cancels it when the press
+   * no longer belongs to the current session/data generation.
+   */
+  cancelQueuedOlderIntent: () => void;
 };
 
 export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessionScroll {
@@ -163,6 +184,60 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   }, [readNewerPage, sessionStore, scrollContainerRef]);
 
   /**
+   * The one explicit press allowed to wait behind an older page already in
+   * flight. A second press overwrites the slot, so a burst is still one page:
+   * the queue is an intent, not a request counter. Cleared on a session switch,
+   * a viewport takeover, a failed read, and when the landing leaves no older
+   * page to ask for.
+   */
+  const queuedControlIntentRef = hooks.useRef<QueuedControlIntent | null>(null);
+
+  const cancelQueuedOlderIntent = hooks.useCallback(() => {
+    queuedControlIntentRef.current = null;
+  }, []);
+
+  /**
+   * Serves the queued press after the in-flight page settles, if it still
+   * belongs to this session and data generation and an older page remains.
+   *
+   * Reads the store's live slot rather than the closure's `hasMoreMessages`: the
+   * page that just landed may have been the last one, and the stale flag would
+   * otherwise issue a request the store can no longer answer.
+   */
+  const runQueuedControlIntent = async (container: HTMLDivElement): Promise<boolean> => {
+    const queued = queuedControlIntentRef.current;
+    if (!queued) return false;
+    queuedControlIntentRef.current = null;
+    if (!queued.sessionId || queued.sessionId !== activeSessionIdRef.current) return false;
+    if (isJumpActive()) return false;
+    if (queued.authorization && !isOperationDataCurrent(queued.authorization)) return false;
+    if (allMessagesLoadedRef.current) return false;
+    const slot = sessionStore.getSessionSlot(queued.sessionId);
+    if (!slot || !slot.hasMore) return false;
+    return loadOlderMessages(container, 'control');
+  };
+
+  /**
+   * Drains the one-slot queue: the first settle runs the press it holds; a
+   * newer press that arrived while that page was on its way is one more cycle,
+   * never more than one per in-flight window.
+   */
+  const drainQueuedControlIntent = async (container: HTMLDivElement): Promise<void> => {
+    while (queuedControlIntentRef.current) {
+      let ran = false;
+      try {
+        ran = await runQueuedControlIntent(container);
+      } catch {
+        ran = false;
+      }
+      if (!ran) {
+        queuedControlIntentRef.current = null;
+        return;
+      }
+    }
+  };
+
+  /**
    * The one older-page dispatcher every entry shares: the proximity prefetch a
    * pane scroll makes, direction intent read at a wheel/touch/key/scrollbar, and
    * the explicit Load Earlier control.
@@ -186,7 +261,17 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     programmatic = false,
   ): Promise<boolean> => {
     if (!isActive || isJumpActive()) return false;
-    if (isLoadingMoreRef.current || isLoadingMoreMessages) return false;
+    if (isLoadingMoreRef.current || isLoadingMoreMessages) {
+      // An explicit press is the one intent that may wait: a page already on its
+      // way must not swallow the reader's reach for older rows. Proximity and
+      // direction intent are re-derived from the next report/gesture, so they
+      // are dropped rather than queued.
+      if (source === 'control') {
+        const authorization = captureReadingPosition(null, null)?.operationAuthorization ?? null;
+        queuedControlIntentRef.current = { sessionId: activeSessionIdRef.current, authorization };
+      }
+      return false;
+    }
 
     const hold = topLoadLockRef.current;
     const armedAt = hold?.at ?? null;
@@ -230,20 +315,35 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     // so reading it afterwards could record the restored position as the armed
     // one and hold the next arrival forever.
     const requestedAt = container.scrollTop;
-    const didLoad = await loadOlderMessages(container, source);
-    if (didLoad) {
-      // The landing is the top fallback's own release point: when the viewport
-      // did not come to rest below where the page was asked from, no down-scroll
-      // threshold will ever release it — the top is where it already is. Leaving
-      // the hold there would make the reader scroll down only to come back up.
-      // The same-gesture page guard (`gestureRequestedOlderPage` / the listener's
-      // one-per-gesture `requestedOlderPage`) still stops a request storm.
-      topLoadLockRef.current = container.scrollTop > requestedAt
-        ? { at: requestedAt, sequence: inputSequence }
-        : null;
+    let didLoad = false;
+    try {
+      didLoad = await loadOlderMessages(container, source);
+    } catch (error) {
+      // A failed read cancels any press that was waiting behind it: the intent
+      // belonged to a page that will never land.
+      queuedControlIntentRef.current = null;
+      throw error;
     }
-    return didLoad;
-  }, [isActive, isJumpActive, isLoadingMoreMessages, loadOlderMessages, readInputSequence]);
+    if (!didLoad) {
+      // The page was declined or exhausted; the waiting press has nothing to be
+      // served from.
+      queuedControlIntentRef.current = null;
+      return false;
+    }
+    // The landing is the top fallback's own release point: when the viewport
+    // did not come to rest below where the page was asked from, no down-scroll
+    // threshold will ever release it — the top is where it already is. Leaving
+    // the hold there would make the reader scroll down only to come back up.
+    // The same-gesture page guard (`gestureRequestedOlderPage` / the listener's
+    // one-per-gesture `requestedOlderPage`) still stops a request storm.
+    topLoadLockRef.current = container.scrollTop > requestedAt
+      ? { at: requestedAt, sequence: inputSequence }
+      : null;
+    // One page in flight no longer swallows an explicit press: the page that
+    // just landed serves it now, exactly once.
+    await drainQueuedControlIntent(container);
+    return true;
+  }, [activeSessionIdRef, allMessagesLoadedRef, captureReadingPosition, isActive, isJumpActive, isOperationDataCurrent, isLoadingMoreMessages, loadOlderMessages, readInputSequence, sessionStore]);
 
   /**
    * The session half of a pane scroll: pagination, the load-all prompt and the
@@ -297,11 +397,14 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   }, [dispatchOlderPage, scrollContainerRef]);
 
   // Reset pagination state on session change. The viewport's own claim, restore
-  // and baseline reset alongside it, inside the controller.
+  // and baseline reset alongside it, inside the controller. A queued explicit
+  // press belongs to the session that was on screen; it must not follow the
+  // reader into the next one.
   hooks.useEffect(() => {
     setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
     topLoadLockRef.current = null;
+    queuedControlIntentRef.current = null;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
-  return { loadOlderPage, fillShortWindow };
+  return { loadOlderPage, fillShortWindow, cancelQueuedOlderIntent };
 }

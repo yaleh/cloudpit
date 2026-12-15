@@ -201,7 +201,7 @@ describe('the older-history bar is the only surface that renders the reading', (
     assert.ok(textOf(view).includes('Showing 100 of 4800 messages'), textOf(view));
   });
 
-  it('(h) loading keeps the last count and draws no control to press twice', () => {
+  it('(h) loading keeps the count and the actions drawn, announced disabled', () => {
     const view = renderBar({ isLoadingMoreMessages: true, hasMoreMessages: true });
     assert.deepEqual(markersOf(view), ['loading']);
     const count = oneIn(view, '[data-older-history-count]');
@@ -210,6 +210,28 @@ describe('the older-history bar is the only surface that renders the reading', (
     // frozen last reading rather than a blank or a different count.
     const progress = view.container.querySelector('[data-older-history-progress]');
     if (progress) assert.equal(progress.getAttribute('aria-valuenow'), '20');
+    // A slow automatic prefetch must not leave the reader without a manual
+    // entry: the actions stay drawn with the settled state's labels and are
+    // only announced as disabled, so the press that lands here is queued by the
+    // dispatcher rather than swallowed.
+    assert.deepEqual(buttonsOf(view), ['Load earlier messages', 'Load all messages (4800)']);
+    const buttons = Array.from(view.container.querySelectorAll('button'));
+    assert.equal(buttons.length, 2);
+    for (const button of buttons) {
+      assert.equal(button.getAttribute('aria-disabled'), 'true', 'the busy action must be announced disabled');
+      assert.equal(
+        button.hasAttribute('disabled'),
+        false,
+        'a real disabled attribute would swallow the press this state exists to queue',
+      );
+    }
+  });
+
+  it('(h2) a full-transcript read keeps its spinner and draws no page action', () => {
+    const view = renderBar({ isLoadingAllMessages: true, hasMoreMessages: true });
+    assert.deepEqual(markersOf(view), ['loading']);
+    // Load all is not a page the dispatcher can queue behind, so its loading
+    // state keeps the spinner alone.
     assert.equal(view.container.querySelectorAll('button').length, 0);
   });
 

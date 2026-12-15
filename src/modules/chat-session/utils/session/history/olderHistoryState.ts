@@ -46,6 +46,16 @@ export type OlderHistoryInput = {
 
 export type OlderHistoryReading = {
   state: OlderHistoryState;
+  /**
+   * The state the same inputs settle into once an in-flight read lands.
+   *
+   * The bar keeps its actions drawn while a page is on its way — a slow
+   * automatic prefetch must not leave the reader without a manual entry — and
+   * needs to know which settled state those actions belong to in order to label
+   * them (`Load earlier` vs `Show earlier`) before the read lands. Equal to
+   * `state` whenever `state` is not `loading`.
+   */
+  resting: Exclude<OlderHistoryState, 'loading'>;
   /** Rows the bar reports as shown, never larger than `total`. */
   shown: number;
   /** The conversation's total: the server's reading, or the held rows without one. */
@@ -68,13 +78,16 @@ export function selectOlderHistory(input: OlderHistoryInput): OlderHistoryReadin
 
   // Loading wins over every settled state: a press must not be offered twice
   // while its page is on the way, and the bar says why nothing is happening.
+  // The settled state is still computed, so the bar can keep the actions drawn
+  // under the spinner with the labels their landing state carries.
+  const resting: Exclude<OlderHistoryState, 'loading'> = input.hasMoreMessages && !input.allMessagesLoaded
+    ? 'page'
+    : held > drawn
+      ? 'local'
+      : 'exhausted';
   const state: OlderHistoryState = input.isLoadingMoreMessages || input.isLoadingAllMessages
     ? 'loading'
-    : input.hasMoreMessages && !input.allMessagesLoaded
-      ? 'page'
-      : held > drawn
-        ? 'local'
-        : 'exhausted';
+    : resting;
 
-  return { state, shown, total, remaining: Math.max(0, reachable - shown) };
+  return { state, resting, shown, total, remaining: Math.max(0, reachable - shown) };
 }

@@ -934,6 +934,128 @@ test.describe('transcript prefetch before the edge', () => {
     ).toHaveCount(0, { timeout: 20_000 });
   });
 
+  // The loading manual intent criterion: a slow automatic prefetch must not be a
+  // dead window. The older-page route is held 2.5 s, so the automatic page the
+  // walk to the top starts is in flight while the bar is on screen. The bar must
+  // keep its action drawn (announced disabled), and a press that lands in that
+  // window must be queued and served exactly once after the automatic page
+  // settles — two requests, two pages, no storm.
+  test('loading manual intent: a press during a delayed automatic older page is served once', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    const opened = await waitForSettledPane(page);
+    // The premise: the open lands outside the prefetch band, so the automatic
+    // page below can only be the walk's.
+    expect(
+      opened.scrollTop,
+      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight})`,
+    ).toBeGreaterThan(2 * opened.clientHeight);
+
+    const OLDER_DELAY_MS = 2_500;
+    // Only older pages are delayed; the first page above is already read.
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      if (offset > 0) {
+        await new Promise((resolve) => { setTimeout(resolve, OLDER_DELAY_MS); });
+      }
+      await route.continue();
+    });
+
+    const marker = page.locator('[data-older-history]');
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    const readShown = () => page.evaluate(() => {
+      const shownMarker = document.querySelector('[data-older-history-shown]');
+      return shownMarker ? Number(shownMarker.getAttribute('data-older-history-shown')) : null;
+    });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await pointAtPane(page);
+    const shownBefore = await readShown();
+    expect(shownBefore, 'the bar must already report the first page’s loaded share').not.toBeNull();
+
+    // Walk up into the prefetch band. The automatic page is issued on the way
+    // and the route holds it, so the bar's loading state is a real window.
+    const step = Math.max(80, Math.round(opened.clientHeight / 3));
+    let older: HistoryRequest[] = [];
+    for (let attempt = 0; attempt < 100 && older.length === 0; attempt += 1) {
+      await page.mouse.wheel(0, -step);
+      await page.waitForTimeout(120);
+      older = await readOlderPageRequests(page);
+    }
+    expect(older.length, 'the walk to the top must issue the automatic older page').toBe(1);
+
+    // The automatic page is in flight: `loading`, with the action still drawn.
+    await expect(marker, 'the delayed automatic page must report `loading`').toHaveAttribute(
+      'data-older-history',
+      'loading',
+      { timeout: 5_000 },
+    );
+    await expect(loadEarlier, 'the manual entry must stay on screen during loading').toBeVisible();
+    const loadingReading = {
+      barState: await marker.getAttribute('data-older-history'),
+      actionVisible: await loadEarlier.isVisible(),
+      ariaDisabled: await loadEarlier.getAttribute('aria-disabled'),
+      buttonCount: await page.locator('[data-older-history] button').count(),
+      markerCount: await marker.count(),
+    };
+    expect(
+      loadingReading.ariaDisabled,
+      'the busy action is announced disabled rather than removed',
+    ).toBe('true');
+    expect(
+      await page.locator('[data-older-history] button').count(),
+      'no older-history control is duplicated while loading',
+    ).toBe(2);
+    expect(await marker.count(), 'there is still exactly one older-history surface').toBe(1);
+
+    // The press lands inside the held window. The dispatcher queues it instead
+    // of dropping it.
+    await loadEarlier.click();
+    await marker.screenshot({ path: 'docs/evidence/older-history-loading/manual-intent-loading.png' });
+
+    let requests: HistoryRequest[] = older;
+    for (let attempt = 0; attempt < 160 && requests.length < 2; attempt += 1) {
+      await page.waitForTimeout(100);
+      requests = await readOlderPageRequests(page);
+    }
+    // The queued page is delayed by the same route, so its request being issued
+    // is not its landing: wait for the bar to report both pages' rows.
+    let shownAfter = shownBefore!;
+    for (let attempt = 0; attempt < 160 && shownAfter < shownBefore! + 2 * PAGE_FLOOR; attempt += 1) {
+      await page.waitForTimeout(100);
+      shownAfter = (await readShown()) ?? shownAfter;
+    }
+    await waitForSettledPane(page);
+    requests = await readOlderPageRequests(page);
+
+    console.log(`older history loading manual intent readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight) },
+      routeDelayMs: OLDER_DELAY_MS,
+      loading: loadingReading,
+      shownBefore,
+      shownAfter,
+      requests: requests.map((request) => ({
+        offset: request.offset,
+        limit: request.limit,
+        scrollTop: Math.round(request.scrollTop),
+      })),
+    })}`);
+
+    expect(requests.length, 'one automatic page plus the queued press is exactly two requests').toBe(2);
+    expect(requests[1].offset, 'the queued page is the next older page, not a repeat').not.toBe(requests[0].offset);
+    expect(
+      shownAfter! - shownBefore!,
+      `two settled pages must advance the loaded share by two pages (${shownBefore} → ${shownAfter})`,
+    ).toBe(2 * PAGE_FLOOR);
+    expect(requests.length, 'the landing must not have issued a third page after the queued one').toBe(2);
+    await expect(marker, 'the settled bar is no longer loading').not.toHaveAttribute('data-older-history', 'loading');
+    expect(await marker.count(), 'exactly one older-history surface after the settle').toBe(1);
+    await page.screenshot({ path: 'docs/evidence/older-history-loading/manual-intent-settled-1200x460.png' });
+  });
+
   // The unification's own criterion: whatever state the transcript is in, the
   // top of the pane carries exactly one older-history surface, and its marker —
   // not its button copy — says which state that is. The `page` arm is a first

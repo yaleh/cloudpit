@@ -14,8 +14,10 @@ import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistory
  * reading never has to match the copy. The four states are the selector's, not
  * a second decision made here:
  *
- * - `loading` — the press is already on its way; the bar reports it and offers
- *   nothing to press again.
+ * - `loading` — a press is already on its way; the bar reports it with a
+ *   spinner and keeps the actions drawn but `aria-disabled` (a slow automatic
+ *   prefetch must not leave the reader without a manual entry — a press that
+ *   lands in this window is queued by the dispatcher, never fired twice).
  * - `page` — a network older page remains. `Load earlier messages` reads one
  *   page; `Load all messages` reads the rest.
  * - `local` — every row is already held and only the drawn window is narrower
@@ -61,6 +63,11 @@ const primaryButtonClass =
   'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
 const secondaryButtonClass =
   'inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
+// A press that lands while a page is in flight is still accepted — the
+// dispatcher queues one — so the control is announced `aria-disabled` and drawn
+// dimmed, but it is not a real `disabled` element: that would swallow the press
+// this state exists to honour.
+const busyButtonClass = 'opacity-60';
 const dividerClass = 'h-4 w-px bg-border max-[480px]:hidden';
 
 export default function OlderHistoryBar({
@@ -73,7 +80,7 @@ export default function OlderHistoryBar({
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, shown, total } = olderHistory;
+  const { state, resting, shown, total } = olderHistory;
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
   // only supplies the reading and the ref the hook reads to decide whether a
@@ -103,6 +110,14 @@ export default function OlderHistoryBar({
   // to be drawn; nothing about the marker itself is visible.
   const markerOnly = state === 'exhausted' && !loadAllJustFinished;
 
+  // While an older *page* is on its way the actions stay drawn, carrying the
+  // labels of the state they will settle into, and are only announced as
+  // disabled. A full-transcript read is different: it is not a page the
+  // dispatcher can queue behind, so the bar shows its spinner alone.
+  const actionsBusy = state === 'loading';
+  const actionState = actionsBusy ? resting : state;
+  const actionsVisible = actionState !== 'exhausted' && !(actionsBusy && isLoadingAllMessages);
+
   const countChip = total > 0 ? (
     <span data-older-history-count className={countChipClass}>
       <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -128,13 +143,14 @@ export default function OlderHistoryBar({
   ) : null;
 
   const primary =
-    state === 'page'
+    actionState === 'page'
       ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
       : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
   const secondary =
-    state === 'page'
+    actionState === 'page'
       ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
       : { label: t('session.messages.showAll'), onClick: onShowAll };
+  const buttonBusy = actionsBusy ? busyButtonClass : '';
 
   return (
     <>
@@ -163,7 +179,10 @@ export default function OlderHistoryBar({
             </div>
 
             {state === 'loading' && (
-              <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
+              <span
+                key="older-history-loading"
+                className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center"
+              >
                 <span
                   aria-hidden="true"
                   className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
@@ -174,13 +193,23 @@ export default function OlderHistoryBar({
               </span>
             )}
 
-            {(state === 'page' || state === 'local') && (
-              <div className={actionsRowClass}>
-                <button type="button" onClick={primary.onClick} className={primaryButtonClass}>
+            {actionsVisible && (
+              <div key="older-history-actions" className={actionsRowClass}>
+                <button
+                  type="button"
+                  onClick={primary.onClick}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${primaryButtonClass} ${buttonBusy}`}
+                >
                   <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {primary.label}
                 </button>
-                <button type="button" onClick={secondary.onClick} className={secondaryButtonClass}>
+                <button
+                  type="button"
+                  onClick={secondary.onClick}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${secondaryButtonClass} ${buttonBusy}`}
+                >
                   {secondary.label}
                 </button>
               </div>

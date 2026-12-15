@@ -192,6 +192,10 @@ function chatSessionBody(
     windowController.setIsLoadingAllMessages(false);
     windowController.setLoadAllJustFinished(false);
     topLoadLockRef.current = null;
+    // An explicit press queued behind an in-flight older page belongs to the
+    // transcript that was on screen; the New Session reset drops it with the
+    // rest of the pagination state.
+    pagination.cancelQueuedOlderIntent();
     // The viewport claim, the pending restore and the first settle are the
     // controller's; a New Session click drops them exactly like a session change.
     resetViewport();

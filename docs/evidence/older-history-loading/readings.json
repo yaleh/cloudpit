@@ -1,0 +1,34 @@
+{
+  "task": "gap-older-history-loading-manual-intent",
+  "date": "2026-12-15",
+  "criterion": "npx playwright test e2e/transcript-prefetch.spec.ts -g \"loading manual intent\"",
+  "browser": "real Chromium via Playwright, isolated data dir, real server + Vite client",
+  "viewport": { "width": 1200, "height": 460 },
+  "opened": { "scrollTop": 1627, "clientHeight": 236, "outsidePrefetchBand": true },
+  "olderPageRouteDelayMs": 2500,
+  "loading": {
+    "barState": "loading",
+    "actionVisible": true,
+    "ariaDisabled": "true",
+    "buttonCount": 2,
+    "markerCount": 1
+  },
+  "shownBefore": 20,
+  "shownAfter": 120,
+  "requests": [
+    { "role": "automatic proximity prefetch", "offset": 20, "limit": 50, "scrollTop": 444 },
+    { "role": "queued explicit control press", "offset": 70, "limit": 50, "scrollTop": 0 }
+  ],
+  "requestCount": 2,
+  "settled": { "barState": "page", "markerCount": 1 },
+  "screenshots": {
+    "loading": "docs/evidence/older-history-loading/manual-intent-loading.png",
+    "settled": "docs/evidence/older-history-loading/manual-intent-settled-1200x460.png"
+  },
+  "unit": {
+    "criterion": "npx vitest run src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx",
+    "files": 1,
+    "tests": 5,
+    "passed": 5
+  }
+}
