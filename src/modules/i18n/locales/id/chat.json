@@ -299,7 +299,10 @@
       "allLoaded": "Semua pesan telah dimuat",
       "perfWarning": "Semua pesan telah dimuat — scrolling mungkin lebih lambat. Klik \"Gulir ke bawah\" untuk memulihkan performa.",
       "showEarlier": "Tampilkan pesan sebelumnya",
-      "showAll": "Tampilkan semua pesan"
+      "showAll": "Tampilkan semua pesan",
+      "olderPageError": "Tidak dapat memuat pesan sebelumnya",
+      "olderPageErrorNoProgress": "Tidak dapat memuat pesan sebelumnya — riwayat masih berubah",
+      "retry": "Coba lagi"
     }
   },
   "shell": {

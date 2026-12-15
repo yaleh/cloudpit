@@ -13,6 +13,8 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  *
  * - `loading` — the press is already on its way; the bar reports it and offers
  *   nothing to press again.
+ * - `error` — the last older-page read failed. The last count stays on screen
+ *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
  * - `page` — a network older page remains. `Load earlier messages` reads one
  *   page; `Load all messages` reads the rest.
  * - `local` — every row is already held and only the drawn window is narrower
@@ -34,6 +36,8 @@ type OlderHistoryBarProps = {
   /** The guarded older-page dispatcher; absent in a standalone render. */
   onLoadOlderPage?: () => void;
   onLoadAllMessages: () => void;
+  /** Manual retry after an older-page failure; unlimited and resets the budget. */
+  onRetry?: () => void;
   /** Widens the drawn window by one step; no I/O. */
   onShowEarlier: () => void;
   /** Draws every held row; no I/O. */
@@ -66,11 +70,13 @@ export default function OlderHistoryBar({
   loadAllJustFinished,
   onLoadOlderPage,
   onLoadAllMessages,
+  onRetry,
   onShowEarlier,
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
   const { state, shown, total } = olderHistory;
+  const errorCode = olderHistory.error ?? 'failed';
 
   const showing = t('session.messages.showingOf', { shown, total });
   const progressPercent = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
@@ -130,7 +136,7 @@ export default function OlderHistoryBar({
 
             {countChip}
 
-            {countChip && (state === 'loading' || state === 'page' || state === 'local') && (
+            {countChip && (state === 'loading' || state === 'error' || state === 'page' || state === 'local') && (
               <span aria-hidden="true" className={dividerClass} />
             )}
           </div>
@@ -145,6 +151,22 @@ export default function OlderHistoryBar({
                 {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
               </span>
             </span>
+          )}
+
+          {state === 'error' && (
+            <div className={actionsRowClass}>
+              <span
+                data-older-history-error={errorCode}
+                className="max-w-[22rem] px-1 text-xs text-muted-foreground max-[480px]:w-full max-[480px]:text-center"
+              >
+                {errorCode === 'zero-progress'
+                  ? t('session.messages.olderPageErrorNoProgress')
+                  : t('session.messages.olderPageError')}
+              </span>
+              <button type="button" onClick={onRetry} className={primaryButtonClass}>
+                {t('session.messages.retry')}
+              </button>
+            </div>
           )}
 
           {(state === 'page' || state === 'local') && (

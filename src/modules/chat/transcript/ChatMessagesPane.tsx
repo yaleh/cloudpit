@@ -241,6 +241,10 @@ type ChatMessagesPaneProps = {
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
   loadAllJustFinished: boolean;
+  /** Set when the last older-page read failed; the bar shows the reason and Retry. */
+  olderPageError?: 'failed' | 'zero-progress' | null;
+  /** Replays the failed older-page read on the bar's manual Retry. */
+  onRetryOlderPage?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -322,6 +326,8 @@ function ChatMessagesPane({
   allMessagesLoaded,
   isLoadingAllMessages,
   loadAllJustFinished,
+  olderPageError,
+  onRetryOlderPage,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
@@ -474,12 +480,14 @@ function ChatMessagesPane({
       heldMessageCount: sessionMessagesCount,
       drawnMessageCount: visibleMessages.length,
       totalMessages,
+      olderPageError,
     }),
     [
       allMessagesLoaded,
       hasMoreMessages,
       isLoadingAllMessages,
       isLoadingMoreMessages,
+      olderPageError,
       sessionMessagesCount,
       totalMessages,
       visibleMessages.length,
@@ -690,6 +698,7 @@ function ChatMessagesPane({
               loadAllJustFinished={loadAllJustFinished}
               onLoadOlderPage={onLoadOlderPage}
               onLoadAllMessages={loadAllMessages}
+              onRetry={onRetryOlderPage}
               onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
               onShowAll={onShowAllMessages ?? noopShowEarlier}
             />

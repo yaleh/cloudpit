@@ -37,7 +37,12 @@ import {
   SESSION_MESSAGES_PAGE_SIZE,
 } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
-import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
+import {
+  classifySessionHistoryError,
+  readOlderPageWithRetry,
+  requestSessionHistoryPage,
+  type SessionHistoryFailure,
+} from '@/modules/chat-session/store/sessionHistoryPage';
 import {
   EMPTY,
   createEmptySlot,
@@ -89,6 +94,28 @@ type LatestHistoryRefreshResult = {
   applied: boolean;
   changed: boolean;
   deferred: boolean;
+};
+
+/**
+ * What an older-page read reports back to the controller.
+ *
+ * `prependedCount === 0` with `hasMore` still true is a failure of its own
+ * (the page overlapped the cache twice), so callers cannot use a bare count to
+ * distinguish "nothing older" from "the read made no progress". `aborted` is a
+ * superseded read — a takeover or session switch — and must never be drawn as an
+ * error.
+ */
+export type OlderPageFetchResult = {
+  slot: SessionSlot;
+  prependedCount: number;
+  failure: SessionHistoryFailure | null;
+  aborted: boolean;
+};
+
+export type OlderWindowReadResult = {
+  slot: SessionSlot;
+  failure: SessionHistoryFailure | null;
+  aborted: boolean;
 };
 
 type CanRequestHistory = () => boolean;
@@ -380,37 +407,62 @@ export function createSessionStore() {
     opts: {
       limit?: number;
       canRequest?: CanRequestHistory;
+      /** Overrides the automatic retry pause; tests pass `0`. */
+      retryDelayMs?: number;
     } = {},
-  ) => {
+  ): Promise<OlderPageFetchResult> => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       let prependedCount = 0;
       let changed = false;
+      let failure: SessionHistoryFailure | null = null;
+      let aborted = false;
       const canRequest = opts.canRequest ?? (() => true);
-      if (!slot.hasMore || !canRequest()) return { slot, prependedCount };
+      if (!slot.hasMore || !canRequest()) return { slot, prependedCount, failure: null, aborted: false };
 
       try {
         // A tail-relative offset can shift while JSONL is still growing. One
         // bounded latest-page reconciliation realigns the cache, after which
         // the older-page request is retried once with the new raw-row offset.
         for (let attempt = 0; attempt < 2 && slot.hasMore; attempt++) {
-          if (!canRequest()) break;
+          if (!canRequest()) {
+            aborted = true;
+            break;
+          }
 
           const cachedMessages = slot.serverMessages;
           const expectedTotal = slot.total;
-          const data = await requestSessionHistoryPage(sessionId, {
-            limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
-            offset: slot.offset,
-          });
+          const read = await readOlderPageWithRetry(
+            () => requestSessionHistoryPage(sessionId, {
+              limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
+              offset: slot.offset,
+            }),
+            { retryDelayMs: opts.retryDelayMs },
+          );
+          if (!('value' in read)) {
+            failure = read.failure;
+            aborted = read.failure.aborted;
+            break;
+          }
+          const data = read.value;
           // A late page must not mutate a slot whose reader took over mid-flight.
-          if (!canRequest()) break;
+          if (!canRequest()) {
+            aborted = true;
+            break;
+          }
           const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
           const shiftedWhileFetching = data.total !== expectedTotal
             || olderMerge.overlapLength > 0
             || !olderPagePrecedesCachedHistory(data.messages, cachedMessages);
 
           if (shiftedWhileFetching) {
-            if (attempt > 0 || !canRequest()) break;
+            if (!canRequest()) {
+              aborted = true;
+              break;
+            }
+            // A second shifted page made no progress: report it rather than
+            // returning a bare zero the bar cannot distinguish from success.
+            if (attempt > 0) break;
             const latestResult = await refreshLatestSlotFromServer(
               sessionId,
               slot,
@@ -418,6 +470,10 @@ export function createSessionStore() {
               canRequest,
             );
             changed = changed || latestResult.changed;
+            if (!canRequest()) {
+              aborted = true;
+              break;
+            }
             if (!latestResult.applied) break;
             continue;
           }
@@ -439,11 +495,15 @@ export function createSessionStore() {
         }
 
         if (changed) notify(sessionId);
-        return { slot, prependedCount };
+        // A superseded read is not a failure the reader should see.
+        if (aborted) return { slot, prependedCount, failure: null, aborted: true };
+        return { slot, prependedCount, failure, aborted: false };
       } catch (error) {
+        const classified = classifySessionHistoryError(error);
         console.error(`[SessionStore] fetchMore failed for ${sessionId}:`, error);
         if (changed) notify(sessionId);
-        return { slot, prependedCount };
+        if (classified.aborted) return { slot, prependedCount, failure: null, aborted: true };
+        return { slot, prependedCount, failure: classified, aborted: false };
       }
     });
   }, [getSlot, notify]);
@@ -994,19 +1054,30 @@ export function createSessionStore() {
    */
   const loadBefore = stable(async (
     sessionId: string,
-    opts: { limit?: number; canRequest?: CanRequestHistory } = {},
-  ) => {
+    opts: { limit?: number; canRequest?: CanRequestHistory; retryDelayMs?: number } = {},
+  ): Promise<OlderWindowReadResult> => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       const first = slot.serverMessages[0];
-      if (!first || slot.startIndex === 0 || (opts.canRequest && !opts.canRequest())) return slot;
+      if (!first || slot.startIndex === 0 || (opts.canRequest && !opts.canRequest())) {
+        return { slot, failure: null, aborted: false };
+      }
       try {
-        const page = await requestSessionWindow(sessionId, {
-          around: windowIdOf(first),
-          before: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
-          after: 0,
-        });
-        if (opts.canRequest && !opts.canRequest()) return slot;
+        const read = await readOlderPageWithRetry(
+          () => requestSessionWindow(sessionId, {
+            around: windowIdOf(first),
+            before: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
+            after: 0,
+          }),
+          { retryDelayMs: opts.retryDelayMs },
+        );
+        if (!('value' in read)) {
+          return { slot, failure: read.failure.aborted ? null : read.failure, aborted: read.failure.aborted };
+        }
+        const page = read.value;
+        if (opts.canRequest && !opts.canRequest()) {
+          return { slot, failure: null, aborted: true };
+        }
         slot.serverMessages = unionWindowFront(slot.serverMessages, page.messages);
         slot.startIndex = page.startIndex;
         slot.endIndex = slot.startIndex + slot.serverMessages.length;
@@ -1019,10 +1090,11 @@ export function createSessionStore() {
         slot.fetchedAt = Date.now();
         recomputeMergedIfNeeded(slot);
         notify(sessionId);
-        return slot;
+        return { slot, failure: null, aborted: false };
       } catch (error) {
+        const classified = classifySessionHistoryError(error);
         console.error(`[SessionStore] older window read failed for ${sessionId}:`, error);
-        return slot;
+        return { slot, failure: classified.aborted ? null : classified, aborted: classified.aborted };
       }
     });
   }, [getSlot, notify]);

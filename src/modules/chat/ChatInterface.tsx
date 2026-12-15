@@ -241,6 +241,8 @@ function ChatInterface({
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
+    olderPageError,
+    retryOlderPage,
     createDiff,
     scrollContainerRef,
     scrollContentRef,
@@ -1494,6 +1496,8 @@ function ChatInterface({
             allMessagesLoaded={allMessagesLoaded}
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
+            olderPageError={olderPageError}
+            onRetryOlderPage={retryOlderPage}
             createDiff={createDiff}
             onFileOpen={onFileOpen}
             onShowSettings={onShowSettings}

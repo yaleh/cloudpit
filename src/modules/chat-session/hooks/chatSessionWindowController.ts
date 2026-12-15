@@ -14,6 +14,7 @@
  */
 import { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 import { normalizedToChatMessages } from '@/modules/chat-session/hooks/useChatMessages';
+import type { OlderPageFailureCode } from '@/modules/chat-session/utils/session/history/olderHistoryState';
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import type { TranscriptViewportAnchor, TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
@@ -55,6 +56,10 @@ export type ChatSessionWindowArgs = {
   placeAtBottom: () => void;
   setHasMoreMessages: (value: boolean) => void;
   setTotalMessages: (value: number) => void;
+  /** Surfaces a failed full read as the bar's `error` state. */
+  reportOlderPageFailure: (code: OlderPageFailureCode) => void;
+  /** Clears a previous older-page error when a new attempt starts or succeeds. */
+  clearOlderPageError: () => void;
 };
 
 export type ChatSessionWindow = {
@@ -98,6 +103,8 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
     placeAtBottom,
     setHasMoreMessages,
     setTotalMessages,
+    reportOlderPageFailure,
+    clearOlderPageError,
   } = args;
 
   const [drawnMessageCount, setDrawnMessageCount] = hooks.useState(INITIAL_DRAWN_MESSAGES);
@@ -132,6 +139,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
     allMessagesLoadedRef.current = true;
     isLoadingMoreRef.current = true;
     setIsLoadingAllMessages(true);
+    clearOlderPageError();
 
     const container = scrollContainerRef.current;
     const scrollRestoreState = container ? captureReadingPosition(container, 'load-all') : null;
@@ -150,7 +158,10 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
 
       if (currentSessionId !== requestSessionId) return;
 
-      if (slot) {
+      // `fetchFromServer` reports a failed read by leaving the slot's status at
+      // `error`; the slot object itself is still returned. Treating that as a
+      // completed read is what used to leak `allMessagesLoadedRef` on a 500.
+      if (slot && slot.status !== 'error') {
         if (scrollRestoreState) {
           armRestore(scrollRestoreState);
         }
@@ -159,6 +170,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
         setTotalMessages(slot.total);
         messagesOffsetRef.current = slot.offset;
         setAllMessagesLoaded(true);
+        clearOlderPageError();
 
         setLoadAllJustFinished(true);
         if (loadAllFinishedTimerRef.current) clearTimeout(loadAllFinishedTimerRef.current);
@@ -167,16 +179,20 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
           loadAllFinishedTimerRef.current = null;
         }, 2500);
       } else {
+        // The full read did not land: the older page remains and the bar must
+        // offer a manual Retry instead of claiming everything is loaded.
         allMessagesLoadedRef.current = false;
+        reportOlderPageFailure('failed');
       }
     } catch (error) {
       console.error('Error loading all messages:', error);
       allMessagesLoadedRef.current = false;
+      reportOlderPageFailure('failed');
     } finally {
       isLoadingMoreRef.current = false;
       setIsLoadingAllMessages(false);
     }
-  }, [isActive, selectedSession, selectedProject, isLoadingAllMessages, currentSessionId, sessionStore]);
+  }, [isActive, selectedSession, selectedProject, isLoadingAllMessages, currentSessionId, sessionStore, clearOlderPageError, reportOlderPageFailure]);
 
   /**
    * Reads the whole transcript for export without replacing the visible store

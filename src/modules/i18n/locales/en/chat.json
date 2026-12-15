@@ -308,7 +308,10 @@
       "allLoaded": "All messages loaded",
       "perfWarning": "All messages loaded — scrolling may be slower. Click \"Scroll to bottom\" to restore performance.",
       "showEarlier": "Show earlier messages",
-      "showAll": "Show all messages"
+      "showAll": "Show all messages",
+      "olderPageError": "Couldn't load older messages",
+      "olderPageErrorNoProgress": "Couldn't load older messages — the history is still changing",
+      "retry": "Retry"
     }
   },
   "shell": {
