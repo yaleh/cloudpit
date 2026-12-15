@@ -59,12 +59,10 @@ Verified in the task worktree on 2026-12-15 (branch `task/gap-provider-session-a
 
 ## Blocker
 
-**2026-12-15T04:15:23.033Z — worker 未落地（exited-not-landed）**
+**2026-12-15T04:26:17.671Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
-CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
-Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
 CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
 Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：61551dc0-2e8b-4c38-a3fc-f112bed7cb78
+- session_id：91d3f810-cfb6-45b8-ba44-13f568904dce
