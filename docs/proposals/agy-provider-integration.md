@@ -548,6 +548,17 @@ message 的回退/截断机制，并判断能否把 `supportsMessageEditing` 翻
 > **不再作为唯一依据**；2026-12-13 的 `agy 1.5.30` 复测（本节的读数与表格）是当前
 > 契约。两版结论一致（存在 turn-boundary fork，但不存在可安全 reload 的 user-message
 > 级 rewind），差异只在具体数字与新增的四个读数。
+>
+> **2026-12-15 追加（agy 1.5.31 布局复测）。** CLI 自更新到 1.5.31 后，
+> `gap-agy-1-5-31-measured-layout-fork-acceptance` 在隔离 HOME 上重跑了真实两轮会话
+> 与 private-store fork，并逐项对照私有存储布局：`transcript_full`/`transcript` 的行
+> key 集（`step_index/source/type/status/created_at/content/model/input_tokens/
+> cache_read_tokens/output_tokens`，`thinking`/`tool_calls` 仅存在时出现）、`steps`
+> 的 11 列、`parent_references`/`gen_metadata` 的 `idx,data`、chunks 的
+> `%08d.jsonl` 命名与拼接一致、`conversation_summaries` 的 21 列、`conversations_fts`
+> 的 15 列与 `search_schema_version=3`——均与 1.5.30 契约一致。版本门因此由单个
+> `'1.5.30'` 改为显式实测集 `SUPPORTED_AGY_VERSIONS = ['1.5.30','1.5.31']`；未实测
+> 构建（1.5.29、合成 9.9.9）仍被拒。上面 1.5.30 的读数与日期标注保留为历史记录。
 
 环境与路由：真实 `agy 1.5.30`（`agy --version` → `1.5.30`）。真实轮次走本机已配置
 的 gateway profile（`--profiles-file ~/.config/cloudpit/agy.settings.json` 解析出

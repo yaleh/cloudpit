@@ -19,11 +19,13 @@ depends_on:
 
 The live delta accumulator appends every `stream_delta` it receives; it has no frame identity, so a replay during an open block duplicates the prose. The merge is also three heuristic passes (`pruneRealtimeSupersededByServer`, `dedupeAdjacentAssistantEchoes`, `foldUnkeyedAssistantEchoesAcrossToolRows`) that cover adjacent/text-equal shapes but not identity gaps. Tasks 1 and 2 remove the two provider-side identity gaps; this task makes the reducer idempotent and unifies the join so a replay, a reconnect or a duplicate page row cannot draw twice. Legacy unkeyed providers stay on a counted, explicit fallback until their identity lands.
 
-<!-- dedup-ref --> Related, distinct, kept separate: `gap-chat-subscribe-replay-frame-idempotency` (done) already drops a repeated `(sessionId, runId, seq)` in `useChatRealtimeHandlers.ts` before accumulation, and `gap-client-session-workspace-owner` (done) already buckets deltas per `(session, blockKey)` in `sessionWorkspaceStreams.ts`; those two are the upstream guard this task treats as a control, while its own ground is accumulator-level idempotence, `settle` idempotence, one identity join, the dev invariants and the single render key. `gap-chat-unkeyed-assistant-echo-across-tool-row` (done) added the cross-tool-row fallback pass; `gap-chat-stream-block-join-by-key` (done) added the client-side block join. Open-task dedup: `task_list` over `todo`/`ready` for `idempotent`, `transcript` and `blockKey` found no task claiming this mechanism.
+**Prior work.** `gap-chat-subscribe-replay-frame-idempotency` (done) already drops a repeated `(sessionId, runId, seq)` at the client frame-consumption boundary before `stream_delta` accumulation, and already proves the attach/ack/replay overlap delivers exactly once. That item is therefore a REGRESSION CONTROL here, not new work. The genuinely open ground is: (a) the per-block accumulator still concatenates every delta with no sequence guard, so a redelivery that reaches it duplicates prose; (b) `settle` unconditionally calls `finalizeStreaming` and is not idempotent; (c) the three merge passes still join by adjacency/text rather than one identity join.
+
+<!-- dedup-ref --> Related, distinct, kept separate: `gap-client-session-workspace-owner` (done) already buckets deltas per `(session, blockKey)` in `sessionWorkspaceStreams.ts`; `gap-chat-unkeyed-assistant-echo-across-tool-row` (done) added the cross-tool-row fallback pass; `gap-chat-stream-block-join-by-key` (done) added the client-side block join. Open-task dedup: `task_list` over `todo`/`ready` for `idempotent`, `transcript` and `blockKey` found no task claiming this mechanism.
 
 ## Plan
 
-1. In `src/modules/chat-session/hooks/useChatRealtimeHandlers.ts`, drop frames whose `(runId, seq)` is not newer than the applied cursor; buffer replay frames until `chat_subscribed` ack, and reset the cursor only on ack. Keep the ack's reconciliation.
+1. Keep the existing `(sessionId, runId, seq)` guard in `useChatRealtimeHandlers.ts` as a regression control; add only the accumulator-boundary guard for a redelivered frame that reaches `sessionWorkspaceStreams.ts` before the hook's guard can drop it. Do not re-implement or weaken the existing hook-level dedupe.
 2. Make `src/modules/chat-session/store/sessionWorkspaceStreams.ts` accumulate by `(blockKey, seq)` and treat a redelivered `seq` as a no-op; `settle` after `settle` is a no-op and must not resurrect a row.
 3. Replace the three merge passes with one identity join in `src/modules/chat-session/store/sessionStoreRows.ts` / `sessionStoreTokenUsage.ts`: server rows and live rows keyed by the canonical row identity; the persisted row owns the fields, the surviving React key is stable. Text equality is only for unkeyed providers and is counted in telemetry.
 4. Add dev invariants: duplicate server row ids; duplicate rendered keys; `seq` regression. Pagination union is by id, not boundary text (`sessionStoreWindow.ts`, `sessionMessagePagination.ts`).
@@ -34,8 +36,8 @@ The live delta accumulator appends every `stream_delta` it receives; it has no f
 
 ## AC
 
-- [ ] A `(runId, seq)` guard drops already-applied frames; replaying a prefix is a no-op.
-- [ ] A redelivered delta during an open block does not change the accumulated text; the delta buffer is idempotent for that frame.
+- [ ] REGRESSION CONTROL: the existing `(sessionId, runId, seq)` hook-level dedupe still passes (`unviewedSessionStreamAccumulation.test.tsx`, `replayCursorAcrossRuns.test.tsx`); no second dedupe path is added at the hook boundary.
+- [ ] A redelivered delta that reaches the per-block accumulator during an open block is a no-op; the accumulated text is unchanged.
 - [ ] `settle` after `settle` is a no-op and never resurrects a row.
 - [ ] The merge is one identity join; text equality is used only for unkeyed providers and is counted in telemetry.
 - [ ] Duplicate server row ids are rejected in dev and never render twice; pagination union is by id.
@@ -57,6 +59,8 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 - src/modules/chat-session/store/sessionStoreWindow.ts
 - src/modules/chat-session/utils/session/history/sessionMessagePagination.ts
 - src/modules/chat/transcript/ChatMessagesPane.tsx
+- src/modules/chat/tests/unviewedSessionStreamAccumulation.test.tsx
+- src/modules/chat/tests/replayCursorAcrossRuns.test.tsx
 - src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
 - src/modules/chat-session/tests/transcriptReplayIdempotence.test.ts (new)
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)

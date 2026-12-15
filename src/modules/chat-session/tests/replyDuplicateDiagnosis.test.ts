@@ -1,53 +1,48 @@
 import assert from 'node:assert/strict';
 
-import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { describe, it } from 'vitest';
 
 import type { NormalizedMessage } from '@/shared/types';
+import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
+import { pruneRealtimeSupersededByServer } from '@/modules/chat-session/store/sessionStoreTokenUsage';
+import { createSessionStreamBuffers } from '@/modules/chat-session/store/sessionWorkspaceStreams';
+import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
 
 /**
- * The Claude-shaped half of the doubled-reply diagnosis.
+ * WHERE A REPLIED TWICE COMES FROM (agy + claude).
  *
- * A Claude persisted row now names its block (`<message.id>:<content block
- * index>`, see `ClaudeSessionsProvider`), so the live row and its persisted
- * echo join by identity instead of by a same-turn text search. That text search
- * needed the turn-opening user row on the page and the two copies adjacent; a
- * mid-turn tail window — no prompt row, a tool row between the echo and the
- * live copy — made it miss, and the reply was drawn twice. The cases below are
- * the ones that shape produces, plus the two controls the rule rests on:
+ * The persisted page and the live row are joined by the block identity the
+ * provider mints (or, when history carries none, by the same-turn text search):
  *
- *  - aligned identity: the echo lands next to the live row, so it retires even
- *    without any adjacency help;
- *  - distinct blocks: two blocks of one turn that read the same words are two
- *    rows, because they carry two different block keys.
+ *   agy live    `agy-<appSessionId>-<driver turnSerial>-<segment>`
+ *   agy history `agy-<sessionId>-<transcript turn ordinal>-<segment>`
+ *   claude live `<message.id>:<block index>`; claude history stamps the same
+ *   key from the persisted row's API block index.
  *
- * Every case drives the real session store through its public methods with
- * `Date` pinned, so each states one ordering instead of racing a real clock.
+ * They agree only while both count the same turns. A conversation resumed into a
+ * FRESH driver process numbers its new turns from 1 again, while the transcript
+ * reader keeps counting from the top of the file. This file pins the ends:
+ *
+ *   1. aligned identity — the live copy is retired and the reply draws once;
+ *   2. reset serial     — the live copy is NOT retired (its turn identity names
+ *                         an older turn), the persisted row carries a different
+ *                         identity, and the merge draws the same prose twice;
+ *   3. claude fallback  — the same-turn text search needs the turn's user row
+ *                         in the page; a mid-turn tail window loses it;
+ *   4. replay/duplicate — accumulation is not idempotent, and rows separated by
+ *                         a non-assistant row are not folded by adjacency.
+ *
+ * Nothing here mounts React, reads a file or calls the API: the three functions
+ * under test are the production reductions, driven with plain rows.
  */
 
-const sessionMessages = vi.fn();
-
-vi.mock('@/shared/api', () => ({
-  api: {
-    providers: {
-      sessionMessages: (...args: unknown[]) => sessionMessages(...args),
-      sessionTokenUsage: () => Promise.resolve({ ok: false, json: async () => ({}) }),
-    },
-  },
-}));
-
-const SID = 'claude-reply-duplicate';
-const SEGMENT = 'the reply that must be drawn once';
-/** The server's name for the turn's first content block. */
-const BLOCK_ONE = 'msg_01ABC:0';
-/** A second block of the same turn — same message id, next index. */
-const BLOCK_TWO = 'msg_01ABC:1';
-const BASE = Date.parse('2026-01-01T00:00:00.000Z');
-
+const SID = 'agy-reply-duplicate';
+const BODY = 'the same reply drawn from the live row and the persisted page';
+const BASE = Date.parse('2026-12-14T20:00:00.000Z');
 const at = (offsetMs: number) => new Date(BASE + offsetMs).toISOString();
 
 const msg = (over: Partial<NormalizedMessage>): NormalizedMessage => ({
-  provider: 'claude',
+  provider: 'agy',
   sessionId: SID,
   ...over,
 } as NormalizedMessage);
@@ -58,177 +53,236 @@ const userRow = (id: string, offsetMs: number) => msg({
   role: 'user',
   content: `prompt ${id}`,
   timestamp: at(offsetMs),
-  transcriptAnchorId: `anchor-${id}`,
 });
 
-/** A persisted assistant row, carrying the block key the provider stamps on it. */
-const echoRow = (id: string, content: string, offsetMs: number, blockKey: string) => msg({
+/** A persisted assistant row, as the agy history reader stamps it. */
+const serverReply = (id: string, blockKey: string, offsetMs: number) => msg({
   id,
   kind: 'text',
   role: 'assistant',
-  content,
-  timestamp: at(offsetMs),
+  content: BODY,
   blockKey,
-});
-
-const toolRow = (id: string, offsetMs: number) => msg({
-  id,
-  kind: 'tool_use',
-  toolId: `tool-${id}`,
-  toolName: 'Bash',
-  toolInput: { command: 'sleep 8' },
   timestamp: at(offsetMs),
 });
 
-const historyOf = (messages: NormalizedMessage[]) => ({
-  ok: true,
-  json: async () => ({ data: { messages, total: messages.length, hasMore: false } }),
+/** A settled live row, as the client holds it after `finalizeStreaming`. */
+const liveReply = (blockKey: string, offsetMs: number) => msg({
+  id: `live:${SID}:1`,
+  kind: 'text',
+  role: 'assistant',
+  content: BODY,
+  blockKey,
+  timestamp: at(offsetMs),
 });
 
-const rowsWithText = (rows: NormalizedMessage[], content: string) =>
-  rows.filter((row) => row.kind !== 'tool_use' && row.content === content && row.role !== 'user');
+const assistantTexts = (rows: NormalizedMessage[]): string[] =>
+  rows.filter((row) => row.kind === 'text' && row.role === 'assistant').map((row) => row.content ?? '');
 
-const describeOrder = (rows: NormalizedMessage[]) =>
-  rows.map((row) => `${row.kind}:${row.id}`).join(' → ');
+describe('agy live/persisted reply identity', () => {
+  it('control: aligned turn identity retires the live copy and draws once', () => {
+    const server = [
+      userRow('u-turn-3', 0),
+      serverReply('srv-turn-3', 'agy-3-1', 100),
+    ];
+    const live = liveReply('agy-3-1', 200);
 
-beforeEach(() => {
-  sessionMessages.mockReset();
-  sessionMessages.mockResolvedValue(historyOf([]));
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(BASE);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.resetModules();
-});
-
-/**
- * A store whose slot already holds the prompt row.
- *
- * The server page must be non-empty or the merged result keeps arrival order and
- * the two copies are adjacent by construction — which would hide the defect
- * rather than test for it.
- */
-async function freshStore() {
-  const { useSessionStore } = await import('@/modules/chat-session');
-  sessionMessages.mockResolvedValue(historyOf([userRow('u1', -1000)]));
-  const view = renderHook(() => useSessionStore());
-  await act(async () => {
-    await view.result.current.fetchFromServer(SID, { limit: 20, offset: 0 });
-  });
-  return view;
-}
-
-type StoreView = Awaited<ReturnType<typeof freshStore>>;
-
-/**
- * Streams one block and settles it, stamped with the client's clock.
- *
- * A mid-turn refresh really has a client clock ahead of the server's, so the
- * live row sorts AFTER the persisted echo and any tool row between them. That
- * is the shape the identity join, not adjacency, has to handle.
- */
-function streamAndSettle(view: StoreView, opts: { blockKey: string; at: number; settleAt: number }) {
-  const store = view.result.current;
-  vi.setSystemTime(BASE + opts.at);
-  act(() => {
-    store.updateStreaming(SID, SEGMENT, 'claude', { blockKey: opts.blockKey, timestamp: at(opts.at) });
-  });
-  vi.setSystemTime(BASE + opts.settleAt);
-  act(() => {
-    store.updateStreaming(SID, SEGMENT, 'claude', { blockKey: opts.blockKey, timestamp: at(opts.settleAt) });
-    store.finalizeStreaming(SID, { blockKey: opts.blockKey });
-  });
-}
-
-describe('a Claude reply refreshed mid-turn', () => {
-  it('draws the reply once when the tail window omits the turn-opening user row', async () => {
-    const view = await freshStore();
-    const store = view.result.current;
-
-    // The live row is stamped at +800 — after the echo (+640) and the tool row
-    // (+641) — so the two copies are not adjacent and the adjacent-echo pass
-    // cannot reach them.
-    streamAndSettle(view, { blockKey: BLOCK_ONE, at: 800, settleAt: 900 });
-
-    // The refreshed page starts mid-turn: no prompt row. The persisted echo
-    // carries the block key the provider stamps on it, which is the page's only
-    // turn identity.
-    sessionMessages.mockResolvedValue(historyOf([
-      echoRow('srv-seg1', SEGMENT, 640, BLOCK_ONE),
-      toolRow('srv-tool1', 641),
-    ]));
-    await act(async () => {
-      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
-    });
-
-    const rows = store.getMessages(SID);
-    const segments = rowsWithText(rows, SEGMENT);
-    assert.equal(segments.length, 1, `the reply must be one row, got: ${describeOrder(rows)}`);
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
     assert.equal(
-      segments[0].id,
-      'srv-seg1',
-      `the persisted row must survive the retirement, got: ${describeOrder(rows)}`,
+      pruned.realtimeMessages.length,
+      0,
+      'the persisted row of the SAME turn must own the reply',
     );
-    assert.equal(segments[0].blockKey, BLOCK_ONE, 'the survivor keeps the block it joined on');
     assert.equal(
-      rows.filter((row) => row.kind === 'tool_use').length,
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
       1,
-      `the tool row must still draw, got: ${describeOrder(rows)}`,
     );
   });
 
-  it('retires the live copy even when the echo lands adjacent (aligned identity control)', async () => {
-    const view = await freshStore();
-    const store = view.result.current;
+  it('driver restart: live serial 1 names an older turn, so the live copy survives', () => {
+    // The transcript is on turn 9; the current reply is persisted under `agy-9-1`.
+    // The live driver restarted and minted `agy-1-1` for this same reply.
+    const server = [
+      userRow('u-turn-9', 0),
+      serverReply('srv-turn-9', 'agy-9-1', 100),
+    ];
+    const live = liveReply('agy-1-1', 200);
 
-    streamAndSettle(view, { blockKey: BLOCK_ONE, at: 0, settleAt: 100 });
-
-    // Same block, no tool row between: adjacency alone would also collapse this
-    // pair. It is the control the identity rule must not regress.
-    sessionMessages.mockResolvedValue(historyOf([
-      echoRow('srv-seg1', SEGMENT, 640, BLOCK_ONE),
-    ]));
-    await act(async () => {
-      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
-    });
-
-    const rows = store.getMessages(SID);
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      pruned.realtimeMessages.length,
       1,
-      `an aligned echo is one row, got: ${describeOrder(rows)}`,
+      'CURRENT BEHAVIOUR: the live row is kept because its turn identity names turn 1',
     );
-    assert.equal(rowsWithText(rows, SEGMENT)[0].blockKey, BLOCK_ONE);
-  });
 
-  it('keeps two blocks that read the same words as two rows (distinct-block control)', async () => {
-    const view = await freshStore();
-    const store = view.result.current;
-
-    // Two named blocks of one turn, same text, different keys — the shape a
-    // text-equality join would fold and silently delete a segment of.
-    vi.setSystemTime(BASE + 100);
-    act(() => {
-      store.updateStreaming(SID, 'same words', 'claude', { blockKey: BLOCK_ONE, timestamp: at(10) });
-    });
-    vi.setSystemTime(BASE + 200);
-    act(() => {
-      store.updateStreaming(SID, 'same words', 'claude', { blockKey: BLOCK_TWO, timestamp: at(110) });
-    });
-    act(() => { store.finalizeStreaming(SID, { blockKey: BLOCK_ONE }); });
-    act(() => { store.finalizeStreaming(SID, { blockKey: BLOCK_TWO }); });
-
-    const rows = store.getMessages(SID);
+    const merged = computeMerged(pruned.serverMessages, pruned.realtimeMessages);
     assert.equal(
-      rowsWithText(rows, 'same words').length,
+      assistantTexts(merged).length,
       2,
-      `two named blocks are two rows however alike they read, got: ${describeOrder(rows)}`,
+      'CURRENT BEHAVIOUR: the same reply is drawn twice (live `agy-1-1` + persisted `agy-9-1`)',
     );
-    assert.notEqual(
-      rowsWithText(rows, 'same words')[0].blockKey,
-      rowsWithText(rows, 'same words')[1].blockKey,
+  });
+
+  it.fails('desired: the reset serial must not draw the same reply twice', () => {
+    const server = [
+      userRow('u-turn-9', 0),
+      serverReply('srv-turn-9', 'agy-9-1', 100),
+    ];
+    const live = liveReply('agy-1-1', 200);
+
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
+    assert.equal(
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
+      1,
     );
+  });
+});
+
+describe('claude live row + persisted echo identity', () => {
+  it('control: a same-turn user row lets the live copy be retired', () => {
+    const server = [
+      userRow('u-claude-turn', 0),
+      msg({ id: 'srv-claude', kind: 'text', role: 'assistant', content: BODY, timestamp: at(100) }),
+    ];
+    const live = liveReply('msg_claude_123:0', 200);
+
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
+    assert.equal(
+      pruned.realtimeMessages.length,
+      0,
+      'the text fallback finds the echo inside the turn opened by the user row',
+    );
+    assert.equal(
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
+      1,
+    );
+  });
+
+  it('a mid-turn tail window retires the live copy by block identity', () => {
+    // A tail page that starts mid-turn: the prompt scrolled out of the window, so
+    // the turn-opening user row is not there. A later row (here a tool row)
+    // separates the echo from the live copy, so adjacency cannot fold them
+    // either. The persisted echo carries the block key the Claude history read
+    // stamps on it, which is the page's only turn identity — and that is enough.
+    const server = [
+      msg({
+        id: 'srv-claude',
+        kind: 'text',
+        role: 'assistant',
+        content: BODY,
+        blockKey: 'msg_claude_123:0',
+        timestamp: at(100),
+      }),
+      msg({ id: 'srv-tool', kind: 'tool_use', toolId: 'tool-1', toolName: 'Bash', timestamp: at(150) }),
+    ];
+    const live = liveReply('msg_claude_123:0', 200);
+
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
+    assert.equal(
+      pruned.realtimeMessages.length,
+      0,
+      'the persisted row of the SAME block owns the reply, with no user row on the page',
+    );
+    assert.equal(
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
+      1,
+      'the reply draws once although the tool row separates echo and live copy',
+    );
+  });
+
+  it('legacy: an unkeyed persisted echo still misses, which is the fallback this narrows', () => {
+    // The pre-fix shape: a provider/history that publishes no block key. There is
+    // no identity to join on, so a mid-turn tail window still needs the user row
+    // the page does not carry. Pinned so the degradation stays visible.
+    const server = [
+      msg({ id: 'srv-claude', kind: 'text', role: 'assistant', content: BODY, timestamp: at(100) }),
+      msg({ id: 'srv-tool', kind: 'tool_use', toolId: 'tool-1', toolName: 'Bash', timestamp: at(150) }),
+    ];
+    const live = liveReply('msg_claude_123:0', 200);
+
+    const pruned = pruneRealtimeSupersededByServer(server, [live], new Map());
+    assert.equal(
+      pruned.realtimeMessages.length,
+      1,
+      'no persisted key and no user row means no turn range and no echo lookup',
+    );
+    assert.equal(
+      assistantTexts(computeMerged(pruned.serverMessages, pruned.realtimeMessages)).length,
+      2,
+      'the echo and the live copy stay separated by the tool row',
+    );
+  });
+});
+
+describe('server page identity assumptions', () => {
+  it('adjacent duplicate server rows collapse, but a row between them keeps both', () => {
+    const duplicated = serverReply('srv-dup', 'agy-1-1', 100);
+
+    const adjacent = computeMerged([userRow('u1', 0), duplicated, duplicated], []);
+    assert.equal(assistantTexts(adjacent).length, 1, 'adjacent equal text rows fold');
+
+    const separated = computeMerged([
+      userRow('u1', 0),
+      duplicated,
+      msg({ id: 'srv-tool', kind: 'tool_use', toolId: 'tool-1', toolName: 'Bash', timestamp: at(150) }),
+      duplicated,
+    ], []);
+    assert.equal(
+      assistantTexts(separated).length,
+      2,
+      'CURRENT BEHAVIOUR: the same id separated by a non-assistant row is drawn twice',
+    );
+  });
+});
+
+describe('live delta accumulation', () => {
+  function buffersWithCapture() {
+    const updates: string[] = [];
+    const store = {
+      updateStreaming: (_sessionId: string, text: string) => { updates.push(text); },
+      finalizeStreaming: () => undefined,
+    } as unknown as SessionStore;
+    return { updates, buffers: createSessionStreamBuffers(store) };
+  }
+
+  it('appends a redelivered delta twice (the accumulator has no frame identity)', () => {
+    const { updates, buffers } = buffersWithCapture();
+
+    // A reconnect/replay that hands the same delta to the client twice.
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    buffers.flush(SID);
+
+    assert.equal(
+      updates.at(-1),
+      'ABAB',
+      'CURRENT BEHAVIOUR: accumulation is not idempotent; a redelivered frame repeats prose',
+    );
+  });
+
+  it('re-emits a settled block; only the store\'s settled guard prevents a resurrect', () => {
+    const { updates, buffers } = buffersWithCapture();
+
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    buffers.settle(SID, 'agy-1-1');
+    buffers.accumulateDelta(SID, 'AB', 'agy-1-1');
+    buffers.flush(SID);
+
+    assert.deepEqual(
+      updates,
+      ['AB', 'AB'],
+      'the buffer has no settled awareness; `updateStreaming` must refuse the replayed block',
+    );
+  });
+});
+
+describe('the production dedupe controls still hold', () => {
+  it('two named blocks that read the same stay two rows', () => {
+    const merged = computeMerged([
+      userRow('u1', 0),
+      serverReply('srv-1', 'agy-1-1', 100),
+      serverReply('srv-2', 'agy-1-2', 200),
+    ], []);
+
+    assert.equal(assistantTexts(merged).length, 2, 'two blocks are two rows, however alike');
   });
 });

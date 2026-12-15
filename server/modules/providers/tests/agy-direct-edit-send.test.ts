@@ -265,7 +265,7 @@ test('an unsupported build refuses before any byte changes', async () => {
     assert.equal(await provider.resolveEditAnchor(fixture.conversationId, 'agy-user-5'), null);
     await assert.rejects(
       () => provider.rewindSession(fixture.conversationId, 'agy-user-5', 'NEW-MARKER-DELTA'),
-      /only 1\.5\.30 is supported/,
+      /agy 1\.5\.29 is not a measured storage layout; measured: 1\.5\.30, 1\.5\.31/,
     );
     assert.deepEqual(hashStorage(fixture.roots), before, 'the refusal is byte-for-byte a no-op');
   }, '1.5.29');

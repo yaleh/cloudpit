@@ -13,7 +13,8 @@ import {
   type AgyResidentProfileResolution,
 } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
 import {
-  SUPPORTED_AGY_VERSION,
+  SUPPORTED_AGY_VERSIONS,
+  isSupportedAgyVersion,
   conversationPaths,
   fail,
   resolveAgyHistoryEditRoots,
@@ -160,7 +161,7 @@ export function createAgyPrivateStoreForkService(deps: AgyPrivateStoreForkDeps =
   return {
     async forkToNewConversation(request: AgyPrivateStoreForkRequest): Promise<AgyPrivateStoreForkResult> {
       const installed = version();
-      if (installed !== SUPPORTED_AGY_VERSION) fail('AGY_HISTORY_EDIT_UNSUPPORTED_VERSION', `agy ${installed} is not the measured storage layout; only ${SUPPORTED_AGY_VERSION} is supported.`);
+      if (!isSupportedAgyVersion(installed)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_VERSION', `agy ${installed} is not a measured storage layout; measured: ${SUPPORTED_AGY_VERSIONS.join(', ')}.`);
       const sourcePaths = conversationPaths(roots, request.sourceConversationId);
       if (!fs.existsSync(sourcePaths.convDb)) fail('AGY_HISTORY_FORK_SOURCE_MISSING', `the source conversation store is missing: ${request.sourceConversationId}`, 404);
       if (isSourceRunning(sourcePaths)) fail('RUN_IN_PROGRESS', 'cannot fork a conversation while it is running.', 409);

@@ -5,7 +5,8 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 
 import {
-  SUPPORTED_AGY_VERSION,
+  SUPPORTED_AGY_VERSIONS,
+  isSupportedAgyVersion,
   chunkBuffer,
   conversationPaths,
   fail,
@@ -29,8 +30,9 @@ import { gateLayout, planCheckpointPrune, verifyMetadataPruned } from '@/modules
 import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.verify.js';
 
-/** The ONLY writer of agy's private conversation storage (measured 1.5.30). The read-only reader
- * and summaries-db modules never mutate; every history edit lands here, shared by edit and fork. */
+/** The ONLY writer of agy's private conversation storage (layout measured on 1.5.30 and
+ * re-measured on 1.5.31). The read-only reader and summaries-db modules never mutate; every
+ * history edit lands here, shared by edit and fork. */
 
 export type AgyHistoryEditRequest = {
   conversationId: string;
@@ -61,7 +63,7 @@ export type AgyHistoryRewriteService = AgyHistoryEditService & {
   rewriteConversation(request: RewriteRequest): RewriteResult;
 };
 
-export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSION };
+export { resolveAgyHistoryEditRoots, SUPPORTED_AGY_VERSIONS, isSupportedAgyVersion };
 export { rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.protobuf.js';
 export type { AgyHistoryEditRoots };
 
@@ -128,7 +130,7 @@ export function createAgySessionHistoryEditService(deps: AgyHistoryEditDeps = {}
     const cut: RewriteCut = request.cut ?? 'replace-user-step';
     const retention: RewriteRetention = request.retention ?? 'in-place';
     const installed = version();
-    if (installed !== SUPPORTED_AGY_VERSION) fail('AGY_HISTORY_EDIT_UNSUPPORTED_VERSION', `agy ${installed} is not the measured storage layout; only ${SUPPORTED_AGY_VERSION} is supported.`);
+    if (!isSupportedAgyVersion(installed)) fail('AGY_HISTORY_EDIT_UNSUPPORTED_VERSION', `agy ${installed} is not a measured storage layout; measured: ${SUPPORTED_AGY_VERSIONS.join(', ')}.`);
     const paths = conversationPaths(roots, request.conversationId);
     const replacement = cut === 'replace-user-step' ? (request.replacementText ?? null) : null;
     if (retention === 'branch') {
