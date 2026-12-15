@@ -13,6 +13,7 @@ import {
   codexRuntime,
 } from '@/modules/providers/list/codex/host/index.js';
 import type { CodexResidentHostPort } from '@/modules/providers/list/codex/host/index.js';
+import { CodexConversationSearchProvider } from '@/modules/providers/list/codex/codex-conversation-search.provider.js';
 import { CodexProviderModels } from '@/modules/providers/list/codex/codex-models.provider.js';
 import { CodexMcpProvider } from '@/modules/providers/list/codex/codex-mcp.provider.js';
 import { CodexShellProvider } from '@/modules/providers/list/codex/codex-shell.provider.js';
@@ -112,6 +113,8 @@ export class CodexProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodexSessionSynchronizer();
   readonly shell: IProviderShell = new CodexShellProvider();
   readonly tokenUsage: IProviderTokenUsage = new CodexTokenUsageProvider();
+  /** Native transcript parsing, expressed by this provider rather than a shared table. */
+  readonly conversationSearch = new CodexConversationSearchProvider();
 
   readonly #composition: CodexProviderComposition;
   #residentHostDriver: CodexHostDriver | null = null;

@@ -4,6 +4,7 @@ import {
   writeSessionEditForkSource,
   type WriteSessionEditForkSourceInput,
 } from '@/modules/database/repositories/sessions/session-edit-fork-sources.db.js';
+import { isOwnerScopedProvider } from '@/shared/types/provider-owner-scope.js';
 
 /**
  * The provider-session binding writes: everything that decides which
@@ -51,6 +52,19 @@ type RetiredBindingRow = {
 };
 
 /**
+ * The owner filter a provider's scope requires.
+ *
+ * The SQL text stays visible here on purpose: an owner-scoped provider reads
+ * only the rows one user owns, an ownerless provider reads only rows that
+ * belong to the process. The decision is a boolean handed in by the caller
+ * (from the provider's declared owner scope), so this module holds no
+ * provider-name branch for the next owner-scoped provider to copy.
+ */
+function ownerPredicate(ownerScoped: boolean): string {
+  return ownerScoped ? 'owner_user_id = ?' : 'owner_user_id IS NULL';
+}
+
+/**
  * The row recording that `providerSessionId` was retired for `provider`, or
  * undefined when the id is not retired.
  *
@@ -59,24 +73,21 @@ type RetiredBindingRow = {
  * binding or a retirement record, never both, and every write below asks this
  * same question before it writes.
  */
-function ownerPredicate(provider: string): string {
-  return provider === 'dsh' ? 'owner_user_id = ?' : 'owner_user_id IS NULL';
-}
-
 function findRetiredProviderSession(
   db: ReturnType<typeof getConnection>,
   providerSessionId: string,
   provider: string,
+  ownerScoped: boolean,
   ownerUserId: number | null = null,
 ): RetiredBindingRow | undefined {
-  const ownerClause = ownerPredicate(provider);
+  const ownerClause = ownerPredicate(ownerScoped);
   return db
     .prepare(
       `SELECT session_id, jsonl_path FROM superseded_provider_sessions
        WHERE provider_session_id = ? AND provider = ? AND ${ownerClause}
        LIMIT 1`
     )
-    .get(...(provider === 'dsh'
+    .get(...(ownerScoped
       ? [providerSessionId, provider, ownerUserId ?? -1]
       : [providerSessionId, provider])) as RetiredBindingRow | undefined;
 }
@@ -107,13 +118,14 @@ function clearRetiredProviderSession(
   db: ReturnType<typeof getConnection>,
   providerSessionId: string,
   provider: string,
+  ownerScoped: boolean,
   ownerUserId: number | null,
 ): void {
-  const ownerClause = ownerPredicate(provider);
+  const ownerClause = ownerPredicate(ownerScoped);
   db.prepare(
     `DELETE FROM superseded_provider_sessions
      WHERE provider_session_id = ? AND provider = ? AND ${ownerClause}`
-  ).run(...(provider === 'dsh'
+  ).run(...(ownerScoped
     ? [providerSessionId, provider, ownerUserId ?? -1]
     : [providerSessionId, provider]));
 }
@@ -177,12 +189,13 @@ function deleteNativeDuplicate(
   providerSessionId: string,
   sessionId: string,
   provider: string,
+  ownerScoped: boolean,
   ownerUserId: number | null,
 ): void {
   db.prepare(
     `DELETE FROM sessions WHERE session_id = ? AND session_id <> ? AND provider = ?
-      AND (? != 'dsh' OR user_id = ?)`
-  ).run(providerSessionId, sessionId, provider, provider, ownerUserId ?? -1);
+      AND (? = 0 OR user_id = ?)`
+  ).run(providerSessionId, sessionId, provider, ownerScoped ? 1 : 0, ownerUserId ?? -1);
 }
 
 function mergeDiscoveredProviderSessionDuplicate(
@@ -190,6 +203,7 @@ function mergeDiscoveredProviderSessionDuplicate(
   sessionId: string,
   providerSessionId: string,
   provider: string,
+  ownerScoped: boolean,
   ownerUserId: number | null,
 ): void {
   const duplicate = db
@@ -197,10 +211,17 @@ function mergeDiscoveredProviderSessionDuplicate(
       `SELECT ${BINDING_ROW_COLUMNS} FROM sessions
        WHERE (session_id = ? OR provider_session_id = ?)
          AND session_id <> ? AND provider = ?
-         AND (? != 'dsh' OR user_id = ?)
+         AND (? = 0 OR user_id = ?)
        LIMIT 1`
     )
-    .get(providerSessionId, providerSessionId, sessionId, provider, provider, ownerUserId ?? -1) as BindingRow | undefined;
+    .get(
+      providerSessionId,
+      providerSessionId,
+      sessionId,
+      provider,
+      ownerScoped ? 1 : 0,
+      ownerUserId ?? -1,
+    ) as BindingRow | undefined;
 
   if (duplicate) {
     db.prepare('DELETE FROM sessions WHERE session_id = ?').run(duplicate.session_id);
@@ -321,7 +342,9 @@ export const providerSessionBindingDb = {
         return { kind: 'rejected-missing-session' };
       }
 
-      if (findRetiredProviderSession(db, input.providerSessionId, row.provider, row.user_id)) {
+      const ownerScoped = isOwnerScopedProvider(row.provider);
+
+      if (findRetiredProviderSession(db, input.providerSessionId, row.provider, ownerScoped, row.user_id)) {
         return {
           kind: 'rejected-superseded',
           supersededProviderSessionId: input.providerSessionId,
@@ -334,7 +357,14 @@ export const providerSessionBindingDb = {
       }
 
       if (currentProviderSessionId === null) {
-        mergeDiscoveredProviderSessionDuplicate(db, input.sessionId, input.providerSessionId, row.provider, row.user_id);
+        mergeDiscoveredProviderSessionDuplicate(
+          db,
+          input.sessionId,
+          input.providerSessionId,
+          row.provider,
+          ownerScoped,
+          row.user_id,
+        );
         return { kind: 'assigned', previousProviderSessionId: null };
       }
 
@@ -346,7 +376,7 @@ export const providerSessionBindingDb = {
         // thread has no rollout yet, so the old path must not be kept: a row
         // claiming thread B while pointing at thread A's file is exactly the
         // inconsistent binding this guard exists to prevent.
-        deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, row.user_id);
+        deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, ownerScoped, row.user_id);
         const updated = db
           .prepare(
             `UPDATE sessions SET
@@ -418,12 +448,13 @@ export const providerSessionBindingDb = {
 
       const previousProviderSessionId = row.provider_session_id;
       const previousJsonlPath = row.jsonl_path ?? null;
+      const ownerScoped = isOwnerScopedProvider(row.provider);
 
       // The invariant: a row may not claim a thread the ledger records as
       // retired. Ordinary replacement refuses; only explicit recovery clears
       // the mark, and it does so in this same transaction.
       if (
-        findRetiredProviderSession(db, input.providerSessionId, row.provider, row.user_id)
+        findRetiredProviderSession(db, input.providerSessionId, row.provider, ownerScoped, row.user_id)
         && !input.clearSupersededForNewBinding
       ) {
         throw new Error(
@@ -443,13 +474,13 @@ export const providerSessionBindingDb = {
       }
 
       if (input.clearSupersededForNewBinding) {
-        clearRetiredProviderSession(db, input.providerSessionId, row.provider, row.user_id ?? null);
+        clearRetiredProviderSession(db, input.providerSessionId, row.provider, ownerScoped, row.user_id ?? null);
       }
 
       // The watcher may already have indexed the new transcript under its own
       // id. That row is this conversation about to be, so it is replaced rather
       // than left behind as a second sidebar entry.
-      deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, row.user_id);
+      deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, ownerScoped, row.user_id);
 
       const updated = db
         .prepare(
@@ -516,7 +547,14 @@ export const providerSessionBindingDb = {
 
       const previousProviderSessionId = row.provider_session_id;
       const previousJsonlPath = row.jsonl_path ?? null;
-      const retired = findRetiredProviderSession(db, input.providerSessionId, row.provider, row.user_id);
+      const ownerScoped = isOwnerScopedProvider(row.provider);
+      const retired = findRetiredProviderSession(
+        db,
+        input.providerSessionId,
+        row.provider,
+        ownerScoped,
+        row.user_id,
+      );
 
       if (!retired) {
         if (
@@ -548,11 +586,11 @@ export const providerSessionBindingDb = {
         });
       }
 
-      clearRetiredProviderSession(db, input.providerSessionId, row.provider, row.user_id ?? null);
+      clearRetiredProviderSession(db, input.providerSessionId, row.provider, ownerScoped, row.user_id ?? null);
 
       // A watcher-created row keyed by the restored thread is this same
       // conversation; keeping it would put two sidebar entries back.
-      deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, row.user_id);
+      deleteNativeDuplicate(db, input.providerSessionId, input.sessionId, row.provider, ownerScoped, row.user_id);
 
       const updated = db
         .prepare(
@@ -587,7 +625,13 @@ export const providerSessionBindingDb = {
    * wrongly retired binding left behind, and by tests that pin the ledger.
    */
   getRetiredProviderSession(providerSessionId: string, provider: string, ownerUserId?: number | null): RetiredBindingRow | null {
-    return findRetiredProviderSession(getConnection(), providerSessionId, provider, ownerUserId ?? null) ?? null;
+    return findRetiredProviderSession(
+      getConnection(),
+      providerSessionId,
+      provider,
+      isOwnerScopedProvider(provider),
+      ownerUserId ?? null,
+    ) ?? null;
   },
 
   /**
