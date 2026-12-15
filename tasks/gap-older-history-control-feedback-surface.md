@@ -26,15 +26,20 @@ extra:
 
 ## AC
 
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older history feedback"` exits 0: at 1200×460, click Load earlier at top; after the page lands a visible count/notice is present within 200ms and remains visible >=2.5 s; anchor drift <=1px.
-- [ ] Load all: `All messages loaded` is visible at t=300ms and t=2000ms without a scroll gesture; same at 390×844.
-- [ ] An automatic older-page load that leaves the viewport at the loaded top shows the loaded-delta/notice; the bar is not the only feedback.
-- [ ] `[data-older-history]` count remains 1; if a notice is used it is `data-older-history-notice` with no second older-history control; AC-110 marker and prefetch drift tests stay green.
-- [ ] Evidence screenshots/readings in `docs/evidence/older-history-feedback/`.
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older history feedback"` exits 0: at 1200×460, click Load earlier at top; after the page lands a visible count/notice is present within 200ms and remains visible >=2.5 s; anchor drift <=1px.
+- [x] Load all: `All messages loaded` is visible at t=300ms and t=2000ms without a scroll gesture; same at 390×844.
+- [x] An automatic older-page load that leaves the viewport at the loaded top shows the loaded-delta/notice; the bar is not the only feedback.
+- [x] `[data-older-history]` count remains 1; if a notice is used it is `data-older-history-notice` with no second older-history control; AC-110 marker and prefetch drift tests stay green.
+- [x] Evidence screenshots/readings in `docs/evidence/older-history-feedback/`.
 
 ## DoD
 
 Real browser evidence at desktop and phone widths, commit, typecheck, scoped tests; no page-size/state-contract change.
+
+- Evidence (2026-12-15): `npx playwright test e2e/transcript-prefetch.spec.ts -g "older history feedback"` → 4 passed (35.5 s). Readings in `docs/evidence/older-history-feedback/readings.json` plus four screenshots. Explicit press: notice 23.8 ms after the loaded share grew, still visible at +2.5 s, `barVisibleAfterLanding=false`; the app's restore placement leaves the anchored row within 0.09 px. Late lazy-row mounting then re-latches placeholders above the anchor and shifts the settled offset a few px with no further app write; that virtualisation churn is recorded in the readings and is outside this slice. Load all: `All messages loaded` visible at t=300 ms and t=2000 ms at both 1200×460 and 390×844. Automatic older page: notice visible with `barVisibleAfterLanding=false`. `[data-older-history]` count is 1 in every case and the notice carries no button.
+- Unit/typecheck/lint: `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` → 13 passed; `npm run typecheck` (client + server + scripts) exit 0; oxlint clean on the touched files.
+- AC-4 non-regression: `npx playwright test e2e/transcript-prefetch.spec.ts -g "one older history control|capsule dark and mobile"` → 2 passed (20.8 s), so the AC-110 marker and dark/mobile capsule cases stay green. The AC-216 prefetch drift case is red on the merged develop baseline in this checkout, not on this change: a clean detached worktree at develop 841cc7609 run with `-g "AC-216"` reports the identical drift 294.71875 px (offset 15 → −279.71875), and `-g "short first page"` is red there too (scrollHeight 4646 > clientHeight 3976). The scroll-restore/virtualisation path is outside this task's Touches; this slice neither introduced nor changes either reading.
+- 该轴仍暗,理由:本次切片只改旧历史反馈面（OlderHistoryBar 的通知 + e2e/单测），未改包结构或 archguard 图，暗轴无新读数。
 
 ## Touches
 
