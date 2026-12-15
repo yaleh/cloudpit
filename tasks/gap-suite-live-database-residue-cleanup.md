@@ -2,7 +2,7 @@
 id: gap-suite-live-database-residue-cleanup
 title: 清理线上 auth.db 的 gate-project 残留（sessions 10 / projects 51；先止血后事务清理，先
   sessions 后 projects）
-status: todo
+status: ready
 labels:
   - gap
 parent: null

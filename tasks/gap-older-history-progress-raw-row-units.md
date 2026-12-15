@@ -24,10 +24,10 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` exits 0 with a fixture raw 20 / folded 4 / total 319: reading `loaded=20`, `shown=4`, visible `20 / 319`, `data-older-history-loaded="20"`.
-- [ ] Real browser on 100e62c1: each Load earlier increments `loaded` by the page's raw length (50, final 49), all loaded = `319 / 319`, never `222 / 319`; `Load all` shows `All messages loaded` with `319 / 319`; `local` Show earlier changes only the drawn count.
-- [ ] `shown <= total`/realtime-over-total unit cases stay green; 12 locale files updated; e2e reads `data-older-history-loaded`, AC-110 marker still readable.
-- [ ] Evidence in `docs/evidence/older-history-progress/`.
+- [x] `npx vitest run src/modules/chat/tests/olderHistoryBar.test.tsx` exits 0 with a fixture raw 20 / folded 4 / total 319: reading `loaded=20`, `shown=4`, visible `20 / 319`, `data-older-history-loaded="20"`.
+- [x] Real browser on 100e62c1: each Load earlier increments `loaded` by the page's raw length (50, final 49), all loaded = `319 / 319`, never `222 / 319`; `Load all` shows `All messages loaded` with `319 / 319`; `local` Show earlier changes only the drawn count.
+- [x] `shown <= total`/realtime-over-total unit cases stay green; 12 locale files updated; e2e reads `data-older-history-loaded`, AC-110 marker still readable.
+- [x] Evidence in `docs/evidence/older-history-progress/`.
 
 ## DoD
 
@@ -45,3 +45,12 @@ Real browser readings, commit, typecheck, scoped tests; no page-size/store-proto
 - src/modules/chat/tests/olderHistoryBar.test.tsx
 - e2e/transcript-prefetch.spec.ts
 - docs/evidence/older-history-progress/ (new)
+
+## ADR-007 dark axis
+
+该轴仍暗,理由:本任务只把 older-history 进度读数从折叠行改到 raw persisted 行并补选择器/文案/测试，不新增模块目录、不新增跨包导入边，目录级 SCC 读数不变。
+
+## Evidence
+
+- docs/evidence/older-history-progress/readings.md
+- docs/evidence/older-history-progress/readings.json
