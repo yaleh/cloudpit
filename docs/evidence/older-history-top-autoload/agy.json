@@ -1,0 +1,118 @@
+{
+  "label": "agy",
+  "baseUrl": "http://127.0.0.1:5199",
+  "sessionId": "ed60867b-3196-4494-b232-e7beec59f2af",
+  "viewport": {
+    "width": 1200,
+    "height": 460
+  },
+  "opened": {
+    "scrollTop": 2579,
+    "clientHeight": 236,
+    "scrollHeight": 2815,
+    "rows": 22,
+    "barState": "page",
+    "shown": "23",
+    "total": "965",
+    "markerCount": 1
+  },
+  "atTop": {
+    "scrollTop": 0,
+    "clientHeight": 236,
+    "scrollHeight": 9185,
+    "rows": 69,
+    "barState": "page",
+    "shown": "77",
+    "total": "965",
+    "markerCount": 1
+  },
+  "settled": {
+    "scrollTop": 5190,
+    "clientHeight": 236,
+    "scrollHeight": 14359,
+    "rows": 111,
+    "barState": "page",
+    "shown": "130",
+    "total": "965",
+    "markerCount": 1
+  },
+  "requestsAtTop": [
+    {
+      "t": 1937,
+      "limit": 20,
+      "offset": 0,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 236,
+      "rows": 0,
+      "barState": null,
+      "shown": -1,
+      "status": 200
+    },
+    {
+      "t": 5092,
+      "limit": 50,
+      "offset": 20,
+      "topAtStart": 223,
+      "clientHeight": 236,
+      "scrollHeight": 2656,
+      "rows": 22,
+      "barState": "loading",
+      "shown": 23,
+      "status": 200
+    }
+  ],
+  "requestsAfter": [
+    {
+      "t": 1937,
+      "limit": 20,
+      "offset": 0,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 236,
+      "rows": 0,
+      "barState": null,
+      "shown": -1,
+      "status": 200
+    },
+    {
+      "t": 5092,
+      "limit": 50,
+      "offset": 20,
+      "topAtStart": 223,
+      "clientHeight": 236,
+      "scrollHeight": 2656,
+      "rows": 22,
+      "barState": "loading",
+      "shown": 23,
+      "status": 200
+    },
+    {
+      "t": 5726,
+      "limit": 50,
+      "offset": 70,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 9185,
+      "rows": 69,
+      "barState": "loading",
+      "shown": 77,
+      "status": 200
+    }
+  ],
+  "nextRequest": [
+    {
+      "t": 5726,
+      "limit": 50,
+      "offset": 70,
+      "topAtStart": 0,
+      "clientHeight": 236,
+      "scrollHeight": 9185,
+      "rows": 69,
+      "barState": "loading",
+      "shown": 77,
+      "status": 200
+    }
+  ],
+  "noDownScrollSent": true
+}
