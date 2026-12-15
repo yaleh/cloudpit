@@ -309,6 +309,59 @@ test('(i) a key file wider than mode 600 is reported but is not fatal', (t) => {
   assert.ok(!problems.includes('sk-wide'), 'the problem names the file, never the key');
 });
 
+test('AC2: the shared inference document supplies the default gateway; the flat fields stay the fallback', (t) => {
+  const home = temporaryDirectory(t, 'reply-settings-shared-');
+  const keyFile = path.join(home, 'legacy.key');
+  writeFileSync(keyFile, 'sk-legacy\n', { mode: 0o600 });
+  const replyFile = writeJson(path.join(home, 'reply.json'), {
+    enabled: true,
+    baseUrl: 'http://legacy.invalid',
+    model: 'legacy-model',
+    apiKeyFile: keyFile,
+  });
+  const sharedDir = path.join(home, '.config', 'cloudpit');
+  mkdirSync(sharedDir, { recursive: true });
+  const sharedKey = path.join(sharedDir, 'shared.key');
+  writeFileSync(sharedKey, 'sk-shared\n', { mode: 0o600 });
+  const sharedFile = path.join(sharedDir, 'inference.settings.json');
+  const writeShared = (profiles: unknown): void => {
+    writeFileSync(sharedFile, JSON.stringify({ schema: 'inference-settings/v1', profiles }));
+  };
+
+  writeShared({
+    default: {
+      protocol: 'openai',
+      baseUrl: 'http://shared.invalid',
+      model: 'shared-model',
+      apiKeyFile: sharedKey,
+      timeoutMs: 9000,
+      maxOutputTokens: 2000,
+      capabilities: { structuredOutput: 'json-mode' },
+    },
+  });
+  const shared = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(shared.enabled, true);
+  assert.equal(shared.upstream.baseUrl, 'http://shared.invalid');
+  assert.equal(shared.upstream.model, 'shared-model');
+  assert.equal(shared.upstream.protocol, 'openai');
+  assert.equal(shared.upstream.timeoutMs, 9000);
+  assert.equal(shared.upstream.credential.reveal(), 'sk-shared');
+  assert.equal(shared.diagnostics.problems.filter((problem) => problem.includes('inference')).length, 0);
+
+  // A malformed shared document fails closed, never silently back to the flat fields.
+  writeFileSync(sharedFile, '{ not json');
+  const broken = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(broken.enabled, false);
+  assert.ok(broken.diagnostics.problems.some((problem) => problem.includes('inference settings document')), broken.diagnostics.problems.join('\n'));
+
+  // No shared document: the legacy flat gateway still works (the compatibility path).
+  rmSync(sharedFile, { force: true });
+  const legacy = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(legacy.enabled, true);
+  assert.equal(legacy.upstream.baseUrl, 'http://legacy.invalid');
+  assert.equal(legacy.upstream.model, 'legacy-model');
+});
+
 test('the environment names the file when no explicit path is passed', (t) => {
   const directory = temporaryDirectory(t, 'reply-settings-env-');
   const file = writeJson(path.join(directory, 'env.json'), { version: 'from-env' });

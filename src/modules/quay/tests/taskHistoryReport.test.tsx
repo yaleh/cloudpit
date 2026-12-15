@@ -354,6 +354,31 @@ test('a failed job names its code/message and keeps the last successful report',
   assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, false);
 });
 
+test('an unconfigured shared profile is an actionable failure, not a raw settings file name', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
+    ok: true, runId: 'run-unconfigured', status: 'running', startedAt: NOW,
+  }, 202));
+  apiMock.quayTaskHistoryReportGeneration.mockReset();
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(
+    generationAnswer(generation('failed', {
+      code: 'profile-unconfigured',
+      message: 'no shared inference profile is configured for this feature',
+    })),
+  );
+  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
+
+  fireEvent.click(getByTestId('task-history-generate'));
+  await waitFor(() => assert.ok(getByTestId('task-history-generation-failure')));
+  const failure = getByTestId('task-history-generation-failure').textContent ?? '';
+  assert.match(failure, /profile-unconfigured/);
+  const guidance = getByTestId('task-history-generation-guidance').textContent ?? '';
+  assert.match(guidance, /Add a `profiles\.task-history` entry/);
+  assert.equal(/\.json|\/home\/|settings file/i.test(failure), false, 'the panel never names the settings file');
+  assert.ok(getByTestId('task-history-semantic'), 'the preserved report stays drawn');
+});
+
 test('a second trigger while a job is in flight is refused and leaves the running state visible', async () => {
   apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
   apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({

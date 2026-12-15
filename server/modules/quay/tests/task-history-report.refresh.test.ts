@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -12,19 +11,19 @@ import type { Express } from 'express';
 
 import {
   createTaskHistoryRefreshService,
-  type GenerationChild,
+  type GenerationOutcome,
   type GenerationPlan,
 } from '../task-history-report.refresh.service.js';
 import { registerTaskHistoryReportRoute } from '../task-history-report.routes.js';
 import { createTaskHistoryReportService, REPORT_SCHEMA } from '../task-history-report.service.js';
 
 /**
- * The manual generation job and its HTTP surface (THSR-005).
+ * The manual generation job and its HTTP surface (THSR-005, in-process since THSR-006).
  *
- * Real express routes over real loopback HTTP for the 202/409 contract; a scripted child stands in
- * for the orchestrator so timing is deterministic and no model is called. The run directories the
- * child would write are written by the case itself, so the refresh state machine and the existing
- * store reader are exercised against the same bytes production reads.
+ * Real express routes over real loopback HTTP for the 202/409 contract; an injected in-process
+ * runner stands in for the generation service so timing is deterministic and no model is called.
+ * The run directories the runner would write are written by the case itself, so the refresh state
+ * machine and the store reader are exercised against the same bytes production reads.
  */
 
 const PROJECT_ID = 'cloudpit-project-uuid';
@@ -35,7 +34,7 @@ function reportFixture(overrides: Record<string, unknown> = {}): Record<string, 
     schema: REPORT_SCHEMA,
     reportHash: 'sha256:report',
     generatedAt: '2026-12-14T00:00:00.000Z',
-    provider: { id: 'recorded-fixture', kind: 'command', model: 'fixture:model' },
+    provider: { id: 'task-history', kind: 'inference-profile', model: 'fixture:model', profile: 'task-history', protocol: 'openai' },
     promptVersion: 'task-history-semantic-prompt/v1',
     schemaVersion: '1.0.0',
     snapshotHash: 'sha256:snapshot',
@@ -88,15 +87,6 @@ function tempProject(t: { after: (fn: () => void) => void }): { project: string;
   return { project, tasks, store };
 }
 
-type FakeChild = EventEmitter & { pid?: number; stderr: null };
-
-function fakeChild(): FakeChild {
-  const child = new EventEmitter() as FakeChild;
-  child.pid = 4_242;
-  child.stderr = null;
-  return child;
-}
-
 function request(port: number, method: string, urlPath: string): Promise<{ status: number; body: Record<string, unknown> }> {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, path: urlPath, method, headers: { 'content-type': 'application/json' } }, (res) => {
@@ -128,17 +118,26 @@ async function withServer(app: Express, run: (port: number) => Promise<void>): P
   }
 }
 
-test('POST starts one job (202), a second trigger is refused (409) without a second spawn, and polling reaches success', async (t) => {
+/** Let the launched in-process run reach its terminal state. */
+async function settle(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => setTimeout(resolve, 5));
+}
+
+test('POST starts one job (202), a second trigger is refused (409) without a second run, and polling reaches success', async (t) => {
   const { project, tasks, store } = tempProject(t);
   const tasksBefore = hashTree(tasks);
   const plans: GenerationPlan[] = [];
-  let child: FakeChild | null = null;
+  let finish: ((outcome: GenerationOutcome) => void) | null = null;
   const refresh = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
     settingsPath: () => null,
     makeRunId: () => 'run-2026-12-14',
-    spawnGeneration: (plan) => { plans.push(plan); child = fakeChild(); return child as unknown as GenerationChild; },
+    generate: (plan) => {
+      plans.push(plan);
+      return new Promise<GenerationOutcome>((resolve) => { finish = resolve; });
+    },
   });
   const app = express();
   app.use(express.json());
@@ -161,10 +160,10 @@ test('POST starts one job (202), a second trigger is refused (409) without a sec
     const second = await request(port, 'POST', `/api/quay/${PROJECT_ID}/task-history-report/refresh`);
     assert.equal(second.status, 409);
     assert.deepEqual(second.body, { ok: false, reason: 'generation-in-flight', projectId: PROJECT_ID });
-    assert.equal(plans.length, 1, 'the refusal must not spawn a second process');
-    assert.equal(plans[0]?.args.includes('--settings'), false, 'no configured settings is passed through to fail closed');
+    assert.equal(plans.length, 1, 'the refusal must not launch a second run');
+    assert.equal(plans[0]?.settingsPath, null, 'the in-process plan carries the feature settings path');
 
-    // The child publishes a succeeded run and exits.
+    // The run publishes a succeeded directory and reports its outcome.
     writeRun(store, 'run-2026-12-14', {
       schema: 'task-history-report-run-store/v1',
       runId: 'run-2026-12-14',
@@ -172,7 +171,8 @@ test('POST starts one job (202), a second trigger is refused (409) without a sec
       status: 'succeeded',
       finishedAt: new Date(NOW).toISOString(),
     }, reportFixture());
-    child?.emit('exit', 0, null);
+    finish?.({ ok: true, code: null, message: null, finishedAt: new Date(NOW).toISOString() });
+    await settle();
 
     const polled = await request(port, 'GET', `/api/quay/${PROJECT_ID}/task-history-report/generation`);
     assert.equal(polled.status, 200);
@@ -199,16 +199,16 @@ test('a failed run is reported beside the preserved success and names its code/m
     finishedAt: '2026-12-10T00:00:00.000Z',
   }, reportFixture({ generatedAt: '2026-12-10T00:00:00.000Z' }));
 
-  let child: FakeChild | null = null;
   const refresh = createTaskHistoryRefreshService({
     now: () => NOW,
     runsRoot: () => store,
     settingsPath: () => '/tmp/configured.json',
     makeRunId: () => 'run-bad',
-    spawnGeneration: () => { child = fakeChild(); return child as unknown as GenerationChild; },
+    generate: async () => ({ ok: false, code: 'profile-unconfigured', message: 'no shared inference profile is configured for this feature', finishedAt: '2026-12-13T00:00:00.000Z' }),
   });
   const started = await refresh.start({ projectId: PROJECT_ID, projectPath: project });
   assert.equal(started.ok, true);
+  await settle();
 
   writeRun(store, 'run-bad', {
     schema: 'task-history-report-run-store/v1',
@@ -216,16 +216,14 @@ test('a failed run is reported beside the preserved success and names its code/m
     projectPath: project,
     status: 'failed',
     finishedAt: '2026-12-13T00:00:00.000Z',
-    errorCode: 'provider-failed',
-    errorMessage: 'provider exited 7',
-    error: { code: 'provider-failed', message: 'provider exited 7' },
+    errorCode: 'profile-unconfigured',
+    errorMessage: 'no shared inference profile is configured for this feature',
+    error: { code: 'profile-unconfigured', message: 'no shared inference profile is configured for this feature' },
   });
-  (child as FakeChild | null)?.emit('exit', 1, null);
 
   const state = await refresh.status({ projectId: PROJECT_ID, projectPath: project });
   assert.equal(state.status, 'failed');
-  assert.equal(state.code, 'provider-failed');
-  assert.equal(state.message, 'provider exited 7');
+  assert.equal(state.code, 'profile-unconfigured');
   assert.equal(state.finishedAt, '2026-12-13T00:00:00.000Z');
 
   const reading = await createTaskHistoryReportService({ now: () => NOW, runsRoot: () => store })
@@ -236,8 +234,8 @@ test('a failed run is reported beside the preserved success and names its code/m
   assert.deepEqual(reading.failure, {
     runId: 'run-bad',
     at: '2026-12-13T00:00:00.000Z',
-    code: 'provider-failed',
-    message: 'provider exited 7',
+    code: 'profile-unconfigured',
+    message: 'no shared inference profile is configured for this feature',
   });
 });
 
@@ -245,6 +243,7 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
   const { project, store } = tempProject(t);
   fs.mkdirSync(store, { recursive: true });
   const lockPath = path.join(store, '.refresh.lock');
+  const success = async (): Promise<GenerationOutcome> => ({ ok: true, code: null, message: null, finishedAt: new Date(NOW).toISOString() });
 
   // A dead server's lock (pid not alive) is recoverable.
   fs.writeFileSync(lockPath, JSON.stringify({
@@ -255,7 +254,7 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
     runsRoot: () => store,
     settingsPath: () => null,
     isProcessAlive: () => false,
-    spawnGeneration: () => fakeChild() as unknown as GenerationChild,
+    generate: success,
   });
   const recovered = await refresh.start({ projectId: PROJECT_ID, projectPath: project });
   assert.equal(recovered.ok, true, 'a crashed owner must not wedge the button');
@@ -269,7 +268,7 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
     runsRoot: () => store,
     settingsPath: () => null,
     isProcessAlive: () => true,
-    spawnGeneration: () => fakeChild() as unknown as GenerationChild,
+    generate: success,
   });
   const refused = await second.start({ projectId: PROJECT_ID, projectPath: project });
   assert.deepEqual(refused, { ok: false, reason: 'generation-in-flight' });
@@ -283,7 +282,7 @@ test('a stale lock is superseded and a fresh foreign lock is not', async (t) => 
     runsRoot: () => store,
     settingsPath: () => null,
     isProcessAlive: () => true,
-    spawnGeneration: () => fakeChild() as unknown as GenerationChild,
+    generate: success,
   });
   const superseded = await stale.start({ projectId: PROJECT_ID, projectPath: project });
   assert.equal(superseded.ok, true, 'an owner past the stale ceiling is superseded');

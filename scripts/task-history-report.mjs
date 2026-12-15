@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 
 import { canonicalJson, parseTaskFrontmatter } from './task-history-snapshot.mjs';
 import { readJudgmentStore, selectPriorJudgments, summarizePriorJudgments } from './task-history-judgments.mjs';
+import reportSchema from './task-history-report.schema.json' with { type: 'json' };
 
 export const REPORT_SCHEMA = 'task-history-semantic-report/v1';
 export const RUN_RECORD_SCHEMA = 'task-history-report-run/v1';
@@ -90,7 +91,6 @@ const BASELINE_SCHEMA = 'task-history-baseline/v1';
 
 /** Repo root of this module's checkout (used for portable paths + the provider cwd). */
 const MODULE_REPO_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SCHEMA_PATH = path.join(MODULE_REPO_ROOT, 'scripts', 'task-history-report.schema.json');
 
 /** @typedef {{ from: string, to: string }} WindowSpec */
 
@@ -161,6 +161,16 @@ const SCHEMA_PATH = path.join(MODULE_REPO_ROOT, 'scripts', 'task-history-report.
  * @property {MechanicalBaseline} baseline
  * @property {Record<string, TaskMaterial>} materials
  * @property {string} inputHash
+ */
+
+/**
+ * @typedef {Object} ReportProvider
+ * @property {string} id
+ * @property {string} kind
+ * @property {string} model
+ * @property {string} [profile] resolved shared inference profile id
+ * @property {string} [protocol] wire dialect when the profile layer produced the text
+ * @property {string[]} [command] the offline command provider, when one was used
  */
 
 /**
@@ -352,7 +362,7 @@ const SCHEMA_PATH = path.join(MODULE_REPO_ROOT, 'scripts', 'task-history-report.
  * @property {string} generatedAt
  * @property {string} snapshotHash
  * @property {string} inputHash
- * @property {{ id: string, kind: string, model: string, command: string[] }} provider
+ * @property {ReportProvider} provider
  * @property {{ mechanical: string, semantic: string, replay: string, citations: string, note: string }} determinism
  * @property {MechanicalBaseline} mechanicalBaseline
  * @property {string} mechanicalFactsHash
@@ -936,7 +946,7 @@ function sortOpenItems(items) {
  * @param {FrozenInput} options.input
  * @param {ExtractionResponse[]} options.extractions
  * @param {SynthesisResponse} options.synthesis
- * @param {ProviderConfig} options.provider
+ * @param {ReportProvider} options.provider
  * @param {string} options.generatedAt
  * @param {Record<string, unknown>} [options.priorAdjudications] already scope/expiry-filtered
  *   prior decisions from `task-history-validation.mjs prior`; embedded verbatim when present.
@@ -1404,7 +1414,9 @@ export function buildReport(options) {
       id: provider.id,
       kind: provider.kind,
       model: provider.model,
-      command: [...provider.command],
+      ...(typeof provider.profile === 'string' && provider.profile !== '' ? { profile: provider.profile } : {}),
+      ...(typeof provider.protocol === 'string' && provider.protocol !== '' ? { protocol: provider.protocol } : {}),
+      ...(Array.isArray(provider.command) && provider.command.length > 0 ? { command: [...provider.command] } : {}),
     },
     determinism: {
       mechanical: 'deterministic',
@@ -1460,8 +1472,11 @@ export function reportHashOf(report) {
 /**
  * @returns {Record<string, unknown>}
  */
-function loadReportSchema() {
-  return JSON.parse(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+function loadReportSchema(schemaPath = null) {
+  // The schema is imported (not read from a path) so the same bytes exist in a source
+  // checkout, a `dist-server` build and the e2e server's single-file bundle.
+  if (typeof schemaPath !== 'string' || schemaPath === '') return reportSchema;
+  return JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 }
 
 /**
@@ -1586,10 +1601,10 @@ function validateSchemaNode(value, schema, root, pointer, errors) {
  * @param {unknown} report
  * @returns {{ ok: boolean, errors: string[] }}
  */
-export function validateReport(report) {
+export function validateReport(report, schemaPath = null) {
   /** @type {string[]} */
   const errors = [];
-  const schema = loadReportSchema();
+  const schema = loadReportSchema(schemaPath);
   validateSchemaNode(report, schema, schema, '$', errors);
   return { ok: errors.length === 0, errors };
 }
@@ -1648,7 +1663,7 @@ export function readSettings(settingsPath) {
  * @property {string} snapshotHash
  * @property {string} inputHash
  * @property {string} generatedAt
- * @property {{ id: string, kind: string, model: string, command: string[] }} provider
+ * @property {ReportProvider} provider
  * @property {boolean} modelDependentVariation
  * @property {RunRecordBatch[]} batches
  * @property {Record<string, unknown>} [priorAdjudications] prior decisions embedded in the report
@@ -1757,11 +1772,14 @@ export function replayReport(input, runRecord) {
     extractions,
     synthesis,
     provider: {
-      kind: /** @type {"command"} */ (runRecord.provider.kind),
+      kind: runRecord.provider.kind,
       id: runRecord.provider.id,
       model: runRecord.provider.model,
-      command: [...runRecord.provider.command],
-      timeoutMs: 0,
+      ...(Array.isArray(runRecord.provider.command) && runRecord.provider.command.length > 0
+        ? { command: [...runRecord.provider.command] }
+        : {}),
+      ...(typeof runRecord.provider.profile === 'string' ? { profile: runRecord.provider.profile } : {}),
+      ...(typeof runRecord.provider.protocol === 'string' ? { protocol: runRecord.provider.protocol } : {}),
     },
     generatedAt: runRecord.generatedAt,
     priorAdjudications: runRecord.priorAdjudications,

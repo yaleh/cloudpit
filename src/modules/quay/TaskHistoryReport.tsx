@@ -20,6 +20,22 @@ import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSe
  * — it never writes a task, a goal or a session association.
  */
 
+const GENERATION_GUIDANCE: Record<string, string> = {
+  'profile-unconfigured': 'The shared inference profile is not configured. Add a `profiles.task-history` entry to the inference settings, then retry.',
+  'profile-not-found': 'The configured inference profile does not exist. Name an existing profile in the task-history settings.',
+  'profile-invalid': 'The shared inference settings are invalid. Fix the named profile fields and retry.',
+  'capability-missing': 'The inference profile cannot serve this report (context, output or structured-output capability). Choose a more capable profile.',
+  'budget-exceeded': 'The inference budget for this run is exhausted. Raise the profile or feature budget and retry.',
+};
+
+/** A stable actionable sentence for a generation failure code; the code stays visible. */
+function generationGuidance(code: string | null): string | null {
+  if (code === null) return null;
+  if (GENERATION_GUIDANCE[code] !== undefined) return GENERATION_GUIDANCE[code];
+  if (code.startsWith('upstream-')) return 'The model gateway failed. Check the shared inference profile and retry.';
+  return null;
+}
+
 function StateBadge({ state }: { state: TaskHistoryReportSummary['state'] }) {
   const label: Record<TaskHistoryReportSummary['state'], string> = {
     loading: 'Loading',
@@ -44,10 +60,12 @@ function StateBadge({ state }: { state: TaskHistoryReportSummary['state'] }) {
 }
 
 function FailureBanner({ failure, projectId }: { failure: TaskHistoryReportFailure; projectId: string }) {
+  const guidance = generationGuidance(failure.code);
   return (
     <div className="rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-failure">
       <p className="font-semibold">The latest generation failed — showing the last successful report.</p>
       <p className="mt-0.5 font-mono text-[10px]">{failure.code}{failure.at === null ? '' : ` · ${failure.at}`}</p>
+      {guidance !== null && <p className="mt-0.5" data-testid="task-history-failure-guidance">{guidance}</p>}
       <p className="mt-0.5">{failure.message}</p>
       <a className="mt-1 inline-block underline" href={taskEvidenceBoardPath(projectId)}>
         Live status is authoritative on the Quay board
@@ -117,10 +135,15 @@ export default function TaskHistoryReport({
       </div>
 
       {generation.status === 'failed' && (
-        <p className="mt-2 rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-generation-failure">
-          Generation failed: <span className="font-mono">{generation.code ?? 'generation-failed'}</span>
-          {generation.message === null ? '' : ` — ${generation.message}`}
-        </p>
+        <div className="mt-2 rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px] text-destructive" data-testid="task-history-generation-failure">
+          <p>
+            Generation failed: <span className="font-mono">{generation.code ?? 'generation-failed'}</span>
+            {generation.message === null ? '' : ` — ${generation.message}`}
+          </p>
+          {generationGuidance(generation.code) !== null && (
+            <p className="mt-0.5" data-testid="task-history-generation-guidance">{generationGuidance(generation.code)}</p>
+          )}
+        </div>
       )}
 
       {reading !== null && reading.ok && reading.failure !== null && (
