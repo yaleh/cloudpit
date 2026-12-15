@@ -50,11 +50,11 @@ written 腿 543ms 即失败；refusal 腿因 `test.describe.configure({ mode: 's
 
 ## AC
 
-- [ ] AC1 判据本体连跑 ≥5 次全部退出码 0：`npx playwright test e2e/voice-dashscope-written.spec.ts -g "AC-142"`，逐次登记 `exit=…`、written 与 refusal 两条腿的通过行、`git rev-parse HEAD`；选择面不变（`grep -n "AC-142" e2e/voice-dashscope-written.spec.ts` 只有 `:1126` 与 `:1240` 两条 `test(` 标题）。
-- [ ] AC2 判据自带的假形态仍红：临时让前端忽略 proxy-only（把 `src/shared/api/index.ts:510` 的 proxy 分支对 dashscope-omni 失效，例如令 `sharedBackendApplies` 把 `transport === 'direct'` 短路为真），判据必须非 0，且失败读数是「没有带 `x-voice-provider: dashscope-omni` 的 `/api/voice/transcribe` 上传」或「页面真的向 `aliyuncs.com` 发了请求」；留输出后逐字节还原，复跑判据退出 0。
-- [ ] AC3 新等待是承重的（阴性对照）：只把新轮询退回 `leg.health[leg.health.length - 1]` 的读法，判据必须在 `:1144` 以 `the health payload lists no provider declaring transport: proxy-only` 非 0；恢复后判据退出 0。两条读数与退出码都登记。
-- [ ] AC4 判据未被放松：`grep -c "^test('AC-142" e2e/voice-dashscope-written.spec.ts` = 2；`git diff` 证明两条腿的断言行（含 `expect(` 与 `-g` 选择面）无改动；`retries` / `test.skip` / `test.fixme` 零新增；`git diff --stat` 只含本 spec 与本任务文件。
-- [ ] AC5 `npm run lint` 退出 0（`grep -cE "^\S+:[0-9]+:[0-9]+: error"` = 0）；`npx playwright test e2e/voice-dashscope-written.spec.ts --list` 退出 0 且列表里仍有两条 AC-142 用例。
+- [x] AC1 判据本体连跑 ≥5 次全部退出码 0：`npx playwright test e2e/voice-dashscope-written.spec.ts -g "AC-142"`，逐次登记 `exit=…`、written 与 refusal 两条腿的通过行、`git rev-parse HEAD`；选择面不变（`grep -n "AC-142" e2e/voice-dashscope-written.spec.ts` 只有 `:1126` 与 `:1240` 两条 `test(` 标题）。
+- [x] AC2 判据自带的假形态仍红：临时让前端忽略 proxy-only（把 `src/shared/api/index.ts:510` 的 proxy 分支对 dashscope-omni 失效，例如令 `sharedBackendApplies` 把 `transport === 'direct'` 短路为真），判据必须非 0，且失败读数是「没有带 `x-voice-provider: dashscope-omni` 的 `/api/voice/transcribe` 上传」或「页面真的向 `aliyuncs.com` 发了请求」；留输出后逐字节还原，复跑判据退出 0。
+- [x] AC3 新等待是承重的（阴性对照）：只把新轮询退回 `leg.health[leg.health.length - 1]` 的读法，判据必须在 `:1144` 以 `the health payload lists no provider declaring transport: proxy-only` 非 0；恢复后判据退出 0。两条读数与退出码都登记。
+- [x] AC4 判据未被放松：`grep -c "^test('AC-142" e2e/voice-dashscope-written.spec.ts` = 2；`git diff` 证明两条腿的断言行（含 `expect(` 与 `-g` 选择面）无改动；`retries` / `test.skip` / `test.fixme` 零新增；`git diff --stat` 只含本 spec 与本任务文件。
+- [x] AC5 `npm run lint` 退出 0（`grep -cE "^\S+:[0-9]+:[0-9]+: error"` = 0）；`npx playwright test e2e/voice-dashscope-written.spec.ts --list` 退出 0 且列表里仍有两条 AC-142 用例。
 
 ## DoD
 
@@ -64,6 +64,51 @@ written 腿 543ms 即失败；refusal 腿因 `test.describe.configure({ mode: 's
 - **前提与未确证项如实登记**：本轮确认「产品 payload 仍然声明 proxy-only」（trace 的 200 响应体逐行可读），但没有把空账本归因成浏览器或 React 的调度保证 —— 只按「测试对同一响应的第二次异步读晚于 React 渲染」这条机制修，不写成框架缺陷。
 - **L_D 该轴仍暗，理由**：本任务只改 e2e 判据的读点，不新增领域数据能力，也没有可读出的领域数据轴读数。
 - **L_G 该轴仍暗，理由**：读数是退出码与页面文案，不是生成质量轴读数；书面化质量仍按 GOAL-009 的非目标只以实验记录形式存在。
+
+L_D 该轴仍暗,理由:本任务只改 e2e 判据的读点，不新增领域数据能力，也没有可读出的领域数据轴读数。
+L_G 该轴仍暗,理由:读数是退出码与页面文案，不是生成质量轴读数；书面化质量仍按 GOAL-009 的非目标只以实验记录形式存在。
+
+## Evidence
+
+实现提交 `cc62d6e20`（worktree 分支 `task/gap-ac142-written-health-ledger-unpolled-read`，基于 `4e71ed4cf`）。
+
+### AC1 — 判据本体（1 次预检 + 连续 5 次，6/6 exit=0）
+
+`git rev-parse HEAD` = `4e71ed4cff9124e475acfbd9ca45a051ac4dc6f3`（工作树含实现提交）。逐次：
+
+- run=1 exit=0；`✓ e2e/voice-dashscope-written.spec.ts:1126:1 › AC-142 written … (4.4s)`；`✓ e2e/voice-dashscope-written.spec.ts:1240:1 › AC-142 refusal … (2.7s)`；`2 passed (18.5s)`
+- run=2 exit=0；written (4.7s)；refusal (2.8s)；`2 passed (18.4s)`
+- run=3 exit=0；written (4.2s)；refusal (2.7s)；`2 passed (18.2s)`
+- run=4 exit=0；written (4.2s)；refusal (2.7s)；`2 passed (18.6s)`
+- run=5 exit=0；written (4.2s)；refusal (2.7s)；`2 passed (18.4s)`
+
+预检 1 次 exit=0：`2 passed (20.0s)`（written 4.4s / refusal 2.7s）。
+
+选择面：`grep -n "AC-142" e2e/voice-dashscope-written.spec.ts` ⇒ `1126:test('AC-142 written: …` 与 `1240:test('AC-142 refusal: …`，两条 `test(` 标题，行号未移动。
+
+### AC2 — 假形态仍红（临时让前端忽略 proxy-only）
+
+- 临时变更：`src/shared/api/index.ts:399` 由 `return capabilities.transport === 'direct' && capabilities.locality === 'remote';` 改为 `return capabilities.locality === 'remote';`（proxy-only 的远端 provider 因此走 direct 分支）。变更前备份 sha256 = `c71be110337bcf2341c7d6e39b23e46d0d0d2191e82224b9a8539e45a8af34cd`。
+- 判据读数：**exit=1**；日志 `proxy=1 x-voice-provider=undefined aliyuncs=0`；失败 `Error: expect(received).toBe(expected) // Object.is equality` at `> 1212 |   expect(post.headers['x-voice-provider']).toBe(PROXIED_PROVIDER_ID);`；written 腿 4.7s 失败，refusal 腿 `did not run`。⇒ 读数即「没有带 `x-voice-provider: dashscope-omni` 的 `/api/voice/transcribe` 上传」。
+- 还原：`cp` 备份回写，sha256 = `c71be110337bcf2341c7d6e39b23e46d0d0d2191e82224b9a8539e45a8af34cd`（与备份逐字节一致）；`git status --porcelain` 仅 ` M e2e/voice-dashscope-written.spec.ts`。
+- 还原后复跑：**exit=0**，`2 passed (20.0s)`。
+
+### AC3 — 阴性对照（只退回旧读法）
+
+- 临时把 `:1139` 改回 `const payload = leg.health[leg.health.length - 1];`：判据 **exit=1**，written 腿 572ms 失败，`Error: the health payload lists no provider declaring transport: proxy-only`，位置 `> 1144 |   ).toBeTruthy();`；refusal 腿 `did not run`。
+- 恢复轮询后复跑：**exit=0**，`2 passed (18.0s)`。
+
+### AC4 — 判据未放松
+
+- `grep -c "^test('AC-142" e2e/voice-dashscope-written.spec.ts` = **2**。
+- `git diff -U0` 的删除行只有 `-  const payload = leg.health[leg.health.length - 1];`；两条腿的 `expect(` 行与 `-g "AC-142"` 选择面零改动（diff 只在 `:1139` 换读点 + 文件末尾新增 helper）。
+- 新增行中 `retries` / `test.skip` / `test.fixme` 命中数 = **0**。
+- 实现提交的 `git diff --stat`：`e2e/voice-dashscope-written.spec.ts | 31 ++++++++++++++++++++++++++++++-` / `1 file changed, 30 insertions(+), 1 deletion(-)`；本任务文件由 `task_write` 单独提交（同一任务，Touches 已声明）。
+
+### AC5
+
+- `npm run lint` **exit=0**；`grep -cE "^\S+:[0-9]+:[0-9]+: error"` = **0**（日志里只有既有 importx warning）。
+- `npx playwright test e2e/voice-dashscope-written.spec.ts --list` **exit=0**；列表含两条 AC-142 用例（`voice-dashscope-written.spec.ts:1126:1`、`:1240:1`），`Total: 3 tests in 1 file`。
 
 ## Touches
 
