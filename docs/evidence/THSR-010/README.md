@@ -102,4 +102,9 @@ How each DoD clause is read:
 ## ADR-007 readings
 
 - L_G server-import-cycle-budget: cycles=0 files=940 staticEdges=3840 (directory scope; file-level SCCs are the two committed baseline groups [6,3])
-- L_D architecture-lineBudget: total=313994 pinned=314019 (only falls; each new/rewritten file ≤ 260 lines)
+- L_D architecture-lineBudget: total=313994 pinned=313994 (only falls; each new/rewritten file ≤ 260 lines)
+
+The line-budget census was re-pinned from the measured tree in the same change: `totalLines` 314019→313994,
+`server/modules/reply-suggestions/reply-suggestions-settings.ts` 398→376 and
+`server/modules/settings/settings.routes.ts` 263→260. No threshold was raised and no entry was dropped;
+`architecture-ratchet-pin-freshness.test.ts` and `architecture-ratchet.test.ts` both pass (13/13 combined).
