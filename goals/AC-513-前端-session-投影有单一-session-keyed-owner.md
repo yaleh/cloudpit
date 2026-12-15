@@ -1,7 +1,7 @@
 ---
 id: AC-513
 title: 前端 session 投影有单一 session-keyed owner
-status: draft
+status: active
 kind: criterion
 goal: GOAL-063
 criterion: npx vitest run
@@ -12,4 +12,15 @@ expect: The focused frontend contract test passes and proves transcript
   state remains in a separate view controller.
 origin: "GOAL-063 architecture plan task 5: consolidate client session facts
   without moving viewport geometry into the Session domain."
+activatedAt: 2026-12-15T03:18:02.215Z
+statusLog:
+  - at: 2026-12-15T03:18:02.215Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-15T03:18:02.215Z
 ---
