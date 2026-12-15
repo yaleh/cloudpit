@@ -97,12 +97,3 @@ extra:
 - DoD 私有库探针（本轮逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-2j75IT/auth.db","env":"/tmp/codebuddy-m5-db-probe-2j75IT/auth.db","handleEqualsEnv":true,"underOsTmpdir":true,"tmpdir":"/tmp"}`。
 
 该轴仍暗,理由:本任务只改测试运行器的环境隔离与一个既有测试文件的私有数据库选择，不新增/移动模块或导入边，架构层 L_D/L_G 无可归属读数。
-
-## Blocker
-
-**2026-12-15T08:26:36.241Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/session-creation-selection.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts,server/modules/websocket/tests/chat-edit-preparation.test.ts,server/modules/providers/tests/session-creation-selection.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/claude-resident-dispatch-hook.test.ts,server/modules/providers/tests/provider-token-usage.service.test.ts,server/modules/notifications/tests/notification-orchestrator.integration.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：0a9fc703-1309-4f02-b921-267aafca5e49
-- 第三轮处置：上述 6 个 added 文件已逐个定位并复验为绿（见 Evidence 第三轮），`provider-runtime-contract` 为棘轮重钉，其余 5 个为 suite 自有迁移库修复。
