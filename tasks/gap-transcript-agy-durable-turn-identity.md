@@ -86,7 +86,7 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 
 ## Blocker
 
-**2026-12-15T18:21:12.492Z — worker 未落地（exited-not-landed）**
+**2026-12-15T18:25:51.203Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
@@ -102,4 +102,4 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：e98e21eb-4c74-48cb-a0a7-d1ffff8513a8
+- session_id：12defd2c-38b8-440b-8baf-7717ff938c0c
