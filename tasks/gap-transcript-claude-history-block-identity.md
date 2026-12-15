@@ -31,14 +31,14 @@ Claude's live transcript frames carry a block identity from `trackStreamBlock` (
 
 ## AC
 
-- [ ] Every Claude history assistant row (`text`, `thinking`, `tool_use`) carries the same `blockKey` as the live frame for that block: `<message.id>:<partIndex>`, with string content at `:0`. A focused test asserts equality with `trackStreamBlock` for the same message.
-- [ ] The stateless derivation is proven: a live block open on a writer does not leak its key into a concurrent history normalize of the same session; the history row carries only its own `<message.id>:<partIndex>`. The old history-no-key assertion in `claude-stream-block-key.test.ts` is updated, not deleted.
-- [ ] A `tool_use` row and its `tool_result` row for the same call share one block key, so the pair joins by identity rather than text or adjacency.
-- [ ] A mid-turn tail window that omits the turn-opening user row no longer draws the reply twice; the diagnostic case is a real passing assertion and its `it.fails` marker is gone.
-- [ ] Two distinct Claude blocks that read the same text remain two rows (negative control).
-- [ ] A real Claude resident session refreshed mid-turn (or replayed) draws the reply exactly once; the browser evidence is committed.
-- [ ] Focused server/frontend tests, `npm run typecheck`, and the architecture/import-cycle ratchets pass. No new server test file is left without a `scripts/suite-duration-baseline.tsv` row.
-- [ ] The identity is stamped in the Claude normalizer only; no downstream provider-name branch is added.
+- [x] Every Claude history assistant row (`text`, `thinking`, `tool_use`) carries the same `blockKey` as the live frame for that block: `<message.id>:<partIndex>`, with string content at `:0`. A focused test asserts equality with `trackStreamBlock` for the same message.
+- [x] The stateless derivation is proven: a live block open on a writer does not leak its key into a concurrent history normalize of the same session; the history row carries only its own `<message.id>:<partIndex>`. The old history-no-key assertion in `claude-stream-block-key.test.ts` is updated, not deleted.
+- [x] A `tool_use` row and its `tool_result` row for the same call share one block key, so the pair joins by identity rather than text or adjacency.
+- [x] A mid-turn tail window that omits the turn-opening user row no longer draws the reply twice; the diagnostic case is a real passing assertion and its `it.fails` marker is gone.
+- [x] Two distinct Claude blocks that read the same text remain two rows (negative control).
+- [x] A real Claude resident session refreshed mid-turn (or replayed) draws the reply exactly once; the browser evidence is committed.
+- [x] Focused server/frontend tests, `npm run typecheck`, and the architecture/import-cycle ratchets pass. No new server test file is left without a `scripts/suite-duration-baseline.tsv` row.
+- [x] The identity is stamped in the Claude normalizer only; no downstream provider-name branch is added.
 
 ## DoD
 
