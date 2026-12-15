@@ -1,7 +1,7 @@
 ---
 id: gap-cockpit-column-key-ownership
 title: P0 cockpit 右栏键盘所有权：session 区聚焦时 ArrowUp/Down 原生滚动，仅列内/无焦点时导航卡片
-status: todo
+status: ready
 labels:
   - gap
   - P0
