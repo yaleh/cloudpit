@@ -404,8 +404,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * together, so the merged tree measures 106,633 (106,129 + 165 + 193 + 146) —
  * the budget is the union corpus measured on the merged tree, not either
  * branch's stale reading.
+ * RECORDED CHANGE (2026-12-15, gap-suite-live-database-write): re-pinned
+ * 106,633 → 106,656 (+23). `codebuddy-real-app-acceptance.test.ts` now selects
+ * its private SQLite root at FILE level, before its dynamic imports, because
+ * the provider graph's first import freezes `getConnection()`'s singleton and
+ * a later per-arm `process.env.DATABASE_PATH` assignment is a no-op — the arm
+ * then wrote the host-exported LIVE database. The +23 is 28 insertions minus 5
+ * deletions: the file-level block with its rationale, plus the DoD-mandated
+ * readings from the live handle (`getConnection().name` equals the private
+ * path and lives under `os.tmpdir()`), replacing the per-arm assignment and its
+ * restore. These are this task's own isolation readings, not a copy of another
+ * provider file and not shared-helper duplication; only-shrinks still binds the
+ * corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_633;
+const PROVIDER_TEST_LOC_BUDGET = 106_656;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

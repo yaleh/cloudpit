@@ -28,6 +28,15 @@ import type { Project, ProjectSession } from '@/shared/types';
 
 export { SHORT_WINDOW_FILL_MAX_PAGES, ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill };
 
+/**
+ * The offset an older-page read was armed at, and the trusted-input sequence that armed it.
+ *
+ * Kept together so "the same gesture still moving the pane" can be told from "a new reach for
+ * older rows" without a second ref: a newer input is the release at the top, where no report
+ * below the armed offset can ever arrive.
+ */
+export type OlderPageHold = { at: number; sequence: number };
+
 export type ChatSessionScrollArgs = {
   hooks: ReactFreeHooks;
   isActive: boolean;
@@ -40,7 +49,9 @@ export type ChatSessionScrollArgs = {
   allMessagesLoadedRef: MutableRef<boolean>;
   isLoadingMoreRef: MutableRef<boolean>;
   isLoadingNewerRef: MutableRef<boolean>;
-  topLoadLockRef: MutableRef<number | null>;
+  topLoadLockRef: MutableRef<OlderPageHold | null>;
+  /** The viewport owner's monotone trusted-input sequence. */
+  readInputSequence: () => number;
   messagesOffsetRef: MutableRef<number>;
   scrollContainerRef: MutableRef<HTMLDivElement | null>;
   captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
@@ -78,6 +89,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     isLoadingMoreRef,
     isLoadingNewerRef,
     topLoadLockRef,
+    readInputSequence,
     messagesOffsetRef,
     scrollContainerRef,
     captureReadingPosition,
@@ -157,10 +169,15 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
    *
    * The in-flight guard is checked here for all three, so a direct gesture
    * arriving while a page is on its way never issues a second one. The armed
-   * position (`topLoadLockRef`) is the other half: it holds a repeat gesture for
-   * the same arrival until the prepend's anchor restore has moved the viewport
-   * back below where the page was requested. The explicit control skips that
-   * armed hold — one press means one page — but still respects in-flight.
+   * position (`topLoadLockRef`) is the other half: it holds a repeat report for
+   * the same arrival. Two things release it — the prepend's anchor restore
+   * moving the viewport back below where the page was requested, and a trusted
+   * input newer than the one the fetch was armed under. The second release is
+   * what keeps the top reachable: a reader who stays at the loaded window's top
+   * has nowhere below the arming position to move to, so without it every later
+   * gesture up would be read as the same arrival forever. The explicit control
+   * skips that armed hold — one press means one page — but still respects
+   * in-flight.
    */
   const dispatchOlderPage = hooks.useCallback(async (
     container: HTMLDivElement,
@@ -171,7 +188,16 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     if (!isActive || isJumpActive()) return false;
     if (isLoadingMoreRef.current || isLoadingMoreMessages) return false;
 
-    const armedAt = topLoadLockRef.current;
+    const hold = topLoadLockRef.current;
+    const armedAt = hold?.at ?? null;
+    // A trusted input newer than the one that armed the hold is a new gesture,
+    // not a repeat of the arrival the page answered. Deliberately read here, at
+    // dispatch time: the gesture that asked for the page is the one that must
+    // still be held, while any later input — even one that cannot move the pane
+    // down, as at the very top — releases.
+    const inputSequence = readInputSequence();
+    const newerGesture = hold !== null && inputSequence > hold.sequence;
+    if (newerGesture) topLoadLockRef.current = null;
     if (source === 'proximity') {
       // The prefetch arms a couple of screens above the top edge, so a steady scroll up has
       // the next page in hand before the viewport reaches the loaded rows — the absolute
@@ -181,7 +207,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
       const prefetchPlan = planOlderPagePrefetch({
         scrollTop: container.scrollTop,
         clientHeight: container.clientHeight,
-        armedAtScrollTop: armedAt,
+        armedAtScrollTop: newerGesture ? null : armedAt,
       });
       if (prefetchPlan === 'release') {
         topLoadLockRef.current = null;
@@ -195,7 +221,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
       // re-trigger here once the armed position is released — one reach for old
       // rows must not become a page per frame of its own momentum.
       if (gestureRequestedOlderPage) return false;
-    } else if (source === 'intent' && armedAt !== null) {
+    } else if (source === 'intent' && armedAt !== null && !newerGesture) {
       // Same arrival, still owed its restore: the gesture is not a new page.
       return false;
     }
@@ -205,9 +231,19 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     // one and hold the next arrival forever.
     const requestedAt = container.scrollTop;
     const didLoad = await loadOlderMessages(container, source);
-    if (didLoad) topLoadLockRef.current = requestedAt;
+    if (didLoad) {
+      // The landing is the top fallback's own release point: when the viewport
+      // did not come to rest below where the page was asked from, no down-scroll
+      // threshold will ever release it — the top is where it already is. Leaving
+      // the hold there would make the reader scroll down only to come back up.
+      // The same-gesture page guard (`gestureRequestedOlderPage` / the listener's
+      // one-per-gesture `requestedOlderPage`) still stops a request storm.
+      topLoadLockRef.current = container.scrollTop > requestedAt
+        ? { at: requestedAt, sequence: inputSequence }
+        : null;
+    }
     return didLoad;
-  }, [isActive, isJumpActive, isLoadingMoreMessages, loadOlderMessages]);
+  }, [isActive, isJumpActive, isLoadingMoreMessages, loadOlderMessages, readInputSequence]);
 
   /**
    * The session half of a pane scroll: pagination, the load-all prompt and the

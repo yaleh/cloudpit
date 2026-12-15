@@ -465,6 +465,148 @@ test.describe('transcript prefetch before the edge', () => {
     ).toBe(offsets.length);
   });
 
+  /**
+   * The top release.
+   *
+   * The upward prefetch arms the offset it asked from and used to release only when the anchor
+   * restore carried the viewport below that offset. A reader who stays at the loaded window's top
+   * has nowhere below to move to: the first auto page lands, the hold stays armed, and every later
+   * gesture up is read as the same arrival. The reading below is the reader's own path — wheel up
+   * until the loaded rows' top, wait out the gesture quiet window, then one more wheel-up from
+   * `scrollTop = 0` — with no down-scroll anywhere. It must issue the next older page and grow the
+   * bar's `shown`.
+   *
+   * The same case then holds the viewport after an explicit `Load earlier` press and presses
+   * PageDown/PageUp: the jitter fix (the gesture owns the viewport; no correction hold over input)
+   * must still write no `scrollTop` at all, and the single older-history marker must survive.
+   */
+  test('top older-page release: a new wheel-up at the loaded top asks again without a down-scroll', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+
+    const opened = await waitForSettledPane(page);
+    expect(
+      opened.scrollTop,
+      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight}), or the first page below is not the gesture's`,
+    ).toBeGreaterThan(2 * opened.clientHeight);
+    await page.evaluate(installHistoryRequestRecorder);
+    await page.evaluate(installPaneWriteRecorder);
+    await pointAtPane(page);
+
+    /** The bar's own `shown` reading, whether the control is in `page` or `exhausted` state. */
+    const readShown = () => page.evaluate(() => {
+      const marker = document.querySelector('[data-older-history-shown]');
+      return marker ? Number(marker.getAttribute('data-older-history-shown')) : null;
+    });
+    const readMarkerCount = () => page.evaluate(
+      () => document.querySelectorAll('[data-older-history]').length,
+    );
+
+    // Scroll to the loaded rows' top. Home is a real input whose default action
+    // animates the pane up; the first older page is asked for on the way, while
+    // that gesture still owns the viewport. That is the shape that leaves the
+    // armed hold behind above the request offset: the landing's anchor restore is
+    // deliberately skipped over the moving gesture, so nothing moves the viewport
+    // below the offset the page was asked from.
+    await page.locator(PANE).focus();
+    await page.keyboard.press('Home');
+    const step = Math.max(120, Math.round(opened.clientHeight / 2));
+    let reachedTop = false;
+    for (let round = 0; round < 4 && !reachedTop; round += 1) {
+      await page.waitForTimeout(500);
+      const settled = await waitForSettledPane(page);
+      reachedTop = settled.scrollTop < 1;
+      if (!reachedTop) {
+        await page.keyboard.press('Home');
+      }
+    }
+    expect(reachedTop, 'the Home gesture has to reach the loaded window top').toBe(true);
+    // The gesture window is 200ms; the settle above already spans it, and this
+    // makes the quiet explicit for the reading.
+    await page.waitForTimeout(250);
+
+    // The first auto page was asked for on the way up, by the same upward gesture.
+    const requestsAtTop = await readOlderPageRequests(page);
+    expect(
+      requestsAtTop.length,
+      `scrolling up to the top must have issued an older-page request (${JSON.stringify(requestsAtTop)})`,
+    ).toBeGreaterThan(0);
+    const shownAtTop = await readShown();
+    expect(shownAtTop, 'the older-history bar has to report the loaded share').not.toBeNull();
+    const top = await readGeometry(page);
+    expect(top.scrollTop, 'the quiet pane has to be at the top before the new gesture').toBeLessThan(1);
+
+    // One new wheel-up, after the gesture quiet window, with no down-scroll. It is a new trusted
+    // input, so the session layer must not treat it as the arrival the first page answered.
+    await pointAtPane(page);
+    await page.mouse.wheel(0, -step);
+    let requestsAfter = requestsAtTop;
+    for (let attempt = 0; attempt < 80 && requestsAfter.length <= requestsAtTop.length; attempt += 1) {
+      await page.waitForTimeout(100);
+      requestsAfter = await readOlderPageRequests(page);
+    }
+    const nextPage = requestsAfter.slice(requestsAtTop.length);
+    console.log(`top older-page release readings ${JSON.stringify({
+      viewport: VIEWPORT,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight) },
+      atTop: { scrollTop: Math.round(top.scrollTop), shown: shownAtTop },
+      firstAuto: requestsAtTop.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
+      next: nextPage.map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop) })),
+    })}`);
+    expect(
+      nextPage.length,
+      `one new wheel-up at the top must issue exactly one older page, with no down-scroll (first ${JSON.stringify(requestsAtTop)}, then ${JSON.stringify(requestsAfter)})`,
+    ).toBe(1);
+    expect(
+      nextPage[0].scrollTop,
+      `the new page must be asked for at the top, not after a down-scroll (asked at scrollTop ${nextPage[0].scrollTop})`,
+    ).toBeLessThan(1);
+    expect(nextPage[0].offset, 'the new page must be the next older page').not.toBe(requestsAtTop[requestsAtTop.length - 1].offset);
+
+    let shownAfter = shownAtTop!;
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      shownAfter = (await readShown()) ?? shownAfter;
+      if (shownAfter > shownAtTop!) break;
+      await page.waitForTimeout(100);
+    }
+    expect(
+      shownAfter,
+      `the released page must grow the loaded share (shown ${shownAtTop} → ${shownAfter})`,
+    ).toBeGreaterThan(shownAtTop!);
+    await waitForSettledPane(page);
+
+    // The jitter fix, after an explicit older page. The control sits over the loaded rows, so
+    // pressing it scrolls the pane up to it first; let that and its restore settle before
+    // taking the keyboard reading. PageDown/PageUp then move the pane themselves, and the app
+    // must write nothing over the gesture that holds it.
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(loadEarlier).toBeVisible({ timeout: 15_000 });
+    const beforePress = await readOlderPageRequests(page);
+    await loadEarlier.click();
+    let afterPress = beforePress;
+    for (let attempt = 0; attempt < 80 && afterPress.length <= beforePress.length; attempt += 1) {
+      await page.waitForTimeout(100);
+      afterPress = await readOlderPageRequests(page);
+    }
+    expect(afterPress.length, 'the press must load exactly one older page').toBe(beforePress.length + 1);
+    await waitForSettledPane(page);
+
+    const keyStart = await page.evaluate(() => Math.round(performance.now()));
+    await page.locator(PANE).focus();
+    await page.keyboard.press('PageDown');
+    await page.waitForTimeout(120);
+    await page.keyboard.press('PageUp');
+    await page.waitForTimeout(120);
+    const keyWrites = (await readPaneWrites(page)).filter((write) => write.isPane && write.t >= keyStart);
+    console.log(`top older-page release key arm ${JSON.stringify({ keyWrites })}`);
+    expect(
+      keyWrites,
+      `PageDown/PageUp after Load earlier must write no pane offset (${JSON.stringify(keyWrites)})`,
+    ).toEqual([]);
+    expect(await readMarkerCount(), 'exactly one older-history marker must remain').toBe(1);
+  });
+
   // AC: direction intent and the explicit control, on a first page that cannot
   // scroll at all. The 20-message first page of the same seeded conversation fits
   // a tall viewport, so the browser raises no `scroll` report for a gesture to
