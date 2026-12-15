@@ -17,6 +17,9 @@
  *                             (`.set(`/`.add(`/`.delete(`/`.clear(`) is one reading. A read-only
  *                             lookup table (`ALLOWED_ENV_KEYS = new Set([...])`) is NOT state.
  *   3. `hookStateHeavy`       `src/` only: files with ≥ 20 `useState`/`useRef` CALLS → count.
+ *                             A call is counted whether its callee is a bare identifier or a
+ *                             property access (`hooks.useState` on the shared hook runtime is the
+ *                             same declaration and must not hide a cluster behind the runtime).
  *                             A file not in the baseline must stay below 20.
  *   4. `providerNameBranches`  provider-name branches (`=== 'claude'` / `!== 'codex'` / …) per
  *                             file → count. The provider id set is DERIVED from the server
@@ -349,8 +352,24 @@ export function providerNameBranches(file: SourceFile, ids: readonly string[] = 
 type SyntaxCounts = { hookCalls: number; helperDeclarations: number };
 
 /**
+ * The hook name a call expression invokes, whether spelled as a bare identifier
+ * (`useState(…)`) or as a property access on a hook runtime (`hooks.useState(…)`).
+ *
+ * Both are the same state declaration. A React-free owner body run on the shared hook
+ * runtime (`createControllerRuntime`) reaches its state through the runtime object, so a
+ * reading that only accepted identifiers would report 0 for the very files that hold the
+ * largest clusters — relocation behind the runtime would be invisible.
+ */
+function hookCalleeName(callee: ts.Expression): string | null {
+  if (ts.isIdentifier(callee)) return callee.text;
+  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  return null;
+}
+
+/**
  * One syntax-tree pass per file, for the readings that must not be fooled by text shape:
- * `useRef<HTMLDivElement>(null)` is a call whose callee is still `useRef`, and a generic
+ * `useRef<HTMLDivElement>(null)` is a call whose callee is still `useRef`, `hooks.useState(…)`
+ * is still a `useState` call through a property access, and a generic
  * `function isRecord<T>(…)` is still a helper declaration.
  */
 function countThroughSyntaxTree(file: SourceFile): SyntaxCounts {
@@ -358,8 +377,8 @@ function countThroughSyntaxTree(file: SourceFile): SyntaxCounts {
   let hookCalls = 0;
   let helperDeclarations = 0;
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const name = node.expression.text;
+    if (ts.isCallExpression(node)) {
+      const name = hookCalleeName(node.expression);
       if (name === 'useState' || name === 'useRef') hookCalls += 1;
     } else if (ts.isFunctionDeclaration(node) && node.name && HELPER_NAMES.has(node.name.text)) {
       helperDeclarations += 1;

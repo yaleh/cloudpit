@@ -26,6 +26,7 @@ import type {
   SyncProcessingSessions,
 } from '@/shared/types';
 import { api } from '@/shared/api';
+import { createExternalStore, type ExternalStore } from '@/shared/utils';
 
 type RunningSessionApiItem = {
   sessionId?: unknown;
@@ -383,31 +384,23 @@ export function SessionProtectionProvider({ children }: { children: ReactNode })
 
   // The read half of the entry store: callers subscribe to the map's changes
   // but read one entry, so an update to another session cannot re-render them.
-  const sessionsWithTurnRef = useRef<SessionActivityMap>(sessionsWithTurn);
-  const entryListenersRef = useRef<Set<() => void>>(new Set());
-  const emitEntryChange = useCallback(() => {
-    for (const listener of [...entryListenersRef.current]) {
-      listener();
-    }
-  }, []);
+  // `createExternalStore` owns the listener set and the identity check, so this
+  // file no longer hand-writes either. The lazy state initializer is the
+  // mount-once identity React documents for a store the component creates.
+  const [entryStoreCore] = useState<ExternalStore<SessionActivityMap>>(
+    () => createExternalStore<SessionActivityMap>(sessionsWithTurn),
+  );
   useEffect(() => {
-    // The store's frame: the ref is what `get` reads, and the emission is what
-    // tells already-subscribed rows to take a reading. Both happen after commit
-    // so a row never sees a map from a render React did not finish.
-    sessionsWithTurnRef.current = sessionsWithTurn;
-    emitEntryChange();
-  }, [sessionsWithTurn, emitEntryChange]);
+    // The store's single writer: it runs after commit so a row never sees a map
+    // from a render React did not finish, and it notifies only when the map moved.
+    entryStoreCore.set(sessionsWithTurn);
+  }, [entryStoreCore, sessionsWithTurn]);
   const entryStore = useMemo<SessionActivityEntryStore>(
     () => ({
-      subscribe: (listener) => {
-        entryListenersRef.current.add(listener);
-        return () => {
-          entryListenersRef.current.delete(listener);
-        };
-      },
-      get: (sessionId) => sessionsWithTurnRef.current.get(sessionId),
+      subscribe: entryStoreCore.subscribe,
+      get: (sessionId) => entryStoreCore.getSnapshot().get(sessionId),
     }),
-    [],
+    [entryStoreCore],
   );
 
   return (
