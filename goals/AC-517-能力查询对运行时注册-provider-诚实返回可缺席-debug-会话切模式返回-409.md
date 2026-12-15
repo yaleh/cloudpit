@@ -1,7 +1,7 @@
 ---
 id: AC-517
 title: 能力查询对运行时注册 provider 诚实返回可缺席，debug 会话切模式返回 409
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T07:27:22.029Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
