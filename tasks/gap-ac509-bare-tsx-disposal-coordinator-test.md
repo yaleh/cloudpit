@@ -60,11 +60,25 @@ register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta
 
 ## AC
 
-- [ ] `env -u TSX_TSCONFIG_PATH -u TSX_TS_CONFIG_PATH npx tsx --test server/modules/providers/tests/session-disposal-coordinator.test.ts` 在仓库根 exit 0，stdout 为 `tests 5 / pass 5 / fail 0`，且五个用例名分别证明 idle、active per-run、resident-host、host-close-failure 与 ordering。
-- [ ] 同一份文件在 suite 形态 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-disposal-coordinator.test.ts` exit 0，`pass 5 / fail 0`（自注册不破坏既有 runner 形态）。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0，LOC ratchet 对重钉后的 budget 成立，且 RECORDED CHANGE 段落逐字记录本任务的增量与新 budget。
-- [ ] `npm run typecheck` exit 0。
-- [ ] 非弱化：`git diff develop...HEAD -- server/modules/providers/tests/session-disposal-coordinator.test.ts` 只增加注册/动态导入/注释；五个用例的断言、fixture 与打印读数零删除；无 skip；生产模块零改动。
+- [x] `env -u TSX_TSCONFIG_PATH -u TSX_TS_CONFIG_PATH npx tsx --test server/modules/providers/tests/session-disposal-coordinator.test.ts` 在仓库根 exit 0，stdout 为 `tests 5 / pass 5 / fail 0`，且五个用例名分别证明 idle、active per-run、resident-host、host-close-failure 与 ordering。
+- [x] 同一份文件在 suite 形态 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-disposal-coordinator.test.ts` exit 0，`pass 5 / fail 0`（自注册不破坏既有 runner 形态）。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` exit 0，LOC ratchet 对重钉后的 budget 成立，且 RECORDED CHANGE 段落逐字记录本任务的增量与新 budget。
+- [x] `npm run typecheck` exit 0。
+- [x] 非弱化：`git diff develop...HEAD -- server/modules/providers/tests/session-disposal-coordinator.test.ts` 只增加注册/动态导入/注释；五个用例的断言、fixture 与打印读数零删除；无 skip；生产模块零改动。
+
+## Evidence
+
+- AC1（裸判据命令，cwd=worktree 根 `/data/home/yale/work/claudecodeui-worktrees/gap-ac509-bare-tsx-disposal-coordinator-test`，`env -u TSX_TSCONFIG_PATH -u TSX_TS_CONFIG_PATH npx tsx --test server/modules/providers/tests/session-disposal-coordinator.test.ts`）：`ℹ tests 5 / ℹ pass 5 / ℹ fail 0`，exit 0。五个用例名逐字：`idle: single and bulk archive/delete share the one policy and publish one closed event`、`active per-run: both entry points refuse an owed run and leave its host untouched`、`resident host: both entry points release the process before the row moves`、`close failure: the identity survives and the failure is reported by both entry points`、`ordering: transcripts are removed after the host close and before the row mutation`。
+- 修前基线（同一 worktree，未改文件）：裸命令 `ℹ tests 1 / ℹ pass 0 / ℹ fail 1`、`Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules' …`、exit 1；suite 形态 `tests 5 / pass 5 / fail 0`、exit 0。
+- 负控制（registration 承重）：把 `register({...})` 注释掉后裸命令复跑 ⇒ exit 1、`ERR_MODULE_NOT_FOUND`；`git show HEAD:<file>` 还原后同一命令 `tests 5 / pass 5 / fail 0`、exit 0，`git status --porcelain` 为空。
+- 探针：机制探针 `__ac509_probe.mts` 在裸 env 与 `TSX_TSCONFIG_PATH=server/tsconfig.json` 两种形态下均打印 `PROBE_OK function object object`、exit 0；探针已删除，工作树无残留（`git status --porcelain` 空）。
+- AC2（suite 形态）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/session-disposal-coordinator.test.ts` ⇒ `ℹ tests 5 / ℹ pass 5 / ℹ fail 0`，exit 0。
+- AC3（连带门 + ratchet）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` ⇒ `ℹ tests 10 / ℹ pass 10 / ℹ fail 0`，exit 0。`PROVIDER_TEST_LOC_BUDGET` 按合并后语料实测重钉 `105_872 → 105_888`（+16；335 → 351 行的判据文件 `split('\n').length` 读 336 → 352），并在 budget 注释里追加 RECORDED CHANGE（2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test）段落，逐字记录 old→new 与增量来源。
+- AC4（typecheck）：`npm run typecheck`（tsconfig.json + server/tsconfig.json + scripts/tsconfig.json）exit 0。
+- AC5（非弱化读数）：提交 `cb583e6a0` 的 `git diff --stat` 只含两个判据/ratchet 文件（`provider-runtime-contract.test.ts` 14 +/-, `session-disposal-coordinator.test.ts` 32 +/-, 合计 +37/-9）；`session-disposal-coordinator.test.ts` 的 diff 只新增 `fileURLToPath`/`register` 导入、注册调用、说明注释与顶层动态导入，五个 test 的断言、fixture 与打印读数零删除；无 `skip`；`git diff -- <生产模块>` 为空（未改 `sessions.service.ts`、`session-disposal.coordinator.ts`、`session-host-manager.service.ts` 等）；根 `tsconfig.json` 与 `server/tsconfig.json` 均未改（未放宽别名映射）。
+- merge-develop（2026-12-15）：`git merge --no-edit develop` ⇒ `Already up to date.`（develop 5ec5462de 即分支基点，分支领先一个实现提交 cb583e6a0）。
+- ADR-007 暗轴：本任务只改判据文件的模块求值形状（自注册 server tsconfig + 顶层动态导入）与 provider 测试 LOC 预算读数，未触及架构分层。
+该轴仍暗,理由:仅测试判据的模块求值形状变化，架构分层读数（L_D/L_G）无新增量，不适用本轴。
 
 ## DoD
 
