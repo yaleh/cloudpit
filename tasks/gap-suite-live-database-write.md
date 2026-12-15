@@ -29,12 +29,12 @@ extra:
 
 ## AC
 
-- [ ] AC1 宿主隔离：`grep -n '^unset DATABASE_PATH$' scripts/test.sh` 有输出，且 `bash -n scripts/test.sh` 退出 0。
-- [ ] AC2 文件级私有库：`grep -n 'TEST_DATABASE_ROOT' server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 命中，且赋值行号小于该文件首个 `await import('@/modules/providers` 的行号（`grep -n` 两处读数入 Notes）。
-- [ ] AC3 单文件跑通（默认便宜臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 退出 0，输出 `# fail 0`（写入 passed/skipped 计数）。
-- [ ] AC4 隔离可证（哨兵）：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts; test ! -e "$d/inherited.db"` 退出 0——继承来的路径一个字节都没被创建。
-- [ ] AC5 邻居不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` 退出 0，`# fail 0`。
-- [ ] AC6 范围纪律：`git diff --name-only develop...HEAD` 只列出 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
+- [x] AC1 宿主隔离：`grep -n '^unset DATABASE_PATH$' scripts/test.sh` 有输出，且 `bash -n scripts/test.sh` 退出 0。
+- [x] AC2 文件级私有库：`grep -n 'TEST_DATABASE_ROOT' server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 命中，且赋值行号小于该文件首个 `await import('@/modules/providers` 的行号（`grep -n` 两处读数入 Notes）。
+- [x] AC3 单文件跑通（默认便宜臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 退出 0，输出 `# fail 0`（写入 passed/skipped 计数）。
+- [x] AC4 隔离可证（哨兵）：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts; test ! -e "$d/inherited.db"` 退出 0——继承来的路径一个字节都没被创建。
+- [x] AC5 邻居不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` 退出 0，`# fail 0`。
+- [x] AC6 范围纪律：`git diff --name-only develop...HEAD` 只列出 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
 
 ## DoD
 
@@ -47,3 +47,19 @@ extra:
 - scripts/test.sh（宿主 env 隔离段加 `unset DATABASE_PATH`）
 - server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts（文件级私有 DATABASE_PATH + `getConnection().name` 断言；删除 per-arm 赋值与恢复）
 - tasks/gap-suite-live-database-write.md
+
+## Evidence
+
+- AC1：`grep -n '^unset DATABASE_PATH$' scripts/test.sh` → `115:unset DATABASE_PATH`（exit 0）；`bash -n scripts/test.sh` → exit 0。
+- AC2：`grep -n 'TEST_DATABASE_ROOT' server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` → `65:const TEST_DATABASE_ROOT = …` / `66:process.env.DATABASE_PATH = …` / `67:process.on('exit', …)`；该文件首个 `await import('@/modules/providers` 在 `72` 行 ⇒ 赋值行 65 小于 72。
+- AC3：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` → exit 0；`tests 5` / `pass 3` / `fail 0` / `skipped 2`（(d)(e) 是既有 `CODEBUDDY_ACCEPTANCE=1` opt-in 臂）。
+- AC4：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" …; test ! -e "$d/inherited.db"` → `test_rc=0`、`sentinel_absent_exit=0`；`ls -la $d` 只有 `.`/`..`（dir=`/tmp/tmp.Us3ea2MTFA`）。
+- AC5：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` → exit 0；`tests 9` / `pass 8` / `fail 0` / `skipped 1`（(d) 待外部）。
+- AC6：任务起始 tip 上 `git diff --name-only develop...HEAD` → `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`（三文件）；收尾再 merge develop 后该读数只剩前两个——任务文件已随 store 分支（author）传播进 develop，属 ABI 传播而非越界，anti-drift 重跑仍 `ANTI-DRIFT OK … 2 actual file(s), all within declared Touches`。`npm run typecheck` exit 0；`npm run lint` exit 0，`: error ` 计数 0（只剩既有 warning）。
+- DoD 真实对象（在导出线上 `DATABASE_PATH=/home/yale/.cloudpit/auth.db` 的 shell 里跑 AC3 的单文件命令，读数逐字）：
+  - BEFORE：`sessions_matching=0` `projects_named=51`
+  - AFTER：`sessions_matching=0` `projects_named=51`
+  ⇒ 继承路径上没有新增 session 行（0→0），项目行计数未变（51→51）。残留的 51 行是历史数据，清理另立 `gap-suite-live-database-residue-cleanup`。
+- DoD 私有库运行时读数（probe 输出逐字）：`{"inheritedDatabasePath":"/home/yale/.cloudpit/auth.db","handle":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","env":"/tmp/codebuddy-m5-db-probe-PRprrp/auth.db","handleEqualsEnv":true,"underOsTmpdir":true,"tmpdir":"/tmp"}` ⇒ 继承来的是线上路径，但 `getConnection().name` 指向私有 tmp 库且与 `process.env.DATABASE_PATH` 相等。
+
+该轴仍暗,理由:本任务只改测试运行器的环境隔离与一个既有测试文件的私有数据库选择，不新增/移动模块或导入边，架构层 L_D/L_G 无可归属读数。
