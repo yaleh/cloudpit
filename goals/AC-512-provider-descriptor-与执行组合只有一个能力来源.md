@@ -1,7 +1,7 @@
 ---
 id: AC-512
 title: Provider descriptor 与执行组合只有一个能力来源
-status: draft
+status: active
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -13,4 +13,15 @@ expect: The focused contract test passes and proves runtime/host capability is
   state.
 origin: "GOAL-063 architecture plan task 4: consolidate provider capability
   composition and explicit host-driver dependencies."
+activatedAt: 2026-12-15T03:17:21.463Z
+statusLog:
+  - at: 2026-12-15T03:17:21.463Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-15T03:17:21.463Z
 ---
