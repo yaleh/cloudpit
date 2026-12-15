@@ -25,7 +25,7 @@ agy's live block key is `agy-<appSessionId>-<driver turnSerial>-<segmentSerial>`
 2. Change `turnKey` in `server/modules/providers/list/agy/host/agy-host-update-router.ts` to use that anchor; keep the segment serial and the thought-key namespace unchanged.
 3. Change `turnIdentityOf` in `server/modules/providers/list/agy/sessions/agy-transcript-reader.ts` to the same anchor. Handle a transcript that predates the anchor (fallback + explicit reason), and a resumed session whose earlier turns were written by a previous process.
 4. Extend `server/modules/providers/tests/agy-turn-segments.test.ts` (and/or a new sibling) with: a simulated driver restart where live turn 1 and history turn 9 carry the same reply → one row; two different turns that read the same text → two rows; segment boundaries unchanged; thought keys still disjoint.
-5. Turn the agy reset-serial case in `src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts` into a real assertion; keep the aligned and distinct-turn controls.
+5. Extend the TRACKED merge test `src/modules/chat/tests/echoSeparatedByToolRow.test.tsx` with the agy reset-serial case (live turn 1 vs history turn 9, same reply) and the distinct-turn control. The cross-provider diagnostic file may be created as a NEW file at `src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts`; it does not exist today. Do not claim to convert an existing diagnostic file.
 6. Real browser evidence: resume an agy session across a driver restart, confirm one copy, and commit a sanitized screenshot under `docs/evidence/gap-transcript-agy-durable-turn-identity/`.
 7. Run typecheck, focused provider tests, and the architecture/import-cycle ratchets. Add a `scripts/suite-duration-baseline.tsv` row if a new server test file is added.
 
@@ -50,6 +50,7 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - server/modules/providers/tests/agy-turn-segments.test.ts
 - server/modules/providers/tests/agy-resident-acp.test.ts
 - server/modules/providers/tests/agy-transcript-projection.test.ts
-- src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
+- src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
+- src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts (new; does not exist today)
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-agy-durable-turn-identity/ (new)
