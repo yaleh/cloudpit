@@ -121,11 +121,13 @@ Extract agy-session-history-edit.{service,fork,formats,gate,protobuf,search,veri
 
 ## Blocker
 
-**2026-12-15T16:57:41.813Z — worker 未落地（exited-not-landed）**
+**2026-12-15T19:54:52.091Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
@@ -136,14 +138,4 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：73a34239-97e7-4a67-b834-6211cfe2b199
-
-
-**2026-12-16T03:50+0800 — 再次未落地（外部阻塞：主检出的 WIP 属于另一个活会话）**
-
-- 本轮复核（worktree 内实跑）：`task_check` ok（AC 2/2、DoD 2/2）；anti-drift OK（32 changed files ⊆ 36 Touches）；三条结构棘轮合计 28 pass / 0 fail；`npx tsc --noEmit -p server/tsconfig.json` exit 0。实现不需要重做。
-- 唯一阻塞：`fan-in-ff-merge` 的 merge 模式 cleanTreeCheck 被共享主检出 `/data/home/yale/work/claudecodeui` 的 11 个已跟踪修改 + 2 个未跟踪文件挡下；两轮观察（2026-12-15T16:57Z 失败、本轮 35 分钟窗口）内容未变。
-- 只读归属：这些文件由另一个交互会话 `85475b06`（标题「agy 会话 c5bc4998 的进展」，当前地址 `agy 会话 c5bc4998 的进展 [5cc22c]`）在 2026-12-15T15:51Z–19:20Z 逐笔 Edit/Write 产生；它在修 llm-gateway 响应体超时与 task-history 批处理，最后停在 build/安全重启循环后 idle。已用 SendMessage 通知 owner（同标题 twin 亦收到）。
-- 为什么 worker 不清除：这些内容不在任何 commit（`git log --all -- shared/task-history/extract-json.js` 为空）、不在任何 stash（`git stash list` 无对应项）⇒ 清除会破坏活会话的未提交工作，故保留并上报。
-- 解除顺序：① owner 提交或 stash 下面 13 个路径 → ② 本任务按 ready 重派（分支 bcd4c5072 已含实现，无需重做）→ ③ fan-in ff 直接通过；若 develop 再前进，重派 worker 只需 `git merge develop` 后退出。
-- 路径：`scripts/task-history-provider.mjs`；`server/modules/llm-gateway/{inference-settings.types,inference-types,llm-client,llm-protocols}.ts`；`server/modules/llm-gateway/tests/{inference-settings,llm-client}.test.ts`；`server/modules/quay/task-history-generation.model.ts`；`server/modules/quay/tests/task-history-generation.test.ts`；`src/modules/quay/TaskHistoryReport.tsx`；`src/modules/quay/tests/taskHistoryReport.test.tsx`；`shared/task-history/{extract-json,response-shapes}.js`。
+- session_id：231e06e1-fdde-4ec9-a336-3fc17e586c4e
