@@ -2,7 +2,7 @@
 id: gap-ac512-bare-tsx-descriptor-probe
 title: AC-512 判据裸 tsx 命令仍红：descriptor 契约测试静态 import @/ 别名，真实读数须搬进
   server-tsconfig 子进程探针
-status: todo
+status: ready
 labels:
   - gap
   - defect
