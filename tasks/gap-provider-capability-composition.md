@@ -1,7 +1,7 @@
 ---
 id: gap-provider-capability-composition
 title: Compose provider capabilities from one descriptor
-status: ready
+status: done
 labels:
   - gap
 parent: null
