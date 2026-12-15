@@ -39,17 +39,98 @@ Extract host/resident/ (agy-resident-state.ts, agy-resident-launch.ts) and host/
 - statement: 修复后 `architecture-analysis|god-package-agy-host-resident-turn-clusters` 不再以同一 concept_key 复发（同 routine + concept_key 的后续记录数应为 0）
 - recorded_at: 2026-12-15T16:23:38.981Z
 
+## Disposition
+
+复核：archguard（server scope，`--no-cache` 全新 work-dir，修复前树）逐字复现了 finding 的 size 读数：
+`modules/providers/list/agy/host` files=12 / entities=53；`query --cycles` 为 "No dependency cycles detected"（cycles=0）。
+
+处置（已修掉，不是「已注意到」）：
+- `resident/` leaf：`agy-resident-state.ts`、`agy-resident-launch.ts`
+- `turn/` leaf：`agy-turn-failure.ts`、`agy-turn-model-resolution.ts`、`agy-turn-settings.ts`、`agy-host-model-mode.ts`、`agy-host-update-router.ts`、`agy-permission-modes.ts`
+- `catalog/` leaf：`agy-profile-catalog.ts`、`agy-builtin-models.ts`
+- host 根只保留 `agy-host-driver.provider.ts` + `agy-edit-fork.service.ts`（2 direct files / 3 entities；原 12 / 53）
+
+与 Requested action 的必要偏离：requested action 想把这 2 个 catalog 模块留在 root，但 `resident/agy-resident-launch.ts`
+从 `agy-profile-catalog` 读取 4 个符号、从 `agy-builtin-models` 读取 2 个符号；留在 root 就是 child → root 回边，
+既违反本任务自己的 AC「no child imports the host root」，也会闭合出 host ↔ resident 目录 SCC。因此把这两个模块下沉到
+最低层 `catalog/` leaf（root → catalog、resident → catalog 单向），root 仍有 2 个直接文件（<10）。
+
+读数（同一仪器，before → after）：
+- archguard package stats（server scope）：host 12 files / 53 entities → 2 files / 3 entities；resident 2 / 22；turn 6 / 18；catalog 2 / 10（全部子包均 <50 entities floor）
+- archguard `query --cycles`：cycles=0 → cycles=0（包级 SCC 数保持 0）
+- AC-394 server-import-cycle-budget：`files=940 staticEdges=3840 dynamicEdges=7 sccs=[]`，`nodes=133`；`host/{resident,turn,catalog}` 已在 MANIFEST_PIN 与 baseline directoryManifest/nodeCount（130 → 133）同批登记
+- 无 child → root 回边：host → {resident,turn,catalog}、turn → resident、resident → catalog、catalog → acp
+- 受影响的 shipping import（agy.provider、agy-models.provider、agy-profile-model-catalog、agy-model-repair.service、provider-capabilities.service、agy-private-store-fork）与 13 个测试文件的说明符已随搬移更新；catalog 的源码扫描判据（`agy-builtin-models.test.ts` 的 CONSTANT_PATH）同步改到新路径
+
+残余（如实）：fanIn/fanOut 是 entity-relation 口径，拆目录只会把包内关系变成跨包关系，不会降低总耦合，故没有声称 relation 阈值转绿；
+size 维度（fileCount/entityCount）与 SCC 维度是本任务的可核交付。
+
+ADR-007 暗轴记录：
+- L_G server-import-cycle-budget: cycles=0 nodes=133 files=940 staticEdges=3840 dynamicEdges=7
+- L_G archguard: cycles=0 (scope=server, host fileCount=2, host entityCount=3)
+
+证据（本 worktree 实跑）：
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16/16 pass，`sccs=[]`
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts` → 3/3 pass
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9/9 pass（line-budget census 三处已按原读数重键，totalLines 313994 不变）
+- `npm run typecheck` → exit 0（root / server / scripts 三段）
+- 受影响 provider 测试 35/35 与 57/57 pass（catalog/builtin 表、model routing/repair、permission modes、resident ACP、routes）
+- `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
+
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `god-package-agy-host-resident-turn-clusters`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `god-package-agy-host-resident-turn-clusters`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
 ## Touches
+- `scripts/contraction-candidates/dead-exports-baseline.json`
+- `server/modules/providers/agy/agy-profile-model-catalog.ts`
+- `server/modules/providers/agy/index.ts`
+- `server/modules/providers/list/agy/agy-models.provider.ts`
+- `server/modules/providers/list/agy/agy.provider.ts`
+- `server/modules/providers/list/agy/host/agy-edit-fork.service.ts`
 - `server/modules/providers/list/agy/host/agy-host-driver.provider.ts`
-- `server/modules/providers/list/agy/host/agy-host-update-router.ts`
-- `server/modules/providers/list/agy/host/agy-resident-state.ts`
-- `server/modules/providers/list/agy/host/agy-turn-settings.ts`
+- `server/modules/providers/list/agy/host/catalog/agy-builtin-models.ts`
+- `server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts`
+- `server/modules/providers/list/agy/host/resident/agy-resident-launch.ts`
+- `server/modules/providers/list/agy/host/resident/agy-resident-state.ts`
+- `server/modules/providers/list/agy/host/turn/agy-host-model-mode.ts`
+- `server/modules/providers/list/agy/host/turn/agy-host-update-router.ts`
+- `server/modules/providers/list/agy/host/turn/agy-permission-modes.ts`
+- `server/modules/providers/list/agy/host/turn/agy-turn-failure.ts`
+- `server/modules/providers/list/agy/host/turn/agy-turn-model-resolution.ts`
+- `server/modules/providers/list/agy/host/turn/agy-turn-settings.ts`
+- `server/modules/providers/list/agy/sessions/agy-private-store-fork.ts`
+- `server/modules/providers/services/agy-model-repair.service.ts`
+- `server/modules/providers/services/provider-capabilities.service.ts`
+- `server/modules/providers/tests/agy-builtin-models.test.ts`
+- `server/modules/providers/tests/agy-cross-profile-restore-evidence.test.ts`
+- `server/modules/providers/tests/agy-custom-endpoint.test.ts`
+- `server/modules/providers/tests/agy-direct-edit-send.test.ts`
+- `server/modules/providers/tests/agy-model-catalog-refresh.test.ts`
+- `server/modules/providers/tests/agy-model-catalog.test.ts`
+- `server/modules/providers/tests/agy-model-repair.test.ts`
+- `server/modules/providers/tests/agy-permission-mode.test.ts`
+- `server/modules/providers/tests/agy-profile-launch-restore.test.ts`
+- `server/modules/providers/tests/agy-resident-acp.test.ts`
+- `server/modules/providers/tests/agy-route-fallback.test.ts`
+- `server/modules/providers/tests/agy-turn-model-advertisement.test.ts`
+- `server/modules/providers/tests/provider.routes.test.ts`
+- `server/modules/settings/agy-custom-endpoint.store.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json`
+- `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
+- `server/shared/tests/server-import-cycle-budget.baseline.json`
+- `server/shared/tests/server-import-cycle-budget.test.ts`
 - `tasks/gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters.md`
+
+## Blocker
+
+**2026-12-15T17:10:56.641Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107452 exceeds the 107451-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：7b3b44c1-ac14-4b76-8359-7f132a5e1512

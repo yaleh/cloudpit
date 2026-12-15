@@ -57,6 +57,7 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 - server/modules/providers/list/claude/runtime/stream-blocks.ts
 - server/modules/providers/tests/claude-sessions.test.ts
 - server/modules/providers/tests/claude-stream-block-key.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/chat-session/store/sessionStoreRows.ts
 - src/modules/chat-session/store/sessionStoreTokenUsage.ts
@@ -69,8 +70,19 @@ Demonstrate the identity on a real Claude resident session: the history row and 
 
 ## Blocker
 
-**2026-12-15T16:13:45.129Z — worker 未落地（exited-not-landed）**
+**2026-12-15T17:52:58.805Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107567 exceeds the 107451-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M scripts/task-history-provider.mjs
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
+fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
+fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：96baabb3-f73f-43c4-a2aa-14bd756feb42
+- session_id：c260a761-f704-4206-86a3-f289ab37e554
