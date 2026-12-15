@@ -122,9 +122,19 @@ after   056e43d5d77cf79cc7d6062f8f1194bfbbe3720e5b43007173d89bd821905529  tasks/
 STORE_BYTE_IDENTICAL=yes
 ```
 
-The transcript itself reports `secretLeak: false` and `settingsPathInTranscript: false`; the only
-occurrences of the synthetic fixture keys in the repository are the probe/test literals that
-define them. No real credential, and no key value in any response, is committed.
+The transcript itself reports `secretLeak: false` and `settingsPathInTranscript: false`. A scan of
+the committed tree shows the synthetic fixture keys only at their definition sites:
+
+```
+$ git grep -n -E "dod-(default|task-history|legacy)-gateway-key-7731" -- . | sed 's/:.*//' | sort | uniq -c
+      3 docs/evidence/THSR-007/dod-probe.mjs
+$ git grep -n -E "test-(default|task-history|probe)-gateway-key" -- . | sed 's/:.*//' | sort | uniq -c
+      3 server/modules/llm-gateway/tests/inference-settings.test.ts
+```
+
+(Three occurrences in each file are the three fixture constants that DEFINE them; no response,
+transcript or stored document carries the value.) No real credential, and no key value in any
+response, is committed.
 
 ## AC coverage
 
