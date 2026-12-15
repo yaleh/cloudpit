@@ -100,7 +100,19 @@ cd "$ROOT_DIR" || exit 2
 # ⛔ The live server's drop-ins are CORRECT for the server — this isolates only the test runner, it
 # does not change them. A test that exercises a flag sets it itself in-process, so no coverage is
 # lost; a test that needs the live value must set it explicitly like any other input.
+#
+# DATABASE_PATH is the same class of leak with a worse consequence: it selects WHICH SQLite file the
+# suite writes. The live server's drop-in exports it (`/home/yale/.cloudpit/auth.db`), so an
+# un-isolated suite mints REAL sessions/projects rows into the operator's live database. It cannot
+# be fixed per-test after the fact: whatever module first calls `getConnection()` freezes that path
+# into a process-level singleton (server/modules/notifications/vapid-keys.service.ts:7
+# `const db = getConnection();`, reached from `@/modules/providers/index.js`), so a later
+# `process.env.DATABASE_PATH = …` assignment is a no-op. Measured 2026-12-15: the codebuddy
+# acceptance arm's provider HTTP gate minted a live row with `transcript_name = 'Untitled Session'`.
+# Unset it here; a test that wants its own file sets it at the TOP of the file, before its dynamic
+# imports (see server/modules/providers/tests/dsh-real-app-acceptance.test.ts).
 unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE
+unset DATABASE_PATH
 for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
 unset _host_env_name
 

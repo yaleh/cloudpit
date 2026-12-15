@@ -53,6 +53,19 @@ import Database from 'better-sqlite3';
 process.env.JWT_SECRET ??= 'codebuddy-real-app-acceptance-test-secret';
 delete process.env.VITE_IS_PLATFORM;
 
+// This criterion's own SQLite file, chosen BEFORE the dynamic imports below. The provider graph
+// opens the shared database on its first import (`vapid-keys.service.ts:7` `const db =
+// getConnection();`, reached from `@/modules/providers/index.js`), and `getConnection()`'s
+// singleton makes every LATER `process.env.DATABASE_PATH` assignment a no-op. A per-arm assignment
+// therefore froze whatever path the host exported — under the suite anchor the LIVE
+// `~/.cloudpit/auth.db` — and arm (b)'s provider HTTP gate minted real sessions/projects rows
+// there. A file-level private root is the only place early enough. Cleanup rides the process
+// `exit` event: `closeConnection()` is deliberately NOT called, because the module-level handle the
+// provider graph captured would then be a dead connection for every later arm in this file.
+const TEST_DATABASE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'codebuddy-m5-db-'));
+process.env.DATABASE_PATH = path.join(TEST_DATABASE_ROOT, 'auth.db');
+process.on('exit', () => fs.rmSync(TEST_DATABASE_ROOT, { recursive: true, force: true }));
+
 const { providerCapabilitiesService } = await import(
   '@/modules/providers/services/provider-capabilities.service.js'
 );
@@ -441,7 +454,6 @@ test('(a) supportsFiles is true by reading; supportsEffort stays false', () => {
 // ---------------------------------------------------------------------------
 
 test('(b) the provider HTTP gate resolves codebuddy (a session can be minted)', async () => {
-  const previousDatabasePath = process.env.DATABASE_PATH;
   const previousHome = process.env.HOME;
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codebuddy-route-gate-'));
   const privateHome = path.join(temporaryRoot, 'home');
@@ -449,10 +461,24 @@ test('(b) the provider HTTP gate resolves codebuddy (a session can be minted)', 
   fs.mkdirSync(projectPath, { recursive: true });
 
   try {
-    process.env.DATABASE_PATH = path.join(temporaryRoot, 'auth.db');
     process.env.HOME = privateHome;
     const database = await import('@/modules/database/index.js');
     database.initializeDatabase();
+
+    // Isolation is read from the LIVE handle, never from `getDatabasePath()`: that helper resolves
+    // `process.env` at call time, so it reports this file's private path even when the frozen
+    // singleton still points at the inherited one — precisely the false green this file had.
+    const liveDatabasePath = database.getConnection().name;
+    assert.equal(
+      liveDatabasePath,
+      process.env.DATABASE_PATH,
+      'the provider graph must run on this file’s private database, not the inherited one',
+    );
+    assert.ok(
+      liveDatabasePath.startsWith(os.tmpdir() + path.sep),
+      `the private database must live under os.tmpdir(); got ${liveDatabasePath}`,
+    );
+
     const { default: providerRouter } = await import('@/modules/providers/provider.routes.js');
     const express = (await import('express')).default;
 
@@ -478,11 +504,8 @@ test('(b) the provider HTTP gate resolves codebuddy (a session can be minted)', 
       assert.ok(typeof body?.data?.sessionId === 'string' && body.data.sessionId.length > 0);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      database.closeConnection();
     }
   } finally {
-    if (previousDatabasePath === undefined) delete process.env.DATABASE_PATH;
-    else process.env.DATABASE_PATH = previousDatabasePath;
     if (previousHome === undefined) delete process.env.HOME;
     else process.env.HOME = previousHome;
     fs.rmSync(temporaryRoot, { recursive: true, force: true });
