@@ -424,8 +424,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a byte changes, so the explicit measured version set cannot be widened by
  * accident. These are real refusal asserts for this surface, not copied
  * provider code; only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-agy-durable-turn-identity):
+ * re-pinned 107,451 → 107,599 (+148), measured on the merged task tree. The
+ * added lines are the restart-alignment arms in `agy-turn-segments.test.ts`
+ * (a REAL fresh fake `agy acp` process that `session/load`s a transcript
+ * ending at step 8 and must mint the same turn half the history read stamps,
+ * plus its distinct-turn negative control), the opening-row step identity
+ * asserts in `agy-contract.test.ts`/`agy-transcript-projection.test.ts`, and
+ * the fake's measured `session/load` step continuation. These are new
+ * real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_451;
+const PROVIDER_TEST_LOC_BUDGET = 107_599;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
