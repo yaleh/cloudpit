@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-host-resident-turn-cluster
 title: "architecture-analysis: Fresh scope bcc56acf:
   modules/providers/list/agy/host = 12 direct files / 53 entities (just over the
   50 floor) / fanIn 15 / fanOut 144, tripping all three th"
-status: done
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -131,14 +131,22 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-15T21:10:41.355Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:22:35.685Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313998 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts]
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
-- session_id：34f98774-49ed-4c57-98c6-b1f67a3dbeea
+- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
 
-**2026-12-16 — 续做轮：suite 红已修（基线重录，未改产品代码）**
+## Needs-Human
 
-- 根因：develop `6b67ebfec`（task-history 推理截断诊断）向 `server/modules/llm-gateway/llm-protocols.ts` 增加 4 行，但未重录 line-budget pin；本任务合并 develop 后实测 313998 > pin 313994。
-- 处置：按 baseline note 的 AC-394 RECORDED CHANGE 约定重录 `server/shared/tests/architecture-ratchet.baseline.json`（`llm-protocols.ts` 363→367、`totalLines` 313994→313998，note 记录旧→新读数与理由）；该文件已在本任务 `## Touches` 内。
-- 复跑：`architecture-ratchet.test.ts` 9/9 + `architecture-ratchet-pin-freshness.test.ts` 4/4、`server-import-cycle-budget.test.ts` + `cloudpit-goal-exit-gate.test.ts` 19/19、13 个受影响 provider 测试 98/98、`npm run typecheck` exit 0。
+**执行 2026-12-15T21:22:36.917Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
+fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
+- run_id：wk-prod-anchor
+- session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log

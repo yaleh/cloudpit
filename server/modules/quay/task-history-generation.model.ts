@@ -11,7 +11,7 @@
  * report that fails the versioned schema is an error; the orchestrator installs a
  * failed run manifest instead of publishing a partial success.
  */
-import { inferenceError } from '@/modules/llm-gateway/index.js';
+import { inferenceError, isInferenceError } from '@/modules/llm-gateway/index.js';
 import type { InferenceClient, InferenceProfileOverrides } from '@/modules/llm-gateway/index.js';
 import { extractJsonObject } from '@shared/task-history/extract-json.js';
 import { responseShapeFor } from '@shared/task-history/response-shapes.js';
@@ -123,6 +123,10 @@ async function completeJson(
     },
     input.overrides,
   );
+  const truncated = completion.truncated === true || completion.stopReason === 'length' || completion.stopReason === 'max_tokens';
+  if (truncated) {
+    throw inferenceError('upstream-parse', `the task-history ${pass} response reached the output limit`, 'response-truncated');
+  }
   const json = extractJsonObject(completion.text);
   if (json === null) {
     const text = completion.text.trim();
@@ -130,8 +134,7 @@ async function completeJson(
     const lastBrace = text.lastIndexOf('}');
     const startsWithArray = text.startsWith('[');
     const fenced = text.includes('```');
-    const truncation = completion.truncated === true || completion.stopReason === 'length' || completion.stopReason === 'max_tokens';
-    const shape = `chars=${text.length}, startsWithArray=${startsWithArray}, fenced=${fenced}, objectBounds=${firstBrace}:${lastBrace}, truncated=${truncation}, finish=${completion.stopReason ?? 'unknown'}`;
+    const shape = `chars=${text.length}, startsWithArray=${startsWithArray}, fenced=${fenced}, objectBounds=${firstBrace}:${lastBrace}, finish=${completion.stopReason ?? 'unknown'}`;
     throw inferenceError('upstream-parse', `the model returned no JSON object for task-history ${pass} (${shape})`);
   }
   const parsed: unknown = JSON.parse(json);
@@ -154,16 +157,32 @@ export class TaskHistoryModelPass {
     const batches: Array<Record<string, unknown>> = [];
 
     const outputSafeSize = outputSafeBatchSize(input.batchSize, profile.maxOutputTokens);
-    for (const batch of planContextBatches(
+    const extractionQueue = planContextBatches(
       input.input,
       taskIds,
       outputSafeSize,
       input.maxSectionChars,
       profile.capabilities.maxContextTokens,
       profile.maxOutputTokens,
-    )) {
+    );
+    while (extractionQueue.length > 0) {
+      const batch = extractionQueue.shift();
+      if (batch === undefined) break;
       const prompt = buildExtractionPrompt(input.input, batch, input.maxSectionChars) as RawPrompt;
-      const result = await completeJson(this.#client, this.#profileId, prompt, 'extraction', input);
+      let result: Awaited<ReturnType<typeof completeJson>>;
+      try {
+        result = await completeJson(this.#client, this.#profileId, prompt, 'extraction', input);
+      } catch (error) {
+        if (isInferenceError(error) && error.detail === 'response-truncated' && batch.taskIds.length > 1) {
+          const middle = Math.ceil(batch.taskIds.length / 2);
+          const smaller = [batch.taskIds.slice(0, middle), batch.taskIds.slice(middle)]
+            .filter((ids) => ids.length > 0)
+            .map((ids) => planBatches(ids, ids.length)[0] as Batch);
+          extractionQueue.unshift(...smaller);
+          continue;
+        }
+        throw error;
+      }
       let extraction: PipelineExtraction;
       try {
         extraction = validateExtractionResponse(result.parsed);
