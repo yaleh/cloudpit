@@ -136,12 +136,3 @@ Census re-pin (this continuation): the grandfathered total fell 25 lines below t
 (`reply-suggestions-settings.ts` 398→376, `settings.routes.ts` 263→260). The baseline total and those two
 entries were lowered to the measured tree; no threshold was raised and no entry was dropped.
 `architecture-ratchet-pin-freshness.test.ts` 4/4 and `architecture-ratchet.test.ts` 9/9 pass (pin=measured=313994).
-
-## Blocker
-
-**2026-12-15T14:45:00.251Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314019 measured=313994 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：c6cb825a-c522-4fbc-9b4a-1cc886e46f89
-- 2026-12-15 续做已解除：把 census 下调到实测（totalLines 314019→313994，reply-suggestions-settings.ts 398→376，settings.routes.ts 263→260），freshness 4/4、architecture-ratchet 9/9 通过。
