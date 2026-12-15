@@ -376,12 +376,23 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
  * so its bare criterion command runs at all (the import restructure is the
  * registration, not new assertions).
- * MERGE NOTE (2026-12-15): the two RECORDED CHANGES above are sibling tasks and
- * compose after this merge. Re-pinned 106,129 → 106,294 (+165, which is exactly
- * the artifact-strategy sibling's own addition) — the budget is the union
- * corpus measured on the merged tree, not either branch's stale reading.
+ * RECORDED CHANGE (2026-12-15, gap-claude-fork-anchor-withheld-when-running-turn-has-no-text):
+ * re-pinned 106,069 → 106,215 (+146). The regression corpus in
+ * `claude-sessions.test.ts` gains a running-turn fixture that writes a third
+ * prompt plus thinking / tool_use / tool_result and no assistant text, and
+ * asserts the fork-anchor walk keeps every real prompt as a turn: idle and
+ * running both read `['a2','a3']`, while a positive control with a trailing
+ * `a4` answer makes only the running read withhold it. Both the negative and
+ * positive arms are new real-behaviour criteria for the server reader gap, not
+ * a copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
+ * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES compose after this
+ * merge. The capability-lookup base 106,129, the artifact-strategy sibling's
+ * +165 and this task's +146 all land together, so the merged tree measures
+ * 106,440 (106,129 + 165 + 146) — the budget is the union corpus measured on
+ * the merged tree, not either branch's stale reading.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_294;
+const PROVIDER_TEST_LOC_BUDGET = 106_440;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
