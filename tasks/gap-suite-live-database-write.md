@@ -1,0 +1,49 @@
+---
+id: gap-suite-live-database-write
+title: suite 全量测试写线上 auth.db：test.sh unset DATABASE_PATH + codebuddy 验收测试改文件级私有库（同一提交）
+status: todo
+labels:
+  - gap
+  - defect
+parent: null
+children: []
+extra:
+  schema: execution
+---
+## Proposal
+
+**机制（2026-12-15 复核）**：claudecodeui 的全量 suite 会往**线上** `~/.cloudpit/auth.db`（:3001 服务 pid 78362 使用的库）写会话与项目行。写入者是 `server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 的 `(b) the provider HTTP gate resolves codebuddy`（:443）：它 `POST /api/providers/sessions`，body 不带 `initialMessage`，于是 `server/modules/providers/services/sessions/sessions.service.ts:261` 的兜底把 `transcript_name` 写成 `Untitled Session`，`project_path` 是它自己 mkdtemp 出来的 `.../codebuddy-route-gate-<x>/home/work/gate-project`。
+
+**为什么“隔离”失效（双重原因，均已用探针复现）**：
+1. suite 进程继承了 anchor/worker 会话导出的 `DATABASE_PATH=/home/yale/.cloudpit/auth.db`。`scripts/test.sh:103-105` 只 unset 了 `RESIDENT_RUN_IS_TURN`、`VOICE_CAPTURE`、`VOICE_REALTIME_*`、`SENSEVOICE_*`，没有 `DATABASE_PATH`。
+2. 该文件在**顶层动态 import** `@/modules/providers/index.js` 时就把进程级连接冻结了。真实 import 链：`@/modules/providers/index.js` → 各 provider → `list/claude/runtime/{approvals,query}.js` → `approval-requests.service.js` → `@/modules/notifications/index.js` → `server/modules/notifications/vapid-keys.service.ts:7` 的模块级 `const db = getConnection();`。探针读数：先设 `DATABASE_PATH=A`、import 后再设 `B`，`getConnection().name` 仍是 `A`；`database/core/index.ts:173` 的 `if (instance) return instance` 让用例体内 :452 的赋值成为空操作。⛔ 不是 `server/modules/auth/auth.module.ts:19`——providers 图里没有任何指向 `modules/auth` 的 import 边（grep 为空）。
+
+**修法（同一提交）**：
+- `scripts/test.sh` 的宿主 env 隔离段加 `unset DATABASE_PATH`（与 `RESIDENT_RUN_IS_TURN` 等同一处理；不能用 `compgen -e` 的 loop，那个只覆盖 `VOICE_REALTIME_|SENSEVOICE_` 前缀）。
+- `codebuddy-real-app-acceptance.test.ts` 改为**文件级单一私有库**（与 `dsh-real-app-acceptance.test.ts:70-74` 同模式）：在顶层所有 `await import` 之前 `fs.mkdtempSync(path.join(os.tmpdir(), 'codebuddy-m5-db-'))`、设 `process.env.DATABASE_PATH`、`process.on('exit')` 清理；删除 (b) 里 `:444` 的 `previousDatabasePath`、`:452` 的赋值、`:484-485` 的恢复；断言改读真实句柄 `database.getConnection().name`。⛔ 不能用 `database.getDatabasePath()` 做隔离断言——它按调用时 env 解析，正是本 bug 的假绿来源。不再 `closeConnection()`：`vapid-keys.service.ts:7` 捕获的 `db` 会在 close 后变成死句柄。
+
+**非目标**：不改 `vapid-keys.service.ts` 的模块级连接（根因修复另立 `gap-vapid-keys-lazy-connection`）；不修 dsh 测试 :304-312 的空操作赋值（它已在文件顶部 :72 设好私有库，不写线上库，仅属误导）；不清理残留（另立 `gap-suite-live-database-residue-cleanup`，depends_on 本任务）。
+
+<!-- dedup-ref -->
+相关但不重复：`gap-temporary-projects-cleanup-center`（done）是清理中心 UI；`gap-observer-token-residue-on-live-auth-db`（done）是 observer 用户残留。本任务是“suite 测试写线上库”的隔离修复。merge 候选检查 `task-granularity-advice.js --touches scripts/test.sh --touches server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 返回 `peers: []`。
+
+## AC
+
+- [ ] AC1 宿主隔离：`grep -n '^unset DATABASE_PATH$' scripts/test.sh` 有输出，且 `bash -n scripts/test.sh` 退出 0。
+- [ ] AC2 文件级私有库：`grep -n 'TEST_DATABASE_ROOT' server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 命中，且赋值行号小于该文件首个 `await import('@/modules/providers` 的行号（`grep -n` 两处读数入 Notes）。
+- [ ] AC3 单文件跑通（默认便宜臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts` 退出 0，输出 `# fail 0`（写入 passed/skipped 计数）。
+- [ ] AC4 隔离可证（哨兵）：`d=$(mktemp -d); DATABASE_PATH="$d/inherited.db" npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts; test ! -e "$d/inherited.db"` 退出 0——继承来的路径一个字节都没被创建。
+- [ ] AC5 邻居不回归：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/dsh-real-app-acceptance.test.ts` 退出 0，`# fail 0`。
+- [ ] AC6 范围纪律：`git diff --name-only develop...HEAD` 只列出 `scripts/test.sh`、`server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts`、`tasks/gap-suite-live-database-write.md`；`npm run typecheck` 退出 0；`npm run lint` 无 `: error `（写下计数）。
+
+## DoD
+
+- 真实对象走通：在**导出线上 `DATABASE_PATH`** 的 shell 里跑 AC3 的单文件命令（不是 unset 后的环境），并取运行前后线上库读数 `SELECT COUNT(*) FROM sessions WHERE project_path LIKE '%/codebuddy-route-gate-%/home/work/gate-project'` 与 `SELECT COUNT(*) FROM projects WHERE custom_project_name='gate-project'`——四次读数逐字入 Notes，证明“连接没有落到继承路径”是被量出来的，不是被断言的。
+- 私有库证据：运行时打印 `getConnection().name === process.env.DATABASE_PATH` 且位于 `os.tmpdir()` 下（一次断言的逐字输出入 Notes）。
+- 遵守 AGENTS.md；无新依赖；不新增测试文件（只改既有文件）。
+
+## Touches
+
+- scripts/test.sh（宿主 env 隔离段加 `unset DATABASE_PATH`）
+- server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts（文件级私有 DATABASE_PATH + `getConnection().name` 断言；删除 per-arm 赋值与恢复）
+- tasks/gap-suite-live-database-write.md
