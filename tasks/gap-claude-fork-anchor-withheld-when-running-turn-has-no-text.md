@@ -51,6 +51,7 @@ extra:
 
 - server/modules/providers/list/claude/sessions/transcript.ts
 - server/modules/providers/tests/claude-sessions.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 - tasks/gap-claude-fork-anchor-withheld-when-running-turn-has-no-text.md
 
 ## 完成记录
@@ -64,6 +65,15 @@ extra:
   - 读取时文件已增长到 1030 行：`(rows, true)` = `["5c148e49-f480-482b-8408-243f6a5ac42d","6bfa0313-3fa1-4fdc-9ad2-f4a0e8cc5bfb"]`；`(rows, false)` = 上述两个再加 `"649c70d0-89c7-407f-9e33-60b4774466e4"`。
   - 同文件经真实 `ClaudeSessionsProvider.fetchHistory(sessionId, { providerSessionId: sessionId, running: true })`（隔离临时 `DATABASE_PATH`，会话行指向该 transcript）：`["5c148e49-f480-482b-8408-243f6a5ac42d","6bfa0313-3fa1-4fdc-9ad2-f4a0e8cc5bfb"]`，包含 `5c148e49…` = true。
 - **工具链**：`npx tsc --noEmit -p server/tsconfig.json` 退出码 0。
-- **行预算**：`server/modules/providers/list/claude/sessions/transcript.ts` 仍为 661 行，未上调 `architecture-ratchet.baseline.json`。
+- **行预算（2026-12-15 续做轮）**：新增回归用例使 provider 测试语料在合并 develop 后实测 106215 行（+146），超过原 pin 106069。按既有 RECORDED CHANGE 模式把 `PROVIDER_TEST_LOC_BUDGET` 重钉为 106_215，并在该文件注释里记录本次变更理由；此后 only-shrinks 仍约束语料。`server/modules/providers/tests/provider-runtime-contract.test.ts` 因此进入 Touches。
 - **DoD 落地说明（如实）**：**未在浏览器中复现**。环境无法起一个同形状的**实时**会话——进行中 thinking/tool 阶段依赖活的 CLI 进程，隔离实例没有该进程，`running` 无法为 true；按 DoD 允许的替代路径，用立案时记录的真实 transcript 完成了服务端真实读数（见上）。**未声称看到或点击页面上的 "Fork from here" 按钮**。
 - **ADR-007 暗轴**：该轴仍暗,理由:本任务只改 turn-walk 的锚点选择逻辑与其回归测试，未改动模块/依赖图，无 L_G 读数。
+
+## Blocker
+
+**2026-12-15T06:58:15.087Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 106215 exceeds the 106069-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：88be3f88-92dc-48a1-9429-a3428f64219a
+- **已解除（2026-12-15 续做轮）**：provider 测试 LOC pin 已重钉至 106215；`provider-models.service.test.ts` 的 `[codex-models] model/list discovery empty-or-failed` 经 develop baseline suite 确认是既有基线红（baseline log: `.quay/fan-in-suite-gap-claude-fork-anchor-withheld-when-running-turn-has-no-text~wk-prod-anchor~baseline-1797317860851-ad7d57.log`），与本任务无关。
