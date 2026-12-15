@@ -74,3 +74,11 @@ depends_on: []
 - src/modules/quay/tests/QuaySessionPanel.test.tsx
 - src/modules/quay/tests/QuayPanel.test.tsx
 - tasks/gap-goal-row-ac-progress.md
+
+## Blocker
+
+**2026-12-15T06:25:20.854Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/cockpit/tests/CockpitStage.test.tsx: AssertionError: expected true to be false // Object.is equality [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：5cee9b85-1070-4ced-a295-b36e83913bf0
