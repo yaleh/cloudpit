@@ -1,0 +1,15 @@
+{
+  "pageErrors": [],
+  "consoleErrors": [],
+  "requestFailures": [],
+  "warmup": {
+    "elapsedMs": 1214,
+    "quiet": true,
+    "depUrl": "http://127.0.0.1:18893/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-n3lmll/vite-cache/deps/react_jsx-dev-runtime.js?v=8830d66d",
+    "depStatus": 200,
+    "browserHash": "8830d66d",
+    "browserHashTrace": [
+      "+210ms http://127.0.0.1:18893/@fs/home/yale/.cache/quay-e2e-tmp/quay-e2e-n3lmll/vite-cache/deps/react_jsx-dev-runtime.js?v=8830d66d HTTP 200 browserHash=8830d66d"
+    ]
+  }
+}

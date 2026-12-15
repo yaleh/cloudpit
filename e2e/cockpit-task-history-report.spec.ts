@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import http from 'node:http';
 
 import { expect, request, test } from '@playwright/test';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
@@ -67,6 +68,10 @@ const RECORDED_PROVIDER = path.join(FIXTURE, 'recorded-model', 'provider.mjs');
 const SEMANTICS = path.join(FIXTURE, 'recorded-model', 'semantics.json');
 const GENERATED_MODEL = 'fixture:thsr-generation';
 const FAILED_MODEL = 'fixture:thsr-generation-fail';
+
+/** A fake OpenAI-compatible completion endpoint the real server calls over HTTP. */
+let fakeServer: http.Server | null = null;
+let fakeBaseUrl = '';
 
 const startupEvidence: ClientStartupEvidence = {
   pageErrors: [],
@@ -185,12 +190,85 @@ function seedRun(
 }
 
 /**
- * Turns a project workspace into one a real generation run can read: the frozen-10 fixture task
- * store and its events (timestamps moved into the recent past so a rolling window selects them),
- * a deterministic recorded-model provider, and the project-local settings document the server
- * discovers. `mode` is `slow` (so a second trigger can be observed mid-run) or `fail`.
+ * Start the fake completion endpoint and publish the shared inference document under the
+ * e2e server's isolated HOME. The server resolves the document per run, so writing it here
+ * (after the server booted) is enough — no restart, no environment change.
  */
-function seedGenerationProject(workspace: string, mode: 'slow' | 'fail', model: string): void {
+async function startFakeCompletionServer(dataDir: string): Promise<void> {
+  fakeServer = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', () => {
+      const body = JSON.parse(raw === '' ? '{}' : raw) as Record<string, unknown>;
+      const model = typeof body.model === 'string' ? body.model : '';
+      const messages = Array.isArray(body.messages) ? body.messages as Array<Record<string, unknown>> : [];
+      const user = messages
+        .filter((message) => message.role === 'user')
+        .map((message) => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)))
+        .join('\n');
+      if (model.endsWith('-fail')) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'forced e2e failure' } }));
+        return;
+      }
+      // The generate arm must stay observable as "running" long enough for a 409.
+      const delay = model === GENERATED_MODEL ? 600 : 0;
+      setTimeout(() => {
+        // TEST-ONLY: replay the recorded provider to obtain deterministic JSON. Production
+        // generation makes its own HTTP call and spawns nothing.
+        const run = spawnSync(process.execPath, [RECORDED_PROVIDER, '--semantics', SEMANTICS], {
+          input: `${user}\n`,
+          encoding: 'utf8',
+        });
+        if (run.status !== 0) {
+          res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'recorded provider failed' } }));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: run.stdout.trim() }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 10, completion_tokens: 10 },
+        }));
+      }, delay);
+    });
+  });
+  await new Promise<void>((resolve) => fakeServer?.listen(0, '127.0.0.1', resolve));
+  const address = fakeServer.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  fakeBaseUrl = `http://127.0.0.1:${port}/v1`;
+
+  const configDir = path.join(dataDir, '.config', 'cloudpit');
+  fs.mkdirSync(configDir, { recursive: true });
+  const keyFile = path.join(configDir, 'gateway.key');
+  fs.writeFileSync(keyFile, 'sk-e2e-inference\n', { mode: 0o600 });
+  const profile = (model: string, structuredOutput: string): Record<string, unknown> => ({
+    protocol: 'openai',
+    baseUrl: fakeBaseUrl,
+    model,
+    authScheme: '',
+    apiKeyFile: keyFile,
+    timeoutMs: 120000,
+    maxOutputTokens: 4000,
+    temperature: 0.2,
+    budget: { callsPerMinute: 60, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+    capabilities: { structuredOutput, maxContextTokens: 200000, maxOutputTokens: 8192, longInput: true },
+  });
+  fs.writeFileSync(path.join(configDir, 'inference.settings.json'), `${JSON.stringify({
+    schema: 'inference-settings/v1',
+    profiles: {
+      default: profile('fixture:reply-suggestions', 'json-mode'),
+      'task-history': profile(GENERATED_MODEL, 'json-schema'),
+    },
+  }, null, 2)}\n`);
+}
+
+/**
+ * Turns a project workspace into one a real in-process generation run can read: the frozen-10
+ * fixture task store and its events, and a feature settings block that names the shared
+ * `task-history` profile (with a per-project model override).
+ */
+function seedGenerationProject(workspace: string, model: string): void {
   const quay = path.join(workspace, '.quay');
   fs.mkdirSync(quay, { recursive: true });
   fs.writeFileSync(path.join(quay, 'config.yml'), 'project: fixture\n');
@@ -207,27 +285,10 @@ function seedGenerationProject(workspace: string, mode: 'slow' | 'fail', model: 
     });
   fs.writeFileSync(path.join(quay, 'task-status-events.jsonl'), `${events.join('\n')}\n`);
 
-  const wrapper = path.join(quay, 'e2e-provider.mjs');
-  fs.writeFileSync(wrapper, [
-    "import { spawnSync } from 'node:child_process';",
-    "import fs from 'node:fs';",
-    'const [provider, semantics, mode] = process.argv.slice(2);',
-    'const input = fs.readFileSync(0, "utf8");',
-    'if (mode === "fail") { process.stderr.write("e2e provider forced failure\\n"); process.exit(9); }',
-    'await new Promise((resolve) => setTimeout(resolve, mode === "slow" ? 600 : 0));',
-    'const result = spawnSync(process.execPath, [provider, "--semantics", semantics], { input, encoding: "utf8" });',
-    'process.stdout.write(result.stdout ?? "");',
-    'if (result.status !== 0) process.exit(result.status ?? 1);',
-  ].join('\n'));
   fs.writeFileSync(path.join(quay, 'task-history-report.settings.json'), `${JSON.stringify({
-    schema: 'task-history-report-settings/v1',
-    provider: {
-      kind: 'command',
-      id: 'e2e-recorded',
-      model,
-      command: ['node', wrapper, RECORDED_PROVIDER, SEMANTICS, mode],
-      timeoutMs: 120_000,
-    },
+    schema: 'task-history-report-settings/v2',
+    profile: 'task-history',
+    model,
     batchSize: 4,
     maxSectionChars: 4000,
   }, null, 2)}\n`);
@@ -331,8 +392,9 @@ test.beforeAll(async () => {
 
   generation.generate.workspace = path.join(FIXTURE_HOME, generation.generate.name);
   generation.fail.workspace = path.join(FIXTURE_HOME, generation.fail.name);
-  seedGenerationProject(generation.generate.workspace, 'slow', GENERATED_MODEL);
-  seedGenerationProject(generation.fail.workspace, 'fail', FAILED_MODEL);
+  await startFakeCompletionServer(DATA_DIR);
+  seedGenerationProject(generation.generate.workspace, GENERATED_MODEL);
+  seedGenerationProject(generation.fail.workspace, FAILED_MODEL);
   seedRun(generation.fail.workspace, 'run-old-success', { generatedAt: iso(10 * DAY_MS) });
 
   const bootstrap = await request.newContext({ baseURL });
@@ -550,10 +612,13 @@ test('Generate runs a real generation without a page reload, and a second trigge
     expect(dirs.length, 'exactly the generated run is installed').toBe(1);
     const runDir = path.join(workspace, '.quay', 'task-history-reports', dirs[0] ?? '');
     const manifest = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8')) as {
-      status?: string; provider?: { model?: string };
+      status?: string; provider?: { model?: string; profile?: string; protocol?: string; kind?: string };
     };
     expect(manifest.status).toBe('succeeded');
     expect(manifest.provider?.model).toBe(GENERATED_MODEL);
+    expect(manifest.provider?.profile, 'the report records the resolved profile id').toBe('task-history');
+    expect(manifest.provider?.protocol).toBe('openai');
+    expect(manifest.provider?.kind).toBe('inference-profile');
     for (const file of ['report.json', 'judgments.json', 'run-record.json']) {
       expect(fs.existsSync(path.join(runDir, file)), `${file} is installed`).toBe(true);
     }
@@ -563,7 +628,7 @@ test('Generate runs a real generation without a page reload, and a second trigge
   }
 });
 
-test('a forced provider failure keeps the last successful report and enables Regenerate again', async ({ browser }) => {
+test('a forced upstream failure and each typed refusal keep the last successful report and name an actionable reason', async ({ browser }) => {
   const workspace = generation.fail.workspace;
   const { page, close } = await openBoard(browser, generation.fail.projectId);
   try {
@@ -579,8 +644,9 @@ test('a forced provider failure keeps the last successful report and enables Reg
 
     const failure = page.locator('[data-testid="task-history-failure"]');
     await expect(failure).toBeVisible();
-    await expect(failure).toContainText('provider-failed');
-    await expect(page.locator('[data-testid="task-history-generation-failure"]')).toContainText('provider-failed');
+    await expect(failure).toContainText('upstream-http');
+    await expect(failure).toContainText('The model gateway failed');
+    await expect(page.locator('[data-testid="task-history-generation-failure"]')).toContainText('upstream-http');
     // The preserved successful report is still drawn beside the failure.
     await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-generate-fail interpretation');
     await expect(button).toBeEnabled();
@@ -591,7 +657,48 @@ test('a forced provider failure keeps the last successful report and enables Reg
       fs.readFileSync(path.join(workspace, '.quay', 'task-history-reports', name, 'run.json'), 'utf8'),
     ) as { status?: string; errorCode?: string });
     const failed = manifests.find((manifest) => manifest.status === 'failed');
-    expect(failed?.errorCode, 'the failed run manifest names the provider failure').toBe('provider-failed');
+    expect(failed?.errorCode, 'the failed run manifest names the upstream failure').toBe('upstream-http');
+
+    // THSR-006: each typed refusal is surfaced as an actionable reason while the last
+    // successful report stays visible. All three run on the same page (one browser boot).
+    const sharedSettings = path.join(DATA_DIR, '.config', 'cloudpit', 'inference.settings.json');
+    const featureSettings = path.join(workspace, '.quay', 'task-history-report.settings.json');
+    const writeFeature = (extra: Record<string, unknown>): void => {
+      fs.writeFileSync(featureSettings, `${JSON.stringify({
+        schema: 'task-history-report-settings/v2', profile: 'task-history', ...extra,
+      }, null, 2)}\n`);
+    };
+    const generationFailure = page.locator('[data-testid="task-history-generation-failure"]');
+    const guidance = page.locator('[data-testid="task-history-generation-guidance"]');
+    const runOnce = async (code: string): Promise<void> => {
+      await expect(button).toHaveText('Regenerate');
+      await button.click();
+      await expect(surface).toHaveAttribute('data-generation-state', 'failed', { timeout: 30_000 });
+      await expect(generationFailure).toContainText(code);
+      await expect(page.locator('[data-testid="task-history-semantic"]')).toContainText('thsr-generate-fail interpretation');
+      await expect(button).toBeEnabled();
+    };
+
+    // 1. No shared document at all: a typed reason, never a settings-file path.
+    fs.renameSync(sharedSettings, `${sharedSettings}.e2e-bak`);
+    try {
+      await runOnce('profile-unconfigured');
+      await expect(guidance).toContainText('not configured');
+      await expect(generationFailure).not.toContainText('.json');
+    } finally {
+      fs.renameSync(`${sharedSettings}.e2e-bak`, sharedSettings);
+    }
+
+    // 2. The requested output ceiling is above the profile's declared capability.
+    writeFeature({ model: GENERATED_MODEL, maxOutputTokens: 999999 });
+    await runOnce('capability-missing');
+    await expect(guidance).toContainText('capability');
+
+    // 3. A per-run token budget smaller than one answer.
+    writeFeature({ model: GENERATED_MODEL, budget: { maxOutputTokensPerRun: 1 } });
+    await runOnce('budget-exceeded');
+    await expect(guidance).toContainText('budget');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'generation-refusals.png'), fullPage: true });
   } finally {
     await close();
   }
@@ -634,4 +741,5 @@ test('the UI scenario runner reads the same three boards and its checkpoints exi
 
 test.afterAll(async () => {
   fs.writeFileSync(path.join(SHOT_DIR, 'startup-evidence.json'), `${JSON.stringify(startupEvidence, null, 2)}\n`);
+  if (fakeServer !== null) await new Promise<void>((resolve) => fakeServer?.close(() => resolve()));
 });

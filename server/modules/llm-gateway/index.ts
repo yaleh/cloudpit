@@ -38,3 +38,42 @@ export { anthropicProtocol, openaiProtocol, selectProtocol } from './llm-protoco
 // type; counter-voice.ts and session-digest-llm.ts build one through the factory so
 // a raw key resolved by their own settings readers stays opaque on the way in.
 export { ApiCredential, credentialFromKey } from './llm-credential.js';
+// consumers: reply-suggestions (default fallback), quay's task-history generation service,
+// the inference criteria — the shared profile layer above this transport.
+export {
+  InferenceProfile,
+  type InferenceCapabilityName,
+} from './inference-profile.js';
+export {
+  InferenceProfileRegistry,
+  defaultInferenceSettingsPath,
+  INFERENCE_SETTINGS_PATH_ENV,
+  type InferenceProfileRegistryOptions,
+} from './inference-profile-registry.js';
+export type { LegacyDefaultReading, LegacyGatewayFields } from './inference-legacy-gateway.js';
+export { InferenceBudgetGuard, type InferenceBudgetGuardOptions } from './inference-budget-guard.js';
+export {
+  GatewayInferenceClient,
+  createInferenceClient,
+  type GatewayInferenceClientOptions,
+} from './inference-client.js';
+export {
+  InferenceError,
+  inferenceError,
+  isInferenceError,
+  type InferenceErrorCode,
+} from './inference-errors.js';
+export type {
+  InferenceAuthScheme,
+  InferenceBudgetPolicy,
+  InferenceCapabilities,
+  InferenceClient,
+  InferenceCompletion,
+  InferenceProfileFields,
+  InferenceProfileOverrides,
+  InferenceProfileView,
+  InferenceProvenance,
+  InferenceProtocol,
+  InferenceRequest,
+  StructuredOutputMode,
+} from './inference-types.js';

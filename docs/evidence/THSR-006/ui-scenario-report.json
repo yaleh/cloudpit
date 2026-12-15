@@ -1,0 +1,677 @@
+{
+  "scenario": "cockpit-task-history-report",
+  "description": "THSR-004: fresh report, a failed refresh preserving the last success, and a stale report, each on its own project board.",
+  "baseUrl": "http://127.0.0.1:18893",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "projectSync": {
+    "used": false
+  },
+  "mockGateway": {
+    "used": false,
+    "requests": 0
+  },
+  "ok": true,
+  "failedStep": null,
+  "stepCount": 4,
+  "durationMs": 11486,
+  "checkpoints": [
+    {
+      "step": 1,
+      "file": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-1-open-cockpit-board.png"
+    },
+    {
+      "step": 2,
+      "file": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-2-open-cockpit-board.png"
+    },
+    {
+      "step": 3,
+      "file": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-3-open-cockpit-board.png"
+    },
+    {
+      "step": 4,
+      "file": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-4-open-cockpit-board.png"
+    }
+  ],
+  "steps": [
+    {
+      "index": 1,
+      "action": "open:cockpit-board",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-1-open-cockpit-board.png",
+      "reading": {
+        "route": "/cockpit?view=board&project=4f394634-3ac7-4efa-a73b-feb9fe0a1073",
+        "sidebar": {
+          "mounted": false,
+          "rows": []
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": "board",
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null,
+          "taskHistoryReport": {
+            "state": "fresh",
+            "projectId": "4f394634-3ac7-4efa-a73b-feb9fe0a1073",
+            "runId": "run-success",
+            "generatedAt": "2026-12-15T02:06:28.344Z",
+            "stale": false,
+            "failure": null,
+            "provenance": {
+              "providerId": "e2e-fixture",
+              "model": "fixture:thsr-fresh",
+              "promptVersion": "task-history-semantic-prompt/v1",
+              "schemaVersion": "1.0.0",
+              "snapshotHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "reportHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            },
+            "mechanical": {
+              "taskCount": 2,
+              "statusCounts": {
+                "done": 1,
+                "needs-human": 1
+              }
+            },
+            "developmentIds": [
+              "thsr-fresh-dev-1"
+            ],
+            "openItemIds": [
+              "thsr-fresh-open-1"
+            ],
+            "judgmentIds": [
+              "thsr-fresh-judgment-1"
+            ],
+            "judgmentCandidateCount": 2,
+            "evidenceTaskIds": [
+              "task-alpha",
+              "task-beta"
+            ],
+            "generation": {
+              "status": "idle",
+              "runId": null,
+              "startedAt": null,
+              "finishedAt": null,
+              "code": null,
+              "message": null
+            }
+          }
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [],
+          "composerText": ""
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 1387.1999998092651,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 192
+      }
+    },
+    {
+      "index": 2,
+      "action": "open:cockpit-board",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-2-open-cockpit-board.png",
+      "reading": {
+        "route": "/cockpit?view=board&project=4426ce05-70f8-4204-8609-da46a71b376a",
+        "sidebar": {
+          "mounted": false,
+          "rows": []
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": "board",
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null,
+          "taskHistoryReport": {
+            "state": "failed",
+            "projectId": "4426ce05-70f8-4204-8609-da46a71b376a",
+            "runId": "run-old-success",
+            "generatedAt": "2026-12-05T03:06:28.345Z",
+            "stale": true,
+            "failure": {
+              "runId": "run-failed",
+              "at": "2026-12-15T02:06:28.345Z",
+              "code": "provider-429",
+              "message": "rate limited during generation"
+            },
+            "provenance": {
+              "providerId": "e2e-fixture",
+              "model": "fixture:thsr-failed",
+              "promptVersion": "task-history-semantic-prompt/v1",
+              "schemaVersion": "1.0.0",
+              "snapshotHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "reportHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            },
+            "mechanical": {
+              "taskCount": 2,
+              "statusCounts": {
+                "done": 1,
+                "needs-human": 1
+              }
+            },
+            "developmentIds": [
+              "thsr-failed-dev-1"
+            ],
+            "openItemIds": [
+              "thsr-failed-open-1"
+            ],
+            "judgmentIds": [
+              "thsr-failed-judgment-1"
+            ],
+            "judgmentCandidateCount": 2,
+            "evidenceTaskIds": [
+              "task-alpha",
+              "task-beta"
+            ],
+            "generation": {
+              "status": "idle",
+              "runId": null,
+              "startedAt": null,
+              "finishedAt": null,
+              "code": null,
+              "message": null
+            }
+          }
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [],
+          "composerText": ""
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 1402.8000001907349,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 192
+      }
+    },
+    {
+      "index": 3,
+      "action": "open:cockpit-board",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-3-open-cockpit-board.png",
+      "reading": {
+        "route": "/cockpit?view=board&project=36d597be-1aa4-455a-ad48-5de63ae02b34",
+        "sidebar": {
+          "mounted": false,
+          "rows": []
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": "board",
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null,
+          "taskHistoryReport": {
+            "state": "stale",
+            "projectId": "36d597be-1aa4-455a-ad48-5de63ae02b34",
+            "runId": "run-old-success",
+            "generatedAt": "2026-12-05T03:06:28.345Z",
+            "stale": true,
+            "failure": null,
+            "provenance": {
+              "providerId": "e2e-fixture",
+              "model": "fixture:thsr-stale",
+              "promptVersion": "task-history-semantic-prompt/v1",
+              "schemaVersion": "1.0.0",
+              "snapshotHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "reportHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            },
+            "mechanical": {
+              "taskCount": 2,
+              "statusCounts": {
+                "done": 1,
+                "needs-human": 1
+              }
+            },
+            "developmentIds": [
+              "thsr-stale-dev-1"
+            ],
+            "openItemIds": [
+              "thsr-stale-open-1"
+            ],
+            "judgmentIds": [
+              "thsr-stale-judgment-1"
+            ],
+            "judgmentCandidateCount": 2,
+            "evidenceTaskIds": [
+              "task-alpha",
+              "task-beta"
+            ],
+            "generation": {
+              "status": "idle",
+              "runId": null,
+              "startedAt": null,
+              "finishedAt": null,
+              "code": null,
+              "message": null
+            }
+          }
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [],
+          "composerText": ""
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 1396.4000000953674,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 192
+      }
+    },
+    {
+      "index": 4,
+      "action": "open:cockpit-board",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-worktrees/THSR-006/tmp/thsr-004/ui-scenario/step-4-open-cockpit-board.png",
+      "reading": {
+        "route": "/cockpit?view=board&project=51a514b7-9665-429e-90bc-b1f40b0190cd",
+        "sidebar": {
+          "mounted": false,
+          "rows": []
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": "board",
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null,
+          "taskHistoryReport": {
+            "state": "fresh",
+            "projectId": "51a514b7-9665-429e-90bc-b1f40b0190cd",
+            "runId": "run-20261215T030654Z-d587e5",
+            "generatedAt": "2026-12-15T03:06:54.300Z",
+            "stale": false,
+            "failure": null,
+            "provenance": {
+              "providerId": "task-history",
+              "model": "fixture:thsr-generation",
+              "promptVersion": "task-history-semantic-prompt/v1",
+              "schemaVersion": "1.0.0",
+              "snapshotHash": "sha256:276a6eb7c67f0a01378f16c9305158d2f410f339ecb412e7538cde3b464d8e5b",
+              "reportHash": "sha256:6d3d3e796af62bab1a104bc4edd7cc346b6fefcd479900e49ace4afafcdee96e"
+            },
+            "mechanical": {
+              "taskCount": 11,
+              "statusCounts": {
+                "done": 9,
+                "needs-human": 1
+              }
+            },
+            "developmentIds": [
+              "dev-eae570a5e21f",
+              "dev-de067edfd389",
+              "dev-b0952dd42b71",
+              "dev-66a4da4d6b6a",
+              "dev-f1aa76b28488",
+              "dev-7fca08fb1f14",
+              "dev-8c9b012c6d6c",
+              "dev-629d61fd9eff"
+            ],
+            "openItemIds": [
+              "open-035b2a550a82",
+              "open-637b83a167f6",
+              "open-8d820f412f34",
+              "open-9c88205f707f"
+            ],
+            "judgmentIds": [
+              "judgment-369ceb1011b0799c",
+              "judgment-6dad815c1f63c528",
+              "judgment-d76f85b78c6c2514",
+              "judgment-da6426d9f1084157"
+            ],
+            "judgmentCandidateCount": 8,
+            "evidenceTaskIds": [
+              "agy-permission-bypass-session-grant",
+              "architecture-refresh-staging-project-root",
+              "codebuddy-agent-teams-default-off",
+              "codebuddy-agent-teams-observation-unattended",
+              "codebuddy-agent-teams-process-wake-unattended",
+              "codebuddy-models-json-ui",
+              "dsh-timeout-cancel-and-late-reply",
+              "gap-older-history-bar-unification",
+              "gap-unified-session-address-surface"
+            ],
+            "generation": {
+              "status": "succeeded",
+              "runId": "run-20261215T030654Z-d587e5",
+              "startedAt": "2026-12-15T03:06:54.300Z",
+              "finishedAt": "2026-12-15T03:06:56.876Z",
+              "code": null,
+              "message": null
+            }
+          }
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [],
+          "composerText": ""
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 1482.5,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 192
+      }
+    }
+  ]
+}

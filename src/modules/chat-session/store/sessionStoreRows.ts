@@ -6,7 +6,7 @@
 
 import type { NormalizedMessage } from '@/shared/types';
 import { groupThinkingBursts, isLiveRowId } from '@/modules/chat-transcript';
-import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
+import { removeOptimisticUserEchoes, foldUnkeyedAssistantEchoesAcrossToolRows } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 import { serverHasLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
 import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/store/sessionStoreDelivery';
@@ -195,9 +195,11 @@ export function computeMerged(
     0,
   );
   return groupThinkingBursts(
-    dedupeAdjacentAssistantEchoes(
-      [...server, ...extra].sort(
-        (a, b) => readSortTime(a, newestServerTime) - readSortTime(b, newestServerTime),
+    foldUnkeyedAssistantEchoesAcrossToolRows(
+      dedupeAdjacentAssistantEchoes(
+        [...server, ...extra].sort(
+          (a, b) => readSortTime(a, newestServerTime) - readSortTime(b, newestServerTime),
+        ),
       ),
     ),
   );

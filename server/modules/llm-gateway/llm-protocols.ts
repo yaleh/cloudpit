@@ -16,13 +16,10 @@
  * new table entry, not a new `if`.
  *
  * THE KEY STAYS OPAQUE. `authHeaders` is the single production call site of
- * `ApiCredential.reveal()`. The key travels in a header and is never copied into an
- * error message: a failure carries its CATEGORY and, for HTTP failures, the status
- * code — never the request or response body.
+ * `ApiCredential.reveal()`; a failure carries its CATEGORY and status, never the key.
  *
- * Consumers: `llm-client.ts` (selects a strategy and drives it),
- * `voice-realtime-summary.ts` (names the OpenAI strategy to compose its default
- * endpoint) and the client criterion in `tests/llm-client.test.ts`.
+ * Consumers: `llm-client.ts` (selects a strategy and drives it), `voice-realtime-summary.ts`
+ * (names the OpenAI strategy to compose its default endpoint) and the client criterion.
  */
 import type { ApiCredential } from './llm-credential.js';
 
@@ -54,6 +51,8 @@ export type LlmClientConfig = {
 export type LlmWireOptions = {
   /** Send the user turn as `[{ type: 'text', text }]` rather than a plain string. */
   userContentAsTextBlock?: boolean;
+  /** Ask for JSON-only output; each dialect emits its supported form. */
+  responseFormat?: 'json';
   /** Extra top-level body fields, spread last (e.g. `modalities`, `stream`). */
   extraBodyFields?: Record<string, unknown>;
 };
@@ -272,7 +271,7 @@ export const anthropicProtocol: LlmProtocol = {
     return {
       model: config.model,
       max_tokens: request.maxOutputTokens,
-      system: request.system,
+      system: request.wire?.responseFormat === 'json' ? `${request.system}\n\nRespond with one JSON object and nothing else.`.trim() : request.system,
       messages: [{ role: 'user', content: request.user }],
       temperature: request.temperature,
       ...thinking,
@@ -326,6 +325,7 @@ export const openaiProtocol: LlmProtocol = {
       messages,
       temperature: request.temperature,
       ...thinking,
+      ...(request.wire?.responseFormat === 'json' ? { response_format: { type: 'json_object' } } : {}),
       ...(request.wire?.extraBodyFields ?? {}),
     };
   },

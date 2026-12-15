@@ -184,3 +184,77 @@ export function removeOptimisticUserEchoes(
     return true;
   });
 }
+
+function isToolRow(message: NormalizedMessage): boolean {
+  return message.kind === 'tool_use' || message.kind === 'tool_result';
+}
+
+function isAssistantTextRow(message: NormalizedMessage): boolean {
+  return message.kind === 'text' && message.role === 'assistant';
+}
+
+/**
+ * Folds a client-streamed assistant row into the persisted echo of the SAME
+ * reply when an intervening tool row made them non-adjacent.
+ *
+ * Providers that publish no `blockKey` (codex / cursor / opencode, and any
+ * older server) leave "one reply, two rows" as the only identity: a live row
+ * this client minted and a persisted row of the same turn with the same text.
+ * The pairing is scoped to one turn (between its opening user row and the next)
+ * and is one-to-one, so a turn that genuinely says the same thing twice keeps
+ * both rows. Both rows must be unkeyed (a block-keyed live row is settled by
+ * its own path), only a settled live row is foldable (an in-flight
+ * `stream_delta` must keep streaming), and nothing but tool rows may sit
+ * between the pair. The survivor keeps the client row's id — the transcript's
+ * React key, which handing to the echo would re-key — and takes the echo's
+ * position and fields, the server's ordering being the record.
+ */
+export function foldUnkeyedAssistantEchoesAcrossToolRows(rows: NormalizedMessage[]): NormalizedMessage[] {
+  const turnOf: number[] = [];
+  let turn = 0;
+  for (const row of rows) {
+    turnOf.push(turn);
+    if (row.role === 'user') turn += 1;
+  }
+
+  const claimed = new Set<number>();
+  const dropped = new Set<number>();
+  const survivors = new Map<number, NormalizedMessage>();
+
+  for (let liveIndex = 0; liveIndex < rows.length; liveIndex++) {
+    const live = rows[liveIndex];
+    if (!isAssistantTextRow(live) || !isLiveRowId(live.id) || live.blockKey) continue;
+    const text = (live.content || '').trim();
+    if (!text) continue;
+
+    for (let echoIndex = 0; echoIndex < liveIndex; echoIndex++) {
+      const echo = rows[echoIndex];
+      if (
+        claimed.has(echoIndex)
+        || turnOf[echoIndex] !== turnOf[liveIndex]
+        || !isAssistantTextRow(echo)
+        || !isPersistedRow(echo)
+        || echo.blockKey
+        || (echo.content || '').trim() !== text
+      ) continue;
+
+      let toolRowsOnly = true;
+      for (let between = echoIndex + 1; between < liveIndex; between++) {
+        if (!isToolRow(rows[between])) {
+          toolRowsOnly = false;
+          break;
+        }
+      }
+      if (!toolRowsOnly) continue;
+
+      claimed.add(echoIndex);
+      dropped.add(liveIndex);
+      survivors.set(echoIndex, { ...echo, id: live.id });
+      break;
+    }
+  }
+
+  return dropped.size === 0
+    ? rows
+    : rows.flatMap((row, index) => (dropped.has(index) ? [] : [survivors.get(index) ?? row]));
+}

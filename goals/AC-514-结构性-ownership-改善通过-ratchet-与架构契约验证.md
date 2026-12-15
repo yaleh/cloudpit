@@ -1,7 +1,7 @@
 ---
 id: AC-514
 title: 结构性 ownership 改善通过 ratchet 与架构契约验证
-status: draft
+status: active
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -13,4 +13,15 @@ expect: The focused architecture contract test passes and proves targeted shared
   widening existing ratchets.
 origin: "GOAL-063 architecture plan task 6: final architecture contract,
   documentation, and before/after structural readings."
+activatedAt: 2026-12-15T03:18:48.994Z
+statusLog:
+  - at: 2026-12-15T03:18:48.994Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-15T03:18:48.994Z
 ---

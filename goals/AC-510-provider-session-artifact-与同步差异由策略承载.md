@@ -1,7 +1,7 @@
 ---
 id: AC-510
 title: Provider session artifact 与同步差异由策略承载
-status: draft
+status: active
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -12,4 +12,15 @@ expect: The focused contract test passes and proves transcript roots, owner
   provider-neutral work and DSH authorization boundaries remain enforced.
 origin: "GOAL-063 architecture plan task 2: move DSH indexing and watcher
   artifact matching behind provider-owned contracts."
+activatedAt: 2026-12-15T03:15:56.313Z
+statusLog:
+  - at: 2026-12-15T03:15:56.313Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-15T03:15:56.313Z
 ---
