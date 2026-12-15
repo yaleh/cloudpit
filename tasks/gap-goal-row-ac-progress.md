@@ -55,6 +55,7 @@ depends_on: []
   - 截图：`tmp/dod-instance/goal-row-real-achieved.png`、`tmp/dod-instance/goal-row-active-awaiting.png`（gitignored 的 worktree 内；fan-in 清理 worktree 后不保留，故以上 DOM 文本/宽度读数即持久证据）。
   - 未复现项：原 DoD 的 `Tasks Done · 8` 依赖已消失的会话，无法复读；本任务未改 Tasks 计数逻辑（`Done · N` 折叠组测试仍绿）。
 - 验证进程已停（精确 pid TERM；3171/5199 均已释放），未触碰 develop。
+- 第二轮（suite red 修复）：`src/modules/cockpit/tests/CockpitStage.test.tsx` 的 AC3 用例原断言「draft 行仍画 Stage goals bar」，与 QuayPanel.test 已同步的新行为（Stage goals 不画任何 status 派生 bar）相矛盾；已把该断言同步为「任何 row 都无 `quay-panel-stage-goals-bar`」。单跑 39/39 pass；`session-mentions` 33/33、`SessionPulse + QuayPanel + QuaySessionPanel + i18nQuayTabCompleteness` 99/99 pass。
 
 该轴仍暗,理由:本任务只在既有 Quay 会话读数与 goal 行组件内增删字段，未新增模块或依赖边，L_D/L_G 无可比读数。
 
@@ -73,6 +74,7 @@ depends_on: []
 - src/modules/quay/tests/SessionPulse.test.tsx
 - src/modules/quay/tests/QuaySessionPanel.test.tsx
 - src/modules/quay/tests/QuayPanel.test.tsx
+- src/modules/cockpit/tests/CockpitStage.test.tsx
 - tasks/gap-goal-row-ac-progress.md
 
 ## Blocker
@@ -82,3 +84,7 @@ depends_on: []
 - 未落地原因：step=suite: not ok - src/modules/cockpit/tests/CockpitStage.test.tsx: AssertionError: expected true to be false // Object.is equality [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/cockpit/tests/CockpitStage.test.tsx,src/modules/cockpit/tests/CockpitStage.test.tsx changed=-]
 - run_id：wk-prod-anchor
 - session_id：5cee9b85-1070-4ced-a295-b36e83913bf0
+
+**2026-12-15 — 第二轮修复（本会话）**
+
+- CockpitStage.test.tsx 为 sibling pin 过期（非生产回归）：Stage goals 的 status 派生 bar 已按 AC4 移除，该文件断言 draft 行仍画 bar。已把断言同步为「无任何 status 派生 bar」，并把该文件加入 `## Touches`。
