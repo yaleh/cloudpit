@@ -130,3 +130,11 @@ ADR-007 readings (measured in this worktree after the implementation commit):
 
 - L_G archguard: cycles=0 files=940 staticEdges=3840
 - L_D architecture-lineBudget: total=313994 pinned=314019
+
+## Blocker
+
+**2026-12-15T14:45:00.251Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314019 measured=313994 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：c6cb825a-c522-4fbc-9b4a-1cc886e46f89
