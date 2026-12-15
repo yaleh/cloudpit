@@ -74,4 +74,10 @@ Re-verify round 2026-12-15 (after `git merge develop`, merge commit `f4d98a211`;
 
 ## Blocker
 
-（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；本轮 merge develop 后该任务已 `status: done`，`suite-scope-check: PASS`。fan-in 全量 suite 由 driver 执行。）
+**2026-12-15T09:01:39.642Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：66c9be8d-03c9-4988-ab70-c903db730ba5
