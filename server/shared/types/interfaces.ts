@@ -134,6 +134,8 @@ export interface IProvider {
   readonly sessionAddress?: IProviderSessionAddress;
   /** Provider-owned models panel (e.g. its own models.json); absent mounts no such route. */
   readonly settings?: IProviderSettingsSurface;
+  readonly launchMetadata?: import('./provider-contract.js').IProviderLaunchMetadata;
+  readonly conversationSearch?: import('./provider-contract.js').IProviderConversationSearch;
 }
 
 // ---------------------------
