@@ -52,7 +52,8 @@ frames. The provider-native session ID is learned later and stored as a mapping 
 IDs to the app ID and swallows `session_created`; this identity contract is unchanged and pinned by
 `server/shared/tests/provider-session-ownership-architecture.test.ts`.
 
-Execution remains intentionally split, with one policy owner for session-level transitions:
+Execution remains intentionally split, with one policy owner for **disposal**. Start, interrupt and
+mode change still have separate callers; unifying them is the first remaining gap (AC-515):
 
 - `chatRunRegistry` owns per-turn run status, event sequencing, replay, and socket audience.
 - `sessionHostManager` owns process hosts, session bindings, leases, and host-to-driver state.
@@ -166,6 +167,31 @@ The hooks reading is a recursive-size reduction at the targeted boundary while i
 landed in a declared owner; the provider-dispatch reading is a fan-out reduction in shared callers.
 Neither required a baseline raise.
 
+## Remaining ownership gaps (GOAL-064)
+
+The boundaries above answer "who owns provider variation and disposal". A read-only review of the
+merged tree (2026-12-15, after the closeout fan-in) found seven ownership gaps that sit outside
+GOAL-063's six criteria but decide how many places a new provider or a new session transition must
+touch. They are recorded as GOAL-064 with executable criteria AC-515..AC-521; the table names the
+current evidence, the chosen owner and the trade-off.
+
+| Criterion | Current evidence | Chosen owner | Trade-off / why not the alternative |
+| --- | --- | --- | --- |
+| AC-515 | Only `dispose` is unified. `start` (`provider-runtime.service.ts` `run` + `sessionHostManager.trackPerRunTurn`), `interrupt` (`chat-control.service.ts` `abort`) and `changeMode` (`sessions.service.ts` `switchSessionLifecycleMode`) each re-implement ordering and failure semantics. | A stateless `SessionExecution` coordinator over injected commands; Run and ProcessHost stay owners. | A coordinator adds one indirection; merging Run/Host state is forbidden because it would duplicate the state those owners are defined by. |
+| AC-516 | Provider registration is three surfaces: artifacts are a facet, while launch metadata (`resident-launch-options.service.ts` `PROVIDER_LAUNCH_METADATA`) and conversation search (`session-conversations-search.service.ts` `PROVIDER_CONVERSATION_SEARCH`) are frozen shared tables. `buildProviderDescriptor` reads the static `PROVIDER_CAPABILITIES` row, so it is a read model, not the single source. | Mount `launchMetadata?` and `conversationSearch?` as `IProvider` facets; keep the union table as a compile-time completeness check assembled from provider rows. | Touches `IProvider` and the import graph; the alternative (keep the tables) fixes "a new provider edits three places" as the design. |
+| AC-517 | `getProviderCapabilities` is typed total but returns `undefined` for runtime-registered ids; `switchSessionLifecycleMode` dereferences `.lifecycleModes`, so a `debug` row raises a TypeError instead of `LIFECYCLE_MODE_NOT_SUPPORTED`. | Make the read partial (or refuse with a coded error) and route lifecycle reads through `resolveLifecycleModes`. | Tightening the type makes existing dereferences fail to compile — that is the red-first signal, not a reason to keep the lie. |
+| AC-518 | `ProviderSessionArtifactScope` uses optional `ownerUserId`, so process and owner scopes are interchangeable; the DB layer still selects owner SQL by `provider === 'dsh'`. | A discriminated union (`owner` / `process`) plus an explicit owner-scope declaration; the DB layer takes a boolean while the SQL text stays visible. | Touches five strategy implementations; the alternative (optional field) makes the next owner-scoped provider copy the branch. |
+| AC-519 | `listProviderArtifactWatchRoots` catches every strategy error and returns the roots collected so far, so a throwing strategy reads as "no roots" and a DSH owner root can vanish silently. | Separate "registry not installed" from "strategy failed"; propagate or record the failure, never encode it as `[]`. | The watcher's boot path may need to tolerate partial failure; the result type must then say so instead of hiding it. |
+| AC-520 | `chatSessionController.ts` still has 8 `hooks.useState` + 14 `hooks.useRef`; the ratchet counts only identifier callees, so the property-access form reads 0 and the file is absent from `hookStateHeavy`. `SessionProtectionContext.tsx` hand-writes a listener set. | Finish the workspace migration, then teach `countThroughSyntaxTree` the property-access form; keep the baseline non-empty. | Tightening the instrument before the migration would turn the cluster into a baseline-external violation and force a forbidden widening. |
+| AC-521 | Pins sit above measurement: provider-name branches 13→2, `lineBudget` 314842→314710, `session-host-manager` 1750→1747. | Re-pin to the measured values and add a freshness criterion with a +1 negative control. | A pin above measurement is legal but leaves headroom for a regression; the freshness test is what keeps the reduction honest. |
+
+The gaps split cleanly into three kinds. AC-515 and AC-516 are **composition** gaps: the objects
+exist but their construction is spread across callers. AC-517..AC-519 are **contract** gaps: a type
+says more than the implementation knows. AC-520 and AC-521 are **instrument** gaps: the mechanical
+ratchets cannot see the syntactic form the code actually uses, so they under-report the state
+cluster and over-report the headroom. None of them is a reason to turn stateless functions into
+classes, and none authorizes weakening DSH ownership or widening a ratchet.
+
 ## Current source map
 
 | Concern | Current implementation |
@@ -187,5 +213,6 @@ Neither required a baseline raise.
 | Ownership architecture contract | `server/shared/tests/provider-session-ownership-architecture.test.ts` |
 
 The proposed object boundaries above were implemented across GOAL-063's six tasks with behavioural
-criteria for each; this document now describes shipped behaviour. Update it, the provider guide and
-the PlantUML diagram together when an ownership contract changes.
+criteria for each; this document now describes shipped behaviour. GOAL-064 records the remaining
+composition, contract and instrument gaps (AC-515..AC-521) and their chosen owners. Update this
+document, the provider guide and the PlantUML diagram together when an ownership contract changes.
