@@ -92,8 +92,9 @@ export function dedupeAdjacentAssistantEchoes(merged: NormalizedMessage[]): Norm
       })();
       // Two rows the server named are two blocks, however alike they read: a
       // turn that says the same words twice is two segments, and folding them
-      // would silently delete one. Only rows the server did not name (a
-      // provider with no blocks, or a history read) fall back to text equality.
+      // would silently delete one. Only a row the server did not name (a
+      // provider with no block identity, live or persisted) falls back to text
+      // equality.
       const sameBlock = !prev.blockKey || !m.blockKey || prev.blockKey === m.blockKey;
 
       if ((streamsIntoEcho || echoesIntoStream || echoesSettled) && sameReply && sameBlock) {

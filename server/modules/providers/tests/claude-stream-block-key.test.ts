@@ -280,3 +280,101 @@ test('the resident call shape — a plain writer object — reaches the same key
   assert.equal(delta?.blockKey, `${MESSAGE_ONE_ID}:1`);
   assert.equal(textRow?.blockKey, `${MESSAGE_ONE_ID}:1`);
 });
+
+/** One persisted JSONL row: a single content block plus the API index the stream opened it at. */
+function historyRow(blockIndex: number, content: Frame): Frame {
+  return {
+    type: 'assistant',
+    uuid: `u-history-${blockIndex}`,
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    apiBlockIndex: blockIndex,
+    message: { id: MESSAGE_ONE_ID, role: 'assistant', content: [content] },
+  };
+}
+
+test('the persisted row of a block carries the same key as the live frame it settles', () => {
+  // The live frames for one message, keyed by the stream's own block index.
+  const writer = recordingWriter();
+  drive(writer, threeBlockMessage(MESSAGE_ONE_ID));
+  const liveKeyByKind = new Map(
+    writer.frames
+      .filter((frame) => frame.kind === 'text' || frame.kind === 'thinking' || frame.kind === 'tool_use')
+      .map((frame) => [frame.kind as string, frame.blockKey]),
+  );
+
+  // The same three blocks as the CLI persists them: one content block per JSONL
+  // row, each row carrying the API block index the stream opened it at. The
+  // row's content position is always 0, which is why the index — not the
+  // position — is what the key is built from.
+  const historyRows = [
+    historyRow(0, { type: 'thinking', thinking: 'weighing' }),
+    historyRow(1, { type: 'text', text: 'Hi there' }),
+    historyRow(2, { type: 'tool_use', id: 'toolu_history_1', name: 'Bash', input: { command: 'echo hi' } }),
+  ];
+
+  for (const row of historyRows) {
+    const [normalized] = provider.normalizeMessage(row, SESSION_ID);
+    assert.equal(
+      normalized.blockKey,
+      liveKeyByKind.get(normalized.kind as string),
+      `the ${normalized.kind} history row must carry its live frame's key`,
+    );
+  }
+});
+
+test('a tool_use row and the tool_result row for the same call share one block key', () => {
+  provider.normalizeMessage({
+    type: 'assistant',
+    uuid: 'u-tool-pair',
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    apiBlockIndex: 1,
+    message: {
+      id: 'msg_tool_pair',
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_paired', name: 'Bash', input: { command: 'echo hi' } }],
+    },
+  }, SESSION_ID);
+
+  const [result] = provider.normalizeMessage({
+    type: 'user',
+    uuid: 'u-tool-pair-result',
+    timestamp: '2026-10-01T00:00:01.000Z',
+    sessionId: SESSION_ID,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_paired', content: 'hi' }] },
+  }, SESSION_ID);
+
+  assert.equal(result.kind, 'tool_result');
+  assert.equal(result.blockKey, 'msg_tool_pair:1', 'the result joins its call by identity, not by text or adjacency');
+
+  // A result with no call on the read invents no key — one call id can never
+  // hand another call's result a block it does not belong to.
+  const [unpaired] = provider.normalizeMessage({
+    type: 'user',
+    uuid: 'u-tool-unpaired-result',
+    timestamp: '2026-10-01T00:00:02.000Z',
+    sessionId: SESSION_ID,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_never_seen', content: '?' }] },
+  }, SESSION_ID);
+  assert.equal(unpaired.blockKey, undefined);
+  assert.ok(!('blockKey' in unpaired));
+});
+
+test('a persisted row with no API block index stays unkeyed rather than guessing from its position', () => {
+  // The pre-`apiBlockIndex` transcript shape (and every live settled record).
+  // Content position is 0 for every row, so deriving the key from it would
+  // collapse all of a message's blocks onto `:0`; the row instead carries no
+  // key and the live path's tracker remains the only source.
+  const [row] = provider.normalizeMessage({
+    type: 'assistant',
+    uuid: 'u-no-index',
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    message: { id: 'msg_no_index', role: 'assistant', content: [{ type: 'text', text: 'no index' }] },
+  }, SESSION_ID);
+
+  assert.equal(row.kind, 'text');
+  assert.equal(row.blockKey, undefined);
+  assert.ok(!('blockKey' in row));
+});

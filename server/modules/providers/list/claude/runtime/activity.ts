@@ -236,9 +236,10 @@ function buildTaskTerminalFrame(transition: ClaudeTaskTransition, sessionId: str
  *
  * Frames of the block this event belongs to are stamped with that block's
  * `blockKey` (see {@link trackStreamBlock}) — the streaming fragments, the
- * closing `stream_end`, and the settled record alike. The key is assigned to
- * `msg.blockKey` rather than baked into the normalizer so the history reads that
- * share that normalizer can never carry one.
+ * closing `stream_end`, and the settled record alike. The writer's tracker is
+ * the authority on a *live* block; a history row derives the same key
+ * statelessly from its own `apiBlockIndex` in the provider normalizer, so the
+ * two sides agree without the normalizer ever reading this tracker.
  *
  * The turn tracker is fed under `turnSessionId` — the *stable app session id* —
  * and not under `sessionId`. Those are two different id spaces: `sessionId` is

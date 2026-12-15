@@ -270,6 +270,59 @@ describe('a block-keyed segment whose settled frame has a tool row after it', ()
       `the segment must be one row, got: ${describeOrder(rows)}`,
     );
   });
+
+  it('draws the segment once when a mid-turn tail window omits the turn-opening user row', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // The live row is stamped late — a client clock ahead of the server's, the
+    // shape a mid-turn refresh really has. Its own first-delta clock therefore
+    // sorts AFTER the persisted echo and the tool row, so the two copies are
+    // not adjacent and the adjacent-echo pass cannot reach them. The block
+    // identity is the only thing that joins them.
+    vi.setSystemTime(BASE + 800);
+    act(() => {
+      store.updateStreaming(SID, SEGMENT, 'claude', { blockKey: BLOCK_ONE, timestamp: at(800) });
+      store.finalizeStreaming(SID, { blockKey: BLOCK_ONE });
+    });
+
+    // The refreshed page is a tail window that starts mid-turn: the prompt row
+    // is not on it, so there is no user row to scope a text search by. The
+    // persisted echo carries the block key the provider stamps on it, which is
+    // the page's only turn identity.
+    sessionMessages.mockResolvedValue(historyOf([
+      echoRow('srv-seg1', SEGMENT, 640, BLOCK_ONE),
+      toolRow('srv-tool1', 641),
+    ]));
+    await act(async () => {
+      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+
+    const rows = store.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
+    assert.equal(
+      segments.length,
+      1,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    // The survivor is the persisted row: the live copy was retired onto it by
+    // identity, and the tool row between them is left alone.
+    assert.equal(
+      segments[0].id,
+      'srv-seg1',
+      `the persisted row must survive the retirement, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      segments[0].blockKey,
+      BLOCK_ONE,
+      'the survivor keeps the block it joined on',
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      1,
+      `the tool row must still draw, got: ${describeOrder(rows)}`,
+    );
+  });
 });
 
 describe('a block-keyed turn that says two things', () => {
