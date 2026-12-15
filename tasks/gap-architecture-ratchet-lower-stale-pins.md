@@ -1,7 +1,7 @@
 ---
 id: gap-architecture-ratchet-lower-stale-pins
 title: Lower stale architecture ratchet pins to measured readings
-status: ready
+status: done
 labels:
   - gap
 parent: null
