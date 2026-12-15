@@ -125,3 +125,11 @@ L_D architecture-lineBudget: total=313994 pinned=313994
 - docs/proposals/agy-provider-integration.md
 - server/modules/providers/services/provider-capabilities.service.ts (仅过时注释)
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-15T15:38:28.447Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/agy-direct-edit-send.test.ts:   AssertionError [ERR_ASSERTION]: The input did not match the regular expression /only 1\.5\.30 is supported/. Input: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/agy-direct-edit-send.test.ts,server/modules/providers/tests/agy-direct-edit-send.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：9317d984-98a5-4987-960c-731657d24f79
