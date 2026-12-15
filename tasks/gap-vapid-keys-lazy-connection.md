@@ -1,7 +1,7 @@
 ---
 id: gap-vapid-keys-lazy-connection
 title: vapid-keys.service.ts 模块级 getConnection() 惰性化（根因：import 即冻结 DATABASE_PATH）
-status: todo
+status: ready
 labels:
   - gap
   - defect
