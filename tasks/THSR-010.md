@@ -1,7 +1,7 @@
 ---
 id: THSR-010
 title: "Inference v2: one provider, two fixed profiles, token store"
-status: todo
+status: ready
 labels:
   - feature
   - architecture
