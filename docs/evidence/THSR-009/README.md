@@ -46,14 +46,14 @@ writes it. The save validates by staging the candidate and handing it to the run
 
 Ratchets from the same run:
 
-- `ratchet: lineBudget <total> 314842→314451, 可下调基线` — every new file ≤ 260 lines; no
+- `ratchet: lineBudget <total> 314842→314557, 可下调基线` (re-measured after merging develop) — every new file ≤ 260 lines; no
   grandfathered file grew.
-- `(c) scope=server files=935 edges=3830 cycles=0 maxScc=1`; `scope=src cycles=0`; `scope=shared cycles=0`.
+- `(c) scope=server files=936 edges=3836 cycles=0 maxScc=1`; `scope=src cycles=0`; `scope=shared cycles=0`.
 
 ADR-007 readings (also recorded in the task body):
 
 - `- L_G server-import-cycle-budget: cycles=0 maxScc=1`
-- `- L_D architecture-lineBudget: total=314451 pinned=314842`
+- `- L_D architecture-lineBudget: total=314557 pinned=314842`
 
 ## End-to-end evidence (real server + real browser)
 
