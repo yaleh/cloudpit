@@ -2,7 +2,7 @@
 id: gap-ac512-bare-tsx-descriptor-probe
 title: AC-512 判据裸 tsx 命令仍红：descriptor 契约测试静态 import @/ 别名，真实读数须搬进
   server-tsconfig 子进程探针
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -60,21 +60,22 @@ Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/modules' imported from /dat
 
 AC-512 的判据命令在本任务 worktree 真实 exit 0（裸命令，6/6），合入 develop 后 driver 的独立复跑把 AC-512 从 fail 读成 pass；测试仍通过子进程真实驱动 `providerRegistry` / `providerCapabilitiesService` / Codex driver（无假表、无 skip、无放宽期望），debug 组合仍在 `DEBUG_AGENT=1` 子进程中测量；`git diff -- tsconfig.json server/tsconfig.json` 为空（不放宽任何别名映射）。
 
+## Evidence
+
+2026-12-15，worktree `gap-ac512-bare-tsx-descriptor-probe`（merge head 8654c1be1，已并入 develop）：
+
+- AC1：裸命令（cwd=worktree 根，`env -u TSX_TSCONFIG_PATH`）exit 0 ⇒ `ℹ tests 6 / ℹ pass 6 / ℹ fail 0`。六条用例名逐条出现，含 `a provider that mounts no host driver is described as per-run only`。
+- AC2：`alias_imports=0`、`--tsconfig` 命中、`server/tsconfig.json` 命中 4 次、`^  test('` == 6。
+- AC3：把第 310 行期望改成 `['resident']` ⇒ AC1 命令 exit 1，失败用例名即 `a provider that mounts no host driver is described as per-run only`（tests 6 / pass 5 / fail 1）；`git checkout` 还原后该文件 `git status --porcelain` 为空。
+- AC4：canonical runner 6/6 exit 0；`provider-runtime-contract.test.ts` 10/10 exit 0（含 `provider test LOC ratchet` 通过，合并后预算 105,073）；`npm run typecheck`（root + server + scripts 三段 tsc --noEmit）exit 0。
+- DoD：`git diff -- tsconfig.json server/tsconfig.json` 行数 0。
+- 合并冲突：`provider-runtime-contract.test.ts` 的 LOC 预算 hunk 按语义并集解决——保留两条 `RECORDED CHANGE`（AC-512 +137；launch-search +478），pin 取合并语料实测值 105,073（104,458+137+478），实测读数与 pin 精确相等。
+
 ## ADR-007 暗轴
 
-该轴仍暗,理由:本任务只把 AC-512 判据文件的求值期别名值导入搬进已有子进程探针并重钉 provider 测试 LOC 预算（104,458→104,595），未改生产模块依赖边、包分层或导入图，未取得 L_D/L_G 结构读数。
+该轴仍暗,理由:本任务只把 AC-512 判据文件的求值期别名值导入搬进已有子进程探针，并把 provider 测试 LOC 预算按合并语料重钉（104,458→104,595，随后合并 develop 的 launch-search 增量重钉为 105,073），未改生产模块依赖边、包分层或导入图，未取得 L_D/L_G 结构读数。
 
 ## Touches
 - server/modules/providers/tests/provider-descriptor-consistency.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - tasks/gap-ac512-bare-tsx-descriptor-probe.md
-
-## Blocker
-
-**2026-12-15T04:14:38.988Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
-CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：6dad4bc9-1258-4e4e-b8e9-4fac7705471d

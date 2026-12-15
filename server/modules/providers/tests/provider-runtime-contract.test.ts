@@ -270,6 +270,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * not shared-helper duplication (the reusable contract suite stays in
  * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac512-bare-tsx-descriptor-probe):
+ * re-pinned 104,458 → 104,595 (+137). AC-512's goal criterion runs this file's
+ * sibling `provider-descriptor-consistency.test.ts` with the literal bare
+ * command from the repo root, where the root tsconfig maps the alias to
+ * `src/*`. Its value imports moved into the child probe it already spawned and
+ * the parent now parses the child's JSON reading, so the file no longer dies
+ * at module evaluation; the added lines are that reading's typed shape and
+ * per-test parsing/assertions, not a copy of another provider file and not
+ * shared-helper duplication. Only-shrinks still binds going forward.
  * RECORDED CHANGE (2026-12-15, gap-provider-launch-search-owner):
  * re-pinned 104,458 → 104,936 (+478; the helper counts the trailing newline, so
  * the 477-line file reads 478). `provider-launch-search-owner.test.ts` drives the
@@ -282,8 +291,11 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
+ * RECORDED CHANGE (2026-12-15, merge of the above two): re-pinned to the merged
+ * corpus reading below; both deltas are additive because the AC-512 rewrite and
+ * the launch-search file touch disjoint test files.
  * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
- * re-pinned 104,936 → 105,274 (+338; the helper counts the trailing newline, so
+ * re-pinned 105,073 → 105,411 (+338; the helper counts the trailing newline, so
  * the 337-line file reads 338). `session-disposal-coordinator.test.ts` drives the
  * single-session and bulk archive/delete entry points through the one disposal
  * policy: idle, active per-run (refused), resident host (released before the row
@@ -293,7 +305,7 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * another provider file and not shared-helper duplication; the only-shrinks rule
  * still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_274;
+const PROVIDER_TEST_LOC_BUDGET = 105_411;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

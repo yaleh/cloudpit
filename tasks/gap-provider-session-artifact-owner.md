@@ -53,18 +53,17 @@ Verified in the task worktree on 2026-12-15 (branch `task/gap-provider-session-a
 - Width/ratchet: shared `providerNameBranches` readings fell to 0 (`session-synchronizer.service.ts` 3→0, `sessions-watcher.service.ts` 2→0) and the architecture-ratchet grandfathered total fell 314,777→314,648; no baseline entry was raised.
 - Touches additions declared through the task ABI: the strategy contract and its three new modules, the DSH composition seam (`Object.assign` on the provider's synchronizer), the DSH transcript fixture mounting the strategy, the provider-test LOC re-pin 104,458→104,688 (RECORDED CHANGE in `provider-runtime-contract.test.ts`), and the new criterion's duration-baseline row (resealed with `scripts/reseal-change-impact-pins.mjs`; `quay-test-script` AC7 coverage 90.02%).
 - `worker-driver --verify-run` → `not-evaluated` / `no-scoped-command-declared`; `--verify-rerun` → `verify-state-missing`, so the full suite in fan-in is the verification of record.
+- Re-verified on the merged tree (2026-12-15, second round): resolved the `provider-runtime-contract.test.ts` conflict by taking the semantic union of both RECORDED CHANGE blocks and re-pinning the budget to the measured merged corpus `105_303` (= 104,458 + 230 + 137 + 478); AC1 4/4, AC2 8/8, `npm run typecheck` exit 0, `anti-drift-touches-check` → ANTI-DRIFT OK (13 changed files, all declared).
 
 - L_G architecture-ratchet: providerNameBranchesBefore=5, providerNameBranchesAfter=0, lineBudgetBefore=314777, lineBudgetAfter=314648
 - L_G server-import-cycle-budget: files=926, staticEdges=3773, nonTrivialSccs=2, budgetHolds=1
 
 ## Blocker
 
-**2026-12-15T04:15:23.033Z — worker 未落地（exited-not-landed）**
+**2026-12-15T04:26:17.671Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
-CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
-Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
 CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
 Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：61551dc0-2e8b-4c38-a3fc-f112bed7cb78
+- session_id：91d3f810-cfb6-45b8-ba44-13f568904dce
