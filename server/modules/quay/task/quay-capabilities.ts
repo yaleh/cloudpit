@@ -16,6 +16,12 @@ export type QuayCapabilities = {
   taskLog: QuayVerbCapability;
   /** `quay lanes --json …` — the packed in-flight gantt (quay v0.19.0+). */
   lanes: QuayVerbCapability;
+  /**
+   * `quay goal list --json --no-body` — the thin goal projection (quay v0.36.0+). When this is
+   * `absent` or `unknown` the reader must fall back to the full `goal list --json`, so the thin
+   * projection is an optimisation and NEVER a precondition for reading goals.
+   */
+  goalListNoBody: QuayVerbCapability;
 };
 
 /**
@@ -34,7 +40,7 @@ export type QuayEntrypointIdentity = {
 
 /** The injectable boundaries of the capability probe. */
 export type QuayCapabilityDependencies = {
-  /** Runs the whitelisted `--help` argv through the same project-scoped adapter as every other read. */
+  /** Runs the whitelisted help argv (`--help` / `goal list --help`) through the same project-scoped adapter as every other read. */
   runCommand: QuayCommandRunner;
   /**
    * Reads the entrypoint's identity (realpath + mtime + size), or `null` when no entrypoint is
@@ -60,7 +66,27 @@ export type QuayCapabilityReader = {
 };
 
 /** Every capability unknown — the answer for "nothing has been probed" and for "the probe failed". */
-const UNKNOWN_CAPABILITIES: QuayCapabilities = { taskLog: 'unknown', lanes: 'unknown' };
+const UNKNOWN_CAPABILITIES: QuayCapabilities = {
+  taskLog: 'unknown',
+  lanes: 'unknown',
+  goalListNoBody: 'unknown',
+};
+
+/**
+ * The two goal-list argv the reader may use. The thin projection is picked only when the
+ * project's CLI positively answered that it supports `--no-body`; anything else — `absent`,
+ * `unknown`, or a never-probed entrypoint — reads the full records so a goal is never lost to
+ * a capability the CLI could not confirm.
+ */
+export const QUAY_GOAL_LIST_FULL_COMMAND = ['goal', 'list', '--json'] as const;
+export const QUAY_GOAL_LIST_THIN_COMMAND = ['goal', 'list', '--json', '--no-body'] as const;
+
+/** The goal-list argv to spawn for one capability reading. */
+export function goalListReadCommand(capabilities: QuayCapabilities): readonly string[] {
+  return capabilities.goalListNoBody === 'available'
+    ? QUAY_GOAL_LIST_THIN_COMMAND
+    : QUAY_GOAL_LIST_FULL_COMMAND;
+}
 
 const DEFAULT_UNKNOWN_BACKOFF_MS = 60_000;
 const DEFAULT_COMMAND_TIMEOUT_MS = 8_000;
@@ -77,15 +103,42 @@ function helpListsVerb(helpText: string, verb: readonly string[]): boolean {
 }
 
 /**
- * Narrows one `--help` reading to the two verbs this server cares about. A verb that is not
- * listed is `absent`; the caller has already established that the help text itself was a real
- * reading (non-empty stdout from a completed process), so absence here is a fact, not a guess.
+ * Narrows one top-level `--help` reading to the two verbs the event path cares about. A verb
+ * that is not listed is `absent`; the caller has already established that the help text itself
+ * was a real reading (non-empty stdout from a completed process), so absence here is a fact,
+ * not a guess.
  */
-function capabilitiesFromHelp(helpText: string): QuayCapabilities {
+function capabilitiesFromTopLevelHelp(helpText: string): Pick<QuayCapabilities, 'taskLog' | 'lanes'> {
   return {
     taskLog: helpListsVerb(helpText, ['task', 'log']) ? 'available' : 'absent',
     lanes: helpListsVerb(helpText, ['lanes']) ? 'available' : 'absent',
   };
+}
+
+/**
+ * Whether `quay goal list --help` lists `--no-body` on the goal-list usage line. Anchored to
+ * that one line (and to `--no-body` ending on a word boundary) so the long prose paragraphs
+ * that explain the flag elsewhere in the help can never be mistaken for its presence.
+ */
+function helpListsGoalListNoBody(helpText: string): boolean {
+  return /^[ \t]*quay[ \t]+goal[ \t]+list\b[^\n]*--no-body\b/m.test(helpText);
+}
+
+/**
+ * The one usable help reading for a command, or `null` when the probe could not tell.
+ *
+ * A spawn failure or a timeout is "could not ask", never "the verb is missing". A non-zero
+ * exit WITH output is still a usable reading (some CLIs exit 1 after printing help); a
+ * non-zero exit with no output is not.
+ */
+function usableHelpText(result: { ok: boolean; failureKind?: string; stdout: string }): string | null {
+  if (!result.ok && result.failureKind !== 'nonzero-exit') {
+    return null;
+  }
+  if (result.stdout.trim() === '') {
+    return null;
+  }
+  return result.stdout;
 }
 
 /** One cached probe reading. `retryAtMs` is set only while the answer carries an `unknown`. */
@@ -95,7 +148,9 @@ type CapabilityCacheEntry = {
 };
 
 function hasUnknown(capabilities: QuayCapabilities): boolean {
-  return capabilities.taskLog === 'unknown' || capabilities.lanes === 'unknown';
+  return capabilities.taskLog === 'unknown'
+    || capabilities.lanes === 'unknown'
+    || capabilities.goalListNoBody === 'unknown';
 }
 
 /**
@@ -134,7 +189,7 @@ export function createQuayCapabilities(
    * capability log a change record rather than a heartbeat.
    */
   const reportIfChanged = (projectPath: string, result: QuayCapabilities): void => {
-    const summary = `task log=${result.taskLog} lanes=${result.lanes}`;
+    const summary = `task log=${result.taskLog} lanes=${result.lanes} goal list --no-body=${result.goalListNoBody}`;
     if (lastReported.get(projectPath) === summary) {
       return;
     }
@@ -143,21 +198,25 @@ export function createQuayCapabilities(
   };
 
   const runProbe = async (projectPath: string, key: string): Promise<QuayCapabilities> => {
-    const result = await dependencies.runCommand(projectPath, ['--help'], {
-      timeoutMs: commandTimeoutMs,
-    });
+    // Two questions, one probe: the top-level help lists `task log` / `lanes`, while only the
+    // goal-list help knows whether the thin `--no-body` projection exists. Asked together so a
+    // single entrypoint-identity cache entry answers both, and neither can be forgotten.
+    const [topLevelHelp, goalListHelp] = await Promise.all([
+      dependencies.runCommand(projectPath, ['--help'], { timeoutMs: commandTimeoutMs }),
+      dependencies.runCommand(projectPath, ['goal', 'list', '--help'], { timeoutMs: commandTimeoutMs }),
+    ]);
 
-    let capabilities: QuayCapabilities;
-    // A spawn failure or a timeout is "could not ask", never "the verb is missing". A
-    // non-zero exit WITH output is still a usable reading (some CLIs exit 1 after printing
-    // help); a non-zero exit with no output is not.
-    if (!result.ok && result.failureKind !== 'nonzero-exit') {
-      capabilities = { ...UNKNOWN_CAPABILITIES };
-    } else if (result.stdout.trim() === '') {
-      capabilities = { ...UNKNOWN_CAPABILITIES };
-    } else {
-      capabilities = capabilitiesFromHelp(result.stdout);
-    }
+    const topLevelText = usableHelpText(topLevelHelp);
+    const goalListText = usableHelpText(goalListHelp);
+    const topLevel: Pick<QuayCapabilities, 'taskLog' | 'lanes'> = topLevelText === null
+      ? { taskLog: 'unknown', lanes: 'unknown' }
+      : capabilitiesFromTopLevelHelp(topLevelText);
+    const capabilities: QuayCapabilities = {
+      ...topLevel,
+      goalListNoBody: goalListText === null
+        ? 'unknown'
+        : helpListsGoalListNoBody(goalListText) ? 'available' : 'absent',
+    };
 
     cache.set(key, {
       result: capabilities,
