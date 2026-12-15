@@ -23,6 +23,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
+import { createDshSessionArtifactStrategy } from
+  '@/modules/providers/list/dsh/sessions/session-artifact-strategy.js';
 import {
   DshTranscriptHistoryProvider,
   DshTranscriptSessionSynchronizer,
@@ -820,9 +822,13 @@ test('the synchronizer is exercised through the provider read path and the synch
         const provider = {
           id: 'dsh',
           sessions: new DshTranscriptHistoryProvider({ sessionsRoot: sandbox.sessionsRoot }),
-          sessionSynchronizer: new DshTranscriptSessionSynchronizer({
-            sessionsRoot: sandbox.sessionsRoot,
-          }),
+          // The service reads ownership, roots and file matching from the
+          // provider strategy, so the fixture mounts one beside its synchronizer
+          // (production does the same in `DshProvider`).
+          sessionSynchronizer: Object.assign(
+            new DshTranscriptSessionSynchronizer({ sessionsRoot: sandbox.sessionsRoot }),
+            { artifacts: createDshSessionArtifactStrategy() },
+          ),
         } as unknown as IProvider;
 
         await withInstalledPort(provider, async () => {
