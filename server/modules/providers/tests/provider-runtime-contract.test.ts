@@ -282,8 +282,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
+ * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
+ * re-pinned 104,936 → 105,274 (+338; the helper counts the trailing newline, so
+ * the 337-line file reads 338). `session-disposal-coordinator.test.ts` drives the
+ * single-session and bulk archive/delete entry points through the one disposal
+ * policy: idle, active per-run (refused), resident host (released before the row
+ * moves), failed host close (row and identity retained), and the close → files →
+ * row → event ordering, all against the real session service and host manager.
+ * These are new real-behaviour asserts for this provider surface, not a copy of
+ * another provider file and not shared-helper duplication; the only-shrinks rule
+ * still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_936;
+const PROVIDER_TEST_LOC_BUDGET = 105_274;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
