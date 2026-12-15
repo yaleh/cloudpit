@@ -36,12 +36,12 @@ extra:
 
 ## AC
 
-- [ ] 红态先行：新增回归用例在未改产品代码的树上失败，实际 `readAnchors(true)` 为 `['a2']`（期望 `['a2','a3']`）；失败输出写入完成记录。
-- [ ] 修复后转绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-sessions.test.ts` 退出码 0；新增用例断言 `readAnchors(true)` 为 `['a2','a3']`、`readAnchors(false)` 为 `['a2','a3']`。
-- [ ] 正控制：第三个 prompt 后追加 `a4` assistant text 后，同一命令仍退出码 0，且断言 `readAnchors(true)` 为 `['a2','a3']`、`readAnchors(false)` 为 `['a2','a3','a4']`。
-- [ ] 既有语义不变：同一文件既有的 `each turn ends with one fork anchor on its final assistant answer` 与 `a running session withholds the final turn's fork anchor, then restores it` 仍通过；`git diff` 未删除或弱化既有断言行。
-- [ ] 真实 transcript 读数：用 `/home/yale/.claude/projects/-data-home-yale-work-claudecodeui/efe3e17a-1ef7-4ea3-8d0e-1c846a4e89c5.jsonl` 调真实 `collectClaudeForkAnchorUuids(rows, true)`，输出包含 `5c148e49-f480-482b-8408-243f6a5ac42d`；命令与输出写入完成记录。
-- [ ] 工具链：`npx tsc --noEmit -p server/tsconfig.json` 退出码 0。
+- [x] 红态先行：新增回归用例在未改产品代码的树上失败，实际 `readAnchors(true)` 为 `['a2']`（期望 `['a2','a3']`）；失败输出写入完成记录。
+- [x] 修复后转绿：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-sessions.test.ts` 退出码 0；新增用例断言 `readAnchors(true)` 为 `['a2','a3']`、`readAnchors(false)` 为 `['a2','a3']`。
+- [x] 正控制：第三个 prompt 后追加 `a4` assistant text 后，同一命令仍退出码 0，且断言 `readAnchors(true)` 为 `['a2','a3']`、`readAnchors(false)` 为 `['a2','a3','a4']`。
+- [x] 既有语义不变：同一文件既有的 `each turn ends with one fork anchor on its final assistant answer` 与 `a running session withholds the final turn's fork anchor, then restores it` 仍通过；`git diff` 未删除或弱化既有断言行。
+- [x] 真实 transcript 读数：用 `/home/yale/.claude/projects/-data-home-yale-work-claudecodeui/efe3e17a-1ef7-4ea3-8d0e-1c846a4e89c5.jsonl` 调真实 `collectClaudeForkAnchorUuids(rows, true)`，输出包含 `5c148e49-f480-482b-8408-243f6a5ac42d`；命令与输出写入完成记录。
+- [x] 工具链：`npx tsc --noEmit -p server/tsconfig.json` 退出码 0。
 
 ## DoD
 
@@ -52,3 +52,18 @@ extra:
 - server/modules/providers/list/claude/sessions/transcript.ts
 - server/modules/providers/tests/claude-sessions.test.ts
 - tasks/gap-claude-fork-anchor-withheld-when-running-turn-has-no-text.md
+
+## 完成记录
+
+- **红态先行（2026-12-15）**：新增 fixture `writeRunningTurnWithoutTextTranscript`（两回合 + 第三个进行中 prompt + thinking / tool_use / tool_result，无 assistant text）与用例 `a running turn that has written no text is still the turn running withholds`。在**未改产品代码**的树上运行 `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/claude-sessions.test.ts`：`tests 34 / pass 33 / fail 1`，失败输出 `AssertionError: Expected values to be strictly deep-equal: actual: [ 'a2' ] / expected: [ 'a2', 'a3' ]`（`readAnchors(true)`），与立案读数一致。
+- **修复后转绿**：同一命令 `tests 34 / pass 34 / fail 0`，退出码 0；新用例断言 `readAnchors(true) = ['a2','a3']`、`readAnchors(false) = ['a2','a3']`。
+- **正控制**：`writeRunningTurnWithoutTextTranscript(tempRoot, { finalAnswerText: 'third answer' })`（第三个 prompt 后追加 `a4` assistant text），同一命令 `fail 0`；断言 `readAnchors(true) = ['a2','a3']`、`readAnchors(false) = ['a2','a3','a4']`。
+- **既有语义不变**：既有 `each turn ends with one fork anchor on its final assistant answer` 与 `a running session withholds the final turn's fork anchor, then restores it` 仍通过；本任务对测试文件为纯新增（`git diff --numstat` = `146 0`），未删除或弱化既有断言行。
+- **真实 transcript 读数**（`/home/yale/.claude/projects/-data-home-yale-work-claudecodeui/efe3e17a-1ef7-4ea3-8d0e-1c846a4e89c5.jsonl`）：
+  - 按立案时的 723 行前缀：`collectClaudeForkAnchorUuids(rows.slice(0,723), true)` = `["5c148e49-f480-482b-8408-243f6a5ac42d"]`，包含 `5c148e49-f480-482b-8408-243f6a5ac42d` = true（立案读数同前缀为 `[]`）；`(rows.slice(0,723), false)` 同为 `["5c148e49-f480-482b-8408-243f6a5ac42d"]`。
+  - 读取时文件已增长到 1030 行：`(rows, true)` = `["5c148e49-f480-482b-8408-243f6a5ac42d","6bfa0313-3fa1-4fdc-9ad2-f4a0e8cc5bfb"]`；`(rows, false)` = 上述两个再加 `"649c70d0-89c7-407f-9e33-60b4774466e4"`。
+  - 同文件经真实 `ClaudeSessionsProvider.fetchHistory(sessionId, { providerSessionId: sessionId, running: true })`（隔离临时 `DATABASE_PATH`，会话行指向该 transcript）：`["5c148e49-f480-482b-8408-243f6a5ac42d","6bfa0313-3fa1-4fdc-9ad2-f4a0e8cc5bfb"]`，包含 `5c148e49…` = true。
+- **工具链**：`npx tsc --noEmit -p server/tsconfig.json` 退出码 0。
+- **行预算**：`server/modules/providers/list/claude/sessions/transcript.ts` 仍为 661 行，未上调 `architecture-ratchet.baseline.json`。
+- **DoD 落地说明（如实）**：**未在浏览器中复现**。环境无法起一个同形状的**实时**会话——进行中 thinking/tool 阶段依赖活的 CLI 进程，隔离实例没有该进程，`running` 无法为 true；按 DoD 允许的替代路径，用立案时记录的真实 transcript 完成了服务端真实读数（见上）。**未声称看到或点击页面上的 "Fork from here" 按钮**。
+- **ADR-007 暗轴**：该轴仍暗,理由:本任务只改 turn-walk 的锚点选择逻辑与其回归测试，未改动模块/依赖图，无 L_G 读数。
