@@ -131,21 +131,8 @@ ADR-007 暗轴记录：
 
 ## Blocker
 
-**2026-12-15T19:40:01.154Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:10:41.355Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313998 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts]
 - run_id：wk-prod-anchor
-- session_id：f609240a-d798-446c-9084-d31e20f1057f
+- session_id：34f98774-49ed-4c57-98c6-b1f67a3dbeea
