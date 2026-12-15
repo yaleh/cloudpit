@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-clus
 title: "architecture-analysis: Fresh archguard scope bcc56acf (generatedAt
   2026-12-15T16:24:40Z, staleness=fresh @ HEAD 230496aee7be):
   modules/providers/list/agy/sessions = 16 direct files"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
