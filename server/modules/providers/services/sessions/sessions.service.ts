@@ -13,6 +13,7 @@ import type { SessionLifecycleReading } from '@/modules/session-hosts/index.js';
 import { readChatRunRegistryPort, type ChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import { readSessionRunEventWriterPort } from '@/shared/ports/session-run-events.port.js';
+import { isOwnerScopedProvider } from '@/shared/types/provider-owner-scope.js';
 import type {
   FetchHistoryOptions,
   FetchHistoryResult,
@@ -724,9 +725,13 @@ export const sessionsService = {
     // the returned session is already in the mode its first turn will run
     // under — there is no per-run-then-switch window for a caller to race.
     const lifecycleMode = resolveCreateLifecycleMode(provider, selection?.lifecycleMode);
-    if (provider === 'dsh' && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
-      throw new AppError('An authenticated owner is required to create a DSH session.', {
-        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 401,
+    // The provider declares whether an owner is part of its identity; an
+    // owner-scoped provider refuses a creation that names no authenticated
+    // owner rather than writing a row it can never serve.
+    const ownerScoped = isOwnerScopedProvider(provider);
+    if (ownerScoped && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
+      throw new AppError(`An authenticated owner is required to create a ${provider.toUpperCase()} session.`, {
+        code: `${provider.toUpperCase()}_SESSION_OWNER_REQUIRED`, statusCode: 401,
       });
     }
 
@@ -742,7 +747,7 @@ export const sessionsService = {
     sessionsDb.createAppSession(sessionId, provider, normalizedProjectPath, sessionName, {
       ...selection,
       lifecycleMode,
-    }, provider === 'dsh' ? ownerUserId : null);
+    }, ownerScoped ? ownerUserId : null);
 
     return {
       sessionId,

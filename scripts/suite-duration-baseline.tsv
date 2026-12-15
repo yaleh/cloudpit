@@ -794,3 +794,9 @@
 # round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
 # included), so the row keeps a real reading.
 1260	server/modules/llm-gateway/tests/inference-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# (gap-provider-owner-scope-discriminated-union, added 2026-12-15: the discriminated scope-union
+# criterion; no green ledger round contains it yet). One isolated bare run of the file measured
+# 7765 ms (tsx startup and a fresh SQLite schema included). It stays below the top-8 slowest
+# probe, so the dispatch order is unaffected.
+7765	server/modules/providers/tests/provider-owner-scope-contract.test.ts

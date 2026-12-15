@@ -1,0 +1,183 @@
+{
+  "1440-expanded": {
+    "transcriptKeys": [
+      {
+        "key": "ArrowDown",
+        "defaultPrevented": false,
+        "scrollTopBefore": 0,
+        "scrollTopAfter": 40,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 0,
+        "samples": [
+          26,
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "key": "ArrowUp",
+        "defaultPrevented": false,
+        "scrollTopBefore": 1407,
+        "scrollTopAfter": 1367,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 1407,
+        "samples": [
+          1385,
+          1367,
+          1367,
+          1367
+        ]
+      },
+      {
+        "key": "PageDown",
+        "defaultPrevented": false,
+        "scrollTopBefore": 1367,
+        "scrollTopAfter": 1976,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 1367,
+        "samples": [
+          1689,
+          1976,
+          1976,
+          1976
+        ]
+      },
+      {
+        "key": "PageUp",
+        "defaultPrevented": false,
+        "scrollTopBefore": 1407,
+        "scrollTopAfter": 798,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 1407,
+        "samples": [
+          1104,
+          798,
+          798,
+          798
+        ]
+      }
+    ],
+    "columnKeys": {
+      "down": {
+        "before": "fixture:need",
+        "after": "fixture:stuck",
+        "reading": {
+          "key": "ArrowDown",
+          "defaultPrevented": true,
+          "scrollTop": 798,
+          "focus": "cockpit-column-collapse"
+        }
+      },
+      "up": {
+        "before": "fixture:stuck",
+        "after": "fixture:need",
+        "reading": {
+          "key": "ArrowUp",
+          "defaultPrevented": true,
+          "scrollTop": 798,
+          "focus": "cockpit-column-collapse"
+        }
+      }
+    }
+  },
+  "1440-collapsed": {
+    "transcriptKeys": [
+      {
+        "key": "ArrowDown",
+        "defaultPrevented": false,
+        "scrollTopBefore": 0,
+        "scrollTopAfter": 40,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 0,
+        "samples": [
+          9,
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "key": "ArrowUp",
+        "defaultPrevented": false,
+        "scrollTopBefore": 1189,
+        "scrollTopAfter": 1149,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 1189,
+        "samples": [
+          1168,
+          1149,
+          1149,
+          1149
+        ]
+      }
+    ],
+    "bodyPress": {
+      "key": "ArrowDown",
+      "defaultPrevented": false,
+      "scrollTop": 1149,
+      "focus": ""
+    }
+  },
+  "780-hidden": {
+    "stored": "{\"expanded\":true}",
+    "transcriptKeys": [
+      {
+        "key": "ArrowDown",
+        "defaultPrevented": false,
+        "scrollTopBefore": 0,
+        "scrollTopAfter": 40,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 0,
+        "samples": [
+          25,
+          40,
+          40,
+          40
+        ]
+      },
+      {
+        "key": "ArrowUp",
+        "defaultPrevented": false,
+        "scrollTopBefore": 2343,
+        "scrollTopAfter": 2303,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 2343,
+        "samples": [
+          2317,
+          2303,
+          2303,
+          2303
+        ]
+      },
+      {
+        "key": "PageDown",
+        "defaultPrevented": false,
+        "scrollTopBefore": 0,
+        "scrollTopAfter": 609,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 0,
+        "samples": [
+          309,
+          609,
+          609,
+          609
+        ]
+      },
+      {
+        "key": "PageUp",
+        "defaultPrevented": false,
+        "scrollTopBefore": 2343,
+        "scrollTopAfter": 1734,
+        "focus": "chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-3 sm:pb-4 sm:pt-4",
+        "scrollTopAtBubble": 2343,
+        "samples": [
+          1975,
+          1734,
+          1734,
+          1734
+        ]
+      }
+    ]
+  }
+}

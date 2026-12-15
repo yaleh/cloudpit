@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { Gauge, PanelRightClose } from 'lucide-react';
 
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
-import { cn } from '@/shared/utils';
+import { cn, isEditableTarget, isWithinTarget } from '@/shared/utils';
 import CockpitCardList from '@/modules/cockpit/cards/CockpitCardList';
 import CockpitInput from '@/modules/cockpit/workspace/CockpitInput';
 import type { CockpitColumnController } from '@/modules/cockpit/derive/cockpitColumnController';
@@ -66,15 +66,53 @@ function CockpitColumnBoundary({ children }: { children: ReactNode }) {
   );
 }
 
+/** The session area the column sits beside: its keys scroll the transcript, not the cards. */
+const SESSION_AREA_SELECTOR = '[data-workspace-session-area]';
+/** The column's own frame: focus inside it is what lets the column navigate cards. */
+const COLUMN_ROOT_SELECTOR = '[data-cockpit-column-root]';
+
 /**
- * One window listener for the whole workspace. The controller decides every key: it checks the
- * layout, the focus owner (either input box ends the handler) and Escape before touching a card.
+ * One window listener for the whole workspace. The controller decides which CARD keys do; this
+ * hook decides whether the press belongs to the column at all.
+ *
+ * OWNERSHIP IS CHECKED HERE, BEFORE THE CONTROLLER, because the column is mounted beside a page
+ * whose transcript scrolls natively with the same keys. The order is:
+ *
+ *   1. a column the workspace does not draw (`layout === 'hidden'`) or one that is collapsed
+ *      handles nothing — the provider stays mounted while the column does not;
+ *   2. the session area (header, transcript, composer) keeps every key: a focused transcript
+ *      pane scrolls with `ArrowUp`/`ArrowDown` exactly as the browser has always done;
+ *   3. an editable field keeps its keys (the session composer, the column's own input);
+ *   4. only focus inside the column's frame, or no focus owner at all (the body), hands the key
+ *      to the controller. Focus on the sidebar or another panel is that surface's.
+ *
  * Nothing is prevented unless the column consumed the press.
+ *
+ * Production mounts it once, inside `CockpitColumnBoundary`; `CockpitColumnKeyListener` is the
+ * same call as a component so a criterion can mount it with a fixture controller instead of a
+ * second copy of the ownership rule.
  */
 function useCockpitColumnKeys(controller: CockpitColumnController): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const { layout, expanded } = controller.getSnapshot();
+      if (layout === 'hidden' || !expanded) return;
+      // A detached window (never in this app) has no focus owner; the body is the resting one.
+      const active = typeof document === 'undefined' ? null : document.activeElement;
+      const target = event.target;
+      if (
+        isWithinTarget(target, SESSION_AREA_SELECTOR) ||
+        isWithinTarget(active, SESSION_AREA_SELECTOR)
+      ) {
+        return;
+      }
+      if (isEditableTarget(target) || isEditableTarget(active)) return;
+      const focusInColumn =
+        isWithinTarget(target, COLUMN_ROOT_SELECTOR) ||
+        isWithinTarget(active, COLUMN_ROOT_SELECTOR);
+      const noFocusOwner = active === null || active === document.body;
+      if (!focusInColumn && !noFocusOwner) return;
       if (controller.handleKey(event.key)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -83,6 +121,20 @@ function useCockpitColumnKeys(controller: CockpitColumnController): void {
 }
 
 const INPUT_ROLES = ['input'] as const;
+
+/**
+ * The window listener as a component: production mounts the hook once in
+ * `CockpitColumnBoundary`, while a criterion mounts THIS call with a fixture controller, so the
+ * test exercises the shipped ownership rule rather than a second copy of it.
+ */
+export function CockpitColumnKeyListener({
+  controller,
+}: {
+  controller: CockpitColumnController;
+}) {
+  useCockpitColumnKeys(controller);
+  return null;
+}
 
 /**
  * The session column's frame: the session area — its header, views and composer — and the PC
@@ -173,6 +225,7 @@ function CockpitColumnFrame({ binding }: { binding: CockpitColumnBinding }) {
   return (
     <aside
       data-testid="cockpit-column"
+      data-cockpit-column-root
       data-cockpit-column-layout={snapshot.layout}
       data-cockpit-column-expanded="true"
       data-cockpit-column-width={snapshot.width}
