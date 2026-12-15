@@ -1,7 +1,7 @@
 ---
 id: gap-chat-unkeyed-assistant-echo-across-tool-row
 title: Reconcile unkeyed assistant echoes across tool rows
-status: ready
+status: done
 labels:
   - gap
   - defect
