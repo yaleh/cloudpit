@@ -80,11 +80,13 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 
 ## Blocker
 
-**2026-12-15T16:41:02.679Z — worker 未落地（exited-not-landed）**
+**2026-12-15T20:00:26.332Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
@@ -93,30 +95,6 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
 fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-- run_id：wk-prod-anchor
-- session_id：3882576e-8fe9-4d91-991b-7859a246aa28
-
-**2026-12-16T03:55:00+08:00 — worker 未落地（exited-not-landed，重试轮）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui。挡路文件全部属于**另一个活的交互会话**的未提交 WIP，与本任务无关；本 worker 的实现与判据全部为绿、worktree 干净，**无需重写**。
-- 阻塞 owner：peer 名 “agy 会话 c5bc4998 的进展”，session_id `85475b06-ec5e-4a6d-89fe-c95d0d7f6842`（另一同名 peer `50540589…` 已澄清自己的改动只有 `e58c8c9a0`，与本阻塞无关）。owner 的 turn 已于 2026-12-16T03:20 结束（transcript 末条为 `tools-used`），其 WIP 在等用户决定是否提交，已两次 SendMessage 送达但未被消费。
-- 本 worker 已重跑复核（2026-12-16）：hooks 根 17 个直接 `.ts`、`hooks/inference/` 5 个文件、回指 hooks 根 0；frontend-import-cycle-budget 15/15；architecture-ratchet 9/9；`npx vitest run src/modules/settings/tests` 31 files / 146 tests；`npm run typecheck` exit 0；anti-drift `ANTI-DRIFT OK`（11 files，均在 Touches）；verify-run `not-evaluated: no-scoped-command-declared`。
-- 挡路的 13 个路径（2026-12-16T03:52 实测 `git status --porcelain`）：
-  - ` M scripts/task-history-provider.mjs`
-  - ` M server/modules/llm-gateway/inference-settings.types.ts`
-  - ` M server/modules/llm-gateway/inference-types.ts`
-  - ` M server/modules/llm-gateway/llm-client.ts`
-  - ` M server/modules/llm-gateway/llm-protocols.ts`
-  - ` M server/modules/llm-gateway/tests/inference-settings.test.ts`
-  - ` M server/modules/llm-gateway/tests/llm-client.test.ts`
-  - ` M server/modules/quay/task-history-generation.model.ts`
-  - ` M server/modules/quay/tests/task-history-generation.test.ts`
-  - ` M src/modules/quay/TaskHistoryReport.tsx`
-  - ` M src/modules/quay/tests/taskHistoryReport.test.tsx`
-  - `?? shared/task-history/extract-json.js`
-  - `?? shared/task-history/response-shapes.js`
-- 解除顺序：① owner（或经用户授权）把这 13 个路径提交到 develop，或 `git stash push -u -m "task-history WIP before fan-in ff"`；② 主检出 `git status --porcelain` 变空；③ 把本任务拉回 ready 重派 —— 只需在既有 worktree `merge develop` 后退出，**实现无需重写**。
-- ⛔ 本 worker 未 stash/commit/checkout/assume-unchanged 别人的 WIP（live session 的工作不可回滚）。
-- worktree：`/data/home/yale/work/claudecodeui-worktrees/gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22`（分支已含最新 develop，head 见退出时提交）
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
 - session_id：0841b394-eb72-46f1-873c-87d7296fd1e0
