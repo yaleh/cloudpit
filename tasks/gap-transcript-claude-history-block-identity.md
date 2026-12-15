@@ -44,13 +44,25 @@ Claude's live transcript frames carry a block identity from `trackStreamBlock` (
 
 Demonstrate the identity on a real Claude resident session: the history row and the live frame carry the same block key, and a mid-turn refresh renders one copy. Run the focused provider test, the frontend diagnostic suite, typecheck and the ratchets; record exit codes and pass counts. Keep the two negative controls green (aligned identity retires; two named blocks with identical text stay two). No change to the report/Task history surface and no task/session write from the transcript path.
 
+## ADR-007
+
+该轴仍暗,理由:this task moves the Claude history row's block identity; the dependency and goal graph axes are unchanged by it and no reading of them is claimed here.
+
 ## Touches
 
 - tasks/gap-transcript-claude-history-block-identity.md
 - server/modules/providers/list/claude/sessions/claude-sessions.provider.ts
+- server/modules/providers/list/claude/sessions/claude-history-block-identity.ts (new)
+- server/modules/providers/list/claude/runtime/activity.ts
+- server/modules/providers/list/claude/runtime/stream-blocks.ts
 - server/modules/providers/tests/claude-sessions.test.ts
 - server/modules/providers/tests/claude-stream-block-key.test.ts
-- src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
+- server/shared/tests/architecture-ratchet.baseline.json
+- src/modules/chat-session/store/sessionStoreRows.ts
+- src/modules/chat-session/store/sessionStoreTokenUsage.ts
+- src/modules/chat-session/utils/session/history/turnEchoMembership.ts
 - src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts (new; does not exist today)
+- src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
+- src/shared/types/chatMessages.ts
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-claude-history-block-identity/ (new)
