@@ -3,7 +3,7 @@ import type {
   ControlBackgroundTaskOutcome,
   ControlStopTaskOutcome,
 } from '@/modules/providers/index.js';
-import { readSessionDeliveries, readSessionTurnRun } from '@/modules/providers/index.js';
+import { readSessionDeliveries, readSessionTurnRun, providerCapabilitiesService, createSessionExecutionCoordinator } from '@/modules/providers/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
 import {
   assertSessionAccess,
@@ -588,6 +588,14 @@ function findApprovalSession(
  * root (`server/index.ts`) wires the single instance in AC-233.
  */
 export function createChatControlService(deps: ChatControlDependencies) {
+  // The session execution policy every interrupt enters: capability check, then
+  // the provider's own stop, then the run's terminal frame — one order shared
+  // with start, mode change and disposal.
+  const sessionExecution = createSessionExecutionCoordinator({
+    resolveLifecycleModes: (provider) => providerCapabilitiesService.resolveLifecycleModes(provider),
+    hasRuntime: (provider) => deps.runtime.hasRuntime(provider),
+  });
+
   /**
    * Registers a run for one session and returns its id immediately.
    *
@@ -648,10 +656,12 @@ export function createChatControlService(deps: ChatControlDependencies) {
     if (input.interruptActiveRun) {
       const activeRun = chatRunRegistry.getRun(input.sessionId);
       if (activeRun && activeRun.status === 'running') {
-        const aborted = await deps.runtime.abort(activeRun.provider, input.sessionId);
-        chatRunRegistry.completeRun(input.sessionId, {
-          exitCode: aborted ? 0 : 1,
-          aborted: true,
+        await sessionExecution.interrupt({
+          provider: activeRun.provider,
+          sessionId: input.sessionId,
+          abort: () => deps.runtime.abort(activeRun.provider, input.sessionId),
+          complete: (aborted) =>
+            chatRunRegistry.completeRun(input.sessionId, { exitCode: aborted ? 0 : 1, aborted: true }),
         });
       }
     }
@@ -881,29 +891,15 @@ export function createChatControlService(deps: ChatControlDependencies) {
   /**
    * Stops the run a session currently has, through the provider's own process.
    *
-   * The same shape as `send`: the shared access entry runs first, so an
-   * unauthenticated caller is refused without the provider being told anything;
-   * the session must then exist and its provider must have a runtime before the
-   * driver is reached. The verdict is the provider's own `abort` answer, so a
-   * process that had already ended reports `aborted: false` rather than a
-   * fabricated success.
-   *
-   * "Is there a run to abort" is deliberately **not** decided here. The registry
-   * is the adapter's state and reading it around this call races the run's own
-   * terminal event — an abort that kills a process can let that process's exit
-   * path complete the run first, and a registry check made here would then turn a
-   * real stop into a false `NO_ACTIVE_RUN`. The WebSocket handler checks the
-   * registry *before* delegating (as it always has).
-   *
-   * The terminal `complete` for the aborted run is emitted here, immediately
-   * after the provider answers, for the same timing reason: a stop that releases
-   * an in-process generator (codex's forged stream, and its real SDK's abort)
-   * can otherwise let that generator settle — and the run's own dispatch finish —
-   * before an adapter several microtasks away got to write the client's frame,
-   * which would surface the run as a plain failure instead of an abort. Emitting
-   * it here keeps the exactly-one-complete contract identical to the old inline
-   * handler. Every front end that aborts (the WebSocket gateway now, the MCP
-   * gateway later) gets the same ending.
+   * The access entry runs first (an unauthenticated caller is refused without
+   * the provider being told anything); the session must exist and its provider
+   * must have a runtime before the execution policy reaches the driver. That
+   * policy owns the rest: capability, the provider's own `abort` verdict, and
+   * the run's terminal `complete`, emitted immediately after the answer so a
+   * released generator cannot settle the run as a plain failure first. "Is there
+   * a run to abort" is deliberately not decided here, because reading the
+   * registry around the call races the run's own terminal event; the WebSocket
+   * handler checks it before delegating (as it always has).
    */
   async function abort(caller: ControlCaller, input: { sessionId: string }): Promise<AbortResult> {
     const session = sessionsDb.getSessionById(input.sessionId);
@@ -927,7 +923,17 @@ export function createChatControlService(deps: ChatControlDependencies) {
     }
 
     const provider = session.provider as LLMProvider;
-    if (!deps.runtime.hasRuntime(provider)) {
+    const outcome = await sessionExecution.interrupt({
+      provider,
+      sessionId: input.sessionId,
+      abort: () => deps.runtime.abort(provider, input.sessionId),
+      // The run's terminal `complete`, stated immediately after the provider
+      // answers so a released generator cannot settle the run as a failure first.
+      complete: (aborted) =>
+        chatRunRegistry.completeRun(input.sessionId, { exitCode: aborted ? 0 : 1, aborted: true }),
+    });
+
+    if (!outcome.interrupted) {
       return {
         ok: false,
         aborted: false,
@@ -936,17 +942,7 @@ export function createChatControlService(deps: ChatControlDependencies) {
       };
     }
 
-    const aborted = await deps.runtime.abort(provider, input.sessionId);
-
-    // Runtimes skip their own terminal event for an aborted turn, and the
-    // registry drops a duplicate if one still arrives; this is the client's
-    // `complete`. A no-op when no run is live.
-    chatRunRegistry.completeRun(input.sessionId, {
-      exitCode: aborted ? 0 : 1,
-      aborted: true,
-    });
-
-    return { ok: true, aborted };
+    return { ok: true, aborted: outcome.aborted };
   }
 
   /**

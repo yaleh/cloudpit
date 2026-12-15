@@ -1,7 +1,7 @@
 ---
 id: gap-session-execution-coordinator
 title: Unify session execution transitions behind one coordinator
-status: ready
+status: done
 labels:
   - gap
 parent: null
