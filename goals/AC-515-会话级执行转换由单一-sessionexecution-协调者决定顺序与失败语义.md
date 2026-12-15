@@ -1,7 +1,7 @@
 ---
 id: AC-515
 title: 会话级执行转换由单一 SessionExecution 协调者决定顺序与失败语义
-status: draft
+status: active
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -14,4 +14,15 @@ origin: GOAL-064 只读复核：session-disposal.coordinator.ts 已统一 dispos
   sessionHostManager.trackPerRunTurn）、interrupt（chat-control.service.ts
   abort）、changeMode（sessions.service.ts
   switchSessionLifecycleMode）仍各自实现顺序与失败语义，违反 07 invariant 3。
+activatedAt: 2026-12-15T05:57:47.791Z
+statusLog:
+  - at: 2026-12-15T05:57:47.791Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-15T05:57:47.791Z
 ---
