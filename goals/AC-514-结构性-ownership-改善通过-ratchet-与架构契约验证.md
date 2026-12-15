@@ -1,7 +1,7 @@
 ---
 id: AC-514
 title: 结构性 ownership 改善通过 ratchet 与架构契约验证
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-063
 criterion: npx tsx --test
@@ -20,6 +20,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:53:02.804Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

@@ -1,7 +1,7 @@
 ---
 id: GOAL-063
 title: Provider 与会话生命周期的对象所有权
-status: active
+status: achieved
 kind: goal
 origin: User request to operationalize
   docs/architecture/07-provider-session-object-ownership.md as an active Quay
@@ -13,6 +13,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-15T05:55:38.530Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 范围
 
