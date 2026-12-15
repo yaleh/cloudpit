@@ -13,6 +13,8 @@
  * REFUSED in production: report generation must not spawn a coding-agent CLI.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { inferenceError } from '@/modules/llm-gateway/index.js';
 import type { InferenceBudgetPolicy, InferenceProfileOverrides } from '@/modules/llm-gateway/index.js';
@@ -22,6 +24,51 @@ export const RETIRED_TASK_HISTORY_FEATURE_SCHEMA = 'task-history-report-settings
 export const DEFAULT_TASK_HISTORY_PROFILE = 'task-history';
 export const DEFAULT_BATCH_SIZE = 4;
 export const DEFAULT_MAX_SECTION_CHARS = 4000;
+
+/**
+ * The three places the feature block may live, in the order the runtime consults them:
+ * an explicitly named environment path, the project's own `.quay` override, then the
+ * server-level document Settings edits. No file at all is the shipped default.
+ *
+ * The order is EXPORTED rather than duplicated: the settings route reports the SAME
+ * precedence the generation run uses, so the page cannot claim a source the run would
+ * not read.
+ */
+export const TASK_HISTORY_FEATURE_SETTINGS_ENV = 'CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS';
+
+export type TaskHistoryFeatureSource = 'env' | 'project' | 'server' | 'defaults';
+
+/** The project-local override file, relative to the project root. */
+export function projectTaskHistoryFeatureSettingsPath(projectPath: string): string {
+  return path.join(projectPath, '.quay', 'task-history-report.settings.json');
+}
+
+/** The server-level document Settings edits (`~/.config/cloudpit`). */
+export function serverTaskHistoryFeatureSettingsPath(homeDir: string): string {
+  return path.join(homeDir, '.config', 'cloudpit', 'task-history-report.settings.json');
+}
+
+/** Resolves which file the runtime reads for one project, and names that source. */
+export function resolveTaskHistoryFeatureSettingsPath(input: {
+  projectPath?: string | null;
+  env?: NodeJS.ProcessEnv;
+  homeDir?: string;
+}): { path: string | null; source: TaskHistoryFeatureSource } {
+  const env = input.env ?? process.env;
+  const homeDir = input.homeDir
+    ?? (typeof env.HOME === 'string' && env.HOME.trim() !== '' ? env.HOME : os.homedir());
+  const configured = env[TASK_HISTORY_FEATURE_SETTINGS_ENV]?.trim();
+  if (configured !== undefined && configured !== '') {
+    return { path: path.resolve(configured), source: 'env' };
+  }
+  if (input.projectPath !== undefined && input.projectPath !== null) {
+    const local = projectTaskHistoryFeatureSettingsPath(input.projectPath);
+    if (existsSync(local)) return { path: local, source: 'project' };
+  }
+  const server = serverTaskHistoryFeatureSettingsPath(homeDir);
+  if (existsSync(server)) return { path: server, source: 'server' };
+  return { path: null, source: 'defaults' };
+}
 
 export type TaskHistoryFeatureSettings = {
   profileId: string;

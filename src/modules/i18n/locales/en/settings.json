@@ -1296,6 +1296,36 @@
       "reply-suggestions": "reply suggestions",
       "task-history-report": "task-history report"
     },
+    "taskHistory": {
+      "title": "Task history report",
+      "description": "The profile, batch size, section cap and budget a manual task-history report uses. A project's own .quay file and an explicitly named settings path take precedence over this block.",
+      "loadFailed": "Could not read the task-history report settings",
+      "problem": "The saved task-history block is invalid ({message}); saving replaces it with a valid block.",
+      "defaultsInEffect": "No saved block yet — the shipped defaults are shown.",
+      "envWarning": "CLOUDPIT_TASK_HISTORY_REPORT_SETTINGS names a path that takes precedence over this block, so a save here does not change the running feature until that variable is unset.",
+      "projectOverride": "This project has its own task-history settings at {{projectPath}}. The project file wins and is never rewritten from here.",
+      "effective": "In effect now: {{source}} (profile {{profile}}, batch size {{batchSize}}).",
+      "profileLabel": "Profile",
+      "modelLabel": "Model override (optional)",
+      "batchSizeLabel": "Batch size",
+      "maxSectionCharsLabel": "Max section characters",
+      "callsPerMinuteLabel": "Budget: calls per minute",
+      "callsPerDayLabel": "Budget: calls per day",
+      "runTokensLabel": "Budget: tokens per run",
+      "invalid": "Enter a positive whole number.",
+      "conflict": "The task-history settings changed since this page read them. The latest reading has been reloaded; review it and save again.",
+      "saveFailed": "Could not save the task-history settings",
+      "save": "Save task history settings",
+      "saving": "Saving…",
+      "validate": "Validate",
+      "reload": "Reload",
+      "source": {
+        "env": "environment path",
+        "project": "project override",
+        "server": "Settings file",
+        "defaults": "shipped defaults"
+      }
+    },
     "editor": {
       "idLabel": "Profile id",
       "protocolLabel": "Protocol",
