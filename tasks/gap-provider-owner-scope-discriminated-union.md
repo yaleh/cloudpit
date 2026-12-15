@@ -81,14 +81,18 @@ Re-verify round 3 — 2026-12-15 (second `git merge develop`, merge commit `9adc
 - LOC ratchet re-run (`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts`) → tests 10, pass 10, fail 0 under the 106,656 pin.
 - `bash scripts/suite-scope-check.sh` → `PASS — 13 active task(s) scanned` (1843 done/superseded skipped), so the prelude abort that red-ed the previous suite run no longer trips.
 - anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
-- Driver `--verify-run` / `--verify-rerun`: `not-evaluated` / `verify-state-missing` because no scoped command is declared (`no-scoped-command-declared`); fan-in proceeds to the full suite.
+
+Re-verify round 4 — final HEAD `002c58fc6` (third `git merge develop`, bring-in of `77a7e44a9`; clean ort merge, no conflict). All readings re-taken on this merged tree:
+
+- AC1 → `npx tsx --test server/modules/providers/tests/provider-owner-scope-contract.test.ts` → tests 4, pass 4, fail 0, exit 0.
+- AC2 → `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` → tests 4, pass 4, fail 0, exit 0.
+- AC3 → `npm run typecheck` exit 0 (`tsc --noEmit` over root + server + scripts).
+- LOC ratchet → `provider-runtime-contract.test.ts` tests 10, pass 10, fail 0 under the 106,656 pin; independent corpus walk still reads **106,656**.
+- `architecture-ratchet.test.ts` → tests 9, pass 9, fail 0. `server-import-cycle-budget.test.ts` → tests 16, pass 16, fail 0.
+- `bash scripts/suite-scope-check.sh` → `PASS — 14 active task(s) scanned` (1843 done/superseded skipped).
+- anti-drift → `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+- Driver `--verify-run` → `not-evaluated` / `--verify-rerun` → `verify-state-missing`, both because no scoped command is declared (`no-scoped-command-declared`); fan-in proceeds to the full suite. This was the only remaining step.
 
 ## Blocker
 
-**2026-12-15T09:01:39.642Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
-CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：66c9be8d-03c9-4988-ab70-c903db730ba5
+（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；该任务已在 develop 变为 `status: done`，`suite-scope-check: PASS`。2026-12-15T09:01:39 的 exited-not-landed 是 `merge-develop` 在 `provider-runtime-contract.test.ts` 的冲突，已在本轮按语义并集解决并提交，三轮 AC 复验全绿。fan-in 全量 suite 由 driver 执行。）
