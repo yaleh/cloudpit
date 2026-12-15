@@ -80,3 +80,11 @@ Demonstrate the restart alignment on a real agy session: the live key and the pe
 - src/modules/chat/tests/echoSeparatedByToolRow.test.tsx
 - src/modules/chat-session/tests/replyDuplicateDiagnosis.test.ts
 - docs/evidence/gap-transcript-agy-durable-turn-identity/ (new)
+
+## Blocker
+
+**2026-12-15T16:52:42.100Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313993 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：c6bbe3dd-5178-4558-864e-cd831c3ef26d
