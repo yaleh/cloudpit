@@ -128,7 +128,7 @@ export default function LazyMessageRow({
 
   useEffect(() => {
     // The no-observer fallback is always mounted and keeps its pre-existing reading.
-    if (!isMounted || layoutConfirmed || lazyRows === null) return undefined;
+    if (!isMounted || lazyRows === null) return undefined;
     const container = elementRef.current;
     if (!container) return undefined;
 
@@ -136,6 +136,7 @@ export default function LazyMessageRow({
     let frameHandle: number | null = null;
     let frames = 0;
     let resizeObserver: ResizeObserver | null = null;
+    let observedChild: HTMLElement | null = null;
 
     const confirm = (height: number) => {
       layoutConfirmedRef.current = true;
@@ -145,6 +146,25 @@ export default function LazyMessageRow({
         setMeasuredHeight(height);
         setCapturedHeightIsConfirmed(true);
       }
+    };
+
+    /**
+     * Keeps the latch on the subtree's real layout once it has been confirmed.
+     *
+     * The row is not remounted to re-measure: a work segment collapsing or a
+     * reply streaming changes the mounted subtree's height in place. Recording
+     * that height is what lets a later unmount stand its placeholder in at the
+     * real height instead of jumping from a stale measurement to the new one.
+     */
+    const recordRealLayout = (child: HTMLElement) => {
+      if (!subtreeLayoutIsReady(child)) return;
+      const height = child.offsetHeight;
+      if (height <= 0) return;
+      const known = measuredHeightRef.current;
+      if (known !== null && Math.abs(height - known) <= 1) return;
+      measuredHeightRef.current = height;
+      setMeasuredHeight(height);
+      setCapturedHeightIsConfirmed(true);
     };
 
     const attempt = () => {
@@ -182,22 +202,44 @@ export default function LazyMessageRow({
       }
     };
 
-    // A settle is a size change, so the observer re-arms the check after the budget.
-    if (typeof ResizeObserver !== 'undefined') {
+    // The observer outlives the confirmation: while pending it re-arms the
+    // layout check after the budget, and once confirmed it keeps the latch on
+    // the subtree's current real height.
+    const observeChild = () => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const child = container.firstElementChild as HTMLElement | null;
+      if (!child || child === observedChild) return;
+      resizeObserver?.disconnect();
+      observedChild = child;
       resizeObserver = new ResizeObserver(() => {
-        if (!cancelled && !layoutConfirmedRef.current) attempt();
+        if (cancelled) return;
+        if (!layoutConfirmedRef.current) {
+          attempt();
+          return;
+        }
+        recordRealLayout(child);
       });
-      const child = container.firstElementChild;
-      if (child) resizeObserver.observe(child);
-    }
+      resizeObserver.observe(child);
+    };
+
+    observeChild();
+    // A remount that swaps the subtree re-binds the observer to the new child
+    // instead of watching a detached node.
+    const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+      if (cancelled) return;
+      observeChild();
+      if (!layoutConfirmedRef.current) attempt();
+    });
+    mutationObserver?.observe(container, { childList: true });
 
     frameHandle = scheduleFrame(attempt);
     return () => {
       cancelled = true;
       if (frameHandle !== null) cancelScheduledFrame(frameHandle);
       resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
     };
-  }, [isMounted, layoutConfirmed, lazyRows]);
+  }, [isMounted, lazyRows]);
 
   // The placeholder is latched at the first render that has an estimate: a
   // running average that moved later would resize content above a viewport the

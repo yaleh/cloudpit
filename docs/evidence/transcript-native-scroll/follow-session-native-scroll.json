@@ -1,0 +1,41 @@
+{
+  "liveSessionReference": "2b19a650-a90a-4240-9b86-f4795a83acc9",
+  "seededSession": "e2e-transcript-follow",
+  "bar": {
+    "state": "exhausted",
+    "shown": "24",
+    "total": "24"
+  },
+  "settled": {
+    "scrollTop": 2974,
+    "scrollHeight": 6720,
+    "clientHeight": 496,
+    "gap": 3250
+  },
+  "settledAfterResize": {
+    "scrollTop": 2734,
+    "scrollHeight": 6480,
+    "clientHeight": 496,
+    "gap": 3250
+  },
+  "writes": [],
+  "writesAfterResize": [],
+  "shrink": {
+    "shrunk": [
+      {
+        "before": 210,
+        "after": 24
+      },
+      {
+        "before": 308,
+        "after": 254
+      }
+    ],
+    "lost": 240,
+    "scrollHeight": 6480
+  },
+  "overflowAnchor": "",
+  "anchorOffsetBefore": -134,
+  "anchorOffsetAfter": -134,
+  "messagesRequests": []
+}
