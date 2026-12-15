@@ -86,7 +86,6 @@ package "Durable session and execution" {
   SessionExecution --> HostFleet : acquires/releases lease
   RunRegistry ..> "0..*" Run : indexes
   HostFleet o--> "0..*" ProcessHost : manages
-  ProviderAdapter --> IProviderHostDriver : supplies when supported
 }
 
 package "Client session workspace" {
