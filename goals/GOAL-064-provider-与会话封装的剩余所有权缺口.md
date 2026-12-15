@@ -11,14 +11,15 @@ activatedAt: 2026-12-15T05:47:17.633Z
 ---
 ## 背景
 
-GOAL-063 把 provider 变化面与会话销毁策略落成 provider-owned strategy，并用 AC-509..AC-514 的行为判据证明。只读复核（2026-12-15，author 8f2b4fe4a 与 closeout 分支 996a9102e）发现仍有六类封装缺口，它们都不在 GOAL-063 的六条 AC 内，却直接决定「新增一个 provider 或一种会话转换要改几处」：
+GOAL-063 把 provider 变化面与会话销毁策略落成 provider-owned strategy，并用 AC-509..AC-514 的行为判据证明。只读复核（2026-12-15，author 8f2b4fe4a 与 closeout 分支 996a9102e）发现仍有七类封装缺口，它们都不在 GOAL-063 的六条 AC 内，却直接决定「新增一个 provider 或一种会话转换要改几处」：
 
 1. 会话级转换只统一了 dispose。start（provider-runtime.service.ts run + sessionHostManager.trackPerRunTurn）、interrupt（chat-control.service.ts abort）、changeMode（sessions.service.ts switchSessionLifecycleMode）仍各自实现顺序与失败语义，违反 07 的 invariant 3。
 2. provider 注册面仍是四张表：静态能力矩阵、实现表、冻结的 launch metadata 表、冻结的 conversation search 表；descriptor 只是读模型，新增 provider 仍要改多处。
 3. 能力查询类型不诚实：getProviderCapabilities 对运行时注册的 debug 返回 undefined 却声明为全量，switchSessionLifecycleMode 会抛 TypeError 而不是 409。
 4. owner scope 用可选字段表达，process 与 owner 两种 scope 可互换，DB 层继续按 provider 名选 SQL。
 5. artifact strategy 的「未安装」与「strategy 抛错」被同一个 catch 吞成「无 root」，DSH owner root 会静默消失。
-6. 客户端状态簇未真正下降：chatSessionController 仍有 8 个 hooks.useState + 14 个 hooks.useRef，而棘轮只数标识符调用，属性访问形式读数为 0；架构棘轮基线也高于实测（providerNameBranches 13→2、lineBudget 314842→314710、session-host-manager 1750→1747）。
+6. 客户端状态簇未真正下降：chatSessionController 仍有 8 个 hooks.useState + 14 个 hooks.useRef，而棘轮只数标识符调用，属性访问形式读数为 0。
+7. 架构棘轮基线高于实测：providerNameBranches 13→2、lineBudget 314842→314710、session-host-manager 1750→1747，留下回归余量。
 
 ## 范围
 
