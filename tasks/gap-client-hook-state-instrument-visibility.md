@@ -1,7 +1,7 @@
 ---
 id: gap-client-hook-state-instrument-visibility
 title: Make the hook-state ratchet see property-access hook calls
-status: todo
+status: ready
 labels:
   - gap
 parent: null
