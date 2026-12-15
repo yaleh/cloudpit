@@ -13,7 +13,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { ApiCredential } from './llm-credential.js';
 import {
   readBoolean,
   readEnum,
@@ -21,6 +20,8 @@ import {
   readString,
   resolveApiKey,
 } from '@/shared/settings-file.js';
+
+import { ApiCredential } from './llm-credential.js';
 import type { InferenceAuthScheme, InferenceProtocol } from './inference-types.js';
 
 const REPLY_SUGGESTIONS_SETTINGS_PATH_ENV = 'REPLY_SUGGESTIONS_SETTINGS_PATH';

@@ -14,6 +14,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import {
+  readEnum,
+  readNumber,
+  readString,
+  resolveApiKey,
+  resolveSettingsPath,
+} from '@/shared/settings-file.js';
+
 import { ApiCredential } from './llm-credential.js';
 import { inferenceError } from './inference-errors.js';
 import { InferenceProfile } from './inference-profile.js';
@@ -30,13 +38,6 @@ import type {
   InferenceProtocol,
   StructuredOutputMode,
 } from './inference-types.js';
-import {
-  readEnum,
-  readNumber,
-  readString,
-  resolveApiKey,
-  resolveSettingsPath,
-} from '@/shared/settings-file.js';
 
 /** The only environment entry that names the shared inference document. */
 export const INFERENCE_SETTINGS_PATH_ENV = 'INFERENCE_SETTINGS_PATH';
