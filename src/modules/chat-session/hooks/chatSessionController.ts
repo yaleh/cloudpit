@@ -541,7 +541,7 @@ function chatSessionBody(
   const { loadOlderPage, fillShortWindow } = pagination;
 
   const retryOlderPage = hooks.useCallback(() => {
-    if (sessionStore.getOlderPageFailureSource(selectedSession?.id ?? '') === 'all') void loadAllMessages();
+    if (sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') === 'all') void loadAllMessages();
     else loadOlderPage();
   }, [loadAllMessages, loadOlderPage, selectedSession, sessionStore]);
 
@@ -696,7 +696,7 @@ function chatSessionBody(
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
-    olderPageError: sessionStore.getOlderPageFailure(selectedSession?.id ?? ''),
+    olderPageError: sessionStore.getOlderPageFailure?.(selectedSession?.id ?? '') ?? null,
     retryOlderPage,
     createDiff,
     scrollContainerRef,
