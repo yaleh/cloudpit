@@ -2,7 +2,7 @@
 id: gap-ac511-bare-tsx-launch-search-probe
 title: AC-511 判据裸 tsx 命令仍红：provider-launch-search-owner 契约测试在模块求值期解析 @/
   别名，真实读数须搬进 server-tsconfig 子进程探针
-status: todo
+status: ready
 labels:
   - gap
   - defect
