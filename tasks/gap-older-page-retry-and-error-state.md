@@ -1,7 +1,7 @@
 ---
 id: gap-older-page-retry-and-error-state
 title: 旧页/全量读取失败要有有界重试、错误态和手动 Retry，不再静默
-status: ready
+status: done
 labels:
   - gap
   - defect
