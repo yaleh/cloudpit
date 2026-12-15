@@ -72,6 +72,27 @@ Re-verify round 2026-12-15 (after `git merge develop`, merge commit `f4d98a211`;
 - anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
 - `bash scripts/test.sh --list-files` → `suite-scope-check: PASS` (16 active, 1840 done/superseded skipped), confirming the prior `step=suite: # fail 1` cause (a stale worktree copy of `tasks/gap-vapid-keys-lazy-connection.md` still at `status: ready`, which tripped the scope guard for that other task) is resolved: the merged task file now carries develop's `status: done`.
 
+Re-verify round 3 — 2026-12-15 (second `git merge develop`, merge commit `9adc4b9d8`; conflict in `server/modules/providers/tests/provider-runtime-contract.test.ts` resolved with the Edit tool as the semantic union of both sides' RECORDED CHANGE notes):
+
+- Conflict resolution: develop added `gap-suite-live-database-write` +23 (106,440 → 106,463) while HEAD carried this task's +193 and `gap-claude-fork-anchor` +146. Union pin = 106,129 + 165 + 193 + 146 + 23 = **106,656**. `measureProviderTestLoc` on the merged tree reads exactly **106,656** (checked independently with a `readdirSync`/`readFileSync` walk reproducing the helper), so the pin is the real merged corpus, not a guess.
+- AC1 re-run → tests 4, pass 4, fail 0.
+- AC2 re-run → tests 4, pass 4, fail 0.
+- AC3 re-run → `npm run typecheck` exits 0 (`tsc --noEmit` over root, server and scripts).
+- LOC ratchet re-run (`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts`) → tests 10, pass 10, fail 0 under the 106,656 pin.
+- `bash scripts/suite-scope-check.sh` → `PASS — 13 active task(s) scanned` (1843 done/superseded skipped), so the prelude abort that red-ed the previous suite run no longer trips.
+- anti-drift: `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+
+Re-verify round 4 — final HEAD `002c58fc6` (third `git merge develop`, bring-in of `77a7e44a9`; clean ort merge, no conflict). All readings re-taken on this merged tree:
+
+- AC1 → `npx tsx --test server/modules/providers/tests/provider-owner-scope-contract.test.ts` → tests 4, pass 4, fail 0, exit 0.
+- AC2 → `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` → tests 4, pass 4, fail 0, exit 0.
+- AC3 → `npm run typecheck` exit 0 (`tsc --noEmit` over root + server + scripts).
+- LOC ratchet → `provider-runtime-contract.test.ts` tests 10, pass 10, fail 0 under the 106,656 pin; independent corpus walk still reads **106,656**.
+- `architecture-ratchet.test.ts` → tests 9, pass 9, fail 0. `server-import-cycle-budget.test.ts` → tests 16, pass 16, fail 0.
+- `bash scripts/suite-scope-check.sh` → `PASS — 14 active task(s) scanned` (1843 done/superseded skipped).
+- anti-drift → `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+- Driver `--verify-run` → `not-evaluated` / `--verify-rerun` → `verify-state-missing`, both because no scoped command is declared (`no-scoped-command-declared`); fan-in proceeds to the full suite. This was the only remaining step.
+
 ## Blocker
 
-（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；本轮 merge develop 后该任务已 `status: done`，`suite-scope-check: PASS`。fan-in 全量 suite 由 driver 执行。）
+（无。先前 2026-12-15T07:56:26 的 exited-not-landed 由 `suite-scope-check` 读到的另一任务过期任务文件触发，不是本任务判据失败；该任务已在 develop 变为 `status: done`，`suite-scope-check: PASS`。2026-12-15T09:01:39 的 exited-not-landed 是 `merge-develop` 在 `provider-runtime-contract.test.ts` 的冲突，已在本轮按语义并集解决并提交，三轮 AC 复验全绿。fan-in 全量 suite 由 driver 执行。）
