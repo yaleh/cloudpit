@@ -55,18 +55,22 @@ Record a real browser run starting from an empty inference document: open Settin
 - src/modules/quay/tests/taskHistoryReport.test.tsx
 - src/modules/settings/Settings.tsx
 - src/modules/settings/SettingsSidebar.tsx
-- src/modules/settings/hooks/inferenceProfileDraft.ts (delete or rewrite)
-- src/modules/settings/hooks/inferenceProfileModel.ts (rewrite)
-- src/modules/settings/hooks/useInferenceProfiles.ts (rewrite as useInferenceSettings)
+- src/modules/settings/hooks/inferenceProfileApi.ts
+- src/modules/settings/hooks/inferenceProfileDraft.ts
+- src/modules/settings/hooks/inferenceProfileModel.ts
+- src/modules/settings/hooks/inferenceSettingsController.ts (new)
+- src/modules/settings/hooks/useInferenceProfiles.ts (delete)
 - src/modules/settings/hooks/useInferenceSettings.ts (new)
+- src/modules/settings/hooks/useTaskHistoryFeatureSettings.ts (delete)
 - src/modules/settings/tabs/InferenceSettingsTab.tsx
+- src/modules/settings/tabs/inference-settings/InferenceField.tsx (new)
 - src/modules/settings/tabs/inference-settings/ProviderCard.tsx (new)
 - src/modules/settings/tabs/inference-settings/ReplySuggestionsCard.tsx (new)
 - src/modules/settings/tabs/inference-settings/TaskHistoryCard.tsx (new)
 - src/modules/settings/tabs/inference-settings/InferenceEmptyState.tsx (delete)
 - src/modules/settings/tabs/inference-settings/ProfileEditor.tsx (delete)
 - src/modules/settings/tabs/inference-settings/ProfileList.tsx (delete)
-- src/modules/settings/tabs/inference-settings/TaskHistoryFeatureSection.tsx (delete or fold into TaskHistoryCard)
+- src/modules/settings/tabs/inference-settings/TaskHistoryFeatureSection.tsx (delete)
 - src/modules/settings/tests/InferenceSettingsTab.test.tsx
 - src/shared/types/settings.ts
 - src/modules/i18n/locales/en/settings.json
