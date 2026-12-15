@@ -1,61 +1,56 @@
 /**
- * The wire shapes and the write vocabulary of Settings → Inference.
+ * The wire shapes and the write vocabulary of Settings → Inference (v2).
  *
  * Declaration-only (plus the fixed field vocabularies a request is checked against): the
- * behaviour lives in `inference-settings.profiles.ts` (readings + document building),
+ * behaviour lives in `inference-settings.profiles.ts` (readings + document validation),
+ * `inference-profile-registry.ts` (resolution and the token gate),
  * `inference-settings.service.ts` (the operations) and `inference-settings.secrets.ts` (bytes).
+ *
+ * THE SINGLE PROVIDER. One `{ protocol, baseUrl }` serves every feature; a second gateway is
+ * no longer expressible, so the document cannot disagree with itself about where calls go.
+ * THE TWO FIXED PROFILES. `default` and `task-history` are the whole set; there is no
+ * create/delete/rename/draft operation and an unknown id is a stable `profile-not-found`.
  */
-import type { GatewayInferenceClientOptions } from './inference-client.js';
 import type { InferenceErrorCode } from './inference-errors.js';
-import type {
-  InferenceAuthScheme,
-  InferenceBudgetPolicy,
-  InferenceCapabilities,
-  InferenceProtocol,
-} from './inference-types.js';
+import type { InferenceBudgetPolicy, InferenceProtocol } from './inference-types.js';
+import type { LlmCompletion, LlmCompletionRequest } from './llm-protocols.js';
 
-/** One profile as the panel reads it: its fields plus only the credential's STATE. */
-export type InferenceProfileReading = {
-  id: string;
+/** The only profile ids a v2 document may declare, in the order a reading presents them. */
+export const INFERENCE_PROFILE_IDS = ['default', 'task-history'] as const;
+
+/** One of the two fixed profile ids. */
+export type InferenceProfileId = (typeof INFERENCE_PROFILE_IDS)[number];
+
+/** The one provider every completion goes through. */
+export type InferenceProvider = {
   protocol: InferenceProtocol;
   baseUrl: string;
+};
+
+/** One profile as the document stores it: decoding knobs and the feature's batch plan. */
+export type InferenceProfileSettings = {
   model: string;
-  authScheme: InferenceAuthScheme;
-  apiKeyFile: string;
-  apiKeyVar: string;
   timeoutMs: number;
   maxOutputTokens: number;
   temperature: number;
   budget: InferenceBudgetPolicy;
-  capabilities: InferenceCapabilities;
-  credential: { set: boolean; masked: string };
+  /** The report profile's batch plan; absent on `default`. */
+  batchSize?: number;
+  /** The report profile's section cap; absent on `default`. */
+  maxSectionChars?: number;
 };
 
-/** The legacy reply-suggestions gateway as a reading; `profile` is set only when usable. */
-export type InferenceLegacyReading = {
-  present: boolean;
-  complete: boolean;
-  problems: string[];
-  profile: InferenceProfileReading | null;
-};
-
-/** The document reading: which source is in effect and the revision a save must echo. */
+/** The document reading: one provider, the two fixed profiles, and the revision a save echoes. */
 export type InferenceSettingsReading = {
-  source: 'file' | 'legacy' | 'none';
   revision: string;
-  profiles: InferenceProfileReading[];
-  warnings: string[];
-  legacy: InferenceLegacyReading | null;
-};
-
-/** A draft: nothing is written until the caller PUTs these profiles back. */
-export type InferenceDraftReading = {
-  source: 'defaults' | 'legacy';
-  profiles: InferenceProfileReading[];
+  provider: InferenceProvider;
+  profiles: Record<InferenceProfileId, InferenceProfileSettings>;
+  /** The credential's STATE only: the value never appears in a reading. */
+  tokenSet: boolean;
   warnings: string[];
 };
 
-/** The result of one small completion; a failure carries a stable code, never a path. */
+/** The result of one small completion; a failure carries a stable code, never a path or a token. */
 export type InferenceTestReading =
   | {
     ok: true;
@@ -69,41 +64,47 @@ export type InferenceTestReading =
   }
   | { ok: false; profileId: string | null; latencyMs: number; code: InferenceErrorCode; message: string };
 
+/** The one completion seam the settings service and the client accept (a criterion injects it). */
+export type InferenceCompletionSeam = (
+  request: LlmCompletionRequest,
+  dependencies?: { fetchImpl?: typeof fetch },
+) => Promise<LlmCompletion>;
+
 /** Everything the service reads; each collaborator is injectable for a criterion. */
 export type InferenceSettingsServiceOptions = {
   env?: NodeJS.ProcessEnv;
   homeDir?: string;
   /** An explicitly named document; `undefined` = env-or-default. */
   settingsPath?: string;
-  /** The reply-suggestions file to fall back to; `undefined` resolves the shipped path. */
-  legacySettingsPath?: string | null;
+  /** An explicitly named token file; `undefined` = the fixed `~/.config/cloudpit` one. */
+  tokenPath?: string;
   /** The one completion transport seam; defaults to the real gateway client. */
-  complete?: GatewayInferenceClientOptions['complete'];
+  complete?: InferenceCompletionSeam;
   fetchImpl?: typeof fetch;
 };
 
-/** The service the routes call. */
+/** The service the routes call. There is no draft, no CRUD and no legacy import. */
 export type InferenceSettingsService = {
   read(): InferenceSettingsReading;
   write(input: { body: unknown; headerRevision?: string }): Promise<InferenceSettingsReading>;
-  initialDraft(input: { body: unknown }): InferenceDraftReading;
   test(input: { body: unknown }): Promise<InferenceTestReading>;
 };
 
-/** The document fields a draft may carry; anything else is refused rather than ignored. */
-export const PROFILE_FIELDS = [
-  'protocol', 'baseUrl', 'model', 'authScheme', 'apiKeyFile', 'apiKeyVar',
-  'timeoutMs', 'maxOutputTokens', 'temperature', 'budget', 'capabilities',
-] as const;
+/** The keys a provider save may carry; anything else is refused rather than ignored. */
+export const PROVIDER_FIELDS = ['protocol', 'baseUrl'] as const;
 
-/** The top-level keys a profile draft may carry (`credential` is a read-only echo). */
-export const PROFILE_WRITE_FIELDS = ['id', ...PROFILE_FIELDS, 'secret', 'credential'] as const;
+/** The keys a `default` profile save may carry. */
+export const DEFAULT_PROFILE_FIELDS = ['model', 'timeoutMs', 'maxOutputTokens', 'temperature', 'budget'] as const;
+
+/** The keys a `task-history` profile save may carry (the batch plan is its own). */
+export const TASK_HISTORY_PROFILE_FIELDS = [
+  ...DEFAULT_PROFILE_FIELDS,
+  'batchSize',
+  'maxSectionChars',
+] as const;
 
 /** The keys of a `budget` object. */
 export const BUDGET_FIELDS = ['callsPerMinute', 'callsPerDay', 'maxOutputTokensPerRun'] as const;
-
-/** The keys of a `capabilities` object. */
-export const CAPABILITY_FIELDS = ['structuredOutput', 'maxContextTokens', 'maxOutputTokens', 'longInput'] as const;
 
 /** The one small completion `/test` asks for; deliberately tiny and cheap. */
 export const INFERENCE_TEST_REQUEST = {

@@ -806,11 +806,6 @@
 # negative control; no green ledger round contains it yet). One isolated bare
 # `npx tsx --test` run measured 9128 ms (tsx startup included), so the row keeps a real reading.
 9128	server/modules/providers/tests/session-execution-coordinator.test.ts
-# APPENDED AFTER ROUND 1924: server/modules/settings/tests/task-history-feature-settings.test.ts
-# (THSR-009, added 2026-12-15: the server-level task-history feature block criterion; no green
-# ledger round contains it yet). One isolated bare run of the file measured 2185 ms (tsx startup
-# included), so the row keeps a real reading.
-2185	server/modules/settings/tests/task-history-feature-settings.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-owner-scope-contract.test.ts
 # (gap-provider-owner-scope-discriminated-union, added 2026-12-15: the discriminated scope-union
 # criterion; no green ledger round contains it yet). One isolated bare run of the file measured
@@ -821,3 +816,8 @@
 # (gap-architecture-ratchet-lower-stale-pins, added 2026-12-15: a new criterion file; no green ledger round
 # contains it yet). 4909 ms keeps it out of the top-8 slowest probe.
 4909	server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.token.test.ts
+# (THSR-010, added 2026-12-15: the v2 token store / document-bytes criterion that replaces the
+# deleted task-history feature-settings file; no green ledger round contains it yet). One isolated
+# bare run measured 1760 ms (tsx startup included), so the row keeps a real reading.
+1760	server/modules/llm-gateway/tests/inference-settings.token.test.ts

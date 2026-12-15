@@ -18,7 +18,7 @@
  *     server/modules/quay/tests/counter-voice.test.ts
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -282,17 +282,28 @@ test('a disabled feature answers 「未生成：未启用」 and makes no call',
 test('the settings reader merges cockpit.counterVoice over the reply-suggestions gateway', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'counter-voice-settings-'));
   try {
-    const keyFile = path.join(home, 'gateway.key');
-    await writeFile(keyFile, 'sk-test-key\n');
+    // The shared v2 document + token are the only gateway source; the reply file keeps
+    // only the feature's own decoding knobs.
+    const cloudpit = path.join(home, '.config', 'cloudpit');
+    await mkdir(cloudpit, { recursive: true, mode: 0o700 });
+    await writeFile(path.join(cloudpit, 'inference.settings.json'), JSON.stringify({
+      schema: 'inference-settings/v2',
+      provider: { protocol: 'openai', baseUrl: 'http://gateway.example/v1' },
+      profiles: {
+        default: { model: 'reply-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+        'task-history': {
+          model: 'report-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+          batchSize: 4, maxSectionChars: 4000,
+          budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+        },
+      },
+    }));
+    await writeFile(path.join(cloudpit, 'inference.token'), 'sk-test-key', { mode: 0o600 });
     const replyPath = path.join(home, 'reply.settings.json');
     await writeFile(
       replyPath,
       JSON.stringify({
         enabled: true,
-        protocol: 'openai',
-        baseUrl: 'http://gateway.example/v1',
-        model: 'reply-model',
-        apiKeyFile: keyFile,
         maxOutputTokens: 321,
         temperature: 0.4,
       }),

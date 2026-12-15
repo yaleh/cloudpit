@@ -10,7 +10,6 @@ import { createInferenceSettingsRouter } from '@/modules/llm-gateway/index.js';
 import type { IProviderSettingsSurface } from '@/shared/interfaces.js';
 const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
 import type { createSettingsService } from './settings.service.js';
-import { createTaskHistoryFeatureSettingsRouter } from './task-history-feature-settings.routes.js';
 type AuthenticatedRequest = express.Request & { user?: { id?: number | string } };
 
 function userId(req: express.Request): number {
@@ -256,8 +255,6 @@ export function createSettingsRouter(
   router.use('/agy/service-profiles', agySettingsRoutes);
   // DSH profile settings are service-instance-wide and share the route group's existing auth.
   router.use('/dsh', dshSettingsRoutes);
-  router.use('/inference', createInferenceSettingsRouter()); // Settings → Inference (THSR-007)
-  // The task-history feature block: the file Settings edits.
-  router.use('/inference/task-history', createTaskHistoryFeatureSettingsRouter());
+  router.use('/inference', createInferenceSettingsRouter()); // Settings → Inference (THSR-010 v2)
   return router;
 }

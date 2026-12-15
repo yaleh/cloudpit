@@ -19,7 +19,7 @@
  */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -73,6 +73,8 @@ type HarnessOptions = {
   debugLogFlag?: { value: boolean };
   /** The transcript reader's recent turns, when the leg wants context. */
   conversation?: RecentConversationMessage[];
+  /** The shared v2 provider; `null` leaves no document, `token:false` leaves no token. */
+  gateway?: { baseUrl?: string; protocol?: 'anthropic' | 'openai'; token?: boolean } | null;
 };
 
 type Harness = {
@@ -81,6 +83,7 @@ type Harness = {
   logs: string[];
   settingsPath: string;
   keyFile: string;
+  homeDir: string;
   cleanup: () => Promise<void>;
 };
 
@@ -99,18 +102,37 @@ async function start(t: { after(callback: () => void | Promise<void>): void }, o
   const settingsPath = path.join(directory, 'settings.json');
   writeFileSync(settingsPath, JSON.stringify({
     enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'settings-model',
-    apiKeyFile: keyFile,
     usageLog: false,
     // A single-chip draw never takes the supplement, so every draw is exactly one call.
     maxChips: 1,
     ...options.settings,
   }), { mode: 0o600 });
+  // The shared v2 document + token are the ONLY gateway source; a leftover flat gateway
+  // field in the file above is ignored.
+  const gatewayOptions = options.gateway === null ? null : (options.gateway ?? {});
+  if (gatewayOptions !== null) {
+    const cloudpit = path.join(directory, '.config', 'cloudpit');
+    mkdirSync(cloudpit, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(cloudpit, 'inference.settings.json'), JSON.stringify({
+      schema: 'inference-settings/v2',
+      provider: { protocol: gatewayOptions.protocol ?? 'anthropic', baseUrl: gatewayOptions.baseUrl ?? 'http://gateway.invalid' },
+      profiles: {
+        default: { model: 'settings-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+        'task-history': {
+          model: 'settings-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+          batchSize: 4, maxSectionChars: 4000,
+          budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+        },
+      },
+    }));
+    if (gatewayOptions.token !== false) {
+      writeFileSync(path.join(cloudpit, 'inference.token'), API_KEY, { mode: 0o600 });
+    }
+  }
 
   const calls: ReplySuggestionsCompletionRequest[] = [];
   const logs: string[] = [];
-  const baseSource = createReplySuggestionsSettingsSource({ settingsPath });
+  const baseSource = createReplySuggestionsSettingsSource({ settingsPath, homeDir: directory });
   const settingsSource: ReplySuggestionsSettingsSource | undefined = options.debugLogFlag === undefined
     ? undefined
     : {
@@ -122,6 +144,7 @@ async function start(t: { after(callback: () => void | Promise<void>): void }, o
     };
   const deps: ReplySuggestionsModuleDeps = {
     settingsPath,
+    homeDir: directory,
     ...(settingsSource === undefined ? {} : { settingsSource }),
     ...(options.debugLog === undefined ? {} : { debugLog: options.debugLog }),
     ...(options.conversation === undefined
@@ -164,7 +187,7 @@ async function start(t: { after(callback: () => void | Promise<void>): void }, o
     rmSync(directory, { recursive: true, force: true });
   };
   t.after(cleanup);
-  return { baseUrl: `http://127.0.0.1:${port}`, calls, logs, settingsPath, keyFile, cleanup };
+  return { baseUrl: `http://127.0.0.1:${port}`, calls, logs, settingsPath, keyFile, homeDir: directory, cleanup };
 }
 
 async function post(baseUrl: string, route: string, body: unknown): Promise<{ status: number; body: any; text: string }> {
@@ -189,8 +212,8 @@ test('a disabled settings file refuses the rewrite without calling upstream', as
   assert.equal(harness.calls.length, 0);
 });
 
-test('an effectively disabled upstream (missing model) refuses without calling upstream', async (t) => {
-  const harness = await start(t, { settings: { model: '' } });
+test('no shared provider refuses the rewrite without calling upstream', async (t) => {
+  const harness = await start(t, { gateway: null });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 503);
   assert.equal(response.body.error.code, 'REPLY_SUGGESTIONS_DISABLED');
@@ -198,7 +221,7 @@ test('an effectively disabled upstream (missing model) refuses without calling u
 });
 
 test('an unresolved credential refuses without calling upstream', async (t) => {
-  const harness = await start(t, { settings: { apiKeyFile: '/nonexistent/key.txt' } });
+  const harness = await start(t, { gateway: { token: false } });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 503);
   assert.equal(harness.calls.length, 0);
@@ -256,7 +279,7 @@ test('the rewrite sends the draft alone with the independent rewrite prompt', as
 
 test('maxOutputTokens is the existing generation.maxOutputTokens default (2000), not a rewrite-only cap', async (t) => {
   const harness = await start(t);
-  const settings = createReplySuggestionsSettingsSource({ settingsPath: harness.settingsPath }).read();
+  const settings = createReplySuggestionsSettingsSource({ settingsPath: harness.settingsPath, homeDir: harness.homeDir }).read();
   await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(settings.generation.maxOutputTokens, 2000);
   assert.equal(harness.calls[0].maxOutputTokens, settings.generation.maxOutputTokens);
@@ -478,7 +501,7 @@ test('Anthropic end_turn is read as a finished answer and the candidate is retur
     stop_reason: 'end_turn',
     usage: { input_tokens: 11, output_tokens: 9 },
   }));
-  const harness = await start(t, { realComplete: true, settings: { baseUrl: gateway.baseUrl } });
+  const harness = await start(t, { realComplete: true, gateway: { baseUrl: gateway.baseUrl } });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 200);
   assert.equal(response.body.rewrittenText, REWRITTEN);
@@ -492,7 +515,7 @@ test('Anthropic max_tokens is read as truncation and the candidate is refused', 
     stop_reason: 'max_tokens',
     usage: { input_tokens: 11, output_tokens: 400 },
   }));
-  const harness = await start(t, { realComplete: true, settings: { baseUrl: gateway.baseUrl, protocol: 'anthropic' } });
+  const harness = await start(t, { realComplete: true, gateway: { baseUrl: gateway.baseUrl, protocol: 'anthropic' } });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 502);
   assert.equal(response.body.error.details.category, 'truncated');
@@ -505,7 +528,7 @@ test('Anthropic a thinking-only answer is non-text and produces no candidate', a
     stop_reason: 'end_turn',
     usage: { input_tokens: 11, output_tokens: 9 },
   }));
-  const harness = await start(t, { realComplete: true, settings: { baseUrl: gateway.baseUrl, protocol: 'anthropic' } });
+  const harness = await start(t, { realComplete: true, gateway: { baseUrl: gateway.baseUrl, protocol: 'anthropic' } });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 502);
   assert.equal(response.body.rewrittenText, undefined);
@@ -518,7 +541,7 @@ test('OpenAI finish_reason stop is read as finish and length as truncation', asy
     choices: [{ message: { content: REWRITTEN }, finish_reason: finish }],
     usage: { prompt_tokens: 11, completion_tokens: 9 },
   }));
-  const harness = await start(t, { realComplete: true, settings: { baseUrl: gateway.baseUrl, protocol: 'openai' } });
+  const harness = await start(t, { realComplete: true, gateway: { baseUrl: gateway.baseUrl, protocol: 'openai' } });
 
   const finished = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(finished.status, 200);
@@ -535,7 +558,7 @@ test('OpenAI an empty content string is non-text and produces no candidate witho
     choices: [{ message: { content: '' }, finish_reason: 'stop' }],
     usage: { prompt_tokens: 11, completion_tokens: 0 },
   }));
-  const harness = await start(t, { realComplete: true, settings: { baseUrl: gateway.baseUrl, protocol: 'openai' } });
+  const harness = await start(t, { realComplete: true, gateway: { baseUrl: gateway.baseUrl, protocol: 'openai' } });
   const response = await post(harness.baseUrl, '/api/reply-suggestions/draft-rewrite', { text: DRAFT });
   assert.equal(response.status, 502);
   assert.equal(response.body.rewrittenText, undefined);

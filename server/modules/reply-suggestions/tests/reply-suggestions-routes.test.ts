@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -41,6 +41,8 @@ type HarnessOptions = {
   responder?: (request: ReplySuggestionsCompletionRequest) => string | Promise<string>;
   completeThrows?: Error;
   usageLogPath?: string;
+  /** `null` leaves no shared v2 document, so the feature reads as unconfigured. */
+  gateway?: null;
 };
 
 type Harness = {
@@ -59,16 +61,32 @@ async function start(
   const settingsPath = path.join(directory, 'settings.json');
   writeFileSync(settingsPath, JSON.stringify({
     enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
-    apiKeyFile: keyFile,
     usageLog: false,
     ...options.settings,
   }), { mode: 0o600 });
+  // The shared v2 document + token are the ONLY gateway source (flat fields are ignored).
+  if (options.gateway !== null) {
+    const cloudpit = path.join(directory, '.config', 'cloudpit');
+    mkdirSync(cloudpit, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(cloudpit, 'inference.settings.json'), JSON.stringify({
+      schema: 'inference-settings/v2',
+      provider: { protocol: 'anthropic', baseUrl: 'http://gateway.invalid' },
+      profiles: {
+        default: { model: 'test-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+        'task-history': {
+          model: 'test-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+          batchSize: 4, maxSectionChars: 4000,
+          budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+        },
+      },
+    }));
+    writeFileSync(path.join(cloudpit, 'inference.token'), API_KEY, { mode: 0o600 });
+  }
 
   const calls: ReplySuggestionsCompletionRequest[] = [];
   const deps: ReplySuggestionsModuleDeps = {
     settingsPath,
+    homeDir: directory,
     readLastAssistantMessage: async () => {
       if (options.readerError !== undefined) throw options.readerError;
       if (options.messageText === null) return null;
@@ -141,7 +159,7 @@ test('GET /status is the visibility reading with no key and no settings path in 
 });
 
 test('GET /status names a missing required setting instead of looking disabled', async (t) => {
-  const harness = await start(t, { settings: { model: '' } });
+  const harness = await start(t, { gateway: null });
   const response = await get(harness.baseUrl, '/api/reply-suggestions/status');
   assert.equal(response.status, 200);
   const body = response.body as {
@@ -151,7 +169,7 @@ test('GET /status names a missing required setting instead of looking disabled',
   };
   assert.equal(body.enabled, false);
   assert.equal(body.state, 'misconfigured');
-  assert.ok(body.problems.some((problem) => problem.includes('`model`')));
+  assert.ok(body.problems.some((problem) => problem.includes('no shared inference profile')));
   assert.ok(!response.text.includes(API_KEY));
 });
 

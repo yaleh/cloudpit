@@ -42,10 +42,11 @@ export class InferenceBudgetGuard {
       throw inferenceError('budget-exceeded', `the inference profile has used its ${profile.budget.callsPerDay}-call daily budget`, 'calls-per-day');
     }
     const spent = this.#runTokens.get(this.#runKey(profile, runId)) ?? 0;
-    if (spent >= profile.budget.maxOutputTokensPerRun) {
+    const runCeiling = profile.budget.maxOutputTokensPerRun;
+    if (runCeiling !== undefined && spent >= runCeiling) {
       throw inferenceError(
         'budget-exceeded',
-        `this run has used its ${profile.budget.maxOutputTokensPerRun}-token output budget`,
+        `this run has used its ${runCeiling}-token output budget`,
         'output-tokens-per-run',
       );
     }

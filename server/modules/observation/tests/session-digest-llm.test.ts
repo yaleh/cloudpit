@@ -18,7 +18,7 @@
  *     server/modules/observation/tests/session-digest-llm.test.ts
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -332,72 +332,88 @@ test('AC1: a malformed model answer is a failure with a stated reason, not a thr
 // ---------------------------------------------------------------------------------------------
 
 test('AC1: the settings reader merges observation.sessionDigest over the reply-suggestions gateway', async () => {
-  const keyPath = path.join(temporaryDirectory, 'llm-key.txt');
-  await writeFile(keyPath, 'sk-test-secret\n', { encoding: 'utf8', mode: 0o600 });
-  const replyPath = path.join(temporaryDirectory, 'reply-suggestions.settings.json');
-  await writeFile(
-    replyPath,
-    JSON.stringify({ enabled: true, protocol: 'openai', baseUrl: 'http://gw.local/v1', model: 'reply-model', apiKeyFile: keyPath }),
-    'utf8',
-  );
-  const serverPath = path.join(temporaryDirectory, 'server.settings.json');
-  await writeFile(
-    serverPath,
-    JSON.stringify({
-      observation: {
-        wallLimit: 12,
-        sessionDigest: { enabled: true, model: 'digest-model', maxPerHour: 3, minTurnChars: 50 },
+  const home = await mkdtemp(path.join(os.tmpdir(), 'session-digest-llm-ac1-'));
+  try {
+    // The shared v2 document + token are the only gateway source in production.
+    const cloudpit = path.join(home, '.config', 'cloudpit');
+    await mkdir(cloudpit, { recursive: true, mode: 0o700 });
+    await writeFile(path.join(cloudpit, 'inference.settings.json'), JSON.stringify({
+      schema: 'inference-settings/v2',
+      provider: { protocol: 'openai', baseUrl: 'http://gw.local/v1' },
+      profiles: {
+        default: { model: 'reply-model', timeoutMs: 5000, maxOutputTokens: 2000, temperature: 0.3, budget: { callsPerMinute: 30, callsPerDay: 3000 } },
+        'task-history': {
+          model: 'report-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+          batchSize: 4, maxSectionChars: 4000,
+          budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+        },
       },
-    }),
-    'utf8',
-  );
+    }));
+    await writeFile(path.join(cloudpit, 'inference.token'), 'sk-test-secret', { mode: 0o600 });
+    const replyPath = path.join(home, 'reply-suggestions.settings.json');
+    await writeFile(replyPath, JSON.stringify({ enabled: true }), 'utf8');
+    const serverPath = path.join(home, 'server.settings.json');
+    await writeFile(
+      serverPath,
+      JSON.stringify({
+        observation: {
+          wallLimit: 12,
+          sessionDigest: { enabled: true, model: 'digest-model', maxPerHour: 3, minTurnChars: 50 },
+        },
+      }),
+      'utf8',
+    );
 
-  const source = createSessionDigestLlmSettingsSource({
-    settingsPath: serverPath,
-    homeDir: temporaryDirectory,
-    replySource: createReplySuggestionsSettingsSource({ settingsPath: replyPath, homeDir: temporaryDirectory }),
-  });
-  const reading = source.read();
+    const source = createSessionDigestLlmSettingsSource({
+      settingsPath: serverPath,
+      homeDir: home,
+      replySource: createReplySuggestionsSettingsSource({ settingsPath: replyPath, homeDir: home }),
+    });
+    const reading = source.read();
 
-  assert.equal(reading.enabled, true);
-  assert.equal(reading.model, 'digest-model');
-  assert.equal(reading.maxPerHour, 3);
-  assert.equal(reading.minTurnChars, 50);
-  assert.equal(reading.protocol, 'openai');
-  assert.equal(reading.baseUrl, 'http://gw.local/v1');
-  assert.equal(reading.apiKey, 'sk-test-secret');
-  // The key itself never appears in a reported problem.
-  assert.equal(reading.problems.some((problem) => problem.includes('sk-test-secret')), false);
+    assert.equal(reading.enabled, true);
+    assert.equal(reading.model, 'digest-model');
+    assert.equal(reading.maxPerHour, 3);
+    assert.equal(reading.minTurnChars, 50);
+    assert.equal(reading.protocol, 'openai');
+    assert.equal(reading.baseUrl, 'http://gw.local/v1');
+    assert.equal(reading.apiKey, 'sk-test-secret');
+    // The key itself never appears in a reported problem.
+    assert.equal(reading.problems.some((problem) => problem.includes('sk-test-secret')), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });
 
 test('AC1: a malformed block falls back field by field and names the problem', async () => {
-  const replyPath = path.join(temporaryDirectory, 'reply-suggestions.second.json');
-  await writeFile(
-    replyPath,
-    JSON.stringify({ enabled: true, baseUrl: 'http://gw.local', model: 'reply-model', apiKeyFile: '' }),
-    'utf8',
-  );
-  const serverPath = path.join(temporaryDirectory, 'server.second.json');
-  await writeFile(
-    serverPath,
-    JSON.stringify({ observation: { sessionDigest: { enabled: true, maxPerHour: 'many', minTurnChars: -1 } } }),
-    'utf8',
-  );
+  const home = await mkdtemp(path.join(os.tmpdir(), 'session-digest-llm-broken-'));
+  try {
+    const replyPath = path.join(home, 'reply-suggestions.second.json');
+    await writeFile(replyPath, JSON.stringify({ enabled: true }), 'utf8');
+    const serverPath = path.join(home, 'server.second.json');
+    await writeFile(
+      serverPath,
+      JSON.stringify({ observation: { sessionDigest: { enabled: true, maxPerHour: 'many', minTurnChars: -1 } } }),
+      'utf8',
+    );
 
-  const source = createSessionDigestLlmSettingsSource({
-    settingsPath: serverPath,
-    homeDir: temporaryDirectory,
-    replySource: createReplySuggestionsSettingsSource({ settingsPath: replyPath, homeDir: temporaryDirectory }),
-  });
-  const reading = source.read();
+    const source = createSessionDigestLlmSettingsSource({
+      settingsPath: serverPath,
+      homeDir: home,
+      replySource: createReplySuggestionsSettingsSource({ settingsPath: replyPath, homeDir: home }),
+    });
+    const reading = source.read();
 
-  assert.equal(reading.maxPerHour, 6, 'the shipped default replaces the malformed value');
-  assert.equal(reading.minTurnChars, 200);
-  assert.equal(reading.problems.some((problem) => problem.includes('maxPerHour')), true);
-  assert.equal(reading.problems.some((problem) => problem.includes('minTurnChars')), true);
-  // No key resolved (the reply-suggestions file names none), so the effective switch is off.
-  assert.equal(reading.enabled, false);
-  assert.equal(reading.problems.some((problem) => problem.includes('API key')), true);
+    assert.equal(reading.maxPerHour, 6, 'the shipped default replaces the malformed value');
+    assert.equal(reading.minTurnChars, 200);
+    assert.equal(reading.problems.some((problem) => problem.includes('maxPerHour')), true);
+    assert.equal(reading.problems.some((problem) => problem.includes('minTurnChars')), true);
+    // No token is configured, so the effective switch is off and the key is named.
+    assert.equal(reading.enabled, false);
+    assert.equal(reading.problems.some((problem) => problem.includes('API key')), true);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });
 
 test('AC1: with no settings file the tier is off and reports nothing', () => {

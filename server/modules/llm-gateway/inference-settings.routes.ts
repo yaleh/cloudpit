@@ -1,10 +1,14 @@
 /**
- * `/api/settings/inference` — the HTTP face of Settings → Inference.
+ * `/api/settings/inference` — the HTTP face of Settings → Inference (v2).
  *
  * The router is a thin transport over `InferenceSettingsService`: it reads the request body,
  * the `If-Match` revision proof and nothing else, and echoes the reading's content hash as the
  * `ETag`. The service (not this file) decides conflicts, validation and redaction, so every
  * rule is reachable from a criterion without an HTTP socket.
+ *
+ * THREE ROUTES AND NO MORE. `GET /` reads, `PUT /` saves, `POST /test` probes one profile.
+ * The generic profile list, the drafts and the legacy import routes are deleted: there is
+ * nothing to create or rename, and no second source to import from.
  */
 import express from 'express';
 
@@ -39,12 +43,6 @@ export function createInferenceSettingsRouter(
         sendReading(res, await service.write({ body: req.body ?? {}, headerRevision: headerRevision(req) }));
       } catch (error) { next(error); }
     })();
-  });
-
-  router.post('/initial-draft', (req, res, next) => {
-    try {
-      res.status(200).json(service.initialDraft({ body: req.body ?? {} }));
-    } catch (error) { next(error); }
   });
 
   router.post('/test', (req, res, next) => {

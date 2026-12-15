@@ -3,10 +3,12 @@
  * mtime-cached reading grouped by responsibility. The file format is flat; grouping is in
  * memory only, so every existing settings file keeps working unchanged.
  *
- * THE GATEWAY COMES FROM THE SHARED INFERENCE LAYER. When `inference.settings.json` exists,
- * its `default` profile supplies protocol/baseUrl/model/authScheme/timeout/key; this file's
- * flat gateway fields remain the documented legacy fallback. The key stays the opaque
- * `ApiCredential`, and nothing here throws: a bad knob must never stop the server.
+ * THE GATEWAY COMES FROM THE SHARED INFERENCE DOCUMENT (v2). Its one provider supplies
+ * protocol/baseUrl/authScheme/key and its `default` profile supplies model/timeout. This
+ * file's old flat gateway fields (`protocol`, `baseUrl`, `model`, `apiKeyFile`, …) are
+ * IGNORED — the compatibility path was deleted with the v1 document, so a stale copy in an
+ * operator's file can never silently override the single provider. What stays here are the
+ * feature's own knobs: chips, prompt, expansion, temperature/decoding, limits and usage log.
  *
  * Consumers: `reply-suggestions.service.ts`, `reply-suggestions.module.ts`,
  * `server/modules/observation/session-digest-llm-settings.ts` and the settings criterion.
@@ -15,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { ApiCredential, InferenceProfileRegistry } from '@/modules/llm-gateway/index.js';
+import { ApiCredential, InferenceSettingsReader } from '@/modules/llm-gateway/index.js';
 import type { InferenceProfile, LlmAuthScheme, LlmProtocolName } from '@/modules/llm-gateway/index.js';
 import {
   createSettingsBlockSource,
@@ -23,7 +25,6 @@ import {
   readEnum,
   readNumber,
   readString,
-  resolveApiKey,
   resolveSettingsPath,
   writeSettingsFileAtomically,
   type SettingsBlockContext,
@@ -84,14 +85,19 @@ type ReplySuggestionsDiagnostics = {
   problems: string[];
   /** What the file asked for, before the effective-switch checks. */
   configuredEnabled: boolean;
+  /**
+   * Retained as constant empty strings for the reading's historical shape. The old flat
+   * key fields are IGNORED: the credential is the shared write-only inference token, so
+   * nothing is resolved from a key file or an environment variable here.
+   */
   apiKeyFile: string;
   apiKeyVar: string;
 };
 
 /**
  * One reading of the settings file, grouped by responsibility. `enabled` is the EFFECTIVE
- * switch: a file that says true but leaves the gateway/model/credential unresolved reads as
- * disabled and names the missing item in `diagnostics.problems`.
+ * switch: a file that says true but leaves the shared provider/model/credential unresolved
+ * reads as disabled and names the missing item in `diagnostics.problems`.
  */
 export type ReplySuggestionsSettings = {
   version: string;
@@ -113,17 +119,10 @@ export type ReplySuggestionsSettings = {
 const DEFAULT_SETTINGS = {
   version: 'example-1',
   enabled: false,
-  protocol: 'anthropic',
-  baseUrl: '',
-  model: '',
-  authScheme: '',
-  apiKeyFile: '',
-  apiKeyVar: '',
   disableThinking: true,
   temperature: 0.3,
   redrawTemperature: 1.0,
   maxOutputTokens: 2000,
-  timeoutMs: 5000,
   maxChips: 3,
   maxChipChars: 120,
   maxTailChars: 1500,
@@ -136,8 +135,6 @@ const DEFAULT_SETTINGS = {
   systemPrompt: '',
 } as const;
 
-const PROTOCOLS: readonly ReplySuggestionsProtocol[] = ['anthropic', 'openai'];
-const AUTH_SCHEMES: readonly ReplySuggestionsAuthScheme[] = ['', 'x-api-key', 'bearer'];
 const EXPANSIONS: readonly ReplySuggestionsExpansion[] = ['off', 'vary'];
 
 /**
@@ -178,22 +175,20 @@ function resolveReadPath(filePath: string | null, explicit: boolean, homeDir: st
 function parseSettings(
   block: Record<string, unknown> | null,
   context: SettingsBlockContext,
-  homeDir: string,
-  registry: InferenceProfileRegistry | null,
+  reader: InferenceSettingsReader,
 ): ReplySuggestionsSettings {
   const record = block ?? {};
   const problems = context.problems;
-  // THSR-006: when the shared inference document exists it is the ONE gateway source. The flat
-  // fields below stay the documented legacy fallback when no document is configured.
+  const configuredEnabled = readBoolean(record, 'enabled', DEFAULT_SETTINGS.enabled, problems);
   let sharedProfile: InferenceProfile | null = null;
-  let sharedConfigured = false;
-  if (registry !== null && registry.read().configured) {
-    sharedConfigured = true;
-    try {
-      sharedProfile = registry.resolve('default');
-    } catch (failure) {
-      problems.push(failure instanceof Error ? failure.message : 'the shared inference profile is invalid');
-    }
+  let sharedProblem: string | null = null;
+  try {
+    sharedProfile = reader.resolve('default');
+  } catch (failure) {
+    sharedProblem = failure instanceof Error ? failure.message : 'the shared inference profile is not configured';
+    // A disabled feature must not report the gateway as a problem on every read; an operator
+    // who explicitly enabled it gets the reason.
+    if (configuredEnabled) problems.push(sharedProblem);
   }
   const disableThinking = readBoolean(record, 'disableThinking', DEFAULT_SETTINGS.disableThinking, problems);
 
@@ -202,13 +197,13 @@ function parseSettings(
     enabled: false,
     upstream: sharedProfile === null
       ? {
-        protocol: readEnum(record, 'protocol', PROTOCOLS, DEFAULT_SETTINGS.protocol, problems),
-        baseUrl: readString(record, 'baseUrl', DEFAULT_SETTINGS.baseUrl, problems),
-        model: readString(record, 'model', DEFAULT_SETTINGS.model, problems),
-        authScheme: readEnum(record, 'authScheme', AUTH_SCHEMES, DEFAULT_SETTINGS.authScheme, problems),
+        protocol: 'anthropic',
+        baseUrl: '',
+        model: '',
+        authScheme: '',
         credential: new ApiCredential(''),
         disableThinking,
-        timeoutMs: readNumber(record, 'timeoutMs', DEFAULT_SETTINGS.timeoutMs, { minimum: 1, maximum: 120000, integer: true }, problems),
+        timeoutMs: 5000,
       }
       : {
         protocol: sharedProfile.protocol,
@@ -240,9 +235,9 @@ function parseSettings(
       source: context.source,
       path: context.path,
       problems,
-      configuredEnabled: readBoolean(record, 'enabled', DEFAULT_SETTINGS.enabled, problems),
-      apiKeyFile: readString(record, 'apiKeyFile', DEFAULT_SETTINGS.apiKeyFile, problems),
-      apiKeyVar: readString(record, 'apiKeyVar', DEFAULT_SETTINGS.apiKeyVar, problems),
+      configuredEnabled,
+      apiKeyFile: '',
+      apiKeyVar: '',
     },
   };
 
@@ -253,32 +248,19 @@ function parseSettings(
     settings.version = DEFAULT_SETTINGS.version;
   }
 
-  let apiKey = '';
-  if (!sharedConfigured) {
-    apiKey = resolveApiKey(settings.diagnostics.apiKeyFile, homeDir, problems, {
-      apiKeyVar: settings.diagnostics.apiKeyVar,
-      warnOnWideMode: true,
-    });
-    settings.upstream.credential = new ApiCredential(apiKey);
-  }
-
-  // The effective switch. A file that asks for the feature but cannot name a gateway,
-  // a model or a key is OFF; an invalid shared document is OFF too (fail closed).
+  // The effective switch. A file that asks for the feature but cannot resolve the
+  // shared provider and profile is OFF; the reader already named the missing item.
   let enabled = settings.diagnostics.configuredEnabled;
   if (enabled) {
-    if (sharedConfigured && sharedProfile === null) {
+    if (sharedProfile === null) {
       enabled = false;
     }
     if (settings.upstream.baseUrl.trim() === '') {
-      problems.push('`baseUrl` is required when `enabled` is true');
+      problems.push('a shared inference provider base URL is required when `enabled` is true');
       enabled = false;
     }
     if (settings.upstream.model.trim() === '') {
-      problems.push('`model` is required when `enabled` is true');
-      enabled = false;
-    }
-    if (!sharedConfigured && apiKey === '') {
-      problems.push('`apiKeyFile` (with `apiKeyVar`) must resolve to a key when `enabled` is true');
+      problems.push('a shared inference profile model is required when `enabled` is true');
       enabled = false;
     }
   }
@@ -344,19 +326,15 @@ export function createReplySuggestionsSettingsSource(
   // path, so a read-only migration never recreates the old file.
   const readPath = resolveReadPath(primaryPath, explicit, homeDir);
 
-  // One shared-inference reader per source instance. The document, when present, supplies the
-  // gateway; this file's flat fields remain the documented `default` fallback when it is absent.
-  const inferenceRegistry = new InferenceProfileRegistry({
-    homeDir,
-    env,
-    legacySettingsPath: readPath,
-  });
+  // The shared v2 reader: one provider and the two fixed profiles. There is no legacy
+  // fallback, so this is the only gateway source.
+  const inferenceReader = new InferenceSettingsReader({ homeDir, env });
 
   const source = createSettingsBlockSource({
     settingsPath: readPath,
     homeDir,
     explicit,
-    parse: (block, context) => parseSettings(block, context, homeDir, inferenceRegistry),
+    parse: (block, context) => parseSettings(block, context, inferenceReader),
   });
 
   return {

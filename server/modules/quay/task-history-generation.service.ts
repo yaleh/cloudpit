@@ -28,7 +28,10 @@ import {
 } from '@shared/task-history/pipeline.js';
 
 import { TaskHistoryModelPass } from './task-history-generation.model.js';
-import { readTaskHistoryFeatureSettings } from './task-history-generation.settings.js';
+import {
+  TASK_HISTORY_PROFILE_ID,
+  taskHistoryFeatureSettings,
+} from './task-history-generation.settings.js';
 
 export const RUN_STORE_SCHEMA = 'task-history-report-run-store/v1';
 
@@ -40,7 +43,6 @@ export type TaskHistoryGenerationInput = {
   since: string;
   until: string;
   runsRoot: string;
-  settingsPath: string | null;
 };
 
 export type TaskHistoryGenerationResult = {
@@ -102,10 +104,11 @@ export class TaskHistoryGenerationService {
       if (!fs.existsSync(input.projectPath) || !fs.existsSync(tasksDir)) {
         throw new GenerationRunError('project-tasks-missing', 'the project has no task store to report on');
       }
-      const settings = readTaskHistoryFeatureSettings(input.settingsPath);
       // Resolve BEFORE any expensive stage: an unconfigured/invalid profile is a cheap,
-      // typed refusal, not a half-run that installs a snapshot-only directory.
-      this.#client.resolve(settings.profileId, settings.overrides);
+      // typed refusal, not a half-run that installs a snapshot-only directory. The v2
+      // profile carries the report's model, decoding knobs, budget and batch plan.
+      const profile = this.#client.resolve(TASK_HISTORY_PROFILE_ID);
+      const settings = taskHistoryFeatureSettings(profile);
 
       fs.mkdirSync(work, { recursive: true });
       const snapshotDir = path.join(work, 'snapshot');
@@ -130,7 +133,7 @@ export class TaskHistoryGenerationService {
         maxSectionChars: settings.maxSectionChars,
         generatedAt: input.startedAt,
         runId: input.runId,
-        overrides: settings.overrides,
+        overrides: {},
       });
       const schemaResult = validateReport(report) as { ok: boolean; errors: string[] };
       if (!schemaResult.ok) {

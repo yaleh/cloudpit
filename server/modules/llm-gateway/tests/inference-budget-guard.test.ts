@@ -15,18 +15,15 @@ import {
 function profile(budget: { callsPerMinute: number; callsPerDay: number; maxOutputTokensPerRun: number }): InferenceProfile {
   return new InferenceProfile(
     {
-      id: 'budgeted',
+      id: 'task-history',
       protocol: 'openai',
       baseUrl: 'http://gateway.invalid',
       model: 'm',
-      apiKeyFile: 'unused',
-      apiKeyVar: '',
       authScheme: '',
       timeoutMs: 5000,
       maxOutputTokens: 100,
       temperature: 0.3,
       budget,
-      capabilities: { structuredOutput: 'json-mode', maxContextTokens: 1000, maxOutputTokens: 1000, longInput: true },
     },
     new ApiCredential('sk-budget'),
   );
@@ -66,5 +63,5 @@ test('the per-run output-token ceiling is per run and refuses before the next ca
   assert.throws(() => guard.assertAllowed(target, 'run-a'), (error: unknown) =>
     error instanceof InferenceError && error.detail === 'output-tokens-per-run');
   assert.doesNotThrow(() => guard.assertAllowed(target, 'run-b'), 'a different run has its own ceiling');
-  assert.equal(guard.runOutputTokens('budgeted', 'run-a'), 10);
+  assert.equal(guard.runOutputTokens('task-history', 'run-a'), 10);
 });

@@ -1,10 +1,15 @@
 /**
- * The vocabulary of the shared inference layer: profiles, capabilities, budgets and
+ * The vocabulary of the shared inference layer (v2): one provider, two fixed profiles,
  * the one client interface every feature calls.
  *
  * This file is declaration-only. The behaviour lives on `InferenceProfile`,
- * `InferenceProfileRegistry`, `GatewayInferenceClient` and `InferenceBudgetGuard`, so
- * a feature depends on a name here and an object there — never on a settings bag.
+ * `InferenceSettingsReader`, `GatewayInferenceClient` and `InferenceBudgetGuard`, so a
+ * feature depends on a name here and an object there — never on a settings bag.
+ *
+ * CAPABILITIES ARE DERIVED, NOT CONFIGURED. The old document carried a `capabilities`
+ * block the operator could edit; v2 drops it. A profile's structured-output behaviour and
+ * its decoding ceilings follow from the provider's protocol, so a document cannot claim a
+ * capability the transport does not implement.
  */
 import type { ApiCredential } from './llm-credential.js';
 
@@ -17,7 +22,7 @@ export type InferenceAuthScheme = '' | 'x-api-key' | 'bearer';
 /** How a profile can ask the upstream for machine-readable output. */
 export type StructuredOutputMode = 'json-schema' | 'json-mode' | 'prompt-only';
 
-/** What a profile declares it can do, checked BEFORE an upstream call. */
+/** What a profile can do, derived from its protocol and checked BEFORE an upstream call. */
 export type InferenceCapabilities = {
   structuredOutput: StructuredOutputMode;
   maxContextTokens: number;
@@ -29,7 +34,8 @@ export type InferenceCapabilities = {
 export type InferenceBudgetPolicy = {
   callsPerMinute: number;
   callsPerDay: number;
-  maxOutputTokensPerRun: number;
+  /** Present only on profiles that declare a per-run ceiling (the report profile). */
+  maxOutputTokensPerRun?: number;
 };
 
 /** Feature-level overrides: a model name, a decoding knob, never a gateway copy. */
@@ -75,20 +81,21 @@ export type InferenceCompletion = {
   provenance: InferenceProvenance;
 };
 
-/** The immutable fields a registry validates before it builds a profile. */
+/** The immutable fields a reader validates before it builds a profile. */
 export type InferenceProfileFields = {
   id: string;
   protocol: InferenceProtocol;
   baseUrl: string;
   model: string;
-  apiKeyFile: string;
-  apiKeyVar: string;
   authScheme: InferenceAuthScheme;
   timeoutMs: number;
   maxOutputTokens: number;
   temperature: number;
   budget: InferenceBudgetPolicy;
-  capabilities: InferenceCapabilities;
+  /** The report profile's batch plan; absent on `default`. */
+  batchSize?: number;
+  /** The report profile's section cap; absent on `default`. */
+  maxSectionChars?: number;
 };
 
 /**
@@ -101,6 +108,10 @@ export type InferenceProfileView = {
   readonly model: string;
   readonly maxOutputTokens: number;
   readonly temperature: number;
+  /** The report profile's batch plan; absent on `default`. */
+  readonly batchSize?: number;
+  /** The report profile's section cap; absent on `default`. */
+  readonly maxSectionChars?: number;
   toProvenance(meta?: { promptVersion?: string | null; schemaVersion?: string | null }): InferenceProvenance;
 };
 
