@@ -28,12 +28,23 @@ After GOAL-063 several committed pins are above the measured tree: provider-name
 4. Keep the ratchet's existing dimensions green; do not touch unrelated entries in the same commit.
 
 ## AC
-- [ ] `npx tsx --test server/shared/tests/architecture-ratchet-pin-freshness.test.ts` exits 0: every targeted entry's pin equals its measured reading, and a synthetic +1 reds.
-- [ ] `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` exits 0 after the re-pin.
-- [ ] `npm run typecheck` exits 0.
+- [x] `npx tsx --test server/shared/tests/architecture-ratchet-pin-freshness.test.ts` exits 0: every targeted entry's pin equals its measured reading, and a synthetic +1 reds.
+- [x] `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` exits 0 after the re-pin.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 The pins the goal's evidence cites are the measured values, so the next regression reds immediately. The note keeps every recorded change, unrelated entries are untouched, and the full ratchet file stays green.
+
+## Evidence
+
+- AC1 `npx tsx --test server/shared/tests/architecture-ratchet-pin-freshness.test.ts` → exit 0 (4/4 pass). Targeted pins on the merged develop tree (a699ec56e): the five shared-orchestration provider-name files 13→2 (session-conversations-search 5→1, session-synchronizer 3→0, sessions 3→1, provider-runtime 1→0, resident-launch-options 1→0), `lineBudget.totalLines` 314842→314124, `session-host-manager.service.ts` 1750→1747. The synthetic +1 reds in both directions for all 7 targeted pins; the declared-tolerance arm proves tolerance=1 absorbs exactly one unit while tolerance=0 reds.
+- AC2 `npx tsx --test server/shared/tests/architecture-ratchet.test.ts` → exit 0 (9/9 pass). Other fallen entries still print `可下调基线` hints only; their pins are not changed by this task.
+- AC3 `npm run typecheck` → exit 0 (root + server + scripts).
+- Measurement drift note: the goal origin recorded `lineBudget.totalLines` 314710 at an earlier tree; the merged tree measures 314124, which is the value pinned here. Plan step 1 requires re-measuring the merged tree, so the newer reading is the honest one.
+- Census note: `lineBudget.totalLines` is the asserted sum of the grandfathered census (`readLineBudget`), so pinning the total to the measurement required re-recording the drifted census counts from the same measurement. One appended RECORDED CHANGE paragraph names every old→new census reading (15 had drifted above their committed count while the total-only check let them pass; the total still fell). Existing note paragraphs are preserved verbatim.
+- Implementation commit: 7649d5165 on `task/gap-architecture-ratchet-lower-stale-pins`.
+- ADR-007 dark axis:
+该轴仍暗,理由:本任务只按既有棘轮读数重钉基线与新增 freshness 判据，未运行 archguard 的 L_D/L_G 全量测量。
 
 ## Touches
 - tasks/gap-architecture-ratchet-lower-stale-pins.md
