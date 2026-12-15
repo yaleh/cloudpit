@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { QuayFocusableObject, QuayObjectUri } from '@/shared/types';
+import { Settings } from '@/modules/settings';
 import { QuayPanel, TaskHistoryReport, parseQuayUri } from '@/modules/quay';
 import type { QuayPanelView } from '@/modules/quay';
 
@@ -34,6 +36,9 @@ export default function CockpitBoardView({
   onRefreshBoard: () => void;
 }) {
   const { t } = useTranslation();
+  // The cockpit is a standalone route: it does not mount the project workspace's palette/settings
+  // state, so the report panel's deep link gets a Settings dialog owned by this board.
+  const [inferenceSettingsOpen, setInferenceSettingsOpen] = useState(false);
 
   // The task's human-readable title, when the snapshot's recent-tasks reading carries one. The
   // rail's title is the task id; the subtitle is this. A missing entry (the task is older than the
@@ -59,6 +64,7 @@ export default function CockpitBoardView({
           fleetProjectId={boardFleetProjectId}
           focusableUris={focusableUriSet}
           onFocusTask={onFocusObject}
+          onOpenInferenceSettings={() => setInferenceSettingsOpen(true)}
         />
       )}
       <div className="border-b border-border/40 p-3" data-cockpit-focusables={JSON.stringify(focusables)}>
@@ -143,6 +149,13 @@ export default function CockpitBoardView({
           />
         </div>
       )}
+
+      {/* Opened by the report panel's profile refusal; the tab consumes the deep-link hint. */}
+      <Settings
+        isOpen={inferenceSettingsOpen}
+        onClose={() => setInferenceSettingsOpen(false)}
+        initialTab="inference"
+      />
     </div>
   );
 }

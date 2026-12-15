@@ -366,7 +366,14 @@ test('an unconfigured shared profile is an actionable failure, not a raw setting
       message: 'no shared inference profile is configured for this feature',
     })),
   );
-  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  const onOpenInferenceSettings = vi.fn();
+  const { getByTestId } = render(
+    <TaskHistoryReport
+      projectId={PROJECT_ID}
+      fleetProjectId={FLEET_PROJECT_ID}
+      onOpenInferenceSettings={onOpenInferenceSettings}
+    />,
+  );
   await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
 
   fireEvent.click(getByTestId('task-history-generate'));
@@ -374,8 +381,16 @@ test('an unconfigured shared profile is an actionable failure, not a raw setting
   const failure = getByTestId('task-history-generation-failure').textContent ?? '';
   assert.match(failure, /profile-unconfigured/);
   const guidance = getByTestId('task-history-generation-guidance').textContent ?? '';
-  assert.match(guidance, /Add a `profiles\.task-history` entry/);
+  assert.match(guidance, /Settings → Inference/);
+  assert.equal(/profiles\.task-history|raw JSON|entry to the inference settings/i.test(guidance), false, 'no raw JSON instruction');
   assert.equal(/\.json|\/home\/|settings file/i.test(failure), false, 'the panel never names the settings file');
+
+  // The deep link both asks for the task-history profile and opens Settings → Inference.
+  const setup = getByTestId('task-history-setup-inference');
+  assert.match(setup.textContent ?? '', /Settings → Inference/);
+  fireEvent.click(setup);
+  assert.deepEqual(onOpenInferenceSettings.mock.calls.length, 1);
+  assert.equal(window.sessionStorage.getItem('cloudpit.inference.focus-profile'), 'task-history');
   assert.ok(getByTestId('task-history-semantic'), 'the preserved report stays drawn');
 });
 
