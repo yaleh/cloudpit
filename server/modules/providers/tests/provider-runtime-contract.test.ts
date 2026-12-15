@@ -380,8 +380,20 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * compose after this merge. Re-pinned 106,129 → 106,294 (+165, which is exactly
  * the artifact-strategy sibling's own addition) — the budget is the union
  * corpus measured on the merged tree, not either branch's stale reading.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union):
+ * re-pinned 106,294 → 106,487 (+193). `provider-owner-scope-contract.test.ts`
+ * (189 lines, 190 after the trailing newline) is the focused criterion for the
+ * discriminated scope union: a process scope is unrepresentable where an owner
+ * scope is required (compile time) and refused at the provider boundary
+ * (runtime), an unknown provider does not read as process scope, the DB
+ * layer's owner filter is a boolean while the SQL stays explicit, and the DSH
+ * owner-isolation negative control still passes.
+ * `provider-session-artifact-owner.test.ts` grew by 3 lines as it migrated to
+ * the union's `kind` arm. These are new real-behaviour asserts for this
+ * provider surface, not a copy of another provider file and not shared-helper
+ * duplication; the only-shrinks rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 106_294;
+const PROVIDER_TEST_LOC_BUDGET = 106_487;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

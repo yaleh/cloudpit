@@ -1,3 +1,5 @@
+import type { ProviderOwnerScope } from './provider-owner-scope.js';
+
 /**
  * The provider-owned session-artifact strategy contract.
  *
@@ -8,17 +10,31 @@
  */
 
 /**
- * One root a provider writes session artifacts under.
+ * One root a provider writes session artifacts under, in the scope that owns it.
  *
- * `ownerUserId` is present only for an owner-scoped provider (DSH journals are
- * written into per-user trees). Its absence means the scope belongs to the
- * process, not to one application user — the two are never interchangeable,
- * because an owner scope is also an authorization boundary.
+ * The two arms are the whole point: an owner scope is also an authorization
+ * boundary, so it is not "a process scope with an owner id attached". A
+ * process scope has no `ownerUserId` field at all, and an owner scope's field
+ * is a required number — there is no third spelling where an absent id means
+ * "process" and a refused id also means "process".
  */
-export type ProviderSessionArtifactScope = {
+export type ProviderOwnerArtifactScope = {
+  readonly kind: 'owner';
   readonly rootPath: string;
-  readonly ownerUserId?: number;
+  /** The application user the artifacts belong to; a required authorization claim. */
+  readonly ownerUserId: number;
 };
+
+/** A root whose artifacts belong to the process, not to one application user. */
+export type ProviderProcessArtifactScope = {
+  readonly kind: 'process';
+  readonly rootPath: string;
+};
+
+/** One root a provider writes session artifacts under. */
+export type ProviderSessionArtifactScope =
+  | ProviderOwnerArtifactScope
+  | ProviderProcessArtifactScope;
 
 /**
  * Session-artifact strategy for one provider.
@@ -30,6 +46,16 @@ export type ProviderSessionArtifactScope = {
  * keeps the shared default (a declared root and `*.jsonl` matching).
  */
 export interface IProviderSessionArtifactStrategy {
+  /**
+   * How this provider scopes its artifacts.
+   *
+   * Read by the shared services instead of a provider-name branch. It must
+   * agree with the process-wide declaration
+   * (`readProviderOwnerScope(provider.id)`); the contract criterion pins the
+   * two readings together so a strategy cannot quietly claim the other scope.
+   */
+  readonly ownerScope: ProviderOwnerScope;
+
   /** The roots this provider's artifacts are observed (and initially scanned) under. */
   listScopes(): readonly ProviderSessionArtifactScope[];
 
@@ -40,7 +66,7 @@ export interface IProviderSessionArtifactStrategy {
    * meaningless to this provider and is ignored by its file sync. `null` is the
    * refusal: the id is not a valid owner, so no scope is revealed.
    */
-  resolveOwnerScope?(ownerUserId: number): ProviderSessionArtifactScope | null;
+  resolveOwnerScope?(ownerUserId: number): ProviderOwnerArtifactScope | null;
 
   /** Whether one filesystem path names a session artifact this provider indexes. */
   isArtifactFile(filePath: string): boolean;
@@ -51,11 +77,12 @@ export interface IProviderSessionArtifactStrategy {
   /**
    * Index one artifact file without a full scan.
    *
-   * For owner-scoped providers `ownerUserId` is the caller's authorization
-   * claim; an absent or foreign owner must answer `null` rather than fall back
-   * to the process-global scan.
+   * The scope is the caller's authorization claim. An owner-scoped provider
+   * must refuse a process scope (and any owner it cannot authorize) rather than
+   * fall back to the process-global scan; only a scope it resolved itself is
+   * an authorization, so the two arms are never interchangeable.
    */
-  synchronizeArtifactFile(ownerUserId: number | undefined, filePath: string): Promise<string | null>;
+  synchronizeArtifactFile(scope: ProviderSessionArtifactScope, filePath: string): Promise<string | null>;
 
   /**
    * Whether attaching a newly discovered scope should index it before watching.

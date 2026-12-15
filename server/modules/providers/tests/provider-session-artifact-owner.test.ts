@@ -157,7 +157,10 @@ test('watcher roots come from the registered strategies, not provider-id branche
       opencode.listScopes().map(({ rootPath }) => path.resolve(rootPath)),
       'the OpenCode watch root is the strategy-declared database directory');
     assert.deepEqual(dshRoots,
-      dsh.listScopes().map(({ ownerUserId, rootPath }) => ({ ownerUserId, rootPath: path.resolve(rootPath) })),
+      dsh.listScopes().map((scope) => ({
+        ownerUserId: scope.kind === 'owner' ? scope.ownerUserId : undefined,
+        rootPath: path.resolve(scope.rootPath),
+      })),
       'the DSH watch roots are the owner scopes its strategy discovers');
     assert.deepEqual(dshRoots.map(({ ownerUserId }) => ownerUserId), [1]);
     for (const providerId of ['claude', 'codex', 'cursor', 'agy'] as const) {

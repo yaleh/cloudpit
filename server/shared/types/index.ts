@@ -4,6 +4,7 @@ export * from './provider-message.js';
 export * from './provider-launch.js';
 export * from './provider-contract.js';
 export * from './provider-capabilities.js';
+export * from './provider-owner-scope.js';
 export * from './projects.js';
 export * from './file-tree.js';
 export * from './voice.js';
