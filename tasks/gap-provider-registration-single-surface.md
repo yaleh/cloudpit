@@ -64,3 +64,11 @@ A new provider is one implementation plus one registration. Shared orchestration
 - server/modules/providers/tests/provider-launch-search-owner.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-15T06:47:02.814Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 106441 exceeds the 106069-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/debug-agent/tests/debug-agent-gate.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-profile-launch-restore.test.ts,server/modules/debug-agent/tests/debug-agent-gate.test.ts,server/modules/providers/tests/provider-runtime-contract.test.ts,server/modules/providers/tests/agy-profile-launch-restore.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：e1ff88a9-93ce-44f2-82cc-b6081d5e4b90
