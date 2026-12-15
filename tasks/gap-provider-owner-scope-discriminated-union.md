@@ -93,6 +93,18 @@ Re-verify round 4 — final HEAD `002c58fc6` (third `git merge develop`, bring-i
 - anti-drift → `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
 - Driver `--verify-run` → `not-evaluated` / `--verify-rerun` → `verify-state-missing`, both because no scoped command is declared (`no-scoped-command-declared`); fan-in proceeds to the full suite. This was the only remaining step.
 
+Re-verify round 5 — HEAD `35a7cf088` (fourth `git merge develop`, merge commit `ba04d29d9`; clean ort merge, no conflict). The fan-in suite red from the previous attempt was REAL, not environmental:
+
+- Root cause: `mcp-session-lifecycle.test.ts` failed 17 legs with `An authenticated owner is required to create a DEBUG session.` The debug agent is mounted by `provider.registry.ts` under `DEBUG_AGENT_PROVIDER_ID === 'debug'`, an id outside the `LLMProvider` union, so the fail-closed `PROVIDER_OWNER_SCOPE` table had no row for it; `readProviderOwnerScope('debug')` therefore read `required` and `sessionsService.createAppSession` refused every debug creation. The one-hop relatedness probe missed it because the test has no static application imports (dynamic-only by design).
+- Fix: declare `debug: 'none'` in `provider-owner-scope.ts` (the debug agent's sessions live in a process-local scratch root owned by nobody) and add the `debug` arm to `provider-owner-scope-contract.test.ts`.
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-session-lifecycle.test.ts` → tests 17, pass 17, fail 0 (was 17 legs red).
+- AC1 re-run → tests 4, pass 4, fail 0; AC2 re-run → tests 4, pass 4, fail 0; AC3 → `npm run typecheck` exit 0 (root + server + scripts).
+- LOC ratchet re-pinned 106,656 → 106,660 (+4, the new debug arm; the ratchet file itself is excluded from its own measurement) and re-run → tests 10, pass 10, fail 0.
+- `architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` → 25 tests, 25 pass, 0 fail.
+- anti-drift → `ANTI-DRIFT OK — 16 actual file(s), all within declared Touches (17 glob(s))`.
+- Remaining suite red `server/modules/providers/tests/provider-models.service.test.ts` reproduces standalone: the live Codex account catalog omits `gpt-6.3-astra` while `CODEX_PREDEFINED_MODELS` lists it. It imports nothing in this delta, and the driver's baseline A/B already carries it in the develop red set (`changed=-`); it is account/catalog drift, not task-introduced.
+- Driver `--verify-run` → `not-evaluated` (`no-scoped-command-declared`); `--verify-rerun` → `verify-state-missing`. Fan-in goes straight to the full suite.
+
 ## Blocker
 
 **2026-12-15T09:34:44.188Z — worker 未落地（exited-not-landed）**
