@@ -424,8 +424,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * a byte changes, so the explicit measured version set cannot be widened by
  * accident. These are real refusal asserts for this surface, not copied
  * provider code; only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-16, gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
+ * re-pinned 107,451 → 107,452 (+1), measured on the merged tree. The
+ * god-package split moved `agy-builtin-models.ts` under `host/catalog/`, so the
+ * source-scan pin in `agy-builtin-models.test.ts` gained the `'catalog'` path
+ * segment (one line). That is the required path update for the move, not a
+ * copied provider file and not new shared-helper duplication; the only-shrinks
+ * rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_451;
+const PROVIDER_TEST_LOC_BUDGET = 107_452;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
