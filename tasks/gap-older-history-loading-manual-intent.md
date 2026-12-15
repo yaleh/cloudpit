@@ -62,8 +62,8 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 
 ## Blocker
 
-**2026-12-15T11:05:25.753Z — worker 未落地（exited-not-landed）**
+**2026-12-15T11:52:33.671Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=314111 measured=314218 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
+- 未落地原因：step=suite: not ok - server/shared/tests/shared-domain-boundary.test.ts:   AssertionError [ERR_ASSERTION]: the src package graph gained a non-trivial directory cycle [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts changed=-]
 - run_id：wk-prod-anchor
-- session_id：1179245e-8e3c-4cdd-9577-58e580a85f92
+- session_id：2ce84224-1608-4cd2-9a74-479701150b6c
