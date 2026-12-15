@@ -80,11 +80,13 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 
 ## Blocker
 
-**2026-12-15T16:41:02.679Z — worker 未落地（exited-not-landed）**
+**2026-12-15T20:00:26.332Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
 fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
+fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
 fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
@@ -93,5 +95,6 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
 fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
+fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：3882576e-8fe9-4d91-991b-7859a246aa28
+- session_id：0841b394-eb72-46f1-873c-87d7296fd1e0
