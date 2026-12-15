@@ -9,6 +9,7 @@ import { providerModelsService } from '@/modules/providers/services/provider-mod
 import { providerApprovalsService } from '@/modules/providers/services/provider-approvals.service.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
+import { bindProviderLaunchMetadata } from '@/modules/providers/services/resident-launch-options.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/sessions/index.js';
 import { sessionsService } from '@/modules/providers/services/sessions/index.js';
 import { uiLastOpenedSessionService } from '@/modules/providers/services/sessions/ui-last-opened-session.service.js';
@@ -1049,9 +1050,8 @@ router.post(
     // Validated before the row exists, so a refused model leaves nothing behind.
     await prepareSessionLaunchSelection(provider, selection, providerModelsService, ownerUserId);
     const result = sessionsService.createAppSession(provider, projectPath, initialMessage, selection, ownerUserId);
-    if (provider === 'agy' && selection.model && selection.serviceProfileId) {
-      sessionProfileBindingDb.write(result.sessionId, { model: selection.model, serviceProfileId: selection.serviceProfileId });
-    }
+    // Provider-owned: the strategy decides whether launch metadata is persisted.
+    bindProviderLaunchMetadata(provider, result.sessionId, selection);
     res.status(201).json(createApiSuccessResponse(result));
   }),
 );

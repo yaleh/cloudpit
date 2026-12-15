@@ -755,3 +755,7 @@
 # (THSR-006 in-process generation criteria, added 2026-12-15): the file's own isolated run measured
 # 1077 ms (tsx startup included), so the probe keeps a real reading.
 1077	server/modules/quay/tests/task-history-generation.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-launch-search-owner.test.ts
+# (gap-provider-launch-search-owner capability criteria, added 2026-12-15): the file's own isolated run
+# measured 2553 ms (tsx startup included), so the probe keeps a real reading.
+2553	server/modules/providers/tests/provider-launch-search-owner.test.ts
