@@ -121,7 +121,7 @@ Extract agy-session-history-edit.{service,fork,formats,gate,protobuf,search,veri
 
 ## Blocker
 
-**2026-12-15T19:54:52.091Z — worker 未落地（exited-not-landed）**
+**2026-12-15T20:06:00.172Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
 fan-in-ff-merge:    M scripts/task-history-provider.mjs
@@ -138,4 +138,4 @@ fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
 fan-in-ff-merge:   ?? shared/task-history/extract-json.js
 fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
 - run_id：wk-prod-anchor
-- session_id：231e06e1-fdde-4ec9-a336-3fc17e586c4e
+- session_id：f8fa0e78-a4ce-49aa-9a7d-ca729d34cd96
