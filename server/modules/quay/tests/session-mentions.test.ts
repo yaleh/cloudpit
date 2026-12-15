@@ -15,6 +15,7 @@ import { createQuayService } from '../service/index.js';
 import type { QuayCommandRunner, QuayTaskStatusRow } from '../read/index.js';
 import { createQuayTaskEvents } from '../task/quay-task-events.service.js';
 import type { QuayTaskEventsTimers } from '../task/quay-task-log-parse.js';
+import { createSessionMentionsGoalCache } from '../session-mentions-goal-cache.js';
 import {
   createSessionMentionsService,
   type SessionMentionsDependencies,
@@ -300,6 +301,9 @@ function createHarness(options: {
       harness.goalRowReads += 1;
       return goalRows;
     },
+    // The carrier identity is injected by `quay.module.ts` in production; a test that cares
+    // about freshness overrides it. `null` is "cannot tell", which makes every hit fail open.
+    readGoalCarrierIdentity: () => null,
     readTaskIndex: () => ({
       state: options.indexState ?? 'cold',
       tasks: new Map((options.indexRows ?? []).map((row) => [row.taskId, row])),
@@ -972,8 +976,8 @@ test('event chain — a delivered ready→done transition changes the mention re
       return true;
     },
     capabilities: {
-      read: () => ({ taskLog: 'available', lanes: 'available' }),
-      probe: async () => ({ taskLog: 'available', lanes: 'available' }),
+      read: () => ({ taskLog: 'available', lanes: 'available', goalListNoBody: 'available' }),
+      probe: async () => ({ taskLog: 'available', lanes: 'available', goalListNoBody: 'available' }),
     },
     runCommand: async (_cwd, args) => {
       commandCalls.push([...args]);
@@ -1028,6 +1032,7 @@ test('event chain — a delivered ready→done transition changes the mention re
       return [taskRow('task-a', { title: 'cli title', status: 'ready' })];
     },
     readGoalRows: async () => [],
+    readGoalCarrierIdentity: () => null,
     readTaskIndex: () => ({ state: 'ready', tasks: indexTasks }),
     readMonitorState: (projectId) => events.readMonitorState(projectId),
     requestTaskIndexLoad: () => {
@@ -1141,6 +1146,76 @@ test('goal cache — a failed read keeps the unavailable semantics and is never 
   assert.equal(goalSpawns, 2, 'the failure was not cached: the very next request retried');
   assert.equal(retried.sources.goals, 'cli');
   assert.equal(retried.tasks[0]?.goalId, 'GOAL-600', 'the retry answers the real join');
+});
+
+test('goal cache — a changed goal-carrier identity invalidates the warm entry, and an unreadable identity fails open', async () => {
+  let identity: string | null = '2:1000';
+  let spawns = 0;
+  let rows: SessionMentionsGoalRow[] = [
+    { id: 'GOAL-900', title: 'goal nine hundred', status: 'active', kind: 'goal', goal: null },
+  ];
+  const harness = createHarness({
+    rows: [assistantText('GOAL-900 and GOAL-901 are both named')],
+    dependencies: {
+      readGoalCarrierIdentity: () => identity,
+      readGoalRows: async () => {
+        spawns += 1;
+        return rows;
+      },
+    },
+  });
+
+  const first = await read(harness);
+  assert.equal(first.sources.goals, 'cli', 'the first request spawns `goal list`');
+  assert.equal(spawns, 1);
+
+  const second = await read(harness);
+  assert.equal(second.sources.goals, 'cache', 'an unchanged identity inside the TTL is a cache hit');
+  assert.equal(spawns, 1);
+
+  // A goal was written less than 60 s after the first read: the carrier count/mtime changed.
+  identity = '3:2000';
+  rows = [
+    ...rows,
+    { id: 'GOAL-901', title: 'goal nine hundred one', status: 'active', kind: 'goal', goal: null },
+  ];
+  const third = await read(harness);
+  assert.equal(third.sources.goals, 'cli', 'a changed carrier identity re-reads BEFORE the TTL expires');
+  assert.equal(spawns, 2);
+  assert.deepEqual(
+    third.goals.map((goal) => goal.goalId),
+    ['GOAL-900', 'GOAL-901'],
+    'the row written mid-TTL is visible immediately',
+  );
+
+  // An unreadable carrier directory is "cannot tell", not "the store is empty": fail OPEN.
+  identity = null;
+  const fourth = await read(harness);
+  assert.equal(fourth.sources.goals, 'cache', 'an unreadable identity uses the cached reading');
+  assert.equal(spawns, 2, 'a failed identity read spawns nothing');
+  assert.deepEqual(
+    fourth.goals.map((goal) => goal.goalId),
+    ['GOAL-900', 'GOAL-901'],
+    'the cached rows are not degraded to empty by the identity failure',
+  );
+});
+
+test('goal cache — invalidate() drops a warm entry so the next read spawns even when the identity is unchanged', async () => {
+  let spawns = 0;
+  const cache = createSessionMentionsGoalCache<SessionMentionsGoalRow>({
+    readGoalRows: async () => {
+      spawns += 1;
+      return [{ id: 'GOAL-1', title: 'goal one', status: 'active', kind: 'goal', goal: null }];
+    },
+    readIdentity: () => '1:100',
+    now: () => 1_000,
+  });
+
+  assert.equal((await cache.read('/repo')).source, 'cli');
+  assert.equal((await cache.read('/repo')).source, 'cache');
+  cache.invalidate('/repo');
+  assert.equal((await cache.read('/repo')).source, 'cli', 'invalidate() forces the next read to spawn');
+  assert.equal(spawns, 2);
 });
 
 test('goal cache / CLI arm — every field except the added sources is unchanged', async () => {
