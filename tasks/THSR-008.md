@@ -73,3 +73,11 @@ Record a real browser run starting from an empty inference document: open Settin
 ## Evidence
 
 2026-12-15 re-verify after the suite-red round (prior blocker: three cockpit test files red with `useTheme must be used within a ThemeProvider`). Root cause: `CockpitBoardView` rendered `<Settings>` unconditionally, and `Settings` calls `useSettingsController` -> `useTheme()` before its `isOpen` null return, so every cockpit harness without a ThemeProvider threw. Fix (`cb52bc31f`): mount the dialog only while open. Re-runs after merging develop (`4b9958001`): cockpit 66/66 (`CockpitStage` 39, `ObservationWall` 22, `CockpitDeepLink` 5); `InferenceSettingsTab` 9/9, `taskHistoryReport` 11/11, `settingsControllerCodeEditor` 5/5; client `tsc --noEmit -p tsconfig.json` exit 0; anti-drift Touches check OK (30 files, all declared).
+
+## Blocker
+
+**2026-12-15T09:07:08.515Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=1359 server/modules/providers/tests/provider-models.service.test.ts passed=false end_ms=1797325175755 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-models.service.test.ts,server/modules/providers/tests/provider-models.service.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：0f9b817e-b109-43df-8a44-9640ab34b11d
