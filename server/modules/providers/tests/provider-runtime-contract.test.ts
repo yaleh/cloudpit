@@ -270,6 +270,15 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * not shared-helper duplication (the reusable contract suite stays in
  * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-session-artifact-owner): re-pinned
+ * 104,458 → 104,688 (+230). `provider-session-artifact-owner.test.ts` is the
+ * focused criterion for provider-owned session artifacts (strategy selection,
+ * DSH owner-scope positives/negatives, OpenCode database-vs-JSONL matching);
+ * the DSH transcript fixture now mounts the strategy beside its synchronizer.
+ * These assert behaviour the shared services newly delegate to providers — not
+ * copies of a provider file and not helper duplication (the reusable contract
+ * suite stays in `helpers/providerRuntimeContract.ts`); the only-shrinks rule
+ * still binds the corpus going forward.
  * RECORDED CHANGE (2026-12-15, gap-ac512-bare-tsx-descriptor-probe):
  * re-pinned 104,458 → 104,595 (+137). AC-512's goal criterion runs this file's
  * sibling `provider-descriptor-consistency.test.ts` with the literal bare
@@ -291,11 +300,12 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * for this provider surface, not a copy of another provider file and not
  * shared-helper duplication; the only-shrinks rule still binds the corpus going
  * forward.
- * RECORDED CHANGE (2026-12-15, merge of the above two): re-pinned to the merged
- * corpus reading below; both deltas are additive because the AC-512 rewrite and
- * the launch-search file touch disjoint test files.
+ * MERGED UNION (2026-12-15): three additive deltas on the same 104,458 base —
+ * this branch's criterion (+230), develop's AC-512 rewrite (+137) and
+ * develop's launch-search criterion (+478) — compose to the measured merged
+ * corpus reading below (105,303); the touched test files are disjoint.
  */
-const PROVIDER_TEST_LOC_BUDGET = 105_073;
+const PROVIDER_TEST_LOC_BUDGET = 105_303;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
