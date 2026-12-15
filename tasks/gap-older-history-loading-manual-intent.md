@@ -63,8 +63,10 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 
 ## Blocker
 
-**2026-12-15T11:52:33.671Z — worker 未落地（exited-not-landed）**
+**2026-12-15T12:12:56.790Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/shared/tests/shared-domain-boundary.test.ts:   AssertionError [ERR_ASSERTION]: the src package graph gained a non-trivial directory cycle [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：2ce84224-1608-4cd2-9a74-479701150b6c
+- session_id：cf7df6e5-2456-4551-b847-b30c35ba96fe
