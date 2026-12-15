@@ -77,6 +77,11 @@ npx playwright test e2e/cockpit-task-history-report.spec.ts --workers=1 --report
 The e2e run is bounded by the new `SPEC_BUDGET_MS` entry for this spec (`240_000`), because the
 three THSR-008 legs pushed the existing file past the 55 s single-file watchdog default.
 
+After merging `develop` (which had advanced while this branch was in flight), the same command was
+re-run on the merged tree: `11 passed (1.2m)`, and `npm run typecheck`, the focused vitest files
+(27 passed) and the architecture ratchet (9 passed) were re-run green. The screenshots above come
+from that merged-tree run.
+
 ## Scope guard
 
 - No raw-JSON-first UX: the normal path is the empty state → review → Save; the JSON field is
