@@ -4,7 +4,7 @@ import {
   parsePb,
   replaceProtobuf,
   sha256,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 
 /** Pure byte rewriting for the agy history-edit transaction. Nothing here writes. */
 

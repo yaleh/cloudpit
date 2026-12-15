@@ -7,7 +7,7 @@ import {
   readAgyInboundMessage,
   readAgyRowTimestamp,
   readAgyTranscriptMessage,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   type AgyRowContext,
   normalizeAgyTranscriptRow,

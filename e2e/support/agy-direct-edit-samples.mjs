@@ -418,7 +418,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
-import { createAgySessionHistoryEditService } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+import { createAgySessionHistoryEditService } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
 
 const [cliRoot, conversationId, anchorArg, replacement, mode] = process.argv.slice(2);
 const anchor = Number(anchorArg);

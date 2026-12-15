@@ -4,7 +4,7 @@ import {
   readAgyInboundMessage,
   readAgyTranscriptMessage,
   readAgyTranscriptThinking,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/types.js';
 import { createNormalizedMessage, readObjectRecord } from '@/shared/utils.js';
 

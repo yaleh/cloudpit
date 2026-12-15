@@ -32,7 +32,7 @@ import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
-import type { AgyHistoryEditService } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
+import type { AgyHistoryEditService } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 const SESSION_ID = 'conv-edit-first';

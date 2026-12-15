@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
-import { readAgyTranscriptThinking } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import { readAgyTranscriptThinking } from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));

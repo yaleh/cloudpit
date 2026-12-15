@@ -45,7 +45,7 @@ import {
   collectAgyForkAnchorIds,
   resolveAgyForkAnchorUserStep,
 } from '@/modules/providers/list/agy/sessions/agy-fork-anchors.js';
-import { conversationPaths } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { conversationPaths } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 import {
   createAgyPrivateStoreForkService,
   storageSha,

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import Database from 'better-sqlite3';
 
-import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+import { extractAgyUserRequest } from '@/modules/providers/list/agy/sessions/history-edit/agy-transcript-format.js';
 import {
   CHUNK_BYTES,
   USER_INPUT,
@@ -16,8 +16,8 @@ import {
   type Paths,
   type RewriteCut,
   type RewriteRetention,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
-import { verifySearchIndex } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.search.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
+import { verifySearchIndex } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.search.js';
 
 /**
  * Post-mutation verification. The transaction commits only when every surface agrees: both root
