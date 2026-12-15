@@ -110,5 +110,7 @@ export const BUDGET_FIELDS = ['callsPerMinute', 'callsPerDay', 'maxOutputTokensP
 export const INFERENCE_TEST_REQUEST = {
   system: 'You are a connection probe.',
   user: 'Reply with the single word OK.',
-  maxOutputTokens: 8,
+  // Some reasoning-capable OpenAI-compatible gateways spend several tokens internally before
+  // emitting visible text; eight tokens can end with finish_reason=length and content=null.
+  maxOutputTokens: 64,
 };
