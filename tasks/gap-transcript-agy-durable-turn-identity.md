@@ -2,7 +2,7 @@
 id: gap-transcript-agy-durable-turn-identity
 title: "Transcript: derive agy turn identity from a durable anchor, not the
   driver serial"
-status: done
+status: ready
 labels:
   - gap
   - defect
