@@ -1,7 +1,7 @@
 ---
 id: gap-provider-capability-lookup-soundness
 title: Make provider capability reads honest for runtime providers
-status: ready
+status: done
 labels:
   - gap
 parent: null
