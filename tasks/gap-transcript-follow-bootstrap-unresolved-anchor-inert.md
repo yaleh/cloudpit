@@ -3,7 +3,7 @@ id: gap-transcript-follow-bootstrap-unresolved-anchor-inert
 title: 真实流式输出全程贴底回归：session-open 在空 transcript 上结算成
   stable-anchor/bootstrap-unresolved，跟随写入全程失效（22 deltas、0 次 scrollTop 写入、gap
   1223px）
-status: ready
+status: done
 labels:
   - gap
   - defect
