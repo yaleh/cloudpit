@@ -28,6 +28,7 @@ import {
   noteViewportInput,
   type TranscriptViewportAnchor,
   type TranscriptViewportAuthorization,
+  type TranscriptViewportOperation,
   updateViewportOperationAnchor,
 } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import {
@@ -71,6 +72,18 @@ const TAIL_VIEWPORT_ANCHOR: TranscriptViewportAnchor = { identity: 'tail', kind:
 function isPanePinnedToTail(pane: HTMLElement, detached: boolean): boolean {
   if (detached) return false;
   return pane.scrollHeight - pane.scrollTop - pane.clientHeight <= TRANSCRIPT_FOLLOW_TOLERANCE_PX;
+}
+
+/**
+ * Whether the settled owner holds the tail rather than a concrete row.
+ *
+ * `bootstrap-unresolved` is the anchor an older settle left behind; it is read
+ * as the tail too, so a viewport settled by that path is followed rather than
+ * left inert forever.
+ */
+function isTailAnchoredOwner(owner: TranscriptViewportOperation | null): boolean {
+  return owner?.kind === 'stable-anchor'
+    && (!owner.anchor || owner.anchor.kind === 'tail' || owner.anchor.kind === 'bootstrap-unresolved');
 }
 
 /** Adds temporary scroll range only when the preserved anchor lies beyond the pane's current clamp. */
@@ -215,6 +228,17 @@ export function transcriptScrollBody(
 
   const containerRef = hooks.useRef<HTMLDivElement | null>(null);
   const anchorMaintenanceRef = hooks.useRef({ frame: null as number | null, operationId: null as number | null });
+  /**
+   * The row a tail-anchored viewport was looking at when it was last placed.
+   *
+   * A growth *below* the viewport leaves that row where it is; a box above the
+   * viewport growing or shrinking moves it. The distinction is the whole of
+   * AC-111: the browser places the offset itself when content above it is laid
+   * out again, and a follow must not write over that pan.
+   */
+  const tailPinnedRowRef = hooks.useRef<{ identity: string; top: number } | null>(null);
+  /** Set when the browser moved the offset itself (no input, no app write). */
+  const browserPanRef = hooks.useRef(false);
 
   /** Last reported offset (a gesture's direction), last app-placed offset (a
    *  deferred placement's guard), last position (re-activation), last layout. */
@@ -256,6 +280,8 @@ export function transcriptScrollBody(
     /** When a real input was last seen, for claims that started before it. */
     inputSequence: 0,
     lastInputAt: 0,
+    /** The offset the pane sat at when the current gesture's input arrived. */
+    inputTop: null as number | null,
     /**
      * One older-page request per gesture. A real wheel keeps moving the pane
      * for a moment after the page lands — the gesture is still the same one —
@@ -331,10 +357,27 @@ export function transcriptScrollBody(
     const applied = container.scrollTop;
     positionRef.current.lastPlacedTop = applied;
     positionRef.current.lastPlacementAt = performance.now();
+    browserPanRef.current = false;
     if (applied !== previous) gestureRef.current.echoes += 1;
   }, []);
 
-  const maintainSemanticAnchor = hooks.useCallback(() => {
+  /** Records the row the viewport is looking at, as the baseline a tail follow compares against. */
+  const rememberTailPinnedRow = hooks.useCallback((pane: HTMLElement | null) => {
+    const anchor = pane ? captureTranscriptSemanticAnchor(pane) : null;
+    tailPinnedRowRef.current = anchor ? { identity: anchor.identity, top: anchor.offset } : null;
+  }, []);
+
+  /**
+   * Keeps the viewport's anchor where it belongs.
+   *
+   * `followTail` says whether a settled tail-anchored owner may answer growth
+   * here. The growth paths (the commit that added a row, the observer that saw
+   * one grow) pass it; the every-render anchor upkeep does not, because the
+   * placeholder box a newly arrived row is first laid out at is part of the
+   * geometry those growth paths place against, and repairing it from a general
+   * render would erase the frame that reads it.
+   */
+  const maintainSemanticAnchor = hooks.useCallback((followTail = true) => {
     const owner = viewportOwnerRef.current.active;
     const pane = containerRef.current;
     if (
@@ -350,15 +393,34 @@ export function transcriptScrollBody(
     // ignored. This is the shape an empty first open settles in — the fill
     // stands down before the reply's first row exists — and the shape
     // `bootstrap-unresolved` used to settle into inert.
-    if (
-      owner.kind === 'stable-anchor'
-      && (!owner.anchor || owner.anchor.kind === 'tail' || owner.anchor.kind === 'bootstrap-unresolved')
-    ) {
+    if (isTailAnchoredOwner(owner)) {
+      if (!followTail) return;
       if (detachedRef.current || restoreRef.current.pending || jumpRef.current.active) return;
-      const bottom = Math.max(0, pane.scrollHeight - pane.clientHeight);
-      if (pane.scrollHeight > pane.clientHeight && Math.abs(pane.scrollTop - bottom) > 1) {
-        writeScrollTop(pane, bottom);
+      // Only a gap *above* the bottom is growth to follow. A pane reading below
+      // its bottom is the browser's own clamp after content shrank, and writing
+      // the bottom back over it would be the app moving an offset nobody asked
+      // it to move.
+      const gap = pane.scrollHeight - pane.scrollTop - pane.clientHeight;
+      if (gap <= 1 || pane.scrollHeight <= pane.clientHeight) return;
+      const looking = captureTranscriptSemanticAnchor(pane);
+      const pinned = tailPinnedRowRef.current;
+      const movedDown = Boolean(
+        looking && pinned
+        && looking.identity === pinned.identity
+        && looking.offset > pinned.top + 1,
+      );
+      // The browser moved the offset itself (a clamp after content shrank) and
+      // the row the viewport is looking at has moved down: the growth is above
+      // it, and the browser has already placed the offset for it. That pan is
+      // left alone (AC-111). Growth the browser did not pan for — a row the
+      // pane re-measured or one that arrived below it — is the follow's.
+      if (movedDown && browserPanRef.current) {
+        browserPanRef.current = false;
+        tailPinnedRowRef.current = { identity: looking!.identity, top: looking!.offset };
+        return;
       }
+      writeScrollTop(pane, pane.scrollHeight - pane.clientHeight);
+      rememberTailPinnedRow(pane);
       return;
     }
 
@@ -366,7 +428,18 @@ export function transcriptScrollBody(
       !owner.anchor
       || (owner.anchor.kind !== 'message' && owner.anchor.kind !== 'work-segment-header')
     ) return;
-
+    // Once a gesture has moved the pane, it owns the viewport and its own report
+    // carries the new position; a correction opened over it would write the pane
+    // back (and its own echo would swallow that report). A gesture that has not
+    // moved the pane yet is the over-a-short-screen case: content changing under
+    // it still needs its anchor restored.
+    const gestureTop = gestureRef.current.inputTop;
+    if (
+      owner.kind === 'user-scroll'
+      && gestureRef.current.active
+      && gestureTop !== null
+      && Math.abs(pane.scrollTop - gestureTop) > 0.5
+    ) return;
     useJavaScriptAnchorCorrection(pane);
     const authorization = captureViewportAuthorization(owner);
     const place = () => {
@@ -395,6 +468,11 @@ export function transcriptScrollBody(
 
     const first = place();
     if (!first) return;
+    // A gesture that is still running owns the viewport: place the anchor once
+    // for the content under it, but do not hold it for a correction window. The
+    // window's own writes would advance the echo count and swallow the gesture's
+    // reports, and the pane would be dragged back frame after frame.
+    if (gestureRef.current.active) return;
     if (anchorMaintenanceRef.current.frame !== null) {
       if (anchorMaintenanceRef.current.operationId === authorization.operationId) return;
       cancelAnimationFrame(anchorMaintenanceRef.current.frame);
@@ -419,10 +497,10 @@ export function transcriptScrollBody(
     };
     anchorMaintenanceRef.current.operationId = authorization.operationId;
     anchorMaintenanceRef.current.frame = requestAnimationFrame(hold);
-  }, [writeScrollTop]);
+  }, [rememberTailPinnedRow, writeScrollTop]);
 
   hooks.useLayoutEffect(() => {
-    maintainSemanticAnchor();
+    maintainSemanticAnchor(false);
   });
 
   /**
@@ -551,6 +629,22 @@ export function transcriptScrollBody(
   const followTranscriptGrowth = hooks.useCallback(() => {
     const currentOwner = viewportOwnerRef.current.active;
     if (currentOwner && ['stable-anchor', 'user-scroll', 'prefetch', 'explicit-page', 'load-all', 'restore'].includes(currentOwner.kind)) {
+      if (isTailAnchoredOwner(currentOwner)) {
+        // A tail-anchored follow answers an observer's growth one frame later,
+        // the same deferral the ordinary path below uses: the frame a growth is
+        // laid out on may be painted before the write that answers it. It is
+        // only for the owner that saw the growth: a gesture may take the pane
+        // before that frame, and answering the old owner then would write the
+        // viewport back over the input.
+        if (gestureRef.current.followFrame !== null) return;
+        const settledOwner = currentOwner;
+        gestureRef.current.followFrame = requestAnimationFrame(() => {
+          gestureRef.current.followFrame = null;
+          if (viewportOwnerRef.current.active !== settledOwner) return;
+          maintainSemanticAnchor();
+        });
+        return;
+      }
       maintainSemanticAnchor();
       return;
     }
@@ -686,12 +780,13 @@ export function transcriptScrollBody(
       writeScrollTop(container, container.scrollHeight - container.clientHeight);
     }
     if (!isFirstOpenPlacement) {
-      const anchor = captureLatestTranscriptSemanticAnchor(container);
-      settleViewportOperation(viewportOwnerRef.current, operation, anchor
-        ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
-        : TAIL_VIEWPORT_ANCHOR);
+      // The control asked for the bottom, and growth after it belongs to the
+      // follow: a row that later grows under this placement must be followed
+      // rather than measured against the row that happened to be last here.
+      settleViewportOperation(viewportOwnerRef.current, operation, TAIL_VIEWPORT_ANCHOR);
+      rememberTailPinnedRow(container);
     }
-  }, [writeScrollTop]);
+  }, [rememberTailPinnedRow, writeScrollTop]);
 
   const beginSessionOpen = hooks.useCallback(() => {
     const owner = viewportOwnerRef.current.active;
@@ -717,8 +812,12 @@ export function transcriptScrollBody(
     settleViewportOperation(viewportOwnerRef.current, current, anchor
       ? { identity: anchor.identity, kind: anchor.kind, offset: anchor.offset }
       : TAIL_VIEWPORT_ANCHOR);
-    if (pane) useJavaScriptAnchorCorrection(pane);
-  }, []);
+    if (anchor) {
+      if (pane) useJavaScriptAnchorCorrection(pane);
+    } else {
+      rememberTailPinnedRow(pane);
+    }
+  }, [rememberTailPinnedRow]);
 
   /**
    * The placement the app defers: armed while following, fired a moment later,
@@ -751,6 +850,8 @@ export function transcriptScrollBody(
       anchorMaintenanceRef.current.frame = null;
     }
     anchorMaintenanceRef.current.operationId = null;
+    browserPanRef.current = false;
+    gestureRef.current.inputTop = containerRef.current?.scrollTop ?? null;
     const anchor = readSemanticOwnerAnchor();
     const pane = containerRef.current;
     if (pane && anchor) useJavaScriptAnchorCorrection(pane);
@@ -768,10 +869,11 @@ export function transcriptScrollBody(
     const pane = containerRef.current;
     if (pane && isPanePinnedToTail(pane, detachedRef.current)) {
       settleViewportOperation(viewportOwnerRef.current, active, TAIL_VIEWPORT_ANCHOR);
+      rememberTailPinnedRow(pane);
       return;
     }
     settleViewportOperation(viewportOwnerRef.current, active, readSemanticOwnerAnchor());
-  }, [readSemanticOwnerAnchor]);
+  }, [readSemanticOwnerAnchor, rememberTailPinnedRow]);
   transcriptScrollIntentListenersBody(hooks, {
     containerRef,
     positionRef,
@@ -857,6 +959,8 @@ export function transcriptScrollBody(
       anchorMaintenanceRef.current.frame = null;
     }
     anchorMaintenanceRef.current.operationId = null;
+    tailPinnedRowRef.current = null;
+    browserPanRef.current = false;
     clearSemanticAnchorScrollRange(containerRef.current);
     restoreNativeAnchorCorrection(containerRef.current);
     const nextSessionKey = argsRef.current.sessionKey ?? '';
@@ -980,6 +1084,10 @@ export function transcriptScrollBody(
     const programmatic = !gesture.active
       && (Math.abs(container.scrollTop - position.lastPlacedTop) < 0.5
         || performance.now() - position.lastPlacementAt < PROGRAMMATIC_PLACEMENT_SETTLE_MS);
+    // A report with no input behind it and not the app's own placement is the
+    // browser moving the offset (a clamp after content shrank). It owns that
+    // move; a follow must not write over it.
+    if (!gesture.active && !programmatic) browserPanRef.current = true;
     return argsRef.current.scrollHandlerRef.current(
       container,
       gesture.active && gesture.requestedOlderPage,
