@@ -1,7 +1,7 @@
 ---
 id: gap-provider-session-ownership-architecture-closeout
 title: Prove and document provider session ownership boundaries
-status: todo
+status: ready
 labels:
   - gap
 parent: null
