@@ -270,8 +270,17 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * not shared-helper duplication (the reusable contract suite stays in
  * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-session-artifact-owner): re-pinned
+ * 104,458 → 104,688 (+230). `provider-session-artifact-owner.test.ts` is the
+ * focused criterion for provider-owned session artifacts (strategy selection,
+ * DSH owner-scope positives/negatives, OpenCode database-vs-JSONL matching);
+ * the DSH transcript fixture now mounts the strategy beside its synchronizer.
+ * These assert behaviour the shared services newly delegate to providers — not
+ * copies of a provider file and not helper duplication (the reusable contract
+ * suite stays in `helpers/providerRuntimeContract.ts`); the only-shrinks rule
+ * still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 104_458;
+const PROVIDER_TEST_LOC_BUDGET = 104_688;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

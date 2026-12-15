@@ -8,6 +8,7 @@ import type { DshPermissionDecision } from '@/modules/providers/list/dsh/acp/hos
 import { resolveDshHome } from '@/modules/providers/list/dsh/config.js';
 import { DshMcpProvider } from '@/modules/providers/list/dsh/mcp.js';
 import { DshProviderModels } from '@/modules/providers/list/dsh/models.js';
+import { createDshSessionArtifactStrategy } from '@/modules/providers/list/dsh/sessions/session-artifact-strategy.js';
 import { DshOwnerSessionsProvider, DshSessionSynchronizer } from '@/modules/providers/list/dsh/sessions.js';
 import { DshSkillsProvider } from '@/modules/providers/list/dsh/skills.js';
 import { AbstractProvider } from '@/modules/providers/shared/base/abstract.provider.js';
@@ -176,7 +177,14 @@ export class DshProvider extends AbstractProvider {
    * global root for an owned row, and never crosses into another owner's root.
    */
   readonly sessions = new DshOwnerSessionsProvider();
-  readonly sessionSynchronizer = new DshSessionSynchronizer();
+  /**
+   * The indexer plus its owner-scoped artifact strategy. The strategy is what
+   * the shared synchronizer/watcher read for roots, ownership and file matching,
+   * so this provider adds no `=== 'dsh'` branch to shared orchestration.
+   */
+  readonly sessionSynchronizer = Object.assign(new DshSessionSynchronizer(), {
+    artifacts: createDshSessionArtifactStrategy(),
+  });
   readonly shell: IProviderShell = new DshShellProvider();
   readonly tokenUsage: IProviderTokenUsage = dshTokenUsage;
 
