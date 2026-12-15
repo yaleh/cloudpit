@@ -80,21 +80,8 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 
 ## Blocker
 
-**2026-12-15T20:00:26.332Z — worker 未落地（exited-not-landed）**
+**2026-12-15T21:04:34.687Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M scripts/task-history-provider.mjs
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-settings.types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/inference-types.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-client.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/llm-protocols.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/inference-settings.test.ts
-fan-in-ff-merge:    M server/modules/llm-gateway/tests/llm-client.test.ts
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-fan-in-ff-merge:    M src/modules/quay/TaskHistoryReport.tsx
-fan-in-ff-merge:    M src/modules/quay/tests/taskHistoryReport.test.tsx
-fan-in-ff-merge:   ?? shared/task-history/extract-json.js
-fan-in-ff-merge:   ?? shared/task-history/response-shapes.js
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313994 measured=313998 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts]
 - run_id：wk-prod-anchor
-- session_id：0841b394-eb72-46f1-873c-87d7296fd1e0
+- session_id：9ecb7c59-0856-479e-a7f5-ef505a1947bf
