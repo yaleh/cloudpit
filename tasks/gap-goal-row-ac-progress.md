@@ -1,7 +1,7 @@
 ---
 id: gap-goal-row-ac-progress
 title: 会话 goal 行按已达成 AC 比例显示进度：active 不再恒画 50%，0 AC 不画条，AC 全达成标注待裁决
-status: ready
+status: done
 labels:
   - gap
   - defect
