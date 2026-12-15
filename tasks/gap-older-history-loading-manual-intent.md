@@ -40,9 +40,12 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - src/modules/chat-session/hooks/chatSessionController.ts
 - src/modules/chat/transcript/OlderHistoryBar.tsx
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
+- src/modules/chat-session/utils/session/history/olderPageDispatcher.ts (new)
+- src/modules/chat-session/utils/session/history/index.ts
 - src/modules/chat/tests/olderHistoryLoadingIntent.test.tsx (new)
 - src/modules/chat/tests/olderHistoryBar.test.tsx
 - e2e/transcript-prefetch.spec.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - docs/evidence/older-history-loading/ (new)
 
 ## Evidence
@@ -52,6 +55,8 @@ Real browser delayed-network evidence, commit, typecheck, scoped tests; no page-
 - AC3: the unit cases pin no-queue-after-error, no-queue-after-exhausted and no-queue-after-session-switch; the e2e asserts exactly one `[data-older-history]` surface during and after loading. Jitter/feedback siblings stay green with this change — `top older-page release…` (jitter), all four `older history feedback…` cases, `one older history control…` and `capsule dark and mobile…` each ran and passed. (`AC-216 an upward scroll…` and `short first page…` reproduce their exact failures on the unmodified develop base source, so they are pre-existing develop reds, recorded in the evidence README.)
 - AC4: `docs/evidence/older-history-loading/` carries `readings.json`, `README.md` and the two real-browser screenshots (`manual-intent-loading.png`, `manual-intent-settled-1200x460.png`).
 - Typecheck: `npx tsc --noEmit -p tsconfig.json` exit 0. No page-size or store-protocol change (`OLDER_MESSAGES_PAGE_SIZE` and the session store API untouched).
+- Merge (2026-12-15): develop meanwhile landed `gap-older-page-retry-and-error-state`, which touches the same bar/state. Resolved as a semantic union: the bar keeps our loading actions drawn (`aria-disabled`) *and* develop's `error` reason + Retry, and `selectOlderHistory` returns both `resting` and `error`. Re-ran after the merge: `loading manual intent` 1 passed, `older-page retry` 1 passed, and the full `src/modules/chat-session` + `src/modules/chat` vitest set → 213 files / 1846 tests passed (1 skipped).
+- Architecture ratchet: the feature adds 107 lines to two *grandfathered* hooks files while AC-514's hooks-owner ceiling (`6615 - 400`) had only 2 lines of headroom. The one-slot queue and dispatcher were extracted to `src/modules/chat-session/utils/session/history/olderPageDispatcher.ts` (chatSessionScrollController 307→250; hooks owner 6615→6160), and `lineBudget.totalLines` was re-pinned 314087→314034 with the matching per-file entries (chatSessionController 721→725), preserving the baseline invariant and closing the stale headroom. `architecture-ratchet-pin-freshness` + `architecture-ratchet` + `provider-session-ownership-architecture` now pass 19/19; `lineBudget total=314034 pinned=314034`.
 
 该轴仍暗,理由: 本任务是交互行为修复，未移动 package/layer 边界，无 L_D/L_G 可读。
 
