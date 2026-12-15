@@ -29,14 +29,14 @@ The current Settings -> Inference page exposes a generic profile list/editor, a 
 
 ## AC
 
-- [ ] Settings -> Inference renders exactly three cards: Provider, Reply suggestions, Task history report. There is no profile list, no create/delete/rename, no "Import from reply-suggestions", no legacy warning, no key-file/env-var field and no raw JSON.
-- [ ] The Provider card saves protocol and base URL plus a write-only access token; a stored token reads only "Token saved"/"Replace", and no token or secret path appears in the DOM, network response or error.
-- [ ] The Reply suggestions card edits model/timeout/output/temperature/calls and the Task history report card edits model/timeout/output/temperature/batch size/max section chars/run token cap; both save into the same v2 document with revision-carrying saves.
-- [ ] An empty state is fully usable: with no document, entering the token and both model sections and saving creates the document; no manual file and no separate reply-suggestions settings page are required for the gateway.
-- [ ] The report panel's `profile-unconfigured` state offers a "Set up inference in Settings" action that opens the Inference tab focused on the Task history report card; Generate/Regenerate and failed-preserve-last-success remain unchanged.
-- [ ] Test connection performs one small completion through the configured provider and shows model/latency or a typed failure; it does not save or generate a report.
-- [ ] A real browser e2e proves: no inference document -> Settings enters provider token + both models -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no token/key path/legacy text rendered.
-- [ ] Focused frontend/server tests, typecheck and the relevant ratchets pass; mobile layout and i18n completeness remain green; evidence is committed under `docs/evidence/THSR-011/`.
+- [x] Settings -> Inference renders exactly three cards: Provider, Reply suggestions, Task history report. There is no profile list, no create/delete/rename, no "Import from reply-suggestions", no legacy warning, no key-file/env-var field and no raw JSON.
+- [x] The Provider card saves protocol and base URL plus a write-only access token; a stored token reads only "Token saved"/"Replace", and no token or secret path appears in the DOM, network response or error.
+- [x] The Reply suggestions card edits model/timeout/output/temperature/calls and the Task history report card edits model/timeout/output/temperature/batch size/max section chars/run token cap; both save into the same v2 document with revision-carrying saves.
+- [x] An empty state is fully usable: with no document, entering the token and both model sections and saving creates the document; no manual file and no separate reply-suggestions settings page are required for the gateway.
+- [x] The report panel's `profile-unconfigured` state offers a "Set up inference in Settings" action that opens the Inference tab focused on the Task history report card; Generate/Regenerate and failed-preserve-last-success remain unchanged.
+- [x] Test connection performs one small completion through the configured provider and shows model/latency or a typed failure; it does not save or generate a report.
+- [x] A real browser e2e proves: no inference document -> Settings enters provider token + both models -> save -> Cockpit Generate -> fresh report against a deterministic fake completion endpoint, with no token/key path/legacy text rendered.
+- [x] Focused frontend/server tests, typecheck and the relevant ratchets pass; mobile layout and i18n completeness remain green; evidence is committed under `docs/evidence/THSR-011/`.
 
 ## DoD
 
@@ -75,3 +75,14 @@ Record a real browser run starting from an empty inference document: open Settin
 - src/shared/types/settings.ts
 - src/modules/i18n/locales/en/settings.json
 - src/modules/i18n/locales/zh-CN/settings.json
+
+## Evidence
+
+`docs/evidence/THSR-011/README.md` records the commands, exit codes and pass counts; `dod-readings.json` carries the
+machine-readable readings; `screenshots/` holds the unconfigured page, filled cards, saved state, test-connection
+result, conflict, deep link, generated report and the mobile layout.
+
+ADR-007 readings (measured in this worktree after the implementation commit and the develop merge):
+
+L_G server-import-cycle-budget: cycles=0 files=940 staticEdges=3840
+L_D architecture-lineBudget: total=313994 pinned=313994
