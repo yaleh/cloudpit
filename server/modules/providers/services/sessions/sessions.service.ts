@@ -25,8 +25,11 @@ import type {
 } from '@/shared/types.js';
 import { AppError, classifyEphemeralProjectPath, sliceAroundIndex, sliceTailPage } from '@/shared/utils.js';
 
-import { createSessionDisposalCoordinator } from './session-disposal.coordinator.js';
-import { assertLifecycleModeDeclared, resolveCreateLifecycleMode } from './session-lifecycle-mode.js';
+import { providerCapabilitiesService } from '../provider-capabilities.service.js';
+import { createSessionExecutionCoordinator } from '../session-execution.coordinator.js';
+
+import { createSessionDisposalCoordinator, type SessionDisposalCommand } from './session-disposal.coordinator.js';
+import { resolveCreateLifecycleMode } from './session-lifecycle-mode.js';
 
 type CreateAppSessionResult = {
   sessionId: string;
@@ -125,6 +128,23 @@ const sessionDisposal = createSessionDisposalCoordinator({
   publishClosed: (sessionId, reason) => {
     readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason });
   },
+});
+
+/**
+ * The session execution policy this facade delegates to: mode changes and
+ * disposals share one ordering/capability/failure contract, and a disposal is
+ * the decision table above rather than a second implementation of it.
+ */
+const sessionExecution = createSessionExecutionCoordinator({
+  resolveLifecycleModes: (provider) => providerCapabilitiesService.resolveLifecycleModes(provider),
+  hasRuntime: (provider) => {
+    try {
+      return Boolean(readProviderRegistryPort().resolveProvider(provider)?.runtime);
+    } catch {
+      return false;
+    }
+  },
+  dispose: (command: SessionDisposalCommand) => sessionDisposal.dispose(command),
 });
 
 /** The row facts the disposal command needs, read from the durable session. */
@@ -621,7 +641,7 @@ export const sessionsService = {
         continue;
       }
 
-      const outcome = await sessionDisposal.dispose({
+      const outcome = await sessionExecution.dispose({
         subject: disposalSubject(session),
         action: input.action,
         deletedFromDisk: input.deletedFromDisk,
@@ -1328,7 +1348,7 @@ export const sessionsService = {
       });
     }
 
-    const outcome = await sessionDisposal.dispose({
+    const outcome = await sessionExecution.dispose({
       subject: disposalSubject(session),
       action: options.force ? 'delete' : 'archive',
       deletedFromDisk: options.deletedFromDisk,
@@ -1486,70 +1506,31 @@ export const sessionsService = {
     sessionId: string,
     mode: HostMode,
   ): LifecycleModeSwitchResult {
-    const session = sessionsDb.getSessionById(sessionId);
-    if (!session) {
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    // The matrix that decides is the *session's own* provider's, not the one in
-    // the path. The route family passes `provider` as a label — `active-model`
-    // and `active-effort` write the same way — but a mode is not a label: it
-    // decides whether a process exists at all. Consulting the path's provider
-    // would let a caller name a provider whose matrix does list `resident` and
-    // store that mode on a session running under one that does not, which is
-    // exactly the write this refusal exists to stop.
-    // The resolver also covers runtime-registered ids (the debug agent), which
-    // have no static union row: refused on their own declaration, never a
-    // missing-row TypeError.
-    assertLifecycleModeDeclared(session.provider, mode);
-
-    const current = sessionsDb.getSessionLifecycleMode(sessionId);
-    if (current === mode) {
-      // A write that would change nothing must not close the host serving the
-      // session: the preference already says what the caller asked for, so the
-      // only effect of continuing would be ending a process for a no-op.
-      return { provider, sessionId, mode, changed: false, closedHostReason: null };
-    }
-
-    const host = sessionHostManager.liveHostForSession(sessionId);
-    if (host?.state === 'busy') {
-      throw new AppError(
-        `Session "${sessionId}" is mid-turn; its lifecycle mode cannot change under it.`,
-        { code: 'LIFECYCLE_MODE_HOST_BUSY', statusCode: 409 },
-      );
-    }
-
-    // The host transition, before the write: a stored preference that moved
-    // while the old process was still alive would describe a session running
-    // under a mode it is not running under. Each target mode has its own close
-    // reason, because the reason is the record of *why* the process ended —
-    // `mode-change` for the resident host the mode itself retired, `superseded`
-    // for the per-run host a resident session's process replaces.
-    let closedHostReason: HostCloseReason | null = null;
-    if (host) {
-      closedHostReason = mode === 'per-run' ? 'mode-change' : 'superseded';
-      sessionHostManager.closeHost(host.hostId, closedHostReason);
-    }
-
-    if (!sessionsDb.setSessionLifecycleMode(sessionId, mode)) {
-      // Unreachable while the row above was found — the write is addressed by
-      // the same id — but a failed write must not be reported as a success.
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    // The stored mode is listed on the session-hosts `sessions[]` row, so the
-    // write is announced even when no host existed to close (the close path
-    // above announces its own change; this one guarantees the post-write
-    // listing is what a reader re-fetches).
-    sessionHostManager.notifyHostsChanged();
-
-    return { provider, sessionId, mode, changed: true, closedHostReason };
+    // The decision table lives in the session execution coordinator: the same
+    // policy start, interrupt and disposal go through. This service supplies
+    // the row reads and the host/session writes it owns; it decides nothing.
+    return sessionExecution.switchMode({
+      provider,
+      sessionId,
+      mode,
+      readSubject: () => {
+        const session = sessionsDb.getSessionById(sessionId);
+        if (!session) return null;
+        return {
+          // The matrix that decides is the *session's own* provider's, not the
+          // one in the path: a mode decides whether a process exists at all, so
+          // a caller must not be able to store a mode on a session running
+          // under a provider that never declared it. The resolver also covers
+          // runtime-registered ids (the debug agent), which have no static row.
+          provider: session.provider,
+          currentMode: sessionsDb.getSessionLifecycleMode(sessionId),
+          host: sessionHostManager.liveHostForSession(sessionId) ?? null,
+        };
+      },
+      closeHost: (hostId, reason) => sessionHostManager.closeHost(hostId, reason),
+      writeMode: () => sessionsDb.setSessionLifecycleMode(sessionId, mode),
+      notifyChanged: () => sessionHostManager.notifyHostsChanged(),
+    });
   },
 };
 

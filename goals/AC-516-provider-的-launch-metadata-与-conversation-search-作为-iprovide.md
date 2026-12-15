@@ -1,7 +1,7 @@
 ---
 id: AC-516
 title: Provider 的 launch metadata 与 conversation search 作为 IProvider facet 挂载
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-064
 criterion: npx tsx --test
@@ -22,6 +22,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-15T10:38:15.634Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
