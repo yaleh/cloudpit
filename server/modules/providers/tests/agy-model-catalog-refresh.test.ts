@@ -35,8 +35,8 @@ import type {
 import type {
   AgyDiscoveredModel,
   AgyGatewayProfileDescriptor,
-} from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
-import { createAgyGatewayCatalogSource } from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
+} from '@/modules/providers/list/agy/host/catalog/agy-profile-catalog.js';
+import { createAgyGatewayCatalogSource } from '@/modules/providers/list/agy/host/catalog/agy-profile-catalog.js';
 
 process.env.JWT_SECRET ??= 'agy-model-catalog-refresh-test-secret';
 delete process.env.VITE_IS_PLATFORM;

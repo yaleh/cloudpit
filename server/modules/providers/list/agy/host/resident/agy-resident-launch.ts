@@ -10,11 +10,11 @@ import {
   readAgyGatewayProfileSecret,
   readAgyGatewayProfiles,
   type AgyGatewayProfileDescriptor,
-} from './agy-profile-catalog.js';
+} from '../catalog/agy-profile-catalog.js';
 import {
   type AgyModelRoute,
   resolveAgyStaticModelId,
-} from './agy-builtin-models.js';
+} from '../catalog/agy-builtin-models.js';
 
 /** Names the Cloudpit-owned agy endpoint document (the schema owner is the settings module). */
 const AGY_CUSTOM_ENDPOINT_SETTINGS_PATH_ENV = 'AGY_CUSTOM_ENDPOINT_SETTINGS_PATH';

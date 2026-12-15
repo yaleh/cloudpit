@@ -43,14 +43,14 @@ const {
   AGY_PREDEFINED_MODELS,
   agyModelRouteForProfile,
   agyStaticCatalogForRoute,
-} = await import('@/modules/providers/list/agy/host/agy-builtin-models.js');
+} = await import('@/modules/providers/list/agy/host/catalog/agy-builtin-models.js');
 const { agyDefaultBuiltinModel } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
 );
 const {
   AGY_MODEL_NOT_ADVERTISED,
   resolveAgyTurnModel,
-} = await import('@/modules/providers/list/agy/host/agy-turn-model-resolution.js');
+} = await import('@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js');
 const { AgyHostDriver } = await import(
   '@/modules/providers/list/agy/host/agy-host-driver.provider.js'
 );

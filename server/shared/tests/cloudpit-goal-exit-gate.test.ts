@@ -264,6 +264,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // together.
   'modules/providers/list/agy/acp',
   'modules/providers/list/agy/host',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
+  // the agy host god-package split registered `host/{resident,turn,catalog}`. The
+  // direction is one-way (host -> resident/turn/catalog, turn -> resident, resident
+  // -> catalog), so no SCC is added; registered here and in the JSON together.
+  'modules/providers/list/agy/host/catalog',
+  'modules/providers/list/agy/host/resident',
+  'modules/providers/list/agy/host/turn',
   'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,

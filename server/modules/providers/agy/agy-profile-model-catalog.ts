@@ -10,7 +10,7 @@
  *
  * WHY A CATALOG READING, NOT A SECOND DISCOVERY. The model adapter
  * (`list/agy/agy-models.provider.ts`) merges each profile's discovered catalog
- * into the picker rows (see `list/agy/host/agy-profile-catalog.ts`). The
+ * into the picker rows (see `list/agy/host/catalog/agy-profile-catalog.ts`). The
  * writers that validate a selection — the session gateway, the active-model
  * route, the profile rebind — read the merged catalog, so what they accept is
  * exactly what the picker showed. A gateway model id the profile's catalog does
@@ -34,7 +34,7 @@ import {
   AGY_GOOGLE_OFFICIAL_PROFILE_ID,
   AGY_GOOGLE_OFFICIAL_PROFILE_LABEL,
   AGY_SERVICE_PROFILES_SETTINGS_PATH_ENV as CATALOG_PROFILES_PATH_ENV,
-} from '../list/agy/host/agy-profile-catalog.js';
+} from '../list/agy/host/catalog/agy-profile-catalog.js';
 
 import { AGY_GOOGLE_OFFICIAL_PROFILE_ID as SCHEMA_OFFICIAL_PROFILE_ID } from './agy-settings.schema.js';
 import { AGY_SERVICE_PROFILES_SETTINGS_PATH_ENV as SETTINGS_STORE_PROFILES_PATH_ENV } from './agy-settings-store.js';
@@ -57,7 +57,7 @@ export {
   type AgyGatewayCatalogSource,
   type AgyGatewayCatalogSourceOptions,
   type AgyGatewayProfileDescriptor,
-} from '../list/agy/host/agy-profile-catalog.js';
+} from '../list/agy/host/catalog/agy-profile-catalog.js';
 
 /**
  * The owners of the two literals must agree: the settings source writes the

@@ -2944,63 +2944,63 @@
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#AgyCatalogTextReader"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#AgyCatalogTextReader"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#AgyGatewayCatalogConnection"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#AgyGatewayCatalogConnection"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#AgyGatewayDiscoveryOptions"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#AgyGatewayDiscoveryOptions"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#agyGatewayProfileEnvironment"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#agyGatewayProfileEnvironment"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#AgyGatewayProfilesReadOptions"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#AgyGatewayProfilesReadOptions"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-profile-catalog.ts#agyServiceProfilesDocumentPath"
+      "target": "export:server/modules/providers/list/agy/host/catalog/agy-profile-catalog.ts#agyServiceProfilesDocumentPath"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-launch.ts#AGY_RESIDENT_GATEWAY_ENV"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-launch.ts#AGY_RESIDENT_GATEWAY_ENV"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-launch.ts#AgyResidentLaunchFacts"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-launch.ts#AgyResidentLaunchFacts"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-launch.ts#AgyResidentProfileResolveDeps"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-launch.ts#AgyResidentProfileResolveDeps"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-state.ts#AgyOpenToolCall"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-state.ts#AgyOpenToolCall"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-state.ts#AgyPendingTurn"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-state.ts#AgyPendingTurn"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-state.ts#AgyTurnOutcome"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-state.ts#AgyTurnOutcome"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-resident-state.ts#createAgyResidentSession"
+      "target": "export:server/modules/providers/list/agy/host/resident/agy-resident-state.ts#createAgyResidentSession"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-turn-settings.ts#agyEffectivePermissionMode"
+      "target": "export:server/modules/providers/list/agy/host/turn/agy-turn-settings.ts#agyEffectivePermissionMode"
     },
     {
       "kind": "dead-export",
-      "target": "export:server/modules/providers/list/agy/host/agy-turn-settings.ts#AgyTurnModelDeps"
+      "target": "export:server/modules/providers/list/agy/host/turn/agy-turn-settings.ts#AgyTurnModelDeps"
     },
     {
       "kind": "dead-export",

@@ -1,15 +1,16 @@
 /**
  * agy service-profile model catalogs — discovery and picker-row shaping.
  *
- * WHY THIS LIVES IN `list/agy/host/`. The agy model adapter
+ * WHY THIS LIVES IN `list/agy/host/catalog/`. The agy model adapter
  * (`agy-models.provider.ts`) must merge each configured gateway profile's
  * discovered catalog into the picker, and `modules/providers` already imports
  * `modules/providers/list/agy` (`provider.registry.ts` imports `AgyProvider`).
  * A providers-ROOT module imported back from `list/agy` would therefore close
  * the AC-394 directory `providers <-> providers/list/agy` SCC; a leaf under the
- * existing `host/` directory keeps the direction one-way (`host/` imports only
- * `acp/`, node builtins and `server/shared`). The public contract the rest of
- * the server and the criteria import lives in
+ * existing `host/` directory keeps the direction one-way (`catalog/` imports
+ * only `acp/`, node builtins and `server/shared`, and the host root plus the
+ * `resident/` leaf import it). The public contract the rest of the server and
+ * the criteria import lives in
  * `server/modules/providers/agy-profile-model-catalog.ts`, which re-exports
  * this leaf one-way.
  *
@@ -36,7 +37,7 @@ import path from 'node:path';
 
 import type { ProviderModelOption } from '@/shared/types.js';
 
-import { AgyAcpConnection } from '../acp/agy-acp-connection.js';
+import { AgyAcpConnection } from '../../acp/agy-acp-connection.js';
 
 /** The reserved id of the implicit Google Official profile (owner: `agy-settings.schema.ts`). */
 export const AGY_GOOGLE_OFFICIAL_PROFILE_ID = 'google-official';

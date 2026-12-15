@@ -16,7 +16,7 @@ import {
   agyResidentLaunchFacts,
   agyResidentProfileLaunch,
   type AgyResidentProfileResolution,
-} from '@/modules/providers/list/agy/host/agy-resident-launch.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
 import {
   adoptAgyResidentSession,
   findAgyResidentSession,
@@ -27,17 +27,17 @@ import {
   waitForAgyCancellation,
   type AgyResidentSession,
   type AgyResidentSessionReading,
-} from '@/modules/providers/list/agy/host/agy-resident-state.js';
-import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
+import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js';
 import {
   applyAgyReconfigurePatch,
   closeAgyProviderSession,
   ensureAgyProviderSession,
-} from '@/modules/providers/list/agy/host/agy-host-model-mode.js';
+} from '@/modules/providers/list/agy/host/turn/agy-host-model-mode.js';
 import {
   AgyHostUpdateRouter,
   type AgyActiveTurn,
-} from '@/modules/providers/list/agy/host/agy-host-update-router.js';
+} from '@/modules/providers/list/agy/host/turn/agy-host-update-router.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProviderHostDriver, IProviderHostDriverSink } from '@/shared/interfaces.js';
 import type {
@@ -482,4 +482,4 @@ export class AgyHostDriver
 
 // Re-exported so the provider mount and the criterion can name the session
 // reading without importing the state module directly.
-export type { AgyResidentSession } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+export type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';

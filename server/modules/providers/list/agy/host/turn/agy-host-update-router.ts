@@ -23,19 +23,19 @@ import {
   readAgyAcpCurrentMode,
 } from '@/modules/providers/list/agy/acp/agy-acp-normalize.js';
 import type { AgyPermissionBroker } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
-import type { AgyResidentSession } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import {
   beginAgyTurn, drainAgyOpenToolCalls, findAgyResidentSession, setAgyAvailableCommands,
   setAgyCancelling, setAgyLiveMode, settleAgyTurn, trackAgyToolFrame, waitForAgyCancellation,
-} from '@/modules/providers/list/agy/host/agy-resident-state.js';
-import { agyResidentModel } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
-import { emitAgyPermissionModeFrame } from '@/modules/providers/list/agy/host/agy-turn-settings.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
+import { agyResidentModel } from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
+import { emitAgyPermissionModeFrame } from '@/modules/providers/list/agy/host/turn/agy-turn-settings.js';
 import {
   applyAgyTurnSettings, type AgyModelModeCallbacks,
-} from '@/modules/providers/list/agy/host/agy-host-model-mode.js';
+} from '@/modules/providers/list/agy/host/turn/agy-host-model-mode.js';
 import {
   agyFailureFrameExtras, agyTurnFailure, formatAgyPromptFailure,
-} from '@/modules/providers/list/agy/host/agy-turn-failure.js';
+} from '@/modules/providers/list/agy/host/turn/agy-turn-failure.js';
 import type { HostTurnInput, ProcessHost, ProviderRuntimeWriter } from '@/shared/types.js';
 import { createCompleteMessage } from '@/shared/utils.js';
 

@@ -34,7 +34,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import type { AgyGatewayCatalogSource } from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
+import type { AgyGatewayCatalogSource } from '@/modules/providers/list/agy/host/catalog/agy-profile-catalog.js';
 import type { ProviderModelOption, ProviderModelsDefinition } from '@/shared/types.js';
 
 process.env.JWT_SECRET ??= 'agy-model-catalog-test-secret';
@@ -43,7 +43,7 @@ delete process.env.VITE_IS_PLATFORM;
 const {
   AGY_PREDEFINED_MODELS,
   agyStaticCatalogForRoute,
-} = await import('@/modules/providers/list/agy/host/agy-builtin-models.js');
+} = await import('@/modules/providers/list/agy/host/catalog/agy-builtin-models.js');
 const { AgyProviderModels } = await import(
   '@/modules/providers/list/agy/agy-models.provider.js'
 );

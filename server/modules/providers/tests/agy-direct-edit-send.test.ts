@@ -55,10 +55,10 @@ const { AgySessionsProvider } = await import(
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
 const { AgyAcpClient } = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
 const { ensureAgyProviderSession, applyAgyTurnSettings } = await import(
-  '@/modules/providers/list/agy/host/agy-host-model-mode.js'
+  '@/modules/providers/list/agy/host/turn/agy-host-model-mode.js'
 );
 const { createAgyResidentSession } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-state.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-state.js'
 );
 
 const SESSION_ID = 'conv-direct-edit-send';

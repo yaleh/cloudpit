@@ -11,7 +11,7 @@ import type {
 import {
   AGY_DEFAULT_PERMISSION_MODE,
   AGY_PERMISSION_MODES,
-} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
+} from '@/modules/providers/list/agy/host/turn/agy-permission-modes.js';
 
 /**
  * The capability matrix mirrors what each runtime actually implements today:

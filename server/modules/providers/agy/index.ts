@@ -17,7 +17,7 @@
  *
  * DIRECTION. The subpackage imports `server/shared/**`, `modules/database`,
  * `modules/session-hosts`, `modules/providers/services` and the existing
- * `list/agy/host/agy-profile-catalog` leaf one-way; nothing outside imports into it except
+ * `list/agy/host/catalog` leaf one-way; nothing outside imports into it except
  * the package root's barrel and router. No SCC is added.
  */
 export { agySettingsRoutes, createAgySettingsModule } from './agy.module.js';

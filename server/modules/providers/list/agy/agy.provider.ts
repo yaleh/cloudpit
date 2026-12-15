@@ -11,7 +11,7 @@ import { AgySkillsProvider } from '@/modules/providers/list/agy/agy-skills.provi
 import { AgyTokenUsageProvider } from '@/modules/providers/list/agy/agy-token-usage.provider.js';
 import { AgyForkProvider } from '@/modules/providers/list/agy/sessions/agy-fork.provider.js';
 import { AgyHostDriver, type AgyHostDriverOptions } from '@/modules/providers/list/agy/host/agy-host-driver.provider.js';
-import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import { AgySessionSynchronizer } from '@/modules/providers/list/agy/sessions/agy-session-synchronizer.provider.js';
 import { AgySessionsProvider } from '@/modules/providers/list/agy/sessions/agy-sessions.provider.js';
 import { resolveAgyDataRoots } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';

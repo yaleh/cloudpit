@@ -486,6 +486,18 @@ const MANIFEST_PIN: readonly string[] = [
   // `directoryManifest` and `nodeCount` rise 112 -> 114.
   'modules/providers/list/agy/acp',
   'modules/providers/list/agy/host',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
+  // the agy host god-package split moved resident-state/launch into `resident/`, the
+  // turn/settings/mode/update family into `turn/`, and the profile/static model
+  // catalog into `catalog/`, leaving two direct files (host-driver, edit-fork) at the
+  // host root (was 12). Registered under AC-394 (c)'s escape hatch: every edge is
+  // one-way (host -> {resident,turn,catalog}, turn -> resident, resident -> catalog,
+  // catalog -> acp), no child imports the host root back, so no SCC is added and every
+  // cycle group is untouched. `directoryManifest`/`nodeCount` rise 130 -> 133.
+  'modules/providers/list/agy/host/catalog',
+  'modules/providers/list/agy/host/resident',
+  'modules/providers/list/agy/host/turn',
   'modules/providers/list/agy/sessions',
   'modules/providers/services',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,

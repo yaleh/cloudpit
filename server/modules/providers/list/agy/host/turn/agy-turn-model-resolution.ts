@@ -17,7 +17,7 @@
  * and the live reconfigure path share one decision, and a criterion can exercise
  * it directly.
  */
-import type { AgyAdvertisedModel } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import type { AgyAdvertisedModel } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import type { NormalizedMessage } from '@/shared/types.js';
 import { createNormalizedMessage } from '@/shared/utils.js';
 

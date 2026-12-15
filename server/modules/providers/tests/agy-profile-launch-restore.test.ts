@@ -51,7 +51,7 @@ const { AgyAcpConnection } = await import(
   '@/modules/providers/list/agy/acp/agy-acp-connection.js'
 );
 const { agyResidentProfileLaunch } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
 );
 const { AgyLaunchMetadataProvider } = await import(
   '@/modules/providers/list/agy/agy-launch-metadata.provider.js'

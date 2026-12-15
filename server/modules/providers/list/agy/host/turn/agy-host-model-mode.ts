@@ -18,14 +18,14 @@ import {
   applyAgyTurnMode,
   applyAgyTurnModeForTurn,
   applyAgyTurnModel,
-} from '@/modules/providers/list/agy/host/agy-turn-settings.js';
-import { agyResidentCwd, agyResidentModel } from '@/modules/providers/list/agy/host/agy-resident-launch.js';
-import type { AgyResidentSession } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+} from '@/modules/providers/list/agy/host/turn/agy-turn-settings.js';
+import { agyResidentCwd, agyResidentModel } from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
+import type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import {
   type AgyResolvedModelFallback,
   agyModelErrorFrame,
   normalizeAgyAdvertisedModels,
-} from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
+} from '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js';
 import type { HostReconfigurePatch, HostTurnInput, ProviderRuntimeWriter } from '@/shared/types.js';
 import { AppError, createCompleteMessage } from '@/shared/utils.js';
 

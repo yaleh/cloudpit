@@ -9,7 +9,7 @@
  * instruments apart. This module holds the failure shape's projections only —
  * no process, no connection, no driver — so evaluating it stays a leaf.
  */
-import type { AgyTurnFailure } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import type { AgyTurnFailure } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import { AppError } from '@/shared/utils.js';
 
 /** Projects a caught failure onto the turn's structured error field. */

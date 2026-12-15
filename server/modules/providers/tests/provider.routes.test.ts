@@ -17,7 +17,7 @@ import {
 } from '@/modules/database/index.js';
 import { providerModelsService, providerRegistry } from '@/modules/providers/index.js';
 import { toAgyGatewayModelOptions } from '@/modules/providers/agy/agy-profile-model-catalog.js';
-import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+import { readAgyAvailableCommandsUnion } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import type { ApprovalSessionDigest } from '@/modules/providers/shared/base/approval-digest.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';

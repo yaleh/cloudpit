@@ -14,12 +14,12 @@ import { createAgyPermissionModeFrame } from '@/modules/providers/list/agy/acp/a
 import {
   agyPermissionModeFromId,
   agyResidentModeId,
-} from '@/modules/providers/list/agy/host/agy-resident-launch.js';
-import type { AgyResidentSession } from '@/modules/providers/list/agy/host/agy-resident-state.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
+import type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import {
   AGY_DEFAULT_PERMISSION_MODE,
   AGY_PERMISSION_MODES,
-} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
+} from '@/modules/providers/list/agy/host/turn/agy-permission-modes.js';
 import {
   AGY_MODEL_NOT_ADVERTISED,
   AGY_MODEL_SET_FAILED,
@@ -28,7 +28,7 @@ import {
   agyModelErrorFrame,
   agyModelFallbackFrame,
   resolveAgyTurnModel,
-} from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
+} from '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js';
 import type { ProviderRuntimeWriter } from '@/shared/types.js';
 import { createCompleteMessage } from '@/shared/utils.js';
 
