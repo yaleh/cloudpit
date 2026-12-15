@@ -24,9 +24,9 @@ goal_ac: AC-518
 4. Migrate the artifact strategy implementations (dsh, opencode) and their tests; assert the compile-time impossibility in a type-level test and the runtime refusal in a behavioural test.
 
 ## AC
-- [ ] `npx tsx --test server/modules/providers/tests/provider-owner-scope-contract.test.ts` exits 0: a process scope cannot be passed where an owner scope is required, an unknown provider does not fall back to `none`, and the DSH owner-isolation negative control still passes.
-- [ ] `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 after the migration.
-- [ ] `npm run typecheck` exits 0.
+- [x] `npx tsx --test server/modules/providers/tests/provider-owner-scope-contract.test.ts` exits 0: a process scope cannot be passed where an owner scope is required, an unknown provider does not fall back to `none`, and the DSH owner-isolation negative control still passes.
+- [x] `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` exits 0 after the migration.
+- [x] `npm run typecheck` exits 0.
 
 ## DoD
 Process and owner scopes are unrepresentable as each other at the type level, and the authorization boundary is explicit and fail-closed. The DB layer no longer branches on the provider name to decide whether an owner filter applies, while the SQL and the DSH negative control remain intact.
@@ -34,8 +34,11 @@ Process and owner scopes are unrepresentable as each other at the type level, an
 ## Touches
 - tasks/gap-provider-owner-scope-discriminated-union.md
 - server/shared/types/session-artifact-strategy.ts
+- server/shared/types/provider-owner-scope.ts (new)
+- server/shared/types/index.ts
 - server/shared/types/interfaces.ts
 - server/modules/providers/services/sessions/provider-artifact-strategy.ts
+- server/modules/providers/services/sessions/session-synchronizer.service.ts
 - server/modules/providers/list/dsh/sessions/session-artifact-strategy.ts
 - server/modules/providers/list/opencode/opencode-session-synchronizer.provider.ts
 - server/modules/database/repositories/sessions/session-binding.db.ts
@@ -46,3 +49,24 @@ Process and owner scopes are unrepresentable as each other at the type level, an
 - server/modules/providers/tests/provider-session-artifact-owner.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 - scripts/suite-duration-baseline.tsv
+
+## ADR-007 dark-axis
+该轴仍暗,理由:本任务只把 session-artifact 的 owner scope 改成判别联合、把 owner-scope 决策收成 shared 声明表并让 DB 层取布尔，未新增或拆分模块目录、未新增跨包依赖边，L_D 与 L_G 没有新的量化读数；architecture-ratchet（9/9）与 server-import-cycle-budget 读数不变。
+
+## Evidence
+
+Round 2026-12-15 (worktree `gap-provider-owner-scope-discriminated-union`, branch `task/gap-provider-owner-scope-discriminated-union`):
+
+- AC1 — `npx tsx --test server/modules/providers/tests/provider-owner-scope-contract.test.ts` → tests 4, pass 4, fail 0 (bare command from the worktree root; the file self-registers `server/tsconfig.json`). Arm (a) compile-time: `@ts-expect-error` proves a process scope is unrepresentable where `ProviderOwnerArtifactScope` is required, plus the bare-owner-id arity error. Arm (b) runtime: DSH refuses a process scope, an invalid owner (`ownerUserId: 0`) and a bare id, and indexes the authorized owner. Arm (c): `readProviderOwnerScope('not-a-registered-provider') === 'required'` and every mounted strategy agrees with the declaration. Arm (d): the DSH owner-isolation negative control (owner 1 and owner 2 each blind to the other's row; explicit sync refuses a foreign and an absent owner; the authorized owner indexes idempotently).
+- AC2 — `npx tsx --test server/modules/providers/tests/provider-session-artifact-owner.test.ts` → tests 4, pass 4, fail 0 (migrated to the union's `kind` arm).
+- AC3 — `npm run typecheck` exits 0 (`tsc --noEmit` over root, server and scripts).
+- Ratchets after the develop merge: `architecture-ratchet.test.ts` → tests 9, pass 9, fail 0; `sessions.db.ts` 1764, `provider-runtime.service.ts` 1284, `interfaces.ts` 845 (the DB owner-filter branches fall: `session-binding.db.ts` 3→0, `sessions.db.ts` 6→0, `sessions.service.ts` 3→1, `provider-runtime.service.ts` 1→0). `provider-runtime-contract.test.ts` LOC ratchet re-pinned 106,294 → 106,487 for the new criterion file. `server-import-cycle-budget.test.ts` green.
+- Other consumers re-run green: `provider-runtime.service`, `provider-artifact-strategy-failure`, `session-binding-consistency`, `sessions.service`, `sessions-provider-mapping`, `opencode-sessions`, `session-synchronizer-coalescing`, `session-synchronizer-exclusions`, `sessions-watcher-failure-guard`, `sessions-watcher-mode`, `sessions.db.integration` — 106 pass, 0 fail.
+
+## Blocker
+
+**2026-12-15T07:56:26.787Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: # fail 1
+- run_id：wk-prod-anchor
+- session_id：9a286942-a987-45a0-8627-a59eba53e1c5

@@ -4,11 +4,14 @@ import webPush from 'web-push';
 import { getConnection } from '../database/index.js';
 
 let cachedKeys = null;
-const db = getConnection();
 
 function ensureVapidKeys() {
   if (cachedKeys) return cachedKeys;
 
+  // Resolved on first use, not at module evaluation: importing the notifications
+  // barrel must not open (and thereby freeze DATABASE_PATH on) the shared
+  // connection. The singleton still means every caller sees the same database.
+  const db = getConnection();
   const row = db.prepare('SELECT public_key, private_key FROM vapid_keys ORDER BY id DESC LIMIT 1').get();
   if (row) {
     cachedKeys = { publicKey: row.public_key, privateKey: row.private_key };
