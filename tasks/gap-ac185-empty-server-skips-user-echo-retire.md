@@ -58,16 +58,66 @@ transcript.userRows=[2]
 
 ## AC
 
-- [ ] AC1 判据绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-185"` 退出 0，输出含 `1 passed`、`send.state.afterSend=send-failed`、`transcript.userRows=[1]`；`draft.beforeSend` 与 `draft.afterSend` 两行值逐字相等，`send.latency=` ≤ 5000，`send.wall=` ≤ 20000。记录完整命令与读数。
-- [ ] AC2 单元判据：`npx vitest run src/modules/chat/tests/sessionMessageReconciliation.test.ts` 退出 0，且含一条 `serverMessages=[]` + realtime persisted 回声的形状（local 行被退休）与一条一对一正控制（两条真实同文 local、只有一条 echo ⇒ 第二条留存）；记录用例名与通过数。
-- [ ] AC3 正控制承重（必须红）：临时恢复 `computeMerged` 的旧 `server.length === 0` 早退（或跳过退休调用）后，同一判据 EXIT=1、`transcript.userRows=[2]`、红逐字落在 `:1103` 的 `Expected: 1 / Received: 2`；逐字登记变异 diff、失败行、退出码，`git checkout --` 还原后复跑绿、`git status` 无残留。
-- [ ] AC4 题面假形态（承重）：(i) 临时保留发送时的本地打标 ⇒ 5 秒内坞读到回合进行中，判据红；(ii) 临时在发送失败后清空草稿 ⇒ 草稿读数红。逐条记录变异 diff、失败行与恢复，证明判据仍能识别这两个假形态。
-- [ ] AC5 判定面未弱化：`grep -c "expect(userRows, 'the retried text is exactly one user row, never two').toBe(1);" e2e/activity-dock-truthful.spec.ts` = 1，`git diff develop -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*toBe(1)'` = 0；新增行不含 `retries|repeat-each|test\.skip|test\.only`，产品断言零删除。
-- [ ] AC6 静态门与写面：`npm run typecheck` 与 `npm run lint` 均退出 0；`git diff --name-only $(git merge-base develop HEAD)` 只含 `## Touches` 列出的文件（新增文件用 ASCII `(new)`）；`src/modules/chat-session/store/sessionStoreRows.ts` 行数不增（一行替换），不新增非测试文件。
+- [x] AC1 判据绿（承重）：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-185"` 退出 0，输出含 `1 passed`、`send.state.afterSend=send-failed`、`transcript.userRows=[1]`；`draft.beforeSend` 与 `draft.afterSend` 两行值逐字相等，`send.latency=` ≤ 5000，`send.wall=` ≤ 20000。记录完整命令与读数。
+- [x] AC2 单元判据：`npx vitest run src/modules/chat/tests/sessionMessageReconciliation.test.ts` 退出 0，且含一条 `serverMessages=[]` + realtime persisted 回声的形状（local 行被退休）与一条一对一正控制（两条真实同文 local、只有一条 echo ⇒ 第二条留存）；记录用例名与通过数。
+- [x] AC3 正控制承重（必须红）：临时恢复 `computeMerged` 的旧 `server.length === 0` 早退（或跳过退休调用）后，同一判据 EXIT=1、`transcript.userRows=[2]`、红逐字落在 `:1103` 的 `Expected: 1 / Received: 2`；逐字登记变异 diff、失败行、退出码，`git checkout --` 还原后复跑绿、`git status` 无残留。
+- [x] AC4 题面假形态（承重）：(i) 临时保留发送时的本地打标 ⇒ 5 秒内坞读到回合进行中，判据红；(ii) 临时在发送失败后清空草稿 ⇒ 草稿读数红。逐条记录变异 diff、失败行与恢复，证明判据仍能识别这两个假形态。
+- [x] AC5 判定面未弱化：`grep -c "expect(userRows, 'the retried text is exactly one user row, never two').toBe(1);" e2e/activity-dock-truthful.spec.ts` = 1，`git diff develop -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*toBe(1)'` = 0；新增行不含 `retries|repeat-each|test\.skip|test\.only`，产品断言零删除。
+- [x] AC6 静态门与写面：`npm run typecheck` 与 `npm run lint` 均退出 0；`git diff --name-only $(git merge-base develop HEAD)` 只含 `## Touches` 列出的文件（新增文件用 ASCII `(new)`）；`src/modules/chat-session/store/sessionStoreRows.ts` 行数不增（一行替换），不新增非测试文件。
 
 ## Notes
 
-（执行者填写：红态与绿态读数、变异与恢复证据、单元用例名、行数核对。）
+### 实现
+
+- `src/modules/chat-session/store/sessionStoreRows.ts` 的 `computeMerged`：`if (server.length === 0)` 分支由 `dedupeAdjacentAssistantEchoes(realtime)` 改为 `dedupeAdjacentAssistantEchoes(removeOptimisticUserEchoes(server, realtime, serverWindowStart))`。一行替换；文件 249 行 = develop 249 行。`removeOptimisticUserEchoes` 的配对规则未改（一对一、realtime persisted 候选仍在）；本次只让 realtime-only 分支也调用它。
+- 上一轮 `gap-activity-send-retry-duplicates-user-row` 修好的配对谓词仍在；本次回归是 `e1bca1e28` 抽出的 `computeMerged` 在 `serverMessages` 为空时跳过该谓词。
+- 单元用例（同一文件，经 barrel 暴露的 `mergeSessionRows`（`computeMerged` 的 thin alias），不重写谓词）：
+  - `the merge retires the optimistic retry row when the history page is empty`：`mergeSessionRows([], [local_retry, 6915f537_text_0])` ⇒ `['6915f537_text_0']`。
+  - `the merge keeps the unpaired row of two real same-text sends with an empty history page`：两条同文 local + 一条 persisted echo ⇒ `['local_second', 'claude_first']`。
+
+### AC1 绿（承重）
+
+命令：`npx playwright test e2e/activity-dock-truthful.spec.ts -g "AC-185"`（worktree 根，提交 `80552cbbb`）。
+读数：EXIT=0，`1 passed (13.2s)`；`send.state.afterSend=send-failed`；`transcript.userRows=[1]`；`draft.beforeSend="the draft a send to an unreachable server must not eat"`、`draft.afterSend` 同值逐字相等；`send.latency=933ms`（≤5000）；`send.wall=1764ms`（≤20000）。
+AC3 还原后复跑：EXIT=0，`1 passed (13.9s)`，`transcript.userRows=[1]`，`send.latency=929ms`，`send.wall=1804ms`。
+
+### AC2 单元
+
+命令：`npx vitest run src/modules/chat/tests/sessionMessageReconciliation.test.ts`
+读数：`Test Files 1 passed (1)`、`Tests 12 passed (12)`（原 10 条 + 新增 2 条，用例名见上）。
+
+### AC3 正控制承重（必须红）
+
+变异：把 realtime-only 分支还原为旧形态
+
+```diff
+-    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(removeOptimisticUserEchoes(server, realtime, serverWindowStart)));
++    return groupThinkingBursts(dedupeAdjacentAssistantEchoes(realtime));
+```
+
+读数：单测 `2 failed | 10 passed (12)`；e2e EXIT=1、`transcript.userRows=[2]`、红逐字在 `:1103` `Expected: 1` / `Received: 2`。`git checkout -- src/modules/chat-session/store/sessionStoreRows.ts` 还原后 `git status --porcelain` 为空，复跑绿（见 AC1）。
+
+### AC4 题面假形态（承重）
+
+(i) 保留发送时的本地打标：从失败 settle 分支删除 `onSessionIdle?.(targetSessionId)`（`src/modules/chat-composer/hooks/useChatComposerState.ts`，临时改动，已还原）。e2e EXIT=1，红在 `:1050` `Expected: "send-failed"` / `Received: "unreachable"`——保留的 processing 标记使坞不进入 send-failed（静默分区先把它降级为 unreachable），判据识别该假形态。
+(ii) 发送失败后清空草稿：在同一失败分支临时调用 `commitSentComposerState()`（清空输入框与存储草稿，已还原）。e2e EXIT=1，`draft.afterSend=""`，红在 `:1074` `Expected: "the draft a send to an unreachable server must not eat"` / `Received: ""`。
+两处变异均 `git checkout --` 还原，`git status --porcelain` 为空。
+
+### AC5 判定面未弱化
+
+- `grep -c "expect(userRows, 'the retried text is exactly one user row, never two').toBe(1);" e2e/activity-dock-truthful.spec.ts` = 1。
+- `git diff develop -- e2e/activity-dock-truthful.spec.ts | grep -c '^-.*toBe(1)'` = 0（该判据文件本轮零改动）。
+- 新增行不含 `retries|repeat-each|test\.skip|test\.only`。
+
+### AC6 静态门与写面
+
+- `npm run typecheck` EXIT=0；`npm run lint` EXIT=0（`grep -E ": error "` 无命中）。
+- `git diff --name-only $(git merge-base develop HEAD)` = `src/modules/chat-session/store/sessionStoreRows.ts`、`src/modules/chat/tests/sessionMessageReconciliation.test.ts`（均在本任务 Touches；任务文件由 task_write 提交）。
+- `src/modules/chat-session/store/sessionStoreRows.ts` 249 行 = develop 249 行（一行替换），未新增非测试文件。
+
+### ADR-007 暗轴
+
+该轴仍暗,理由:改动只在既有调用点接通已导入的 predicate,不新增模块边或依赖环,本轮未重跑 archguard L_D/L_G。
 
 ## DoD
 
