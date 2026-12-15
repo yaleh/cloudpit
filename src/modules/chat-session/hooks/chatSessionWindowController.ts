@@ -151,9 +151,6 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
 
       if (currentSessionId !== requestSessionId) return;
 
-      // `fetchFromServer` reports a failed read by leaving the slot's status at
-      // `error`; the slot object itself is still returned. Treating that as a
-      // completed read is what used to leak `allMessagesLoadedRef` on a 500.
       if (slot && slot.status !== 'error') {
         if (scrollRestoreState) {
           armRestore(scrollRestoreState);
@@ -170,9 +167,7 @@ export function createChatSessionWindow(args: ChatSessionWindowArgs): ChatSessio
           setLoadAllJustFinished(false);
           loadAllFinishedTimerRef.current = null;
         }, 2500);
-      } else {
-        allMessagesLoadedRef.current = false;
-      }
+      } else allMessagesLoadedRef.current = false;
     } catch (error) {
       console.error('Error loading all messages:', error);
       allMessagesLoadedRef.current = false;

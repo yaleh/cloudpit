@@ -445,8 +445,6 @@ function chatSessionBody(
             windowRestore?.operationAuthorization
             && !isOperationDataCurrent(windowRestore.operationAuthorization)
           ) return false;
-          // A superseded read is not the reader's failure; a classified one is
-          // recorded on the slot by the store and drawn by the bar.
           if (read?.aborted || read?.failure) return false;
           const after = sessionStore.getSessionSlot(selectedSession.id);
           if (after) {
@@ -455,8 +453,6 @@ function chatSessionBody(
             messagesOffsetRef.current = after.offset;
           }
           if (source === 'control') armRestore(windowRestore);
-          // Only a read that actually extended the window may widen the drawn
-          // share; a failure above returns before this line.
           setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
           return true;
         } finally {
