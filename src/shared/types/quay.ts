@@ -396,6 +396,14 @@ export type QuaySessionMentionGoal = {
   viaTaskCount: number;
   /** Whether the goal's own id appeared in the message text. */
   mentionedDirectly: boolean;
+  /**
+   * How many criteria linked to this goal the store reports (a superseded/retired criterion is
+   * not counted). `null` when the goal list could not be read, so the UI can tell "no criteria"
+   * apart from "the vocabulary was unreadable".
+   */
+  criteriaTotal: number | null;
+  /** How many of {@link criteriaTotal} are achieved; `null` on the same unreadable-read arm. */
+  criteriaAchieved: number | null;
 };
 
 /**

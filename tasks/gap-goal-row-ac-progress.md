@@ -1,7 +1,7 @@
 ---
 id: gap-goal-row-ac-progress
 title: 会话 goal 行按已达成 AC 比例显示进度：active 不再恒画 50%，0 AC 不画条，AC 全达成标注待裁决
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -77,14 +77,3 @@ depends_on: []
 - src/modules/quay/tests/QuayPanel.test.tsx
 - src/modules/cockpit/tests/CockpitStage.test.tsx
 - tasks/gap-goal-row-ac-progress.md
-
-## Blocker
-
-**2026-12-15T07:03:55.549Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging server/modules/quay/session-mentions.service.ts
-Auto-merging server/modules/quay/tests/session-mentions.test.ts
-CONFLICT (content): Merge conflict in server/modules/quay/tests/session-mentions.test.ts
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：89f617ab-b146-4f95-a02a-8048c74970a9
