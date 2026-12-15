@@ -1,7 +1,7 @@
 ---
 id: gap-chat-subscribe-replay-frame-idempotency
 title: Make chat replay delivery idempotent
-status: todo
+status: ready
 labels:
   - gap
   - defect
