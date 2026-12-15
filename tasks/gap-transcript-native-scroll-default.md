@@ -62,6 +62,7 @@ extra:
 - src/modules/chat/transcript/lazyRowIntrinsicGeometry.ts
 - src/modules/chat-transcript/hooks/useLazyRowObserver.ts
 - src/modules/chat/transcript/ChatMessagesPane.tsx
+- server/shared/tests/architecture-ratchet.baseline.json
 - docs/architecture/05-scrolling.md
 - docs/architecture/04-message-store-and-lazy-loading.md
 - src/modules/chat/tests/lazyMessageRow.test.tsx
