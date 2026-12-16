@@ -81,13 +81,3 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 ## ADR-007
 
 该轴仍暗,理由:本任务只改 README、包元数据（package.json/index.html 非运行时代码）与 scripts/docs 的检查器，未触碰 server/src/shared 的模块、导入边或导出符号，无 L_D/L_G 可测。
-
-## Blocker
-
-**2026-12-16T13:08:55.597Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/docs-readme-rebuild.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7 observed 7fc94b0d37c39488676a3eca825e571229124f7f. The pre-landing checks verified fdd0b689975b266c38b5d4619eb7c9008a978fcf on base 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7; develop is now 7fc94b0d37c39488676a3eca825e571229124f7f. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate fdd0b689975b266c38b5d4619eb7c9008a978fcf was verified on base 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
-- run_id：wk-prod-anchor
-- session_id：cc43959d-74f8-40c8-982b-920cb5cba1d6
