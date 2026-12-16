@@ -85,7 +85,9 @@ together.
 application root, which has `better-sqlite3` installed:
 
 ```bash
-node -e "const D=require('better-sqlite3');const db=new D(process.env.HOME+'/.cloudpit/auth.db',{readonly:true});db.exec(\"VACUUM INTO '\"+process.env.HOME+\"/cloudpit-$(date +%F).db'\");db.close()"
+DB="${DATABASE_PATH:-$HOME/.cloudpit/auth.db}"
+OUT="$HOME/cloudpit-$(date +%F).db"
+node -e 'const D=require("better-sqlite3");const db=new D(process.argv[1],{readonly:true});db.exec("VACUUM INTO '\''" + process.argv[2] + "'\''");db.close()' "$DB" "$OUT"
 ```
 
 Then copy the remaining directories while the server is idle:
