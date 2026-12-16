@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-v3.2-release
 title: Cloudpit v3.2.0 发布：三处发布门红修复、版本钉、release notes 与外部发布窗口
-status: todo
+status: needs-human
 labels:
   - gap
   - release
