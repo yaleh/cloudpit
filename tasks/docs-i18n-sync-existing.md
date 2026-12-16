@@ -63,12 +63,3 @@ goal_ac: AC-528
 - 裸文件名扫描：`registry-bare-filename-scan.js --check` 在本 checkout 返回 1，原因是 canary 载体 `plugin/scripts/quay-deliver.ts` 不在此仓库（该路径在本仓库历史中从未存在），develop 上读数相同 ⇒ 记 not-applicable，非本任务引入。
 - 架构棘轮：本任务只重写 docs/ 翻译并新增 scripts/docs 校验，未改 shared/src/server 的模块边界与导入图；`scripts/tsconfig.json` typecheck 与 oxlint 均绿。
 该轴仍暗,理由:本任务只重写 docs/ 七份 README 翻译并新增 scripts/docs/i18n.mjs 结构校验，未改 shared/src/server 的模块边界与导入图，没有可量化的新读数。
-
-## Blocker
-
-**2026-12-16T13:55:10.983Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded e3355bf9ee958611db81e08f2cbc7a7c6fe0a601 observed 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. The pre-landing checks verified 27467e11106ee0b9b1c9a07451e2f094b024b7f9 on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop is now 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 27467e11106ee0b9b1c9a07451e2f094b024b7f9 was verified on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
-- run_id：wk-prod-anchor
-- session_id：0945d116-00f1-43f2-8fff-b330c974fb61
