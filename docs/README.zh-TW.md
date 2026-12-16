@@ -135,7 +135,7 @@ Cloudpit 隨附七個供應商執行階段。工作階段屬於啟動它的代�
 
 持久狀態位於 `~/.cloudpit` 下，若設定了 `$CLOUDPIT_HOME` 則位於其下。`auth.db` 保存帳戶、
 專案和工作階段索引、設定、OAuth 權杖和觀察狀態，並與附件和語音資料放在一起。伺服器原則是
-`~/.config/cloudpit/server.settings.json` 处的獨立檔案。
+`~/.config/cloudpit/server.settings.json` 處的獨立檔案。
 
 專案檔案和代理對話記錄**不**歸 Cloudpit 所有：它們留在代理自己的目錄中，工作階段索引只是指向
 它們。完整配置、應備份的內容以及還原如何運作，請參見
