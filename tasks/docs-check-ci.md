@@ -84,6 +84,7 @@ goal_ac: AC-530
   ```
 - 负控输出（`node scripts/docs-check.mjs --self-test`，exit 0）：links-bad/images-bad/facts-bad/i18n-heading-bad/i18n-image-bad 均 exit 1；bad-link 与 bad-image 的 stderr 命中 `docs/guide.md:4: missing-link-target ./missing.md` / `missing-image-file ./missing.png`，facts-bad 的 stderr 命中 `docs/admin/diagnostics.md:5: version-mismatch-package-1.2.3 9.9.9`。
 - YAML 解析输出：`yaml` 解析键 `name,on,permissions,concurrency,jobs`，`on.pull_request.paths` = `README.md|docs/**|package.json`，`on.push.paths` 相同，job step 为 `npm run docs:check`。
+- 裸文件名扫描：`registry-bare-filename-scan.js --check` 在本 worktree 与 develop 根检出均返回 1，原因相同（canary 载体 `plugin/scripts/quay-deliver.ts` 不存在于本仓库）；按 not-applicable 记录，非本任务引入（未在仓库内安放 carrier）。
 
 ## Evidence
 
@@ -92,6 +93,6 @@ goal_ac: AC-530
 - AC3：`.github/workflows/docs.yml` 由 `yaml` 解析成功（键 name/on/permissions/concurrency/jobs）；`on.pull_request.paths` 与 `on.push.paths` 均为 `README.md`、`docs/**`、`package.json`；steps 含 `actions/checkout@v6`、`actions/setup-node@v6`（node-version 22）和 `run: npm run docs:check`；`node --test scripts/docs-check.test.mjs` 该用例通过。
 - AC4：`docs/development/docs.md` 列出全部 16 个 slug（home-overview…cockpit-remote）、6 步再生流程（seed → acceptance-instance start → capture-screenshots → --only 单页合并 → stop → docs:check/self-test）、manifest 字段/合并更新与截图新鲜度；`docs/operations/releasing.md` 发布检查单新增 `docs/development/docs.md` 引用与 `release-ff-main-after-publish` 条目（原文含 “main 已 ff 到 release tag” 完成条件）；docs:check 的 links/readme/facts 均通过。
 - AC5：`wc -l`：docs-check.mjs 182、docs-check.test.mjs 157、docs/links.mjs 245、docs/images.mjs 203、docs/facts.mjs 237、docs/i18n.mjs 256、docs/selftest.mjs 183、docs/fact-readers.mjs 104、docs/readme-contract.mjs 80（全部 ≤260）；`npx tsc --noEmit -p scripts/tsconfig.json` exit 0、`oxlint` exit 0；`package.json` 仅新增 `"docs:check": "node scripts/docs-check.mjs"`，无新依赖（生产脚本仅 import `node:*` 与本地 `./`）；`node --test scripts/docs-check.test.mjs` 显式运行 5/5 通过（含“npm run docs:check”用例与 260 行/import 断言）。
-- AC6：实现提交 `ff0d20047` 仅改 Touches 中文件（`git show --name-only` 14 个文件），无 `server/`、`src/`、`shared/` 产品运行时代码改动；Touches 已通过 task_write 补齐新增的 fact-readers/readme-contract/releasing/i18n-status 文件后由 anti-drift-touches-check 复核。
+- AC6：实现提交 `ff0d20047` 仅改 Touches 中文件（`git show --name-only` 14 个文件），无 `server/`、`src/`、`shared/` 产品运行时代码改动；Touches 已通过 task_write 补齐新增文件后复核：`anti-drift-touches-check --task docs-check-ci --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: task docs-check-ci — 14 actual file(s), all within declared Touches (15 glob(s))`（exit 0）。
 
 该轴仍暗,理由:本任务只调整 docs、scripts/docs 检查脚本、CI 工作流与 package.json 脚本项，未改 shared/src/server 的模块边界与导入图，没有可量化的 L_D/L_G 新读数。
