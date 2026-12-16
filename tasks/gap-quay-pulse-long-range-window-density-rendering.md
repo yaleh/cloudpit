@@ -52,7 +52,7 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 - src/modules/quay/hooks/useQuayStatus.ts
 - src/modules/quay/hooks/useSessionPulse.ts
 - src/modules/quay/chartGeometry.ts
-- src/modules/quay/ganttWindow.ts
+- src/modules/quay/gantt/ganttWindow.ts
 - src/modules/quay/ganttDensity.ts
 - src/modules/quay/GanttWindowSelector.tsx
 - src/shared/types/quay.ts
@@ -62,6 +62,7 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 - server/modules/quay/tests/quay-lanes-window.test.ts
 - server/modules/quay/tests/quay.service.test.ts
 - server/shared/types/mcp-tools.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - src/modules/quay/tests/LoopPulseGantt.test.tsx
 - src/modules/quay/tests/PulseStrip.test.tsx
 - src/modules/quay/tests/SessionPulse.test.tsx
@@ -70,7 +71,7 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## Evidence
 
-提交 sha：`c720e5a93`（任务分支 `task/gap-quay-pulse-long-range-window-density-rendering`；合并 develop 的 merge commit `7a80af3b0`）。
+提交 sha：`c720e5a93`（任务分支 `task/gap-quay-pulse-long-range-window-density-rendering`；合并 develop 的 merge commit `7a80af3b0`）；本轮修复提交 `5a38f7ab7`，其后 merge develop `25a1eb731`。
 
 - AC1 服务端：`npx tsx --test --tsconfig server/tsconfig.json server/modules/quay/tests/quay-lanes-window.test.ts` → 8/8 pass；封闭集精确 `[1,3,6,12,24,168,720]`；`5/721/0/abc/-1/1.5 → 3`；白名单恰好 7 条 lanes 条目，`1000`/`721` 拒绝。
 - AC2 回显：fake runner `windowHours:3` 应答 720 请求 → `{gantt:null, unavailable:'plugin-lacks-wide-window'}`；1/3/6/12/24 回显相等时正常返回；168/720 在同版本插件回显时正常。类型 union 在 `src/shared/types/quay.ts` 与 `server/shared/types/mcp-tools.ts` 同步；`GANTT_UNAVAILABLE_REASONS` 三条文案互不相同（24h 升级提示）。
@@ -84,6 +85,9 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 - DoD 负控制：`GANTT_WINDOW_HOURS = [1,3,6,12]` 时 7 档用例 FAIL；删除回显校验后降级用例 actual `['plugin-lacks-lanes-verb', null, 'lanes-read-failed']` FAIL；恢复后两处均 pass。
 - 预合并门：`registry-bare-filename-scan --check` exit 1，输出 `RED: known-sample supervisor-bus-identity.sh not found` —— 这是本仓库（非 quay 树，无 `plugin/scripts/quay-deliver.ts` carrier）的既有环境读数，非本任务 bare-pin；机械 fan-in 在缺少 `plugin/scripts/registry-bare-filename-scan.ts` 时记 `not-applicable`，未添加 carrier/脚本。`anti-drift-touches-check --merge-target develop` exit 0：19 个实际文件全部在 Touches 内。
 - 已知限制：旧版 quay 的非零退出仍归为 `plugin-lacks-lanes-verb`（既有分类合流未在本任务修）；24h 轴标签沿用 `TimelineBar` 的同一 locale 时钟格式（en-US 为 `05:00 PM`），保证三张图同一时刻同文案。
+- 本轮修复（round 2，上轮 suite 红的两类归因）：真回归 3 个已修 —— `shared-domain-boundary.test.ts` 与 `frontend-import-cycle-budget.test.ts` 报目录环 `[modules/quay, modules/quay/hooks]`（hooks 从包根 import `ganttWindow`，而包根组件 import hooks）；把窗口词表移到零出边叶子 `src/modules/quay/gantt/ganttWindow.ts` 后两者分别 7/7、15/15 绿。`architecture-ratchet-pin-freshness.test.ts` 报 `pin=314319 measured=314311`：按合并树重录 census（`lineBudget.totalLines` 314319→314311；`LoopPulseGantt.tsx` 312→300，另 7 个本任务 delta 触及的 grandfathered 文件同步），`architecture-ratchet.test.ts` 9/9 + freshness 4/4 绿（合并 develop `25a1eb731` 后重量同一读数）。4 个判据合计 35/35 pass。
+- 其余 5 个红（`session-filter-realdata`、`fleet-cli-contracts`、`voice-realtime-omission-fill-params-source`、`session-rename-writeback`、`session-synchronizer-exclusions`）是 quay 0.36.0 `QUAY_SUITE_HOME_MODE=isolated` 把 HOME 指到 /tmp 后隐藏 `~/.cloudcli`、`~/.quay-fleet`、voice journal 的既有宿主问题（本任务 delta 只碰 src/modules/quay 与服务端 quay 读面）；按宿主既有做法把本 worktree 以 `inherit` 单独记入 `~/.config/quay/suite-home-mode`（scoped，仅本 worktree，quay 自身仍 isolated），由 fan-in 的 suite 以真实 HOME 运行这 5 个 file。
+- 本轮静态复验：`npx vitest run src/modules/quay/tests` → 10 files / 164 tests pass；`npx tsc --noEmit -p tsconfig.json` exit 0；迁移后 `grep ganttWindow` 无残留旧 specifier。
 
 ## ADR-007
 
