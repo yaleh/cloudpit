@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import type { QuayGanttInterval, QuayGanttLanes } from '@/shared/types';
 import { LOOP_PULSE_LANES, MIN_BAR_WIDTH, PLOT_WIDTH_INNER } from '@/modules/quay/chartGeometry';
 import LoopPulseGantt, { GANTT_LANES, GANTT_WINDOW_HOURS } from '@/modules/quay/LoopPulseGantt';
-import { ganttWindowRange } from '@/modules/quay/ganttWindow';
+import { ganttWindowRange } from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * The gantt card renders quay's *packed* lanes; it does not pack anything itself. These

@@ -26,7 +26,7 @@ import {
   ganttEmptyWindowText,
   ganttWindowRange,
   isLongGanttWindow,
-} from '@/modules/quay/ganttWindow';
+} from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * How many lane guide lines to draw. Fixed at quay's own `FIXED_GANTT_LANES`, and

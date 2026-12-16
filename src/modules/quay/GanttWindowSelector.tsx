@@ -3,7 +3,7 @@ import {
   QUAY_GANTT_HISTORY_WINDOW_HOURS,
   QUAY_GANTT_LIVE_WINDOW_HOURS,
   ganttWindowLabel,
-} from '@/modules/quay/ganttWindow';
+} from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * The Loop pulse window control, shared by the Quay tab card and the title bar's popover.

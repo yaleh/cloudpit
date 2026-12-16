@@ -6,7 +6,7 @@ import {
   DEFAULT_QUAY_GANTT_WINDOW_HOURS,
   QUAY_GANTT_WINDOW_HOURS,
   normalizeGanttWindowHours,
-} from '@/modules/quay/ganttWindow';
+} from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * The four states `QuayPanel` renders. Kept as a discriminated union so the

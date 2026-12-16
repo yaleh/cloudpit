@@ -12,7 +12,7 @@ import {
   DEFAULT_QUAY_GANTT_WINDOW_HOURS,
   QUAY_GANTT_WINDOW_HOURS,
   normalizeGanttWindowHours,
-} from '@/modules/quay/ganttWindow';
+} from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * The title bar's Loop pulse readings: the per-project window, the lanes poll behind the mini

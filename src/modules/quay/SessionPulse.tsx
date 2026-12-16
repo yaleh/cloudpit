@@ -21,7 +21,7 @@ import {
   PLOT_WIDTH_INNER,
 } from '@/modules/quay/chartGeometry';
 import { ganttDensityTitle, ganttIntervalState, pixelColumnBars } from '@/modules/quay/ganttDensity';
-import { isLongGanttWindow } from '@/modules/quay/ganttWindow';
+import { isLongGanttWindow } from '@/modules/quay/gantt/ganttWindow';
 import SessionPulsePopover from '@/modules/quay/SessionPulsePopover';
 import { useSessionPulse, useSessionPulseWindow } from '@/modules/quay/hooks/useSessionPulse';
 

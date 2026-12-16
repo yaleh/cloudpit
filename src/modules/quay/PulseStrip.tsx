@@ -9,7 +9,7 @@ import {
   LOOP_PULSE_PLOT_HEIGHT,
   TIMELINE_PLOT_HEIGHT,
 } from '@/modules/quay/chartGeometry';
-import { QUAY_GANTT_WINDOW_HOURS } from '@/modules/quay/ganttWindow';
+import { QUAY_GANTT_WINDOW_HOURS } from '@/modules/quay/gantt/ganttWindow';
 import LoopPulseGantt from '@/modules/quay/LoopPulseGantt';
 import TimelineBar from '@/modules/quay/TimelineBar';
 import { fanInTimelineRanges, resolveTimelineWindow, testsTimelineRanges } from '@/modules/quay/timelineMapping';
