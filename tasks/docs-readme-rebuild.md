@@ -1,7 +1,7 @@
 ---
 id: docs-readme-rebuild
 title: 重建英文 README 为当前产品面并更新包元数据
-status: todo
+status: ready
 labels:
   - docs
   - feature

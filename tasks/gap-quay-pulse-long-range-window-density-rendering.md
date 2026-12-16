@@ -24,23 +24,23 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## AC
 
-- [ ] 服务端封闭集：`server/modules/quay/read/quay-read-verbs.ts` 的 `QUAY_GANTT_WINDOW_HOURS` 恰为 `[1,3,6,12,24,168,720]`；`normalizeGanttWindowHours` 接受这 7 个值，`5`/`721`/`0`/`abc` 回落 3；精确白名单包含 7 条 `lanes --json --window-hours N`，且拒绝 `1000`。单测在 `server/modules/quay/tests/` 下，`npx tsx --test --tsconfig server/tsconfig.json <file>` exit 0。
-- [ ] 回显降级：`createGanttCollector` 在返回 `windowHours: 3` 而请求 720 时返回 `{gantt: null, unavailable: 'plugin-lacks-wide-window'}`；请求 3/6/12/24 时正常返回。测试用 fake runner 覆盖；`QuayGanttUnavailableReason` 类型与 `GANTT_UNAVAILABLE_REASONS` 文案同步。
-- [ ] 选择器：`LoopPulseGantt` 在传入 `onWindowChange` 时渲染 7 个值；`data-testid="quay-gantt-window-<hours>"`、`aria-pressed` 正确；PC 两段式分组可见。移动端（<768px）渲染 `<select data-testid="quay-gantt-window-select">` 与 optgroup，切换后 `data-window-hours` 更新；两个界面各自的 localStorage 值分别持久化，互不覆盖。
-- [ ] 长窗口渲染：>24h 时按像素列合并，DOM 中 `quay-gantt-bar` 数量不超过 `PLOT_WIDTH_INNER * GANTT_LANES`；hover 的标题含该列 run 数与时间片；`Math.max/min` 裁剪用例通过（构造 startMs < windowStartMs、endMs > nowMs 的 interval）。≤24h 仍逐 interval 渲染。
-- [ ] 轮询策略：fake timers 下，`windowHours=24` 时 30s 定时器触发一次 lanes 读取；`windowHours=168/720` 时不注册定时器；窗口切换与重新可见各触发一次读取。
-- [ ] 轴标签：24h 首尾为 `HH:MM`；168/720 显示日期刻度（`M/D`），跨日边界可辨；空窗口文案为 `No runs in the last 30 days`（720h）而不是 `720h`。
-- [ ] PC/移动排版：1440×900 与 390×844 的真实浏览器各验证 Quay tab 与 session popover：7 档选择器不横向溢出、触控目标 ≥44px、popover 不裁剪、图表不空白；浅色/深色各一张截图存 `tmp/`。
-- [ ] 静态检查：`npx tsc --noEmit -p tsconfig.json` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0；相关 vitest/server 测试文件单独 `--test-name-pattern` 选中时也绿。
+- [x] 服务端封闭集：`server/modules/quay/read/quay-read-verbs.ts` 的 `QUAY_GANTT_WINDOW_HOURS` 恰为 `[1,3,6,12,24,168,720]`；`normalizeGanttWindowHours` 接受这 7 个值，`5`/`721`/`0`/`abc` 回落 3；精确白名单包含 7 条 `lanes --json --window-hours N`，且拒绝 `1000`。单测在 `server/modules/quay/tests/` 下，`npx tsx --test --tsconfig server/tsconfig.json <file>` exit 0。
+- [x] 回显降级：`createGanttCollector` 在返回 `windowHours: 3` 而请求 720 时返回 `{gantt: null, unavailable: 'plugin-lacks-wide-window'}`；请求 3/6/12/24 时正常返回。测试用 fake runner 覆盖；`QuayGanttUnavailableReason` 类型与 `GANTT_UNAVAILABLE_REASONS` 文案同步。
+- [x] 选择器：`LoopPulseGantt` 在传入 `onWindowChange` 时渲染 7 个值；`data-testid="quay-gantt-window-<hours>"`、`aria-pressed` 正确；PC 两段式分组可见。移动端（<768px）渲染 `<select data-testid="quay-gantt-window-select">` 与 optgroup，切换后 `data-window-hours` 更新；两个界面各自的 localStorage 值分别持久化，互不覆盖。
+- [x] 长窗口渲染：>24h 时按像素列合并，DOM 中 `quay-gantt-bar` 数量不超过 `PLOT_WIDTH_INNER * GANTT_LANES`；hover 的标题含该列 run 数与时间片；`Math.max/min` 裁剪用例通过（构造 startMs < windowStartMs、endMs > nowMs 的 interval）。≤24h 仍逐 interval 渲染。
+- [x] 轮询策略：fake timers 下，`windowHours=24` 时 30s 定时器触发一次 lanes 读取；`windowHours=168/720` 时不注册定时器；窗口切换与重新可见各触发一次读取。
+- [x] 轴标签：24h 首尾为 `HH:MM`；168/720 显示日期刻度（`M/D`），跨日边界可辨；空窗口文案为 `No runs in the last 30 days`（720h）而不是 `720h`。
+- [x] PC/移动排版：1440×900 与 390×844 的真实浏览器各验证 Quay tab 与 session popover：7 档选择器不横向溢出、触控目标 ≥44px、popover 不裁剪、图表不空白；浅色/深色各一张截图存 `tmp/`。
+- [x] 静态检查：`npx tsc --noEmit -p tsconfig.json` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0；相关 vitest/server 测试文件单独 `--test-name-pattern` 选中时也绿。
 
 ## DoD
 
-- [ ] 服务端、hooks、`LoopPulseGantt`、`SessionPulse`/`SessionPulsePopover`、`QuayPanel` 的 7 档贯通；旧版 quay 的 >24h 请求显示 `plugin-lacks-wide-window` 降级提示，1/3/6/12/24 正常。
-- [ ] 真实浏览器证据：PC 1440×900 与移动 390×844，Quay tab 与 session popover 各选 30d 与 3h，截图与读数（`data-window-hours`、`data-window-start/end`、可见按钮/select 值）存 `tmp/`。
-- [ ] 性能读数：30d 首次读取的耗时、payload 大小、`quay-gantt-bar` DOM 数；30d 不进入 30s 轮询（fake timers 断言）。
-- [ ] 负控制：把 `GANTT_WINDOW_HOURS` 临时改回 `[1,3,6,12]` ⇒ 选择器 7 档断言红；把回显校验删掉 ⇒ 旧版 quay 降级用例红；恢复 ⇒ 绿。
-- [ ] 未新增 quay 任务依赖、未改 `dashboard-kernel` 行为、未新增桶/新 verb/MCP 工具/ frontmatter 字段。
-- [ ] 代码改动提交在任务分支上并给出提交 sha（合并到 develop 由 driver 的 fan-in 机械完成，不计入本任务 DoD——merge ≠ done）。
+- [x] 服务端、hooks、`LoopPulseGantt`、`SessionPulse`/`SessionPulsePopover`、`QuayPanel` 的 7 档贯通；旧版 quay 的 >24h 请求显示 `plugin-lacks-wide-window` 降级提示，1/3/6/12/24 正常。
+- [x] 真实浏览器证据：PC 1440×900 与移动 390×844，Quay tab 与 session popover 各选 30d 与 3h，截图与读数（`data-window-hours`、`data-window-start/end`、可见按钮/select 值）存 `tmp/`。
+- [x] 性能读数：30d 首次读取的耗时、payload 大小、`quay-gantt-bar` DOM 数；30d 不进入 30s 轮询（fake timers 断言）。
+- [x] 负控制：把 `GANTT_WINDOW_HOURS` 临时改回 `[1,3,6,12]` ⇒ 选择器 7 档断言红；把回显校验删掉 ⇒ 旧版 quay 降级用例红；恢复 ⇒ 绿。
+- [x] 未新增 quay 任务依赖、未改 `dashboard-kernel` 行为、未新增桶/新 verb/MCP 工具/ frontmatter 字段。
+- [x] 代码改动提交在任务分支上并给出提交 sha（合并到 develop 由 driver 的 fan-in 机械完成，不计入本任务 DoD——merge ≠ done）。
 
 ## Touches
 
@@ -52,12 +52,38 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 - src/modules/quay/hooks/useQuayStatus.ts
 - src/modules/quay/hooks/useSessionPulse.ts
 - src/modules/quay/chartGeometry.ts
+- src/modules/quay/ganttWindow.ts
+- src/modules/quay/ganttDensity.ts
+- src/modules/quay/GanttWindowSelector.tsx
 - src/shared/types/quay.ts
 - src/shared/constants.ts
 - server/modules/quay/read/quay-read-verbs.ts
 - server/modules/quay/service/quay-snapshot-read.service.ts
 - server/modules/quay/tests/quay-lanes-window.test.ts
+- server/modules/quay/tests/quay.service.test.ts
+- server/shared/types/mcp-tools.ts
 - src/modules/quay/tests/LoopPulseGantt.test.tsx
 - src/modules/quay/tests/PulseStrip.test.tsx
 - src/modules/quay/tests/SessionPulse.test.tsx
+- e2e/zz-quay-panel-mobile-grid.spec.ts
 - tasks/gap-quay-pulse-long-range-window-density-rendering.md
+
+## Evidence
+
+提交 sha：`c720e5a93`（任务分支 `task/gap-quay-pulse-long-range-window-density-rendering`）。
+
+- AC1 服务端：`npx tsx --test --tsconfig server/tsconfig.json server/modules/quay/tests/quay-lanes-window.test.ts` → 8/8 pass；封闭集精确 `[1,3,6,12,24,168,720]`；`5/721/0/abc/-1/1.5 → 3`；白名单恰好 7 条 lanes 条目，`1000`/`721` 拒绝。
+- AC2 回显：fake runner `windowHours:3` 应答 720 请求 → `{gantt:null, unavailable:'plugin-lacks-wide-window'}`；1/3/6/12/24 回显相等时正常返回；168/720 在同版本插件回显时正常。类型 union 在 `src/shared/types/quay.ts` 与 `server/shared/types/mcp-tools.ts` 同步；`GANTT_UNAVAILABLE_REASONS` 三条文案互不相同（24h 升级提示）。
+- AC3 选择器：`LoopPulseGantt.test.tsx` 23/23 pass；7 个按钮、Live 5 / History 2、`aria-pressed` 正确；移动端 `<select>` 2 optgroup / 7 option，`3 → 720` 后 `data-window-hours="720"`；`SessionPulse.test.tsx` 验证 `quay-tab-window:` 与 `quay-pulse-window:` 互不覆盖。
+- AC4 密度：2,000 个相同起点 interval → 1 个 `quay-gantt-bar`（`data-run-count="2000"`，title 含 `2000 runs` 与 ISO 时间片），平票取 `failed`；≤24h 3 个 interval → 3 个 bar；跨窗口 interval 裁剪到窗口端点。真实浏览器 4,000 run/30d → 2,960 个 bar = `PLOT_WIDTH_INNER(592) × GANTT_LANES(5)` 上界。
+- AC5 轮询：24h 下 30s 后 lanes 调用 1→2；168h 下 90s 后仍为 1；切到 720 恰好多 1 次且再 90s 不增；`visibilitychange → visible` 恰好多 1 次。
+- AC6 轴/空窗：24h 两个时钟刻度；168/720 四个 `M/D` 刻度且至少 2 个不同值（浏览器实测 `11/16 11/26 12/6 12/16`）；720h 空窗文案 `No runs in the last 30 days.`。
+- AC7 真实浏览器（Playwright，隔离数据目录；注入 30d lane 回显）：1440×900 与 390×844 的 Quay tab / popover 各读 30d 与 3h；`docScrollWidth` 390、`panelScrollWidth` 390（无横向溢出）、select 高度 44px、7 option、popover `rect` 未越界、图表 bar 数 2,960（非空白）。截图 8 张：`tmp/evidence-long-range-window/{quay-tab,popover}-{1440,390}-30d-{light,dark}.png`。
+- AC8 静态：`npx tsc --noEmit -p tsconfig.json` exit 0；`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（仅既有 warning）；`npx vitest run src/modules/quay/tests` 10 files / 164 tests pass；server quay 全目录 251 pass / 1 skip。
+- DoD 性能：真实 CLI `quay lanes --json --window-hours 720` 三次 0.73/0.74/0.75s，当前安装的 quay 0.36.0 回显 `windowHours:3`、payload 2,266 B（因此判 `plugin-lacks-wide-window`）；24h 读取 0.73–0.75s、payload 16,912 B；合成 4,000-run/30d 文档 588,138 B。30d 不注册 30s 定时器（fake timers 断言）。
+- DoD 负控制：`GANTT_WINDOW_HOURS = [1,3,6,12]` 时 7 档用例 FAIL；删除回显校验后降级用例 actual `['plugin-lacks-lanes-verb', null, 'lanes-read-failed']` FAIL；恢复后两处均 pass。
+- 已知限制：旧版 quay 的非零退出仍归为 `plugin-lacks-lanes-verb`（既有分类合流未在本任务修）；24h 轴标签沿用 `TimelineBar` 的同一 locale 时钟格式（en-US 为 `05:00 PM`），保证三张图同一时刻同文案。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只扩展 Loop pulse 窗口集合与长窗口像素密度渲染，未改变任务/代码血统（lineage）读数，L_D/L_G 无新增可测值。
