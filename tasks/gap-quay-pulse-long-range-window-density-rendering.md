@@ -95,10 +95,9 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## Blocker
 
-**2026-12-16T12:40:06.489Z — worker 未落地（exited-not-landed）**
+**2026-12-16T12:49:29.293Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-quay-pulse-long-range-window-density-rendering.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 18e3a9897a4505384080a0436d281ef04371e960 observed b6b50c9f70797933140a86ea80e251395bce3a48. The pre-landing checks verified adf4371e0609782372007ea957e057482d002a0c on base 18e3a9897a4505384080a0436d281ef04371e960; develop is now b6b50c9f70797933140a86ea80e251395bce3a48. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate adf4371e0609782372007ea957e057482d002a0c was verified on base 18e3a9897a4505384080a0436d281ef04371e960; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 268b26429bf6fe003ed807452fccedd7f713851a observed 4a33adda232fa4f9cea2fbe36c23a41692fbaadd. The pre-landing checks verified 7780d9fdc4fbf597ef56bd819faf680f5ec2611b on base 268b26429bf6fe003ed807452fccedd7f713851a; develop is now 4a33adda232fa4f9cea2fbe36c23a41692fbaadd. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 7780d9fdc4fbf597ef56bd819faf680f5ec2611b was verified on base 268b26429bf6fe003ed807452fccedd7f713851a; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：6f97bfa0-784a-46ae-bf8a-3532006ef965
+- session_id：fdba500f-42b9-46d7-b526-5bab06e2f212
