@@ -151,9 +151,7 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 
 ## Blocker
 
-**2026-12-15T23:44:41.704Z — worker 未落地（exited-not-landed）**
+**2026-12-16T02:19:47.819Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:   ?? scripts/task-history-generate.ts
+- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
-- session_id：8409e1b9-5905-4758-8a12-9bece59aab31
