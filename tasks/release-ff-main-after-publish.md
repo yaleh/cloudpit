@@ -1,7 +1,7 @@
 ---
 id: release-ff-main-after-publish
 title: 每次发布后把 main 快进到 release tag（不 merge、不 force）
-status: ready
+status: done
 labels:
   - release
   - ci
