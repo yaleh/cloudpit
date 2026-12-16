@@ -19,18 +19,30 @@ export const DEMO_SESSIONS = {
   api: 'c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63',
 };
 
-/** Clicks the settings entry and one of its `data-settings-tab` sections. */
-export async function openSettings(page, tab) {
+/** Opens the settings dialog, one section, and (optionally) one agent sub-category. */
+export async function openSettings(page, tab, category = null) {
   await page.locator('[data-testid="open-settings"]').first().click();
   await page.locator('[data-settings-tab="agents"]').first().waitFor({ state: 'visible' });
   if (tab !== 'agents') await page.locator(`[data-settings-tab="${tab}"]`).first().click();
+  if (category) {
+    await page.locator(`[data-settings-category="${category}"]`).first().click();
+  }
   await page.waitForTimeout(1400);
 }
 
-/** Expands one project row so its sessions are visible. */
+/** Expands one project row so its sessions are visible. A swallowed early click is retried. */
 export async function expandProject(page, name) {
   const row = page.locator('[data-testid="sidebar-project-row"]', { hasText: name }).first();
+  await row.waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
+  const newSession = page.getByText('New Session', { exact: true }).first();
   await row.click();
+  try {
+    await newSession.waitFor({ state: 'visible', timeout: 6000 });
+  } catch {
+    await row.click();
+    await newSession.waitFor({ state: 'visible', timeout: 10000 });
+  }
   await page.waitForTimeout(900);
 }
 
@@ -41,18 +53,35 @@ export async function openNewSession(page, name) {
   await page.waitForTimeout(1600);
 }
 
-/** Switches the workspace's side tab. Tabs that did not fit the strip live in its overflow menu. */
+/** The stable tab ids, so a label can address the same view on either layout. */
+const TAB_IDS = {
+  Chat: 'chat',
+  Architecture: 'architecture',
+  Files: 'files',
+  Quay: 'quay',
+  Shell: 'shell',
+  'Source Control': 'git',
+  Tasks: 'tasks',
+  Browser: 'browser',
+};
+
+/**
+ * Switches the workspace's side tab.
+ *
+ * Desktop draws a pill bar of `role="tab"` cells; a phone draws one `Dialog` trigger that
+ * labels the ACTIVE view and lists every view in its dialog. Both carry `data-workspace-tab`,
+ * which is the address this helper uses when the tab role is not on screen.
+ */
 export async function openTab(page, name) {
   const tab = page.getByRole('tab', { name });
   if ((await tab.count()) > 0 && (await tab.first().isVisible())) {
     await tab.first().click();
   } else {
-    const more = page.getByRole('button', { name: /More views|More actions/i });
-    await more.first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-    await more.first().click();
-    const item = page.getByRole('menuitem', { name }).first();
-    if (await item.count()) await item.click();
-    else await page.getByText(name, { exact: true }).last().click();
+    const trigger = page.locator('[aria-haspopup="dialog"][data-workspace-tab]').first();
+    await trigger.waitFor({ state: 'visible', timeout: 8000 });
+    await trigger.click();
+    const id = TAB_IDS[name] ?? name.toLowerCase();
+    await page.locator(`[data-workspace-tab="${id}"]`).last().click();
   }
   await page.waitForTimeout(1800);
 }
@@ -102,9 +131,9 @@ export const CAPTURE_PLAN = [
     route: '/',
     viewport: 'desktop',
     theme: 'light',
-    state: 'Settings dialog, Agents section',
-    visible: ['Agents', 'Connection Status'],
-    prepare: (page) => openSettings(page, 'agents'),
+    state: 'Settings dialog, Agents section: the built-in model library',
+    visible: ['Agents', 'BUILT-IN MODELS', 'Default (recommended)'],
+    prepare: (page) => openSettings(page, 'agents', 'models'),
   },
   {
     slug: 'resident-running',
@@ -114,6 +143,7 @@ export const CAPTURE_PLAN = [
     state: 'northwind-api expanded; the resident session row in its real, not-running state',
     visible: ['Move the legacy handlers onto the shared router'],
     selector: '[data-resident-state]',
+    prepare: (page) => expandProject(page, 'northwind-api'),
     substitutedFor: 'a live running resident process',
     reason:
       'A running resident needs a provider process and model credential the isolated instance does not have; '
@@ -121,11 +151,11 @@ export const CAPTURE_PLAN = [
   },
   {
     slug: 'cockpit-stage',
-    route: '/cockpit',
+    route: '/cockpit?view=cards',
     viewport: 'desktop',
     theme: 'light',
-    state: 'Cockpit stage over the demo fleet, with the fixture card provider switched on',
-    visible: ['Cockpit'],
+    state: 'Cockpit Cards view over the demo fleet, with the fixture card provider switched on',
+    visible: ['Cards', 'Deploy credential'],
   },
   {
     slug: 'quay-panel',
@@ -133,7 +163,7 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'Quay side panel for northwind-api reading the demo board through the quay CLI',
-    visible: ['quay status'],
+    visible: ['quay status', 'API-015'],
     prepare: (page) => openTab(page, 'Quay'),
   },
   {
@@ -203,7 +233,7 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'The cockpit phone remote: the input half of the same hub',
-    visible: ['Cockpit'],
+    visible: ['Phone remote', 'CONNECTED'],
   },
 ];
 

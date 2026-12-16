@@ -145,6 +145,8 @@ export function validateScreenshots(root, manifestFile = MANIFEST_FILE, galleryF
   for (const entry of entries) {
     const slug = filled(entry?.slug) ? entry.slug : '(unnamed)';
     for (const field of REQUIRED_ENTRY_FIELDS) {
+      // `viewport` is an object checked below; every other required field is text.
+      if (field === 'viewport') continue;
       if (!filled(entry?.[field])) findings.push(`${slug}: missing-field:${field}`);
     }
     if (!isViewport(entry?.viewport)) {

@@ -38,7 +38,7 @@ Starting a conversation in a project: provider, model and the resident switch.
 
 ## Agent settings
 
-The settings dialog's Agents section: provider connection status, account and permissions.
+The settings dialog's Agents section, on the built-in model library every model picker reads.
 
 ![Agent settings](../screenshots/agents-settings.png)
 
@@ -52,8 +52,9 @@ resident. The manifest records this substitution and its reason.
 
 ## Cockpit
 
-The cockpit stage over the demo fleet. Captured with the fixture card provider switched on in the
-instance's own server settings file.
+The cockpit's decision queue (its Cards view) over the demo fleet. Captured with the fixture card
+provider switched on in the instance's own server settings file; the cards' subjects are invented
+for the demo.
 
 ![Cockpit](../screenshots/cockpit-stage.png)
 

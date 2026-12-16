@@ -141,6 +141,7 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
     }
     const readings = await page.evaluate(() => ({
       route: `${location.pathname}${location.search}`,
+      url: location.origin,
       theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
       viewport: { width: window.innerWidth, height: window.innerHeight },
       title: document.title,

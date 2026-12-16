@@ -101,6 +101,41 @@ function repairTranscriptCwd(claudeProjects, directoryProject, from, to) {
   return files;
 }
 
+/**
+ * Rewrites a demo project's `.quay/config.yml` with ABSOLUTE task/goal/adr/meta directories.
+ *
+ * WHY. The seeded fixture ships a portable, relative config, but the quay CLI resolves a relative
+ * `tasks_dir` against the PLUGIN root (its own vendor directory), not the project: a relative board
+ * reads as an empty task list. An absolute path — the shape `quay init` writes for a real project —
+ * makes the project's board readable. The file is inside the private state root, so the absolute
+ * path is a demo path, not a user's.
+ */
+/** @param {string} projectDir @returns {boolean} */
+function rewriteQuayConfig(projectDir) {
+  const configPath = path.join(projectDir, '.quay', 'config.yml');
+  if (!fs.existsSync(configPath)) return false;
+  const board = path.join(projectDir, '.quay');
+  const content = `# .quay/config.yml — demo project (invented)
+providers:
+  native:
+    enabled: true
+    tasks_dir: "${path.join(board, 'tasks')}"
+    env:
+      QUAY_NATIVE_TASKS_DIR: "${path.join(board, 'tasks')}"
+      QUAY_NATIVE_GOAL_DIR: "${path.join(board, 'goals')}"
+      QUAY_NATIVE_ADR_DIR: "${path.join(board, 'adr')}"
+      QUAY_NATIVE_META_DIR: "${path.join(board, 'meta')}"
+loop:
+  repo_root: "${projectDir}"
+  worktree_root: "${projectDir}"
+  test_command: "go test ./..."
+  board: native
+`;
+  if (fs.readFileSync(configPath, 'utf8') === content) return false;
+  fs.writeFileSync(configPath, content);
+  return true;
+}
+
 /** Rewrites the absolute project path stored in a seeded ArchGuard query manifest. */
 /** @param {string} projectDir @param {string} from @param {string} to */
 function rewriteArchguardPaths(projectDir, from, to) {
@@ -135,7 +170,7 @@ export function prepareState(stateDir) {
   const claudeProjects = path.join(stateRoot, 'home', '.claude', 'projects');
   const oldDir = path.join(projectsRoot, OLD_SLUG);
   const newDir = path.join(projectsRoot, NEW_SLUG);
-  const result = { renamed: false, transcripts: 0, archguardFiles: 0, resident: false, stateRoot };
+  const result = { renamed: false, transcripts: 0, archguardFiles: 0, quayConfigs: 0, resident: false, stateRoot };
 
   // 1. Rename the demo frontend out of the acceptance fixture's directory name.
   if (fs.existsSync(oldDir) && !fs.existsSync(newDir)) {
@@ -162,6 +197,7 @@ export function prepareState(stateDir) {
     if (fs.existsSync(projectDir)) {
       result.archguardFiles += rewriteArchguardPaths(projectDir, displayRoot, projectDir);
       result.archguardFiles += rewriteArchguardPaths(projectDir, oldDir, projectDir);
+      if (rewriteQuayConfig(projectDir)) result.quayConfigs = (result.quayConfigs ?? 0) + 1;
     }
   }
 
