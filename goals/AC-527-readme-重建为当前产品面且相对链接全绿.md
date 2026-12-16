@@ -1,7 +1,7 @@
 ---
 id: AC-527
 title: README 重建为当前产品面且相对链接全绿
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-065
 criterion: node -e "const fs=require('fs');const
@@ -32,6 +32,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-16T13:22:17.025Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

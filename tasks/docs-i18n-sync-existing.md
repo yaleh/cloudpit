@@ -1,7 +1,7 @@
 ---
 id: docs-i18n-sync-existing
 title: 将现有 7 份 README 翻译同步到新英文结构
-status: todo
+status: ready
 labels:
   - docs
   - feature

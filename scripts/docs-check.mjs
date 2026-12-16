@@ -10,7 +10,13 @@
  *   node scripts/docs-check.mjs --scope links       [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --scope images      [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --scope screenshots [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope readme      [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --self-test
+ *
+ * The readme scope validates the root README against `scripts/docs/links.mjs`: the 13-section
+ * layout, the provider table read from the registry, the settings and workspace lists read from
+ * their tab strips, relative links and images that resolve, and no old-narrative or drift-prone
+ * commit/file counts.
  *
  * The screenshots scope validates `docs/screenshots/manifest.json` against the PNG files and the
  * gallery in `docs/user/screenshots.md`: sixteen entries, every required field, every file a PNG
@@ -30,6 +36,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { isExternalTarget, listMarkdownReferences, readPngHeader } from './docs/images.mjs';
+import { collectMarkdownFiles, resolveTarget, runLinks, validateReadme } from './docs/links.mjs';
 import { validateScreenshots } from './docs/manifest.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -37,60 +44,10 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 
 /**
  * @typedef {{ file: string, line: number, target: string, reason: string }} Finding
- * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'self-test', json: boolean }} Options
+ * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'readme' | 'self-test', json: boolean }} Options
  */
 
-/** Every Markdown file this check owns: the root README plus `docs/**`. */
-/** @param {string} root @returns {string[]} */
-function collectMarkdownFiles(root) {
-  /** @type {string[]} */
-  const files = [];
-  const readme = path.join(root, 'README.md');
-  if (fs.existsSync(readme)) files.push(readme);
-  /** @param {string} directory */
-  const walk = (directory) => {
-    let entries = [];
-    try {
-      entries = fs.readdirSync(directory, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const entryPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) walk(entryPath);
-      else if (entry.isFile() && entry.name.endsWith('.md')) files.push(entryPath);
-    }
-  };
-  walk(path.join(root, 'docs'));
-  return files;
-}
-
-/** Resolves a Markdown target against its file (and repo-root-relative `/…` targets). */
-/** @param {string} root @param {string} filePath @param {string} target @returns {string} */
-function resolveTarget(root, filePath, target) {
-  const withoutFragment = target.split('#')[0];
-  const unwrapped = withoutFragment.replace(/^<(.*)>$/, '$1');
-  return unwrapped.startsWith('/')
-    ? path.join(root, unwrapped.slice(1))
-    : path.resolve(path.dirname(filePath), decodeURIComponent(unwrapped));
-}
-
-/** @param {string} root @returns {Finding[]} */
-export function runLinks(root) {
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const filePath of collectMarkdownFiles(root)) {
-    const markdown = fs.readFileSync(filePath, 'utf8');
-    for (const reference of listMarkdownReferences(markdown)) {
-      if (reference.image || isExternalTarget(reference.target)) continue;
-      const resolved = resolveTarget(root, filePath, reference.target);
-      if (!fs.existsSync(resolved)) {
-        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'missing-link-target' });
-      }
-    }
-  }
-  return findings;
-}
+export { runLinks };
 
 /** @param {string} root @returns {Finding[]} */
 export function runImages(root) {
@@ -182,7 +139,7 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === '--scope') {
       const scope = argv[index += 1] ?? '';
-      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'self-test') {
+      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'readme' && scope !== 'self-test') {
         process.stderr.write(`docs-check: unknown --scope: ${scope}\n`);
         process.exit(2);
       }
@@ -191,7 +148,7 @@ function parseArgs(argv) {
     else if (arg === '--json') options.json = true;
     else if (arg === '--self-test') options.scope = 'self-test';
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|self-test [--root <dir>] [--json]\n');
+      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|readme|self-test [--root <dir>] [--json]\n');
       process.exit(0);
     } else {
       process.stderr.write(`docs-check: unknown argument: ${arg}\n`);
@@ -208,6 +165,19 @@ function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.scope === 'self-test') process.exit(runSelfTest());
+  if (options.scope === 'readme') {
+    const report = validateReadme(options.root);
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify({ scope: 'readme', root: options.root, ...report }, null, 2)}\n`);
+    } else if (report.problems.length === 0) {
+      process.stdout.write(
+        `docs-check readme: ok (${report.sections} sections, ${report.providers} providers, ${report.settings} settings sections, ${report.surfaces} workspace tabs, ${report.images} images, ${report.links} links)\n`,
+      );
+    } else {
+      for (const problem of report.problems) process.stdout.write(`${problem}\n`);
+    }
+    process.exit(report.problems.length === 0 ? 0 : 1);
+  }
   if (options.scope === 'screenshots') {
     const problems = validateScreenshots(options.root);
     if (options.json) {

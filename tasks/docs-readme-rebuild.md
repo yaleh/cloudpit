@@ -1,7 +1,7 @@
 ---
 id: docs-readme-rebuild
 title: 重建英文 README 为当前产品面并更新包元数据
-status: ready
+status: done
 labels:
   - docs
   - feature
@@ -75,14 +75,9 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 
 
 - **Post-merge 复验（第二轮 worker，merge develop 至 `847554e91` 后）**：`node scripts/docs-check.mjs --scope readme` → `ok (13 sections, 7 providers, 14 settings sections, 8 workspace tabs, 3 images, 50 links)`，exit 0；`--scope images` exit 0（185 个 markdown 文件）；`--scope screenshots` exit 0（16 条）；`--self-test` exit 0（good/links/images 接受，bad-link/bad-image 拒绝）。`quay task check docs-readme-rebuild` → `PASS — all AC and DoD checkboxes checked`。anti-drift：`ANTI-DRIFT OK: task docs-readme-rebuild — 5 actual file(s), all within declared Touches (6 glob(s))`。`quay-rerun-failed.sh` 复跑上一轮 suite 点名的 5 个 real-home fixture 文件（fleet-cli-contracts、voice-realtime-omission-fill-params-source、session-synchronizer-exclusions、session-filter-realdata、session-rename-writeback）在 operator HOME 下 RC=0，逐文件 passed=true —— 上一轮的 suite 红是 0.36.0 provider-HOME 隔离把 `~/.cloudcli`/`~/.quay-fleet`/voice journal 藏起来所致，已按宿主机 `~/.config/quay/suite-home-mode` 为本 worktree 加 `inherit /data/home/yale/work/claudecodeui-worktrees/docs-readme-rebuild` 作用域，develop 基线侧本就 `inherit`，两侧读数口径一致。registry bare-filename scan 在本 worktree 与 develop 主检出上同为 exit 1（`known-sample supervisor-bus-identity.sh not found by scan`）—— 本仓不是 quay 的 `plugin/scripts` carrier，属 canary not-applicable。`--verify-run` → `classification=not-evaluated, reason=no-scoped-command-declared`。
+- **Post-merge 复验（第三轮 worker，merge develop 至 `b7da0654e`，merge commit `9c0a49a66`）**：`node scripts/docs-check.mjs --scope readme` → `ok (13 sections, 7 providers, 14 settings sections, 8 workspace tabs, 3 images, 50 links)`，exit 0；`--scope images` / `--scope screenshots` / `--self-test` 均 exit 0。`npm pack --dry-run` 含 `12.8kB README.md`。anti-drift → `ANTI-DRIFT OK: task docs-readme-rebuild — 5 actual file(s), all within declared Touches (6 glob(s))`。`quay task check docs-readme-rebuild` → PASS。registry bare-filename scan 在本 worktree 与 develop 主检出同为 exit 1（`known-sample supervisor-bus-identity.sh not found by scan`）——本仓不是 quay 的 `plugin/scripts` carrier，canary not-applicable，未造 carrier、未改代码。
+- **上一轮 exited-not-landed 的真因（单飞槽排队，不是本任务代码）**：fan-in suite 在宿主机上是单飞槽（`suite-slot-lib.sh`，S=1；槽 `.git/full-suite.lock.0`）。上一轮 suite-start 12:41:00 时另两个 in-flight 任务的 suite 轮番持槽，本任务的 `suite_slot_holder` 在 `flock -w 1` 循环里静默排队；suite 日志 `fan-in-suite-docs-readme-rebuild~wk-prod-anchor~1797424859843-b33e7a.log` 为 0 字节即排队等待（不是测试 hung），15 分钟后被 driver 静默看门狗 SIGKILL。本轮退出前复核：槽上只有一个 suite（gap-screenshot，已运行约 3 分钟），排队等待应远低于 15 分钟阈值；本任务 delta 未触及测试基础设施。
+
 ## ADR-007
 
 该轴仍暗,理由:本任务只改 README、包元数据（package.json/index.html 非运行时代码）与 scripts/docs 的检查器，未触碰 server/src/shared 的模块、导入边或导出符号，无 L_D/L_G 可测。
-
-## Blocker
-
-**2026-12-16T12:36:06.664Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfidocsr-GbiQBr/quay-run-mfidocsr/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
-- run_id：wk-prod-anchor
-- session_id：271f5a4f-cb64-4264-9fdd-0de5f4c30676
