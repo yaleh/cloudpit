@@ -41,10 +41,10 @@ Cloudpit v3.1.0 之后 `develop` 已积累 5300 个提交（非 merge 855；71 `
 - [x] AC4 版本钉一致：`release.yml` 的 `increment.default` 为 `3.2.0`；`cloudpit-distribution-check.mjs` 的 `NEW_VERSION = '3.2.0'`；测试注释同步且保留 `2.0.0` 历史臂。
 - [x] AC5 release notes 存在：`docs/operations/cloudpit-v3.2.0-release-notes.md` 含 Highlights / Upgrade / Distribution 三节，`npm run docs:check` 退出 0。
 - [x] AC6 预检全绿：Proposal 第 4 条列出的七条命令全部退出 0。
-- [ ] AC7 Release 工作流成功，`npm view @yalehwang/cloudpit version` 为 `3.2.0`，GitHub Release `v3.2.0` 存在（待外部）
-- [ ] AC8 桌面资产可下载：`cloudpit-desktop-3.2.0-win-x64.exe`、`SHASUMS256-windows.txt`、`cloudpit-local-server-v3.2.0-win-x64.tar.gz(.sha256)`（待外部）
-- [ ] AC9 分发核验：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 退出 0、`violations: []`（待外部）
-- [ ] AC10 证据留存：`docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 记录命令、采集时间、退出码与完整 `--json` 输出并提交（待外部）
+- [ ] AC7（待外部）Release 工作流成功，`npm view @yalehwang/cloudpit version` 为 `3.2.0`，GitHub Release `v3.2.0` 存在
+- [ ] AC8（待外部）桌面资产可下载：`cloudpit-desktop-3.2.0-win-x64.exe`、`SHASUMS256-windows.txt`、`cloudpit-local-server-v3.2.0-win-x64.tar.gz(.sha256)`
+- [ ] AC9（待外部）分发核验：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 退出 0、`violations: []`
+- [ ] AC10（待外部）证据留存：`docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 记录命令、采集时间、退出码与完整 `--json` 输出并提交
 
 ## DoD
 
