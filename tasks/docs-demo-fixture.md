@@ -21,7 +21,7 @@ goal_ac: AC-522
 
 1. 读 `docs/operations/isolated-acceptance-environment.md` 与 `scripts/acceptance-instance.mjs` 的 state 布局，确认项目发现、转录索引、Quay/Cockpit/Architecture 的读取路径。
 2. 实现 `scripts/docs-demo-seed.mjs`：`--state-dir`、`--verify`、`--json`；种子只写 state，重复运行幂等。
-3. 在 `scripts/fixtures/docs-demo/` 放演示项目、JSONL 转录、Quay 配置/任务、Cockpit 卡片、architecture fixture；配方复用 `e2e/support/architectureFixture.ts` 与 `e2e/scenarios/*` 的已验证形状。
+3. 在 `scripts/fixtures/docs-demo/` 放三份演示转录、项目清单、Quay 任务、Cockpit 卡片与 architecture fixture；配方复用 `e2e/support/architectureFixture.ts` 与 `e2e/scenarios/*` 的已验证形状。
 4. 建立 `scripts/docs-check.mjs` 骨架：`--scope links`、`--scope images`、`--self-test`；图片校验读 PNG header（宽/高/大小/非空），不引入依赖。
 5. 写 `docs/operations/docs-demo-state.md`：状态目录、种子内容、启动/停止、重新生成、与 live 数据的隔离边界。
 6. 把一次真实 `--verify --json` 的输出固化为 `docs/evidence/docs-demo-state/verify.json`，字段固定为 `projects`、`sessions`、`residentRunning`、`quayInFlight`、`cockpitCards`、`architectureFixtures`、`stateRoot`、`capturedAt`；该文件是 AC-522 的只读判据。
@@ -47,13 +47,15 @@ goal_ac: AC-522
 
 - scripts/docs-demo-seed.mjs (new)
 - scripts/fixtures/docs-demo/projects.json (new)
-- scripts/fixtures/docs-demo/transcripts/*.jsonl (new)
-- scripts/fixtures/docs-demo/quay/*.json (new)
-- scripts/fixtures/docs-demo/cockpit/*.json (new)
-- scripts/fixtures/docs-demo/architecture/*.json (new)
-- scripts/docs-demo-seed.test.mjs (new; explicit run)
-- scripts/docs-check.mjs (new; links/images skeleton)
-- scripts/docs/images.mjs (new; PNG header + manifest)
+- scripts/fixtures/docs-demo/transcripts/frontend-build.jsonl (new)
+- scripts/fixtures/docs-demo/transcripts/api-migration.jsonl (new)
+- scripts/fixtures/docs-demo/transcripts/notes-review.jsonl (new)
+- scripts/fixtures/docs-demo/quay/tasks.json (new)
+- scripts/fixtures/docs-demo/cockpit/cards.json (new)
+- scripts/fixtures/docs-demo/architecture/graph.json (new)
+- scripts/docs-demo-seed.test.mjs (new)
+- scripts/docs-check.mjs (new)
+- scripts/docs/images.mjs (new)
 - docs/operations/docs-demo-state.md (new)
 - docs/evidence/docs-demo-state/verify.json (new)
 - tasks/docs-demo-fixture.md
@@ -63,3 +65,4 @@ goal_ac: AC-522
 - 这是 T2 的硬前置；没有可复现 state，截图任务不能开始。
 - 若某表面（resident/Cockpit/Quay/Architecture）无法确定性种出，先在本任务记录缺口与替代方案，不把问题带进截图任务。
 - `docs/evidence/docs-demo-state/verify.json` 是 AC-522 的只读判据载体；不要用任务状态或会话记录替代它。
+- 任务标签不得使用 `fixture`：quay 的 `fixture` 标签是“不可派发”标记，会让整个任务从 ready-pool 消失。
