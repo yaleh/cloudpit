@@ -5,7 +5,6 @@ status: todo
 labels:
   - docs
   - feature
-  - fixture
 parent: null
 children: []
 extra: {}
