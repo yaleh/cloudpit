@@ -107,6 +107,14 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
   try {
     await page.goto(`${baseUrl}${entry.route}`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2600);
+    // A phone opens with the project drawer over the page; the capture is of the page.
+    if (entry.viewport === 'mobile') {
+      const close = page.getByRole('button', { name: 'Close sidebar' });
+      if ((await close.count()) > 0) {
+        await close.first().click();
+        await page.waitForTimeout(600);
+      }
+    }
     if (entry.prepare) await entry.prepare(page);
     // The first marker doubles as the readiness wait: a lazy session list or an asynchronous
     // graph request must land before the page is read, or a blank state would be captured.

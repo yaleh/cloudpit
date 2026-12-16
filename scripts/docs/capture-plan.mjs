@@ -112,7 +112,7 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'northwind-api expanded; the resident session row in its real, not-running state',
-    visible: ['Migrate the legacy handlers onto the shared router'],
+    visible: ['Move the legacy handlers onto the shared router'],
     selector: '[data-resident-state]',
     substitutedFor: 'a live running resident process',
     reason:

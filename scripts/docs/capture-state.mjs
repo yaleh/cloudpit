@@ -155,11 +155,13 @@ export function prepareState(stateDir) {
     const projectDir = path.join(projectsRoot, slug);
     const displayRoot = `/work/${slug}`;
     result.transcripts += rewriteTranscripts(claudeProjects, projectDir, displayRoot);
-    // 3. A seeded ArchGuard manifest lists the project's absolute source roots. The rename in
-    //    step 1 moved a manifest that still names the OLD directory, so both spellings are folded.
+    // 3. A seeded ArchGuard manifest lists the project's absolute source roots, and the scope
+    //    hygiene check requires them to stay inside the project root. The rename in step 1 moved
+    //    a manifest that names the OLD directory; fold that spelling to the real (new) one. A
+    //    state prepared by an earlier variant may also carry the display root here; fold it back.
     if (fs.existsSync(projectDir)) {
-      result.archguardFiles += rewriteArchguardPaths(projectDir, projectDir, displayRoot);
-      result.archguardFiles += rewriteArchguardPaths(projectDir, oldDir, displayRoot);
+      result.archguardFiles += rewriteArchguardPaths(projectDir, displayRoot, projectDir);
+      result.archguardFiles += rewriteArchguardPaths(projectDir, oldDir, projectDir);
     }
   }
 
