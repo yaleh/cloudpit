@@ -1,242 +1,268 @@
 <!-- cloudpit-translation-banner -->
-> **This translation follows the upstream README. Cloudpit install: `npx @yalehwang/cloudpit`; see [README.md](../README.md) for the current Cloudpit-specific docs.**
+> **英語版 [README](../README.md) の翻訳です。** `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6` · `source-date: 2026-12-16` · インストール: `npx @yalehwang/cloudpit`.
 
 <div align="center">
- <img src="../public/logo.svg" alt="Cloudpit" width="64" height="64">
- <h1>Cloudpit（別名 Claude Code UI）</h1>
- <p><a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>、<a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>、<a href="https://developers.openai.com/codex">Codex</a> のためのデスクトップ／モバイル UI。<br>ローカルでもリモートでも使え、アクティブなプロジェクトとセッションをどこからでも閲覧できます。</p>
+  <h1>Cloudpit</h1>
+  <p><b>7 つの AI コーディングエージェントのためのセルフホスト型 Web インターフェース。</b><br>
+  エージェントが動くマシン上で動かし、プロジェクト、セッション、エージェント設定をデスクトップ
+  ブラウザまたはスマートフォンから使えます。</p>
+  <p>
+    <a href="https://github.com/yaleh/cloudpit/releases">リリース</a> ·
+    <a href="https://github.com/yaleh/cloudpit/issues">Issue</a> ·
+    <a href="./README.md">ドキュメント</a> ·
+    <a href="../CONTRIBUTING.md">コントリビューション</a>
+  </p>
+  <p><sub><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ko.md">한국어</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <b>日本語</b> · <a href="./README.tr.md">Türkçe</a></sub></p>
 </div>
+
+## ヒーロー画面
 
 <p align="center">
- <a href="https://cloudcli.ai/docs">ドキュメント</a> · <a href="https://github.com/yaleh/cloudpit/issues">バグ報告</a> · <a href="../CONTRIBUTING.md">コントリビュート</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./screenshots/chat-dark.png">
+    <img src="./screenshots/chat-hero.png" alt="思考行、ツール行、コンポーザーを備えた Cloudpit の会話" width="1200">
+  </picture>
 </p>
 
-<div align="right"><i><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ko.md">한국어</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <b>日本語</b> · <a href="./README.tr.md">Türkçe</a></i></div>
+<p align="center">
+  <img src="./screenshots/mobile-chat.png" alt="同じ会話をスマートフォンで表示したもの" width="260">
+</p>
 
----
+このページと各ガイドに載っている画像はすべて、稼働中の隔離デモインスタンスから取得したものです。
+各スクリーンショットの撮影ルートとテーマを含む完全な一覧は
+[スクリーンショットギャラリー](./user/screenshots.md) にあります。
 
-## スクリーンショット
+## Cloudpit を選ぶ理由
 
-<div align="center">
+Cloudpit は、すでに使っているコーディングエージェントの上に 1 つの Web UI をかぶせます。マシン
+上にすでにあるプロジェクトと会話を検出し、エージェント自身の設定と認証情報をそのまま使い、
+ターミナルでは得られないものを追加します。
 
-<table>
-<tr>
-<td align="center">
-<h3>デスクトップビュー</h3>
-<img src="../public/screenshots/desktop-main.png" alt="デスクトップインターフェース" width="400">
-<br>
-<em>プロジェクト概要とチャットを表示するメイン画面</em>
-</td>
-<td align="center">
-<h3>モバイル体験</h3>
-<img src="../public/screenshots/mobile-chat.png" alt="モバイルインターフェース" width="250">
-<br>
-<em>タッチ操作に対応したレスポンシブなモバイルデザイン</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI 選択</h3>
-<img src="../public/screenshots/cli-selection.png" alt="CLI 選択" width="400">
-<br>
-<em>Claude Code、Cursor CLI、Codex から選択</em>
-</td>
-</tr>
-</table>
-
-
-
-</div>
-
-## 機能
-
-- **レスポンシブデザイン** - デスクトップ／タブレット／モバイルでシームレスに動作し、モバイルからも Agents を利用可能
-- **インタラクティブチャット UI** - Agents とスムーズにやり取りできる内蔵チャット UI
-- **統合シェルターミナル** - 内蔵シェル機能で Agents の CLI に直接アクセス
-- **ファイルエクスプローラー** - シンタックスハイライトとライブ編集に対応したインタラクティブなファイルツリー
-- **Git エクスプローラー** - 変更の表示、ステージ、コミット。ブランチ切り替えも可能
-- **セッション管理** - 会話の再開、複数セッションの管理、履歴の追跡
-- **プラグインシステム** - カスタムプラグインで CloudCLI を拡張 — 新しいタブ、バックエンドサービス、連携を追加できます。[自分で構築する →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)
+- **7 つのエージェント、1 つのワークスペース。** Claude Code、Codex、Cursor、OpenCode、
+  CodeBuddy、DeepSeek、Antigravity が同じセッション一覧、モデルピッカー、トランスクリプトを
+  共有します。
+- **常駐セッション。** メッセージごとに起動コストを払う代わりに、ターン間でエージェント
+  プロセスを生かし続けます。ステータスバー、アイドル上限、プロセスに届く入力を備えます。
+- **チャット以外のビュー。** ファイルとソース管理、ブラウザセッション、タスクボード、アーキテクチャ
+  グラフ、診断は同じセッション内のタブです。
+- **どこからでも使える。** レイアウトはスマートフォンに適応し、サーバーは自前のリバースプロキシと
+  TLS の背後に置けます。
+- **設計からセルフホスト。** プロジェクトファイル、エージェントの認証情報、トランスクリプトは
+  エージェントがすでに置いている場所に残ります。Cloudpit はそれらを所有せず、インデックスを
+  作るだけです。
 
 ## クイックスタート
 
-### CloudCLI Cloud（推奨）
-
-最速で始める方法 — ローカルのセットアップは不要です。Web、モバイルアプリ、API、またはお気に入りの IDE からアクセスできる、フルマネージドでコンテナ化された開発環境を利用できます。
-
-**[CloudCLI Cloud を始める](https://cloudcli.ai)**
-
-### セルフホスト（オープンソース）
-
-#### npm
-
-**npx** で今すぐ CloudCLI UI を試せます（**Node.js** v22+ が必要）：
+**Node.js 22 以降**と、インストールしてログイン済みのコーディングエージェント CLI が少なくとも
+1 つ必要です。
 
 ```bash
 npx @yalehwang/cloudpit
 ```
 
-または、普段使いするなら **グローバル** にインストール：
+またはグローバルにインストールして常備します。
 
 ```bash
 npm install -g @yalehwang/cloudpit
-cloudcli
+cloudpit
 ```
 
-`http://localhost:3001` を開いてください — 既存のセッションは自動的に検出されます。
+`http://localhost:3001` を開きます。初回起動時に唯一のアカウントを作成し、続いて Git の
+アイデンティティと任意のエージェントログインのための短いオンボーディングウィザードを実行します。
+既存のプロジェクトとセッションは自動的に検出されます。インポートするものはありません。
 
-より詳細な設定オプション、PM2、リモートサーバー設定などについては **[ドキュメントはこちら →](https://cloudcli.ai/docs)** を参照してください。
+このリポジトリからは 2 つの任意のパッケージング経路が提供されます。実験的な Docker サンドボックス
+ランナー（`npx @yalehwang/cloudpit sandbox ~/my-project`、[docker/](../docker/) を参照）と、
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases) の Windows デスクトップトレイアプリです。
 
-#### Docker Sandboxes（実験的）
+永続的にインストールするには、[デプロイ](./admin/deployment.md)、
+[設定](./reference/configuration.md)、
+[データとバックアップ](./admin/data-and-backup.md) に従ってください。
 
-ハイパーバイザーレベルの分離でエージェントをサンドボックスで実行します。デフォルトでは Claude Code が起動します。[`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/) が必要です。
+## 対応エージェント
 
+Cloudpit は 7 つのプロバイダーランタイムを同梱します。セッションはそれを開始したエージェントに
+属し、各エージェントの CLI は独自の認証情報、設定、トランスクリプトディレクトリを保ちます。
+
+| エージェント | ランタイム ID | ライフサイクル | 備考 |
+| --- | --- | --- | --- |
+| Claude | `claude` | 実行ごとまたは常駐 | Claude Code CLI。既定のエージェント |
+| Codex | `codex` | 実行ごとまたは常駐 | OpenAI Codex CLI |
+| Cursor | `cursor` | 実行ごとのみ | Cursor CLI |
+| OpenCode | `opencode` | 実行ごとのみ | OpenCode CLI |
+| CodeBuddy | `codebuddy` | 常駐のみ | 読み取り専用の画面と常駐 ACP ホスト |
+| DeepSeek | `dsh` | 常駐のみ | 共有の DSH ホスト 1 つ |
+| Antigravity | `agy` | 常駐のみ | Antigravity CLI カタログ |
+
+推論レベル、権限モード、モデルカタログ、エージェントごとのログイン手順は異なります。完全な
+機能マトリクスは[プロバイダーとモデルのガイド](./user/providers-and-models.md)に、安定版の
+記述は[プロバイダーリファレンス](./reference/providers.md)にあります。
+
+## 機能ツアー
+
+| 領域 | 得られるもの | ガイド |
+| --- | --- | --- |
+| チャットとコンポーザー | 思考行とツール行を備えたストリーミングトランスクリプト、添付、返信候補、権限を考慮したコンポーザー | [チャットとコンポーザー](./user/chat-and-composer.md) |
+| 常駐セッション | セッションごとに 1 つの長寿命エージェントプロセス。ステータスバーとアイドル上限付き | [常駐セッション](./user/resident-sessions.md) |
+| 音声 | 設定可能な認識エンジンによるディクテーション。リアルタイム取り込み経路を含む | [音声](./user/voice.md) |
+| ファイルとソース管理 | プロジェクトツリー、コードエディター、Git ステータス、ブランチ、履歴、ワークツリー | [ワークスペースタブ](./user/workspace-tabs.md) |
+| ブラウザ | ライブビューと操作を備えた、エージェント駆動のブラウザセッション | [ワークスペースタブ](./user/workspace-tabs.md) |
+| タスク | 任意の TaskMaster 連携 | [ワークスペースタブ](./user/workspace-tabs.md) |
+| プラグイン | サードパーティのタブ、バックエンドサービス、連携 | [設定と診断](./user/settings-and-diagnostics.md) |
+| 推論 | コーディングセッションではない LLM 機能のための、共有エンドポイント 1 つと固定プロファイル 2 つ | [プロバイダーとモデル](./user/providers-and-models.md) |
+| Cockpit | 稼働中の作業を見るフリートレベルの注意ビュー | [Cockpit](./user/cockpit.md) |
+| Quay | プロジェクトのタスクボードと、作業が通る状態 | [Quay](./user/quay.md) |
+| アーキテクチャ | セッションのファイルとエンティティのグラフ | [アーキテクチャ](./user/architecture.md) |
+| 診断 | 機能の状態、ログ、最近の失敗 | [設定と診断](./user/settings-and-diagnostics.md) |
+
+## ワークスペースの画面
+
+セッション内では、タブストリップに次のビューが並びます。
+
+| 画面 | 表示内容 | 表示条件 |
+| --- | --- | --- |
+| チャット | 会話。常に先頭 | 常に |
+| Quay | プロジェクトのタスクボード | プロジェクトに `.quay/config.yml` がある |
+| アーキテクチャ | ファイルとエンティティのグラフ | プロジェクトに ArchGuard 分析インデックスがある |
+| ファイル | プロジェクトツリーとコードエディター | 常に |
+| ソース管理 | Git ステータス、ブランチ、履歴、ワークツリー | 常に |
+| ブラウザ | エージェントが開いたブラウザセッション | 設定でブラウザが有効 |
+| タスク | TaskMaster のタスク | 設定で TaskMaster が有効 |
+| シェル | プロジェクトディレクトリのターミナル | 常に。常駐セッションでは無効 |
+| プラグインタブ | 有効なプラグインごとの独自ビュー | プラグインがインストールされ有効 |
+
+設定には 14 のセクションがあります。エージェント、外観、このデバイス、Git、API とトークン、
+音声、タスク、推論、Cockpit、ブラウザ、プラグイン、通知、About、診断です。
+[設定と診断](./user/settings-and-diagnostics.md)がそれぞれを扱います。
+
+## 設定とデータ
+
+サーバーは `SERVER_PORT`（既定 `3001`）、`HOST`（既定 `0.0.0.0`。ローカルに留めるには
+`127.0.0.1` を設定）、`DATABASE_PATH`、`CLOUDPIT_HOME`、およびプロバイダー固有のホーム
+ディレクトリを読みます。[設定リファレンス](./reference/configuration.md)に完全な一覧、既定値、
+優先順位の規則があります。
+
+永続的な状態は `~/.cloudpit` の下、または設定されていれば `$CLOUDPIT_HOME` の下にあります。
+`auth.db` はアカウント、プロジェクトとセッションのインデックス、設定、OAuth トークン、監視
+状態を、添付ファイルや音声データと並べて保持します。サーバーポリシーは
+`~/.config/cloudpit/server.settings.json` という別ファイルです。
+
+プロジェクトファイルとエージェントのトランスクリプトは Cloudpit が所有するものでは**ありません**。
+それらはエージェント自身のディレクトリに残り、セッションインデックスはそれらを指すだけです。
+完全なレイアウト、バックアップすべきもの、復元の流れは
+[データとバックアップ](./admin/data-and-backup.md)を参照してください。
+
+## セキュリティ
+
+Cloudpit は**シングルユーザー・セルフホスト**のアプリケーションです。最初の登録が唯一の
+アカウントを作成し、以降のすべてのリクエストはそのアカウントのトークンにスコープされます。
+
+- **バインドと認証。** 既定の `HOST=0.0.0.0` により、ネットワーク上のスマートフォンが接続できます。
+  不要なら `HOST=127.0.0.1` を設定し、ポートを公開する前に TLS 付きのリバースプロキシを前に
+  置いてください。[認証とアクセス](./admin/auth-and-access.md)と
+  [デプロイ](./admin/deployment.md)を参照してください。
+- **エージェントの認証情報はエージェントのもの。** ログインは各プロバイダー自身の認証情報
+  ストアに書き込まれ、Cloudpit はアカウントを代理しません。Cloudpit 自身の API キーと
+  パーソナルアクセストークンは**設定 → API とトークン**にあります。
+- **常駐セッションはサーバーの信頼境界を共有します。** 常駐エージェントプロセスはサーバーの
+  オペレーティングシステムユーザーとして実行されます。信頼できるプロジェクトとマシンでのみ
+  常駐モードを有効にしてください。
+- **データルートを非公開に保つ。** `auth.db` はアカウント、API キー、OAuth トークンを含みます。
+  他の認証情報ストアと同様にバックアップし、アクセスを制限してください。
+
+状態のレイアウトは[データとバックアップ](./admin/data-and-backup.md)を、堅牢化した
+インストールは[デプロイ](./admin/deployment.md)を参照してください。
+
+## 開発
+
+```bash
+npm install
+npm run dev        # :3001 のサーバーと Vite 開発サーバー
+npm run build      # クライアントバンドルとサーバービルド
+npm test           # サーバーとスクリプトのテストスイート
+npm run typecheck  # ルート、サーバー、スクリプトの TypeScript プロジェクト
 ```
-npx @yalehwang/cloudpit@latest sandbox ~/my-project
-```
 
-Claude Code、Codex に対応。詳細は[サンドボックスのドキュメント](../docker/)をご覧ください。
+サーバーとスクリプトは TypeScript（または `scripts/` 配下の厳格に検査された JavaScript）で、
+React/Vite クライアントを伴います。開発作業は `tasks/`、`goals/`、`adr/` 配下のタスク・目標・
+決定の記録として追跡されます。まず [CONTRIBUTING.md](../CONTRIBUTING.md)、次に
+[ドキュメントインデックス](./README.md)、そして
+[チャットランタイムのアーキテクチャ](./architecture/README.md)から始めてください。
 
----
+ドキュメントチェックは素の Node スクリプトです。たとえば
+`node scripts/docs-check.mjs --scope readme` と
+`node scripts/docs-check.mjs --scope screenshots` です。
 
-## どちらの選択肢が適していますか？
+## リリース
 
-CloudCLI UI は、CloudCLI Cloud を支えるオープンソースの UI レイヤーです。自分のマシンにセルフホストすることも、フルマネージドのクラウド環境、チーム機能、より深い統合を備えた CloudCLI Cloud を使うこともできます。
+リリースは `.github/workflows/` の 2 つの手動トリガーワークフローによって `develop` から
+切られます。
 
-| | CloudCLI UI（セルフホスト） | CloudCLI Cloud |
-|---|---|---|
-| **対象ユーザー** | 自分のマシン上でローカルの agent セッションに対してフル UI を使いたい開発者 | クラウド上で動く agents をどこからでも利用したいチーム／開発者 |
-| **アクセス方法** | ブラウザ（`[yourip]:port`） | ブラウザ、任意の IDE、REST API、n8n |
-| **セットアップ** | `npx @yalehwang/cloudpit` | セットアップ不要 |
-| **マシンの稼働継続** | はい | いいえ |
-| **モバイルアクセス** | 同一ネットワーク内の任意のブラウザ | 任意のデバイス（ネイティブアプリも準備中） |
-| **利用可能なセッション** | `~/.claude` から全セッションを自動検出 | クラウド環境内の全セッション |
-| **対応エージェント** | Claude Code、Cursor CLI、Codex | Claude Code、Cursor CLI、Codex |
-| **ファイルエクスプローラとGit** | はい（UI に内蔵） | はい（UI に内蔵） |
-| **MCP設定** | UI で管理し、ローカルの `~/.claude` 設定と同期 | UI で管理 |
-| **IDEアクセス** | ローカル IDE | クラウド環境に接続された任意の IDE |
-| **REST API** | はい | はい |
-| **n8n ノード** | いいえ | はい |
-| **チーム共有** | いいえ | はい |
-| **料金プラン** | 無料（オープンソース） | 月 €7〜 |
+1. **Release** — release-it でバージョンを上げ、[CHANGELOG.md](../CHANGELOG.md) を更新し、
+   `vX.Y.Z` をタグ付けし、GitHub リリースを作成して `@yalehwang/cloudpit` を npm に公開します。
+2. **Desktop Release** — そのタグ向けに Windows トレイアプリとローカルサーバーランタイムを
+   ビルドし、リリースに添付します。
 
-> どちらの選択肢でも、AI のサブスクリプション（Claude、Cursor など）はご自身のものを使用します — CloudCLI が提供するのは環境であり、AI そのものではありません。
+リリース履歴は [CHANGELOG.md](../CHANGELOG.md) と
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases) にあります。
 
----
-
-## セキュリティとツール設定
-
-**🔒 重要なお知らせ** すべての Claude Code ツールは **デフォルトで無効** です。これにより、潜在的に有害な操作が自動的に実行されることを防ぎます。
-
-### ツールの有効化
-
-1. **ツール設定を開く** - サイドバーの歯車アイコンをクリック
-2. **必要なツールだけを選んで有効化** - 本当に使うものだけをオンにする
-3. **設定を適用** - 設定内容はローカルに保存されます
-
-<div align="center">
-
-![ツール設定モーダル](../public/screenshots/tools-modal.png)
-*Tools 設定画面 - 必要なものだけを有効にしてください*
-
-</div>
-
-**推奨アプローチ**: まずは基本ツールだけを有効にし、必要に応じて追加してください。これらの設定は後からいつでも調整できます。
-
----
-
-## プラグイン
-
-CloudCLI にはプラグインシステムがあり、独自のフロントエンド UI と（必要に応じて）Node.js バックエンドを持つカスタムタブを追加できます。プラグインは **Settings > Plugins** から git リポジトリを直接指定してインストールするか、自作できます。
-
-### 利用可能なプラグイン
-
-| プラグイン | 説明 |
-|---|---|
-| **[Project Stats](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** | 現在のプロジェクトについて、ファイル数、コード行数、ファイル種別の内訳、最大ファイル、最近変更されたファイルを表示 |
-| **[Web Terminal](https://github.com/cloudcli-ai/cloudcli-plugin-terminal)** | 複数タブに対応した本格的な xterm.js ターミナル |
-| **[Claude Watch](https://github.com/satsuki19980613/cloudcli-claude-watch)** | 長時間実行中の Claude Code セッションのハングを監視し、プロセス操作を提供 |
-| **[CloudCLI Scheduler](https://github.com/grostim/cloudcli-cron)** | ワークスペース単位のスケジュール済みプロンプトを作成し、Codex、Claude Code などのローカル CLI で実行 |
-| **[PRISM CloudCLI](https://github.com/jakeefr/cloudcli-plugin-prism)** | CloudCLI 内で Claude Code のセッション分析を行い、トークン消費の可視化も提供 |
-| **[Sessions](https://github.com/strykereye2/cloudcli-plugin-session-manager)** | アクティブな Claude Code セッションを表示、管理、終了 |
-| **[Token Cost Calculator](https://github.com/NightmareAway/cloudcli-plugin-token-cost-calculator)** | モデル価格とトークン使用量から API コストを計算し、モデル価格プリセットにも対応 |
-| **[Task Queue](https://github.com/TadMSTR/cloudcli-plugin-task-queue)** | エージェントタスクを表示、フィルタリング、起動するためのタスクキューダッシュボード |
-| **[GitHub Issues Board](https://github.com/szmidtpiotr/claude-github-issue)** | GitHub Issues 用の Kanban ボード。TaskMaster との双方向同期と /github-task CLI スキルの自動インストールに対応 |
-
-### 自作する
-
-**[Plugin Starter Template →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** — このリポジトリを fork して独自プラグインを作れます。フロントエンド描画、ライブコンテキスト更新、バックエンドサーバーへの RPC 通信を含む動作例が入っています。
-
-**[プラグインのドキュメント →](https://cloudcli.ai/docs/plugin-overview)** — プラグイン API、manifest 形式、セキュリティモデルなどの完全ガイド。
-
----
-## FAQ
+## よくある質問
 
 <details>
-<summary>Claude Code Remote Control とはどう違いますか？</summary>
+<summary>AI サブスクリプションも別途必要ですか？</summary>
 
-Claude Code Remote Control は、ローカル端末で既に動作しているセッションへメッセージを送れる仕組みです。マシンを起動したままにし、端末も開いたままにする必要があり、ネットワーク接続がない状態が約 10 分続くとセッションがタイムアウトします。
-
-CloudCLI UI と CloudCLI Cloud は、Claude Code の横に別物として存在するのではなく、Claude Code を拡張します — MCP サーバー、権限、設定、セッションは Claude Code がネイティブに使うものと完全に同一です。複製したり、別系統で管理したりしません。
-
-- **すべてのセッションにアクセス** — CloudCLI UI は `~/.claude` フォルダのすべてのセッションを自動検出します。Remote Control は、Claude モバイルアプリで利用可能にするため、1つのアクティブセッションだけを公開します。
-- **設定はあなたの設定** — CloudCLI UI で変更した MCP サーバー、ツール権限、プロジェクト構成は、Claude Code の設定に直接書き込まれて即座に反映され、その逆（Claude Code での変更が UI に反映）も同様です。
-- **対応エージェントがさらに充実** — Claude Code に加えて Cursor CLI、Codex にも対応しています。
-- **チャット窓だけではない完全な UI** — ファイルエクスプローラー、Git 統合、MCP 管理、シェル端末などがすべて組み込まれています。
-- **CloudCLI Cloud はクラウド上で稼働** — ノートパソコンを閉じてもエージェントは動き続けます。監視が要る端末も、スリープ防止も不要です。
+はい。Cloudpit はインターフェースであり、モデルではありません。Claude、Codex、Cursor、OpenCode、
+CodeBuddy、DeepSeek、Antigravity のいずれかのエージェントアカウントまたは API アクセスを
+ご自身で用意してください。
 
 </details>
 
 <details>
-<summary>AI のサブスクリプションは別途支払いが必要ですか？</summary>
+<summary>スマートフォンで使えますか？</summary>
 
-はい。CloudCLI は環境を提供するものであり、AI は含まれません。Claude、Cursor、Codex のいずれかのサブスクリプションはご自身でご用意ください。CloudCLI Cloud のホスティング環境はそれに加えて月額 €7 から提供されます。
-
-</details>
-
-<details>
-<summary>CloudCLI UI をスマホで使えますか？</summary>
-
-はい。セルフホストの場合は、自身のマシンでサーバーを起動し、ネットワーク内のブラウザで `[yourip]:port` を開いてください。CloudCLI Cloud を使う場合は、任意のデバイスからアクセスできます。VPN もポートフォワーディングも不要で、セットアップも不要です。ネイティブアプリも開発中です。
+はい。サーバーを自分のマシンで動かし、スマートフォンから `http://<あなたのIP>:3001` を開きます。
+レイアウトはコンパクトなヘッダー、下部のビュー選択、スマートフォンサイズのコンポーザーに
+切り替わります。
 
 </details>
 
 <details>
-<summary>UI で加えた変更はローカルの Claude Code 設定に影響しますか？</summary>
+<summary>Cloudpit は会話の独自コピーを保持しますか？</summary>
 
-はい、セルフホストの場合です。CloudCLI UI は Claude Code がネイティブに使う `~/.claude` 設定を読み書きします。UI から追加した MCP サーバーは即座に Claude Code に反映され、その逆も同様です。
+保持するのはインデックスであり、2 つ目のトランスクリプトではありません。プロジェクトと
+セッションはエージェント自身のディレクトリから検出され、Cloudpit のデータベースを削除しても
+それらのトランスクリプトは削除されません。
 
 </details>
 
+<details>
+<summary>UI での変更はエージェントの設定に影響しますか？</summary>
+
+はい。UI で変更した MCP サーバー、権限、プロバイダー設定は、エージェントがネイティブに読む
+同じ設定に書き込まれ、その逆も同様です。
+
+</details>
+
+<details>
+<summary>バグはどこに報告しますか？</summary>
+
+[github.com/yaleh/cloudpit/issues](https://github.com/yaleh/cloudpit/issues) で Issue を
+開いてください。リリースバージョン、関係するプロバイダー、サーバーログの該当行を添えてください。
+
+</details>
+
+## 上流との関係
+
+Cloudpit は [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) のフォークで、
+[`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit) として npm に
+公開されています。フォークは `v1.37.3` で上流から分岐し、それ以来独自のプロバイダー、セッション
+ランタイム、ワークスペース画面を育ててきました。分岐後の上流の作業は自動的にマージされず、
+`@cloudcli-ai` の npm スコープとそこからビルドされる Docker イメージは上流のものであり、
+このリポジトリのものではありません。フォーク固有の履歴は
+[CHANGELOG.md](../CHANGELOG.md) と
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases) にあります。
+
 ---
 
-## コミュニティとサポート
-
-- **[ドキュメント](https://cloudcli.ai/docs)** — インストール、設定、機能、トラブルシューティング
-- **[GitHub Issues](https://github.com/yaleh/cloudpit/issues)** — バグ報告と機能要望
-- **[コントリビューションガイド](../CONTRIBUTING.md)** — プロジェクトへの貢献方法
-
-## ライセンス
-
-GNU General Public License v3.0 - 詳細は [LICENSE](../LICENSE) ファイルを参照してください。
-
-このプロジェクトはオープンソースであり、GPL v3 ライセンスの下で無料で使用、修正、再配布できます。
-
-## 謝辞
-
-### 使用技術
-
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropic の公式 CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursor の公式 CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - ユーザーインターフェースライブラリ
-- **[Vite](https://vitejs.dev/)** - 高速ビルドツールと開発サーバー
-- **[Tailwind CSS](https://tailwindcss.com/)** - ユーティリティファーストの CSS フレームワーク
-- **[CodeMirror](https://codemirror.net/)** - 高度なコードエディタ
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(オプション)* - AI を活用したプロジェクト管理とタスク計画
-
----
-
-<div align="center">
- <strong>Claude Code、Cursor、Codex コミュニティのために心を込めて作りました。</strong>
-</div>
+GNU Affero General Public License v3.0 またはそれ以降（AGPL-3.0-or-later）— 第 7 条の追加条項
+を含む全文は [LICENSE](../LICENSE) を参照してください。

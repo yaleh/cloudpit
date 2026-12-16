@@ -1,242 +1,245 @@
 <!-- cloudpit-translation-banner -->
-> **This translation follows the upstream README. Cloudpit install: `npx @yalehwang/cloudpit`; see [README.md](../README.md) for the current Cloudpit-specific docs.**
+> **英文 [README](../README.md) 的翻译。** `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6` · `source-date: 2026-12-16` · 安装：`npx @yalehwang/cloudpit`。
 
 <div align="center">
- <img src="../public/logo.svg" alt="Cloudpit" width="64" height="64">
- <h1>Cloudpit（又名 Claude Code UI）</h1>
- <p><a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>、<a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>、<a href="https://developers.openai.com/codex">Codex</a> 的桌面和移动端 UI。可在本地或远程使用，从任何地方查看激活的项目与会话。</p>
+  <h1>Cloudpit</h1>
+  <p><b>面向七个 AI 编码智能体的自托管 Web 界面。</b><br>
+  在智能体工作的机器上运行它，然后从桌面浏览器或手机使用你的项目、会话和智能体配置。</p>
+  <p>
+    <a href="https://github.com/yaleh/cloudpit/releases">发布</a> ·
+    <a href="https://github.com/yaleh/cloudpit/issues">问题</a> ·
+    <a href="./README.md">文档</a> ·
+    <a href="../CONTRIBUTING.md">参与贡献</a>
+  </p>
+  <p><sub><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ko.md">한국어</a> · <b>简体中文</b> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></sub></p>
 </div>
+
+## 主视觉截图
 
 <p align="center">
- <a href="https://cloudcli.ai/docs">文档</a> · <a href="https://github.com/yaleh/cloudpit/issues">Bug 报告</a> · <a href="../CONTRIBUTING.md">贡献指南</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./screenshots/chat-dark.png">
+    <img src="./screenshots/chat-hero.png" alt="带有思考行、工具行和输入框的 Cloudpit 对话" width="1200">
+  </picture>
 </p>
 
-<div align="right"><i><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ko.md">한국어</a> · <b>简体中文</b> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></i></div>
+<p align="center">
+  <img src="./screenshots/mobile-chat.png" alt="同一对话在手机上的样子" width="260">
+</p>
 
----
+本页和各指南中的每张图片都来自一个正在运行、相互隔离的演示实例。包含每张截图拍摄路由和主题的
+完整集合位于[截图画廊](./user/screenshots.md)。
 
-## 截图
+## 为什么选择 Cloudpit
 
-<div align="center">
+Cloudpit 在你已经在用的编码智能体之上加了一层 Web 界面。它会发现机器上已有的项目和会话，保留
+智能体自身的设置和凭据，并补上终端给不了你的部分：
 
-<table>
-<tr>
-<td align="center">
-<h3>桌面视图</h3>
-<img src="../public/screenshots/desktop-main.png" alt="桌面界面" width="400">
-<br>
-<em>显示项目概览和聊天的主界面</em>
-</td>
-<td align="center">
-<h3>移动体验</h3>
-<img src="../public/screenshots/mobile-chat.png" alt="移动界面" width="250">
-<br>
-<em>具有触控导航的响应式移动设计</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI 选择</h3>
-<img src="../public/screenshots/cli-selection.png" alt="CLI 选择" width="400">
-<br>
-<em>在 Claude Code、Cursor CLI 与 Codex 之间进行选择</em>
-</td>
-</tr>
-</table>
-
-</div>
-
-## 功能
-
-- **响应式设计** - 在桌面、平板和移动设备上无缝运行，让您随时随地使用 Agents
-- **交互聊天界面** - 内置聊天 UI，轻松与 Agents 交流
-- **集成 Shell 终端** - 通过内置 shell 功能直接访问 Agents CLI
-- **文件浏览器** - 交互式文件树，支持语法高亮与实时编辑
-- **Git 浏览器** - 查看、暂存并提交更改，还可切换分支
-- **会话管理** - 恢复对话、管理多个会话并跟踪历史记录
-- **插件系统** - 通过自定义选项卡、后端服务与集成扩展 CloudCLI。 [开始构建 →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)
-- **TaskMaster AI 集成** *(可选)* - 结合 AI 任务规划、PRD 分析与工作流自动化，实现高级项目管理
-- **模型兼容性** - 支持 Claude、GPT 模型家族（完整支持列表可通过 `GET /api/providers/:provider/models` 接口获取）
+- **七个智能体，一个工作区。** Claude Code、Codex、Cursor、OpenCode、CodeBuddy、DeepSeek 和
+  Antigravity 共享同一份会话列表、模型选择器和对话记录。
+- **常驻会话。** 让智能体进程在轮次之间保持存活，而不是每条消息都付一次启动成本，并配有状态
+  栏、空闲上限和能触达进程的输入。
+- **超越聊天。** 文件与源代码管理、浏览器会话、任务看板、架构图和诊断都是同一会话中的标签页。
+- **随处可用。** 布局会适配手机，服务器也可以放在你自己的反向代理和 TLS 之后。
+- **从设计上自托管。** 项目文件、智能体凭据和对话记录留在智能体原本存放它们的地方；
+  Cloudpit 只是为它们建立索引，而不是占有它们。
 
 ## 快速开始
 
-### CloudCLI Cloud（推荐）
-
-无需本地设置即可快速启动。提供可通过网络浏览器、移动应用、API 或喜欢的 IDE 访问的完全集装式托管开发环境。
-
-**[立即开始 CloudCLI Cloud](https://cloudcli.ai)**
-
-### 自托管（开源）
-
-#### npm
-
-启动 CloudCLI UI，只需一行 `npx`（需要 Node.js v22+）：
+需要 **Node.js 22 或更高版本**，以及至少一个已安装并登录的编码智能体 CLI。
 
 ```bash
 npx @yalehwang/cloudpit
 ```
 
-或进行全局安装，便于日常使用：
+或全局安装并长期保留：
 
 ```bash
 npm install -g @yalehwang/cloudpit
-cloudcli
+cloudpit
 ```
 
-打开 `http://localhost:3001`，系统会自动发现所有现有会话。
+打开 `http://localhost:3001`。首次启动会创建唯一的账户，然后运行一段简短的引导向导，用于设置
+你的 Git 身份和可选的智能体登录。已有的项目和会话会被自动发现——无需导入任何东西。
 
-更多配置选项、PM2、远程服务器设置等，请参阅 **[文档 →](https://cloudcli.ai/docs)**。
+本仓库还提供两条可选的打包路径：实验性的 Docker 沙箱运行器
+（`npx @yalehwang/cloudpit sandbox ~/my-project`，参见 [docker/](../docker/)），以及来自
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases) 的 Windows 桌面托盘应用。
 
-#### Docker Sandboxes（实验性）
+若要长期安装，请遵循[部署](./admin/deployment.md)、
+[配置](./reference/configuration.md)和
+[数据与备份](./admin/data-and-backup.md)。
 
-在隔离的沙箱中运行代理，具有虚拟机管理程序级别的隔离。默认启动 Claude Code。需要 [`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/)。
+## 支持的智能体
 
+Cloudpit 随附七个提供方运行时。会话属于启动它的智能体，每个智能体的 CLI 都保留自己的凭据、
+配置和对话记录目录。
+
+| 智能体 | 运行时 ID | 生命周期 | 备注 |
+| --- | --- | --- | --- |
+| Claude | `claude` | 每次运行或常驻 | Claude Code CLI；默认智能体 |
+| Codex | `codex` | 每次运行或常驻 | OpenAI Codex CLI |
+| Cursor | `cursor` | 仅每次运行 | Cursor CLI |
+| OpenCode | `opencode` | 仅每次运行 | OpenCode CLI |
+| CodeBuddy | `codebuddy` | 仅常驻 | 只读界面加一个常驻 ACP 主机 |
+| DeepSeek | `dsh` | 仅常驻 | 一个共享的 DSH 主机 |
+| Antigravity | `agy` | 仅常驻 | Antigravity CLI 目录 |
+
+推理级别、权限模式、模型目录以及每个智能体的登录流程各不相同；
+[提供方与模型指南](./user/providers-and-models.md)包含完整的能力矩阵，
+[提供方参考](./reference/providers.md)保留稳定副本。
+
+## 功能导览
+
+| 领域 | 你会得到什么 | 指南 |
+| --- | --- | --- |
+| 聊天与输入框 | 带思考行和工具行的流式对话记录、附件、回复建议以及感知权限的输入框 | [聊天与输入框](./user/chat-and-composer.md) |
+| 常驻会话 | 每个会话一个长期存活的智能体进程，配有状态栏和空闲上限 | [常驻会话](./user/resident-sessions.md) |
+| 语音 | 通过可配置的识别器进行听写，包括实时采集路径 | [语音](./user/voice.md) |
+| 文件与源代码管理 | 项目树、代码编辑器、Git 状态、分支、历史和工作树 | [工作区标签页](./user/workspace-tabs.md) |
+| 浏览器 | 由智能体驱动、带实时视图和控件的浏览器会话 | [工作区标签页](./user/workspace-tabs.md) |
+| 任务 | 可选的 TaskMaster 集成 | [工作区标签页](./user/workspace-tabs.md) |
+| 插件 | 第三方标签页、后端服务和集成 | [设置与诊断](./user/settings-and-diagnostics.md) |
+| 推理 | 为并非编码会话的 LLM 支撑功能提供一个共享端点和一个固定配置文件 | [提供方与模型](./user/providers-and-models.md) |
+| Cockpit | 面向正在运行工作的机群级关注视图 | [Cockpit](./user/cockpit.md) |
+| Quay | 项目的任务看板以及工作流经的状态 | [Quay](./user/quay.md) |
+| 架构 | 会话的文件和实体图 | [架构](./user/architecture.md) |
+| 诊断 | 功能健康、日志和近期故障 | [设置与诊断](./user/settings-and-diagnostics.md) |
+
+## 工作区界面
+
+在会话内部，标签栏显示以下视图：
+
+| 界面 | 显示内容 | 出现条件 |
+| --- | --- | --- |
+| 聊天 | 对话；始终排在最前 | 始终 |
+| Quay | 项目的任务看板 | 项目含有 `.quay/config.yml` |
+| 架构 | 文件和实体图 | 项目有 ArchGuard 分析索引 |
+| 文件 | 项目树和代码编辑器 | 始终 |
+| 源代码管理 | Git 状态、分支、历史和工作树 | 始终 |
+| 浏览器 | 智能体打开的浏览器会话 | 设置中启用了浏览器 |
+| 任务 | TaskMaster 任务 | 设置中启用了 TaskMaster |
+| Shell | 项目目录中的终端 | 始终；常驻会话中禁用 |
+| 插件标签页 | 每个已启用插件的自有视图 | 插件已安装并启用 |
+
+设置共有 14 个分区：智能体、外观、此设备、Git、API 与令牌、语音、任务、推理、Cockpit、
+浏览器、插件、通知、关于和诊断。
+[设置与诊断](./user/settings-and-diagnostics.md)逐一介绍了它们。
+
+## 配置与数据
+
+服务器读取 `SERVER_PORT`（默认 `3001`）、`HOST`（默认 `0.0.0.0`；设为 `127.0.0.1` 可保持在
+本地）、`DATABASE_PATH`、`CLOUDPIT_HOME` 以及各提供方专用的主目录。
+[配置参考](./reference/configuration.md)列出了完整的集合、默认值和优先级规则。
+
+持久状态位于 `~/.cloudpit` 下，若设置了 `$CLOUDPIT_HOME` 则位于其下。`auth.db` 保存账户、项目
+和会话索引、设置、OAuth 令牌和观察状态，并与附件和语音数据放在一起。服务器策略是
+`~/.config/cloudpit/server.settings.json` 处的独立文件。
+
+项目文件和智能体对话记录**不**归 Cloudpit 所有：它们留在智能体自己的目录中，会话索引只是指向
+它们。完整布局、应备份的内容以及还原如何工作，请参见
+[数据与备份](./admin/data-and-backup.md)。
+
+## 安全
+
+Cloudpit 是一个**单用户、自托管**应用。第一次注册会创建唯一的账户；之后每个请求都限定在该账户
+的令牌之下。
+
+- **绑定与认证。** 默认的 `HOST=0.0.0.0` 让网络中的手机可以连接。若不需要，请设置
+  `HOST=127.0.0.1`，并在对外暴露端口之前，在前面放一个带 TLS 的反向代理。参见
+  [认证与访问](./admin/auth-and-access.md)和[部署](./admin/deployment.md)。
+- **智能体凭据留在智能体处。** 登录会写入每个提供方自己的凭据存储；Cloudpit 不代理账户。
+  Cloudpit 自身的 API 密钥和个人访问令牌位于**设置 → API 与令牌**。
+- **常驻会话共享服务器的信任边界。** 常驻智能体进程以服务器的操作系统用户身份运行。只对你信任
+  的项目和机器启用常驻模式。
+- **保持数据根目录私有。** `auth.db` 包含账户、API 密钥和 OAuth 令牌；像对待任何其他凭据存储
+  一样备份并限制它的访问。
+
+关于状态布局，请参见[数据与备份](./admin/data-and-backup.md)；关于加固安装，请参见
+[部署](./admin/deployment.md)。
+
+## 开发
+
+```bash
+npm install
+npm run dev        # :3001 上的服务器加上 Vite 开发服务器
+npm run build      # 客户端包和服务器构建
+npm test           # 服务器和脚本测试套件
+npm run typecheck  # 根、服务器和脚本的 TypeScript 项目
 ```
-npx @yalehwang/cloudpit@latest sandbox ~/my-project
-```
 
-支持 Claude Code 和 Codex。详情请参阅 [沙箱文档](../docker/)。
+服务器和脚本是 TypeScript（或 `scripts/` 下经过严格检查的 JavaScript），配有 React/Vite
+客户端。开发工作以任务、目标和决策记录的形式追踪在 `tasks/`、`goals/` 和 `adr/` 下。先从
+[CONTRIBUTING.md](../CONTRIBUTING.md)开始，然后是[文档索引](./README.md)和
+[聊天运行时架构](./architecture/README.md)。
 
----
+文档检查是普通的 Node 脚本，例如
+`node scripts/docs-check.mjs --scope readme` 和
+`node scripts/docs-check.mjs --scope screenshots`。
 
-## 哪个选项更适合你？
+## 发布
 
-CloudCLI UI 是 CloudCLI Cloud 的开源 UI 层。你可以在本地机器上自托管它，也可以使用提供团队功能与深入集成的 CloudCLI Cloud。
+发布由 `.github/workflows/` 中两个手动触发的工作流从 `develop` 切出：
 
-| | CloudCLI UI（自托管） | CloudCLI Cloud |
-|---|---|---|
-| **适合对象** | 需要为本地代理会话提供完整 UI 的开发者 | 需要部署在云端，随时从任何地方访问代理的团队与开发者 |
-| **访问方式** | 通过 `[yourip]:port` 在浏览器中访问 | 浏览器、任意 IDE、REST API、n8n |
-| **设置** | `npx @yalehwang/cloudpit` | 无需设置 |
-| **机器需保持开机吗** | 是 | 否 |
-| **移动端访问** | 网络内任意浏览器 | 任意设备（原生应用即将推出） |
-| **可用会话** | 自动发现 `~/.claude` 中的所有会话 | 云端环境内的会话 |
-| **支持的 Agents** | Claude Code、Cursor CLI、Codex | Claude Code、Cursor CLI、Codex |
-| **文件浏览与 Git** | 内置于 UI | 内置于 UI |
-| **MCP 配置** | UI 管理，与本地 `~/.claude` 配置同步 | UI 管理 |
-| **IDE 访问** | 本地 IDE | 任何连接到云环境的 IDE |
-| **REST API** | 是 | 是 |
-| **n8n 节点** | 否 | 是 |
-| **团队共享** | 否 | 是 |
-| **平台费用** | 免费开源 | 起价 €7/月 |
+1. **Release** —— 用 release-it 提升版本，更新 [CHANGELOG.md](../CHANGELOG.md)，打上
+   `vX.Y.Z` 标签，创建 GitHub Release，并将 `@yalehwang/cloudpit` 发布到 npm。
+2. **Desktop Release** —— 为该标签构建 Windows 托盘应用和本地服务器运行时，并将它们附加到
+   发布中。
 
-> 两种方式都使用你自己的 AI 订阅（Claude、Cursor 等）— CloudCLI 提供环境，而非 AI。
-
----
-
-## 安全与工具配置
-
-**🔒 重要提示**: 所有 Claude Code 工具默认**禁用**，可防止潜在的有害操作自动运行。
-
-### 启用工具
-
-1. **打开工具设置** - 点击侧边栏齿轮图标
-2. **选择性启用** - 仅启用所需工具
-3. **应用设置** - 偏好设置保存在本地
-
-<div align="center">
-
-![工具设置弹窗](../public/screenshots/tools-modal.png)
-*工具设置界面 - 只启用你需要的内容*
-
-</div>
-
-**推荐做法**: 先启用基础工具，再根据需要添加其他工具。随时可以调整。
-
----
-
-## 插件
-
-CloudCLI 配备插件系统，允许你添加带自定义前端 UI 和可选 Node.js 后端的选项卡。在 Settings > Plugins 中直接从 Git 仓库安装插件，或自行开发。
-
-### 可用插件
-
-| 插件 | 描述 |
-|---|---|
-| **[Project Stats](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** | 展示当前项目的文件数、代码行数、文件类型分布、最大文件以及最近修改的文件 |
-| **[Web Terminal](https://github.com/cloudcli-ai/cloudcli-plugin-terminal)** | 支持多标签页的完整 xterm.js 终端 |
-| **[Claude Watch](https://github.com/satsuki19980613/cloudcli-claude-watch)** | 监控长时间运行的 Claude Code 会话是否卡住，并提供进程控制 |
-| **[CloudCLI Scheduler](https://github.com/grostim/cloudcli-cron)** | 创建工作区范围的定时提示词，并通过 Codex、Claude Code 等本地 CLI 执行 |
-| **[PRISM CloudCLI](https://github.com/jakeefr/cloudcli-plugin-prism)** | 在 CloudCLI 中提供 Claude Code 会话智能分析，包括 token 消耗可视化 |
-| **[Sessions](https://github.com/strykereye2/cloudcli-plugin-session-manager)** | 查看、管理并终止活动的 Claude Code 会话 |
-| **[Token Cost Calculator](https://github.com/NightmareAway/cloudcli-plugin-token-cost-calculator)** | 根据模型价格和 token 用量计算 API 成本，并支持模型价格预设 |
-| **[Task Queue](https://github.com/TadMSTR/cloudcli-plugin-task-queue)** | 用于查看、筛选和启动代理任务的任务队列仪表板 |
-| **[GitHub Issues Board](https://github.com/szmidtpiotr/claude-github-issue)** | 用于 GitHub Issues 的看板，支持 TaskMaster 双向同步和 /github-task CLI 技能自动安装 |
-
-### 自行构建
-
-**[Plugin Starter Template →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** — Fork 该仓库以构建自己的插件。示例包括前端渲染、实时上下文更新和 RPC 通信。
-
-**[插件文档 →](https://cloudcli.ai/docs/plugin-overview)** — 提供插件 API、清单格式、安全模型等完整指南。
-
----
+发布历史位于 [CHANGELOG.md](../CHANGELOG.md) 和
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases)。
 
 ## 常见问题
 
 <details>
-<summary>与 Claude Code Remote Control 有何不同？</summary>
+<summary>我还需要单独的 AI 订阅吗？</summary>
 
-Claude Code Remote Control 让你发送消息到本地终端中已经运行的会话。该方式要求你的机器保持开机，终端保持开启，断开网络后约 10 分钟会话会超时。
-
-CloudCLI UI 与 CloudCLI Cloud 是对 Claude Code 的扩展，而非旁观 — MCP 服务器、权限、设置、会话与 Claude Code 完全一致。
-
-- **覆盖全部会话** — CloudCLI UI 会自动扫描 `~/.claude` 文件夹中的每个会话。Remote Control 只暴露当前活动的会话。
-- **设置统一** — 在 CloudCLI UI 中修改的 MCP、工具权限等设置会立即写入 Claude Code。
-- **支持更多 Agents** — Claude Code、Cursor CLI、Codex。
-- **完整 UI** — 除了聊天界面，还包括文件浏览器、Git 集成、MCP 管理和 Shell 终端。
-- **CloudCLI Cloud 保持运行于云端** — 关闭本地设备也不会中断代理运行，无需监控终端。
+是的。Cloudpit 是界面，不是模型。你需要自带 Claude、Codex、Cursor、OpenCode、CodeBuddy、
+DeepSeek 或 Antigravity 的智能体账户或 API 访问权限。
 
 </details>
 
 <details>
-<summary>需要额外购买 AI 订阅吗？</summary>
+<summary>可以在手机上使用吗？</summary>
 
-需要。CloudCLI 只提供环境。你仍需自行获取 Claude、Cursor 或 Codex 订阅。CloudCLI Cloud 从 €7/月起提供托管环境。
-
-</details>
-
-<details>
-<summary>能在手机上使用 CloudCLI UI 吗？</summary>
-
-可以。自托管时，在你的设备上运行服务器，然后在网络中的任意浏览器打开 `[yourip]:port`。CloudCLI Cloud 可从任意设备访问，内置原生应用也在开发中。
+可以。在你的机器上运行服务器，然后从手机打开 `http://<你的 IP>:3001`。布局会切换为紧凑的
+头部、底部的视图选择器和手机尺寸的输入框。
 
 </details>
 
 <details>
-<summary>UI 中的更改会影响本地 Claude Code 配置吗？</summary>
+<summary>Cloudpit 会保留我自己的一份对话副本吗？</summary>
 
-会的。自托管模式下，CloudCLI UI 读取并写入 Claude Code 使用的 `~/.claude` 配置。通过 UI 添加的 MCP 服务器会立即在 Claude Code 中可见。
+它保留的是索引，而不是第二份对话记录。项目和会话从智能体自己的目录中发现；删除 Cloudpit 的
+数据库并不会删除那些对话记录。
 
 </details>
+
+<details>
+<summary>我在界面中的更改会影响我的智能体设置吗？</summary>
+
+会。你在界面中更改的 MCP 服务器、权限和提供方设置会写入智能体原生读取的同一份配置，反之亦然。
+
+</details>
+
+<details>
+<summary>我应该在哪里报告缺陷？</summary>
+
+在 [github.com/yaleh/cloudpit/issues](https://github.com/yaleh/cloudpit/issues) 提交问题。
+请附上发布版本、涉及的提供方以及服务器日志中的相关行。
+
+</details>
+
+## 与上游的关系
+
+Cloudpit 是 [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) 的一个分支，以
+[`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit) 发布到 npm。该分支
+在 `v1.37.3` 处与上游分道扬镳，此后发展出自己的提供方、会话运行时和工作区界面。分家之后的上游
+工作不会自动合并，`@cloudcli-ai` 这个 npm 作用域以及由它构建的 Docker 镜像属于上游，而不是本
+仓库。分支特有的历史位于 [CHANGELOG.md](../CHANGELOG.md) 和
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases)。
 
 ---
 
-## 社区与支持
-
-- **[文档](https://cloudcli.ai/docs)** — 安装、配置、功能与故障排除指南
-- **[GitHub Issues](https://github.com/yaleh/cloudpit/issues)** — 报告 Bug 与建议功能
-- **[贡献指南](../CONTRIBUTING.md)** — 如何参与项目贡献
-
-## 许可证
-
-GNU Affero 通用公共许可证 v3.0 或更高版本 (AGPL-3.0-or-later) - 详见 [LICENSE](../LICENSE) 文件。
-
-该项目为开源软件，在 GNU Affero 通用公共许可证 v3.0 或更高版本 (AGPL-3.0-or-later) 下可自由使用、修改与分发。
-
-## 致谢
-
-### 使用技术
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropic 官方 CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursor 官方 CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - 用户界面库
-- **[Vite](https://vitejs.dev/)** - 快速构建工具与开发服务器
-- **[Tailwind CSS](https://tailwindcss.com/)** - 实用先行 CSS 框架
-- **[CodeMirror](https://codemirror.net/)** - 高级代码编辑器
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(可选)* - AI 驱动的项目管理与任务规划
-
----
-
-<div align="center">
- <strong>为 Claude Code、Cursor 和 Codex 社区精心打造。</strong>
-</div>
+GNU Affero General Public License v3.0 或更高版本（AGPL-3.0-or-later）——完整文本（包括第 7 条
+下的附加条款）请参见 [LICENSE](../LICENSE)。
