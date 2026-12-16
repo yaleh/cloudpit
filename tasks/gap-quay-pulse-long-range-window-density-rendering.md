@@ -106,9 +106,9 @@ candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab0
 
 ## Blocker
 
-**2026-12-16T13:30:21.283Z — worker 未落地（exited-not-landed）**
+**2026-12-16T13:40:25.701Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 61ea3e883087774948b0d48db3e8711b091dd73c observed 7d2505f50aaf61242fbbc051e848e8a390c534d9. The pre-landing checks verified c71da84f585e1a6561107bab168b982620e3dc53 on base 61ea3e883087774948b0d48db3e8711b091dd73c; develop is now 7d2505f50aaf61242fbbc051e848e8a390c534d9. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate c71da84f585e1a6561107bab168b982620e3dc53 was verified on base 61ea3e883087774948b0d48db3e8711b091dd73c; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ce67eabda05bd6d78ca0c1effe441b7822a77d9b observed 39cc817fb00a9c1d775d79ac85ca416b5bf8b109. The pre-landing checks verified 4516d5983fcaff07db06b6bc4294e7fff760161a on base ce67eabda05bd6d78ca0c1effe441b7822a77d9b; develop is now 39cc817fb00a9c1d775d79ac85ca416b5bf8b109. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 4516d5983fcaff07db06b6bc4294e7fff760161a was verified on base ce67eabda05bd6d78ca0c1effe441b7822a77d9b; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：b78ab9a9-c567-4fba-9804-3f6d0e765b02
+- session_id：8107997c-eb2a-415e-86aa-132bfc4d3910
