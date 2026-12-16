@@ -151,9 +151,8 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 
 ## Blocker
 
-**2026-12-16T02:48:03.387Z — worker 未落地（exited-not-landed）**
+**2026-12-16T03:24:56.385Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded eb1267658d75dd8f358b25fe508c42347e8e2ea2 observed 24538eb2b1515e53c1664a421dbd90223b6373b1. The pre-landing checks verified 7a14309c47437ed576abdfe5f372f44a54ebb080 on base eb1267658d75dd8f358b25fe508c42347e8e2ea2; develop is now 24538eb2b1515e53c1664a421dbd90223b6373b1. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 7a14309c47437ed576abdfe5f372f44a54ebb080 was verified on base eb1267658d75dd8f358b25fe508c42347e8e2ea2; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
-- session_id：adb48834-2343-4fe7-addc-4bc7f46173e7
+- session_id：90ea6907-0341-4982-843f-dc2dbfa1f569
