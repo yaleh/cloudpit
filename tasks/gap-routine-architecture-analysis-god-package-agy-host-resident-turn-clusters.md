@@ -159,14 +159,6 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - session_id：0a3aa363-1762-4acb-8e7b-c4ae7d155925
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log
 
-## Blocker
-
-**2026-12-16T03:24:56.385Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
-- run_id：wk-prod-anchor
-- session_id：90ea6907-0341-4982-843f-dc2dbfa1f569
-
 ## Needs-Human
 
 **执行 2026-12-16T03:24:58.180Z — 连续修满重试上限仍不合格（标 needs-human）**
