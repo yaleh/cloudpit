@@ -1,7 +1,7 @@
 ---
 id: AC-528
 title: 现有 7 份翻译与新 README 结构同步
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-065
 criterion: node -e "const fs=require('fs');const
@@ -24,6 +24,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-16T14:08:52.463Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
