@@ -1,7 +1,7 @@
 ---
 id: docs-screenshot-capture
 title: 用 MCP 浏览器在隔离实例采集 16 张文档截图
-status: todo
+status: ready
 labels:
   - docs
   - feature
