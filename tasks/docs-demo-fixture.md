@@ -1,7 +1,7 @@
 ---
 id: docs-demo-fixture
 title: 隔离文档演示状态与 docs-check 骨架（16 张截图的前置）
-status: ready
+status: done
 labels:
   - docs
   - feature
