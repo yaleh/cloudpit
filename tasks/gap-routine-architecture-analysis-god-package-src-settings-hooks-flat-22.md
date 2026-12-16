@@ -81,17 +81,6 @@ Extract the 5-file inference cluster (inferenceProfileApi/Draft/Model, inference
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22.md`
 
-## Blocker
-
-**2026-12-15T21:16:00.452Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M server/modules/quay/task-history-generation.model.ts
-fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
-- run_id：wk-prod-anchor
-- session_id：8f48d730-29f1-41f2-9271-e44c73784f10
-- 处置：主检出已恢复 clean（那些改动由对应任务自行落地）；本续做轮已重新合并 develop、重跑全部判据后退出。
-
 ## Needs-Human
 
 **执行 2026-12-15T21:16:01.697Z — 连续修满重试上限仍不合格（标 needs-human）**
@@ -103,3 +92,12 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
 - session_id：8f48d730-29f1-41f2-9271-e44c73784f10
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22-wk-prod-anchor.log
+
+## Blocker
+
+**2026-12-15T23:31:26.296Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:   ?? scripts/task-history-generate.ts
+- run_id：wk-prod-anchor
+- session_id：8767369f-3192-4c6b-858f-1a760a1c1156
