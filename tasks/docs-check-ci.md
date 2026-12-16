@@ -1,7 +1,7 @@
 ---
 id: docs-check-ci
 title: docs:check 全量检查 + CI 工作流 + 发布钩子
-status: todo
+status: ready
 labels:
   - docs
   - feature
