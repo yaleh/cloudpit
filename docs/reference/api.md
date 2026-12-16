@@ -73,7 +73,7 @@ Every mount below is protected unless the auth column says otherwise.
 | `/api/cockpit/cards` | cockpit cards | `GET /`, `GET /:id/brief`, `POST /confirm`, `POST /dismiss` |
 | `/api/liaison`, `/api/scheduled-messages` | session-to-session delivery, timers | send, schedule, cancel |
 | `/api/taskmaster`, `/api/commands` | TaskMaster integration and command discovery | list/run |
-| `/mcp` | the MCP gateway (OAuth or `ccp_` token) | streamable HTTP MCP endpoint |
+| `/mcp` | the MCP gateway (OAuth or `ccp_` token); mounted only when `MCP_ENABLED` is truthy | streamable HTTP MCP endpoint |
 
 The provider mount is the one to read first when adding a client: model catalogs, auth status and
 session history all live there. See [Providers](./providers.md) for the capability semantics.

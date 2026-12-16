@@ -48,6 +48,7 @@ silently pass for a rollback. Two voice knobs (`VOICE_REALTIME_CLOSING_TURN`,
 | `JWT_SECRET` | generated per installation, stored in `auth.db` | signing key for session tokens; changing it signs everyone out |
 | `API_KEY` | unset | when set, every `/api` request must carry `x-api-key` |
 | `PORT` | unset | legacy alias for `SERVER_PORT` (the CLI honours it when `SERVER_PORT` is unset) |
+| `MCP_ENABLED` | unset (closed) | `1/true/yes/on` mounts the `/mcp` gateway; any other value, including a typo, keeps it closed and is logged |
 | `PUBLIC_BASE_URL` | unset | public origin for MCP OAuth discovery; must be `https://…` or `http://localhost`/`http://127.0.0.1` |
 | `MCP_ACCESS_TOKEN_TTL_SEC` | `3600` | MCP OAuth access-token lifetime |
 | `MCP_REFRESH_TOKEN_TTL_DAYS` | `30` | MCP OAuth refresh-token lifetime |
