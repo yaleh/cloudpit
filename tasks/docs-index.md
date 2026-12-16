@@ -1,7 +1,7 @@
 ---
 id: docs-index
 title: 建立 docs/README.md 索引并标注内部工作记录
-status: ready
+status: done
 labels:
   - docs
   - feature
