@@ -1,154 +1,144 @@
 #!/usr/bin/env node
 /**
- * The documentation checker skeleton: relative links, image files, and a self-test.
+ * The documentation checker CLI: `npm run docs:check`.
  *
- * WHY IT EXISTS. The README grew a set of absolute image URLs and dead relative links that no
- * mechanical check ever saw. This script is the seam the docs tasks extend: `--scope links` and
- * `--scope images` today, with facts/i18n/screenshots scopes landing in `docs-check-ci`.
+ * SCOPES
+ *   links       every relative link in product Markdown resolves (internal records excluded)
+ *   images      every relative image resolves to a non-empty PNG with a readable header
+ *   facts       code-derived pins: provider registry keys, locale directories, package version,
+ *               screenshot inventory, and forbidden old-narrative text; each drift names the file
+ *   i18n        every README translation matches the English README's shape
+ *   screenshots manifest entries, PNG files, readings and gallery (plus a >60-day freshness warning)
+ *   readme      the root README's 13-section contract and code-derived facts
  *
  * USAGE
- *   node scripts/docs-check.mjs --scope links       [--root <dir>] [--json]
- *   node scripts/docs-check.mjs --scope images      [--root <dir>] [--json]
- *   node scripts/docs-check.mjs --scope screenshots [--root <dir>] [--json]
- *   node scripts/docs-check.mjs --scope readme      [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs [--scope links|images|facts|i18n|screenshots|readme|all]
+ *                               [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --self-test
  *
- * The readme scope validates the root README against `scripts/docs/links.mjs`: the 13-section
- * layout, the provider table read from the registry, the settings and workspace lists read from
- * their tab strips, relative links and images that resolve, and no old-narrative or drift-prone
- * commit/file counts.
- *
- * The screenshots scope validates `docs/screenshots/manifest.json` against the PNG files and the
- * gallery in `docs/user/screenshots.md`: sixteen entries, every required field, every file a PNG
- * whose header matches the recorded viewport, distinct SHA-256 per screenshot, recorded browser
- * readings that agree with the entry, no forbidden visible text, and every image referenced by
- * the gallery. Its contract lives in `scripts/docs/manifest.mjs`.
  * EXIT CODES
  *   0  no findings (or every self-test arm behaved)
- *   1  findings (each one names the file, line and target)
+ *   1  findings (each one names the file, line and target; printed to stdout and stderr)
  *   2  usage error (missing/unknown --scope, unreadable root)
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { isExternalTarget, listMarkdownReferences, readPngHeader } from './docs/images.mjs';
-import { collectMarkdownFiles, resolveTarget, runLinks, validateReadme } from './docs/links.mjs';
+import { collectMarkdownFiles, resolveTarget, runImages } from './docs/images.mjs';
+import { runLinks, validateReadme } from './docs/links.mjs';
+import { screenshotFreshnessWarnings, validateFacts } from './docs/facts.mjs';
+import { validateI18n } from './docs/i18n.mjs';
 import { validateScreenshots } from './docs/manifest.mjs';
+import { runSelfTest } from './docs/selftest.mjs';
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const CLI_PATH = fileURLToPath(import.meta.url);
+const SCRIPT_DIR = path.dirname(CLI_PATH);
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
-
-/**
- * @typedef {{ file: string, line: number, target: string, reason: string }} Finding
- * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'readme' | 'self-test', json: boolean }} Options
- */
+const SCOPES = ['links', 'images', 'facts', 'i18n', 'screenshots', 'readme'];
 
 export { runLinks };
 
-/** @param {string} root @returns {Finding[]} */
-export function runImages(root) {
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const filePath of collectMarkdownFiles(root)) {
-    const markdown = fs.readFileSync(filePath, 'utf8');
-    for (const reference of listMarkdownReferences(markdown)) {
-      if (!reference.image || isExternalTarget(reference.target)) continue;
-      const resolved = resolveTarget(root, filePath, reference.target);
-      if (!fs.existsSync(resolved)) {
-        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'missing-image-file' });
-        continue;
-      }
-      if (!resolved.toLowerCase().endsWith('.png')) continue;
-      const header = readPngHeader(fs.readFileSync(resolved));
-      if (header === null) {
-        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'not-a-png' });
-      } else if (header.width === 0 || header.height === 0 || header.bytes === 0) {
-        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: `empty-png:${header.width}x${header.height}` });
-      }
-    }
+/** @typedef {{ file: string, line?: number, target?: string, reason: string }} Finding */
+
+/** @param {string} root @param {string} file */
+function relativePath(root, file) {
+  return path.relative(root, file).split(path.sep).join('/') || file;
+}
+
+/** @param {string} root @param {Finding} finding */
+function findingLine(root, finding) {
+  const target = finding.target ? ` ${finding.target}` : '';
+  return `${relativePath(root, finding.file)}:${finding.line ?? 1}: ${finding.reason}${target}`;
+}
+
+/** Findings go to BOTH streams: humans read stderr, older tests read stdout. */
+/** @param {string} line */
+function writeFinding(line) {
+  process.stdout.write(`${line}\n`);
+  process.stderr.write(`${line}\n`);
+}
+
+/** @param {string} scope @param {string} root */
+function runScope(scope, root) {
+  if (scope === 'links') {
+    const findings = runLinks(root);
+    return {
+      ok: findings.length === 0,
+      lines: findings.map((finding) => findingLine(root, finding)),
+      summary: `docs-check links: ok (${collectMarkdownFiles(root).length} markdown files)`,
+      data: { scope, root, findings },
+    };
   }
-  return findings;
-}
-
-/** A 1x1 transparent PNG, enough for the good fixture's image arm. */
-const ONE_PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-);
-
-/** Runs this script as a child process so the self-test checks REAL exit codes. */
-/** @param {string[]} args @returns {{ status: number | null, stdout: string, stderr: string }} */
-function runSelf(args) {
-  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8' });
-  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
-}
-
-/** Writes the three fixture trees the self-test drives, and reports each arm. */
-function runSelfTest() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-selftest-'));
-  /** @type {string[]} */
-  const failures = [];
-  try {
-    for (const fixture of ['good', 'bad-link', 'bad-image']) {
-      fs.mkdirSync(path.join(root, fixture, 'docs'), { recursive: true });
-    }
-    fs.writeFileSync(path.join(root, 'good', 'docs', 'readme.md'), '# Readme\n');
-    fs.writeFileSync(path.join(root, 'good', 'docs', 'shot.png'), ONE_PIXEL_PNG);
-    fs.writeFileSync(
-      path.join(root, 'good', 'docs', 'guide.md'),
-      '# Guide\n\nSee [readme](./readme.md) and ![shot](./shot.png).\n',
+  if (scope === 'images') {
+    const findings = runImages(root);
+    return {
+      ok: findings.length === 0,
+      lines: findings.map((finding) => findingLine(root, finding)),
+      summary: `docs-check images: ok (${collectMarkdownFiles(root).length} markdown files)`,
+      data: { scope, root, findings },
+    };
+  }
+  if (scope === 'facts') {
+    const report = validateFacts(root);
+    return {
+      ok: report.findings.length === 0,
+      lines: report.findings.map((finding) => findingLine(root, finding)),
+      summary: `docs-check facts: ok (${report.providers} providers, ${report.locales} locales, package v${report.version})`,
+      data: { scope, root, ...report },
+    };
+  }
+  if (scope === 'i18n') {
+    const report = validateI18n(root);
+    return {
+      ok: report.problems.length === 0,
+      lines: report.problems,
+      summary: `docs-check i18n: ok (${report.languages} translations, ${report.headings} headings, ${report.images} images, ${report.links} links)`,
+      data: { scope, root, ...report },
+    };
+  }
+  if (scope === 'screenshots') {
+    const problems = validateScreenshots(root);
+    const warnings = screenshotFreshnessWarnings(root).map(
+      (warning) => `docs-check screenshots: warning: ${warning}`,
     );
-    fs.writeFileSync(path.join(root, 'bad-link', 'docs', 'guide.md'), '# Guide\n\nSee [gone](./missing.md).\n');
-    fs.writeFileSync(path.join(root, 'bad-image', 'docs', 'guide.md'), '# Guide\n\n![gone](./missing.png)\n');
-
-    /** @type {Array<{ name: string, args: string[], want: number, includes: string }>} */
-    const arms = [
-      { name: 'links-good', args: ['--scope', 'links', '--root', path.join(root, 'good')], want: 0, includes: '' },
-      { name: 'images-good', args: ['--scope', 'images', '--root', path.join(root, 'good')], want: 0, includes: '' },
-      { name: 'links-bad', args: ['--scope', 'links', '--root', path.join(root, 'bad-link')], want: 1, includes: 'missing.md' },
-      { name: 'images-bad', args: ['--scope', 'images', '--root', path.join(root, 'bad-image')], want: 1, includes: 'missing.png' },
-    ];
-    for (const arm of arms) {
-      const result = runSelf(arm.args);
-      const combined = `${result.stdout}${result.stderr}`;
-      if (result.status !== arm.want || !combined.includes(arm.includes)) {
-        failures.push(`${arm.name}: exit ${result.status}, expected ${arm.want} mentioning ${JSON.stringify(arm.includes)}`);
-      }
-      process.stdout.write(`self-test ${arm.name}: exit ${result.status} (expected ${arm.want})\n`);
-    }
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    return {
+      ok: problems.length === 0,
+      lines: problems.map((problem) => `docs/screenshots/manifest.json: ${problem}`),
+      warnings,
+      summary: 'docs-check screenshots: ok (16 entries, files, readings and gallery)',
+      data: { scope, root, problems, warnings },
+    };
   }
-  if (failures.length > 0) {
-    for (const failure of failures) process.stderr.write(`docs-check: self-test failed: ${failure}\n`);
-    return 1;
-  }
-  process.stdout.write('self-test: ok (good/links/images accepted; bad-link and bad-image rejected)\n');
-  return 0;
+  const report = validateReadme(root);
+  return {
+    ok: report.problems.length === 0,
+    lines: report.problems,
+    summary: `docs-check readme: ok (${report.sections} sections, ${report.providers} providers, ${report.settings} settings sections, ${report.surfaces} workspace tabs, ${report.images} images, ${report.links} links)`,
+    data: { scope, root, ...report },
+  };
 }
 
-/** @param {string[]} argv @returns {Options} */
+/** @param {string[]} argv @returns {{ root: string, scope: string, json: boolean, selfTest: boolean }} */
 function parseArgs(argv) {
-  /** @type {Options} */
-  const options = { root: REPO_ROOT, scope: 'links', json: false };
+  /** @type {{ root: string, scope: string, json: boolean, selfTest: boolean }} */
+  const options = { root: REPO_ROOT, scope: 'all', json: false, selfTest: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--scope') {
-      const scope = argv[index += 1] ?? '';
-      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'readme' && scope !== 'self-test') {
+      const scope = argv[(index += 1)] ?? '';
+      if (scope !== 'all' && !SCOPES.includes(scope)) {
         process.stderr.write(`docs-check: unknown --scope: ${scope}\n`);
         process.exit(2);
       }
       options.scope = scope;
-    } else if (arg === '--root') options.root = path.resolve(argv[index += 1] ?? '');
+    } else if (arg === '--root') options.root = path.resolve(argv[(index += 1)] ?? '');
     else if (arg === '--json') options.json = true;
-    else if (arg === '--self-test') options.scope = 'self-test';
+    else if (arg === '--self-test') options.selfTest = true;
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|readme|self-test [--root <dir>] [--json]\n');
+      process.stdout.write(`usage: node scripts/docs-check.mjs --scope ${SCOPES.join('|')}|all [--root <dir>] [--json]\n`);
+      process.stdout.write('       node scripts/docs-check.mjs --self-test\n');
       process.exit(0);
     } else {
       process.stderr.write(`docs-check: unknown argument: ${arg}\n`);
@@ -164,44 +154,29 @@ function parseArgs(argv) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  if (options.scope === 'self-test') process.exit(runSelfTest());
-  if (options.scope === 'readme') {
-    const report = validateReadme(options.root);
-    if (options.json) {
-      process.stdout.write(`${JSON.stringify({ scope: 'readme', root: options.root, ...report }, null, 2)}\n`);
-    } else if (report.problems.length === 0) {
-      process.stdout.write(
-        `docs-check readme: ok (${report.sections} sections, ${report.providers} providers, ${report.settings} settings sections, ${report.surfaces} workspace tabs, ${report.images} images, ${report.links} links)\n`,
-      );
-    } else {
-      for (const problem of report.problems) process.stdout.write(`${problem}\n`);
-    }
-    process.exit(report.problems.length === 0 ? 0 : 1);
-  }
-  if (options.scope === 'screenshots') {
-    const problems = validateScreenshots(options.root);
-    if (options.json) {
-      process.stdout.write(`${JSON.stringify({ scope: 'screenshots', root: options.root, problems }, null, 2)}\n`);
-    } else if (problems.length === 0) {
-      process.stdout.write('docs-check screenshots: ok (16 entries, files, readings and gallery)\n');
-    } else {
-      for (const problem of problems) process.stdout.write(`${problem}\n`);
-    }
-    process.exit(problems.length === 0 ? 0 : 1);
-  }
-  const findings = options.scope === 'links' ? runLinks(options.root) : runImages(options.root);
+  if (options.selfTest) process.exit(runSelfTest(CLI_PATH));
+  const scopes = options.scope === 'all' ? SCOPES : [options.scope];
+  const results = scopes.map((scope) => runScope(scope, options.root));
   if (options.json) {
-    process.stdout.write(`${JSON.stringify({ scope: options.scope, root: options.root, findings }, null, 2)}\n`);
-  } else if (findings.length === 0) {
-    process.stdout.write(`docs-check ${options.scope}: ok (${collectMarkdownFiles(options.root).length} markdown files)\n`);
+    const payload = options.scope === 'all' ? { scope: 'all', root: options.root, results: results.map((result) => result.data) } : results[0].data;
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else {
-    for (const finding of findings) {
-      process.stdout.write(`${path.relative(options.root, finding.file)}:${finding.line}: ${finding.reason} ${finding.target}\n`);
+    for (const result of results) {
+      for (const warning of result.warnings ?? []) process.stderr.write(`${warning}\n`);
+      for (const line of result.lines) writeFinding(line);
+      if (result.ok) {
+        process.stdout.write(`${result.summary}\n`);
+        for (const warning of result.warnings ?? []) process.stdout.write(`${warning}\n`);
+      } else if (options.scope === 'all') {
+        writeFinding(`docs-check ${result.data.scope}: failed (${result.lines.length} finding(s))`);
+      }
     }
   }
-  process.exit(findings.length === 0 ? 0 : 1);
+  process.exit(results.every((result) => result.ok) ? 0 : 1);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === CLI_PATH) {
   main();
 }
+
+export { resolveTarget };
