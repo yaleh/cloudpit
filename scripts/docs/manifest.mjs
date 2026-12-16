@@ -1,0 +1,200 @@
+/**
+ * The screenshot manifest contract: the 16 slugs, the fields every entry must carry, the
+ * forbidden-text patterns, and the validator `scripts/docs-check.mjs --scope screenshots` runs.
+ *
+ * WHY A SEPARATE MODULE. The capture driver writes the manifest and the docs check reads it; a
+ * contract that only lived in the writer would let the reader drift from the writer. Both import
+ * this file, so a field rename breaks compilation of the writer and the check in one place.
+ *
+ * WHAT IS FORBIDDEN. The screenshots come from an isolated demo instance, so no live identity may
+ * appear in any captured page: a real home path, the operator's login name, the live projects'
+ * names, a bearer header or an API key. The scan walks the page's VISIBLE text (`innerText`),
+ * which is what a screenshot shows; HTML attributes such as a `title` tooltip are not pixels.
+ *
+ * TOKEN-SHAPED, NOT THE WORD. The UI legitimately prints the words "tokens" and "API & Tokens"
+ * (the composer meter and the settings tab). A literal `token` scan would flag the product's own
+ * labels, so the patterns match token MATERIAL — a JWT, a long hex/base64 secret, or an assignment
+ * like `api_key=…` — and the notes record that reading.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+
+import { readPngHeader } from './images.mjs';
+
+/** Where the PNGs and the manifest live, repo-relative. */
+export const SCREENSHOT_DIR = 'docs/screenshots';
+export const MANIFEST_FILE = 'docs/screenshots/manifest.json';
+export const GALLERY_FILE = 'docs/user/screenshots.md';
+
+/** The fixed inventory. Exactly these sixteen, no more and no fewer. */
+export const SCREENSHOT_SLUGS = [
+  'home-overview',
+  'chat-hero',
+  'chat-dark',
+  'new-session',
+  'agents-settings',
+  'resident-running',
+  'cockpit-stage',
+  'quay-panel',
+  'architecture',
+  'workspace-tabs',
+  'inference-profiles',
+  'diagnostics',
+  'onboarding',
+  'mobile-chat',
+  'mobile-tabs',
+  'cockpit-remote',
+];
+
+/** The only two viewports a screenshot may use. The PNG's own header is compared to this. */
+export const VIEWPORTS = {
+  desktop: { width: 1440, height: 900 },
+  mobile: { width: 390, height: 844 },
+};
+
+/** Every manifest entry carries all of these. `substitutedFor` is optional by design. */
+export const REQUIRED_ENTRY_FIELDS = [
+  'slug',
+  'file',
+  'route',
+  'state',
+  'viewport',
+  'theme',
+  'seed',
+  'sourceSha',
+  'capturedAt',
+];
+
+/**
+ * The visible-text patterns no capture may contain. `token-material` deliberately does not match
+ * the bare word "token"; see the module note.
+ */
+export const FORBIDDEN_PATTERNS = [
+  { name: 'home-directory', pattern: /\/home\//g },
+  { name: 'operator-login', pattern: /\byale\b/gi },
+  { name: 'bearer-header', pattern: /Bearer\s/g },
+  { name: 'api-key-prefix', pattern: /sk-[A-Za-z0-9]{8,}/g },
+  { name: 'live-project-claudecodeui', pattern: /claudecodeui/gi },
+  { name: 'live-project-plantuml', pattern: /plantuml/gi },
+  { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{10,}\b/g },
+  { name: 'hex-secret', pattern: /\b[A-Fa-f0-9]{40,}\b/g },
+  { name: 'secret-assignment', pattern: /\b(?:token|secret|api[_-]?key)\s*[:=]\s*[A-Za-z0-9_-]{8,}/gi },
+];
+
+/** @param {string} filePath @returns {string} */
+export function sha256File(filePath) {
+  return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+/** Scans one page's visible text and returns the named hits (empty means clean). */
+/** @param {string} text @returns {Array<{ pattern: string, match: string }>} */
+export function scanForbiddenText(text) {
+  /** @type {Array<{ pattern: string, match: string }>} */
+  const hits = [];
+  for (const { name, pattern } of FORBIDDEN_PATTERNS) {
+    for (const match of text.match(pattern) ?? []) {
+      hits.push({ pattern: name, match: match.slice(0, 80) });
+    }
+  }
+  return hits;
+}
+
+/** Reads a manifest file, or null when it is absent/unreadable. */
+/** @param {string} root @param {string} [manifestFile] @returns {any} */
+export function readManifest(root, manifestFile = MANIFEST_FILE) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, manifestFile), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** A non-empty string field; numbers and objects are checked separately. */
+/** @param {any} value @returns {boolean} */
+function filled(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** @param {any} value @returns {boolean} */
+function isViewport(value) {
+  return value && typeof value === 'object' && Number.isInteger(value.width) && Number.isInteger(value.height) && value.width > 0 && value.height > 0;
+}
+
+/**
+ * Validates the manifest, the PNG files and the gallery under `root`. Returns one finding per
+ * problem; an empty array is the pass. The gallery is part of this check because a manifest that
+ * no page references is dead weight the docs would not show.
+ */
+/** @param {string} root @param {string} [manifestFile] @param {string} [galleryFile] @returns {string[]} */
+export function validateScreenshots(root, manifestFile = MANIFEST_FILE, galleryFile = GALLERY_FILE) {
+  /** @type {string[]} */
+  const findings = [];
+  const manifest = readManifest(root, manifestFile);
+  if (!manifest) return [`manifest-unreadable: ${manifestFile}`];
+  const entries = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
+  if (entries.length !== SCREENSHOT_SLUGS.length) {
+    findings.push(`manifest-count: ${entries.length}, expected ${SCREENSHOT_SLUGS.length}`);
+  }
+  const bySlug = new Map(entries.map((entry) => [entry?.slug, entry]));
+  for (const slug of SCREENSHOT_SLUGS) {
+    if (!bySlug.has(slug)) findings.push(`missing-entry: ${slug}`);
+  }
+  const shaSeen = new Map();
+  for (const entry of entries) {
+    const slug = filled(entry?.slug) ? entry.slug : '(unnamed)';
+    for (const field of REQUIRED_ENTRY_FIELDS) {
+      if (!filled(entry?.[field])) findings.push(`${slug}: missing-field:${field}`);
+    }
+    if (!isViewport(entry?.viewport)) {
+      findings.push(`${slug}: invalid-viewport`);
+      continue;
+    }
+    if (entry.viewport.width === VIEWPORTS.desktop.width && entry.viewport.height !== VIEWPORTS.desktop.height) {
+      findings.push(`${slug}: viewport ${entry.viewport.height} is not the desktop height`);
+    }
+    if (filled(entry.file)) {
+      const filePath = path.join(root, entry.file);
+      if (!fs.existsSync(filePath)) {
+        findings.push(`${slug}: file-missing:${entry.file}`);
+      } else {
+        const header = readPngHeader(fs.readFileSync(filePath));
+        if (header === null) findings.push(`${slug}: not-a-png:${entry.file}`);
+        else {
+          if (header.bytes === 0) findings.push(`${slug}: empty-png`);
+          if (header.width !== entry.viewport.width || header.height !== entry.viewport.height) {
+            findings.push(`${slug}: png ${header.width}x${header.height} != viewport ${entry.viewport.width}x${entry.viewport.height}`);
+          }
+        }
+        const sha = sha256File(filePath);
+        if (shaSeen.has(sha)) findings.push(`${slug}: duplicate-sha-with:${shaSeen.get(sha)}`);
+        else shaSeen.set(sha, slug);
+      }
+    }
+    if (entry?.forbiddenScan?.hits?.length > 0) findings.push(`${slug}: forbidden-text:${entry.forbiddenScan.hits.length}`);
+    const readings = entry?.readings;
+    if (!readings || !filled(readings.route) || !filled(readings.theme) || !isViewport(readings.viewport)) {
+      findings.push(`${slug}: missing-readings`);
+    } else {
+      if (readings.theme !== entry.theme) findings.push(`${slug}: reading-theme ${readings.theme} != ${entry.theme}`);
+      if (readings.viewport.width !== entry.viewport.width || readings.viewport.height !== entry.viewport.height) {
+        findings.push(`${slug}: reading-viewport ${readings.viewport.width}x${readings.viewport.height} != ${entry.viewport.width}x${entry.viewport.height}`);
+      }
+    }
+    if (!Array.isArray(readings?.visible) || readings.visible.length === 0) findings.push(`${slug}: missing-visible-markers`);
+  }
+  const galleryPath = path.join(root, galleryFile);
+  if (!fs.existsSync(galleryPath)) {
+    findings.push(`gallery-missing: ${galleryFile}`);
+  } else {
+    const gallery = fs.readFileSync(galleryPath, 'utf8');
+    for (const entry of entries) {
+      if (!filled(entry?.file)) continue;
+      const base = path.posix.basename(entry.file);
+      const referenced = gallery.includes(`../screenshots/${base}`) || gallery.includes(entry.file);
+      if (!referenced) findings.push(`gallery-unreferenced: ${base}`);
+    }
+  }
+  return findings;
+}

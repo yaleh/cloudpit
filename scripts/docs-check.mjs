@@ -7,10 +7,16 @@
  * `--scope images` today, with facts/i18n/screenshots scopes landing in `docs-check-ci`.
  *
  * USAGE
- *   node scripts/docs-check.mjs --scope links  [--root <dir>] [--json]
- *   node scripts/docs-check.mjs --scope images [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope links       [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope images      [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope screenshots [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --self-test
  *
+ * The screenshots scope validates `docs/screenshots/manifest.json` against the PNG files and the
+ * gallery in `docs/user/screenshots.md`: sixteen entries, every required field, every file a PNG
+ * whose header matches the recorded viewport, distinct SHA-256 per screenshot, recorded browser
+ * readings that agree with the entry, no forbidden visible text, and every image referenced by
+ * the gallery. Its contract lives in `scripts/docs/manifest.mjs`.
  * EXIT CODES
  *   0  no findings (or every self-test arm behaved)
  *   1  findings (each one names the file, line and target)
@@ -24,13 +30,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { isExternalTarget, listMarkdownReferences, readPngHeader } from './docs/images.mjs';
+import { validateScreenshots } from './docs/manifest.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 
 /**
  * @typedef {{ file: string, line: number, target: string, reason: string }} Finding
- * @typedef {{ root: string, scope: 'links' | 'images' | 'self-test', json: boolean }} Options
+ * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'self-test', json: boolean }} Options
  */
 
 /** Every Markdown file this check owns: the root README plus `docs/**`. */
@@ -175,7 +182,7 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === '--scope') {
       const scope = argv[index += 1] ?? '';
-      if (scope !== 'links' && scope !== 'images' && scope !== 'self-test') {
+      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'self-test') {
         process.stderr.write(`docs-check: unknown --scope: ${scope}\n`);
         process.exit(2);
       }
@@ -184,7 +191,7 @@ function parseArgs(argv) {
     else if (arg === '--json') options.json = true;
     else if (arg === '--self-test') options.scope = 'self-test';
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|self-test [--root <dir>] [--json]\n');
+      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|self-test [--root <dir>] [--json]\n');
       process.exit(0);
     } else {
       process.stderr.write(`docs-check: unknown argument: ${arg}\n`);
@@ -201,6 +208,17 @@ function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.scope === 'self-test') process.exit(runSelfTest());
+  if (options.scope === 'screenshots') {
+    const problems = validateScreenshots(options.root);
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify({ scope: 'screenshots', root: options.root, problems }, null, 2)}\n`);
+    } else if (problems.length === 0) {
+      process.stdout.write('docs-check screenshots: ok (16 entries, files, readings and gallery)\n');
+    } else {
+      for (const problem of problems) process.stdout.write(`${problem}\n`);
+    }
+    process.exit(problems.length === 0 ? 0 : 1);
+  }
   const findings = options.scope === 'links' ? runLinks(options.root) : runImages(options.root);
   if (options.json) {
     process.stdout.write(`${JSON.stringify({ scope: options.scope, root: options.root, findings }, null, 2)}\n`);
