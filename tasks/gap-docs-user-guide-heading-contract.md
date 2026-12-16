@@ -1,7 +1,7 @@
 ---
 id: gap-docs-user-guide-heading-contract
 title: 恢复 12 篇用户指南的中文 H2 字面契约并重新对齐真实 UI
-status: ready
+status: done
 labels:
   - gap
   - docs
@@ -80,7 +80,8 @@ GOAL-065 的 AC-525 criterion 逐文件断言四个中文字面二级标题（`#
   1. 新会话：`panel="chat"`，`selectedProject=e4b2f40b-5de2-4b04-ab31-ebdcc0d9734d`，`selectedSession=null`，`visibleMessages={first:null,last:null}`；可见标签 `Choose Your AI Assistant`、`Claude · Default (recommended)`、`Keep this session running (resident)`（switch `aria-checked=true`，与文档「Claude 默认 resident」一致），composer placeholder `Type / for commands, @ for files, or ask Claude anything...`。
   2. resident：发出首条消息后 `selectedSession=50e10843-d2a3-4b1b-8705-2c2b31259703`、`visibleMessages={first:"b75ef7f7-13f1-4a0e-a733-ae752177094b",last:"80f0a994-3d60-493f-b0a4-c4cb8d003651_0"}`、`panel="chat"`。真实降级读数：Claude `Not logged in · Please run /login`；头部徽标 aria `Resident session (process running): show details`，Shell tab 显示 `Shell is unavailable for resident sessions. Close resident mode to use it.`；点 Close resident process 后徽标 aria `Resident session (process not running): show details`、侧栏 aria `Resident session, not running`、面板 ADDRESS 为 `—` 且给出 `No live process is running for this session.`。
   3. voice：Settings → Voice 初始仅 `Enable voice` 一行；打开（switch aria-checked false→true）后出现 `KEYBOARD SHORTCUTS`、`Voice Input`/`Live Voice`、`Voice activity detection (VAD)`、`BACKEND`（6 个 service：`openai-compatible`,`multimodal`,`dashscope-omni`,`sensevoice-local`,`sensevoice-wasm`,`dashscope-omni-relay`）、`LOCAL VOICE DATA`；composer 仍只有 `Start Live Voice`（无 mic，符合未配置 recogniser）。真实降级读数：`Voice disconnected — what you say now is not heard. Exit and start Live Voice again.` + `The server has no voice service credentials configured.`。
-- AC5 实读：Agents 7 个 Provider `Claude / Cursor / Codex / OpenCode / Antigravity / CodeBuddy / DeepSeek`；设设置 dialog 侧栏去重 14 个 tab（Agents, Appearance, This device, Git, API & Tokens, Voice, Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About, Diagnostics）——与文档「fourteen」一致，**不是**旧文案 13；工作区 tab 实读 `Chat / Architecture / Files / Source Control / Shell`（Quay/Browser/Tasks 按项目条件出现，文档已如此写）；命令/默认值：`package.json` name `@yalehwang/cloudpit`、bin `cloudpit`、version `3.1.0`（UI 页脚 `Cloudpit v3.1.0 – Open Source`）、`.env.example` `SERVER_PORT=3001`；隔离实例的 21941 只用于验收，未写入文档。
-- AC6 读数（merge develop 前，HEAD `ce735e3ac`）：`git diff --name-only develop...HEAD` = 12 篇 `docs/user/*.md` + `tasks/gap-docs-user-guide-heading-contract.md`，无产品代码。
+- AC5 实读：Agents 7 个 Provider `Claude / Cursor / Codex / OpenCode / Antigravity / CodeBuddy / DeepSeek`；设置 dialog 侧栏去重 14 个 tab（Agents, Appearance, This device, Git, API & Tokens, Voice, Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About, Diagnostics）——与文档「fourteen」一致，**不是**旧文案 13；工作区 tab 实读 `Chat / Architecture / Files / Source Control / Shell`（Quay/Browser/Tasks 按项目条件出现，文档已如此写）；命令/默认值：`package.json` name `@yalehwang/cloudpit`、bin `cloudpit`、version `3.1.0`（UI 页脚 `Cloudpit v3.1.0 – Open Source`）、`.env.example` `SERVER_PORT=3001`；隔离实例的 21941 只用于验收，未写入文档。
+- AC6 读数（merge develop 前）：`git diff --name-only develop...HEAD` = 13 行，恰为 12 篇 `docs/user/*.md` + `tasks/gap-docs-user-guide-heading-contract.md`，无产品代码。
+- 预合并 bare-filename 扫描：手工跑插件 dist 的 `registry-bare-filename-scan.js --check --root <worktree>` exit 1，原因是它自己的 known-sample 自检（`plugin/scripts/supervisor-bus-identity.sh` 不存在）；pristine develop 主检出同样 exit 1。该 worktree 没有 `plugin/scripts/registry-bare-filename-scan.ts`，机械 fan-in 的 dead-set-check 按 `not-applicable` 处理；本任务未新增/改动任何 carrier 文件。
 
 该轴仍暗,理由:本任务仅改文档标题与一段文档正文，无代码结构/依赖图变化，L_D 与 L_G 无可归因读数。

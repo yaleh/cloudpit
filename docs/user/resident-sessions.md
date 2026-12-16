@@ -2,7 +2,7 @@
 
 *Keep one agent process alive between turns, and understand what that changes.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 A **resident** session keeps a provider process running after a turn finishes. The next message is
 delivered to the same live process instead of starting a new one, which preserves the agent's
@@ -21,7 +21,7 @@ execute without asking for as long as the session lives. The switch carries a no
 - *"Trust boundary: that process belongs to your Unix user. Any other process running as the same
   Unix user can reach it and drive this session."*
 
-## How to use it
+## 怎么用（How to use it）
 
 **Start resident.** On a new session, the switch **Keep this session running (resident)** sits
 directly under the model card. Turn it on before the first send. Providers that support both
@@ -32,21 +32,16 @@ chosen at creation time.
 (*"Keep the session running between turns."*). The server may refuse while a turn is in flight; the
 row reports that and the session stays per-run.
 
-**Read the status dock.** The row's **Resident** badge has a details control (its title reads
-**Resident session, not running** when the host is down) and the dock reports one of:
+**Read the status dock.** The sidebar row's badge names the lifecycle state in its accessible name:
+**Resident session, not running**, **Resident session, idle**, or **Resident session, running**. In
+the session header the **Resident** badge is the details control — its title reads
+**Resident session (process running): show details**, or *process not running* / *process exited* /
+*state unknown*. The panel it opens shows the provider **ADDRESS**, the diagnostic identifiers, and
+the controls **Copy address**, **Start** (when no process is live) or **Restart** (after the process
+exited), **Close resident process**, and **Force close**.
 
-| Reading | Meaning |
-| --- | --- |
-| **Resident · Not running (reason)** | The row is resident, but no process is live. The reason says why. |
-| **Resident · Idle** | A process is live and waiting for the next turn. |
-| **Resident · Running** | A turn is being processed. |
-| **Resident process exited (detail)** | The process ended; **Restart** starts a new one. |
-| **Resident · State unknown** | The server could not read the state. |
-
-The dock offers **Start**, **Restart**, **Close resident process**, and **Copy address**. The
-address is the provider's own session address when it publishes one; otherwise the dock says
-**Address unavailable** and names the reason (for example *"No live process is running for this
-session."*).
+When no process is live the address reads **—** and the panel names the reason, for example *"No
+live process is running for this session."*
 
 **Send while busy.** A message sent during a turn is queued. The pending row says *"Will be handled
 after this answer finishes"*, then **Started processing**; **Withdraw** removes it before it is
@@ -65,7 +60,7 @@ process; the others own one host per session. See [Providers and models](./provi
 
 ![A resident session row in its real not-running state](../screenshots/resident-running.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why does the badge say "not running"?**
 Resident says how the session is meant to live, not that a process is alive now. A fresh server, a
@@ -88,7 +83,7 @@ for the same session. Queued turns that were not handled are not replayed silent
 Yes. **Fork session** copies the conversation into a new session (*"Continue from a copy, leaving
 this one untouched."*). The copy starts with its own lifecycle.
 
-## Related
+## 相关（Related）
 
 - [Providers and models](./providers-and-models.md) — which providers support resident mode.
 - [Chat and composer](./chat-and-composer.md) — queued messages, stop controls and the transcript.

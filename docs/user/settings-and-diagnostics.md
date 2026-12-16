@@ -2,7 +2,7 @@
 
 *The settings dialog's sections, the device-versus-account split, and the health surfaces.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 **Settings** is one dialog with a section per concern. On a desktop it is the sidebar on the left;
 below the `md` breakpoint it becomes a horizontal pill bar. Settings that live on the account
@@ -33,7 +33,7 @@ The dialog currently has **fourteen** sections. That is the live reading of the 
 简体中文, 繁體中文, 日本語, Русский, Deutsch, Türkçe, Italiano and Bahasa Indonesia. The user guides
 are English-only; the interface is translated.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Open settings.** Click **Settings** at the bottom of the sidebar (or the settings entry in the
 workspace menu). A save confirms with **Settings saved successfully!** and the dialog stays open.
@@ -72,7 +72,7 @@ its only retention policy.
 
 ![Settings → Diagnostics & Logs: feature health and recent failures](../screenshots/diagnostics.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Where did the old "Account" settings go?**
 Account-shaped settings are in the section that owns them: the language is under **Appearance**,
@@ -92,7 +92,7 @@ journal (`journalctl`) — see [Diagnostics](../admin/diagnostics.md) and
 It is redacted on the server, but review it before posting it publicly; it still describes your
 features and failure timing. The admin guide lists what to collect: [Diagnostics](../admin/diagnostics.md).
 
-## Related
+## 相关（Related）
 
 - [Providers and models](./providers-and-models.md) — the Agents and Inference sections in depth.
 - [Voice](./voice.md) — the Voice section.
