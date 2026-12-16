@@ -82,14 +82,6 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-idempotent-reducer-merge-unification/ (new)
 
-## Blocker
-
-**2026-12-16T02:27:26.456Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
-- run_id：wk-prod-anchor
-- session_id：28ce71d0-81fe-4bdb-8038-75edba6d54fb
-
 ## Needs-Human
 
 **执行 2026-12-16T03:17:40.816Z — 停派终止（失败无法归因，⛔ 不再重派）**
