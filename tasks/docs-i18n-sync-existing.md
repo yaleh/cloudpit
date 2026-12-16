@@ -1,7 +1,7 @@
 ---
 id: docs-i18n-sync-existing
 title: 将现有 7 份 README 翻译同步到新英文结构
-status: ready
+status: done
 labels:
   - docs
   - feature
@@ -28,11 +28,11 @@ goal_ac: AC-528
 
 ## AC
 
-- [ ] AC1：de/ja/ko/ru/tr/zh-CN/zh-TW 7 份文件存在；移除 `follows the upstream README` 旧叙事；每份含英文 README 链接。
-- [ ] AC2：`node scripts/docs-check.mjs --scope i18n` 退出 0；7 份的标题层级/数量、图片引用、链接集合与英文一致。
-- [ ] AC3：不再出现 Claude Code/Cursor/Codex 三 CLI 时代句子或 `public/screenshots/` 旧路径。
-- [ ] AC4：抽 2 份人工复核可读性；语言质量无法机械证明的部分在 Notes 明示。
-- [ ] AC5：`git diff --name-only` 只列 7 个翻译文件、scripts/docs/i18n.mjs、scripts/docs-check.mjs、任务文件。
+- [x] AC1：de/ja/ko/ru/tr/zh-CN/zh-TW 7 份文件存在；移除 `follows the upstream README` 旧叙事；每份含英文 README 链接。
+- [x] AC2：`node scripts/docs-check.mjs --scope i18n` 退出 0；7 份的标题层级/数量、图片引用、链接集合与英文一致。
+- [x] AC3：不再出现 Claude Code/Cursor/Codex 三 CLI 时代句子或 `public/screenshots/` 旧路径。
+- [x] AC4：抽 2 份人工复核可读性；语言质量无法机械证明的部分在 Notes 明示。
+- [x] AC5：`git diff --name-only` 只列 7 个翻译文件、scripts/docs/i18n.mjs、scripts/docs-check.mjs、任务文件。
 
 ## DoD
 
@@ -57,3 +57,18 @@ goal_ac: AC-528
 
 - 现有翻译 banner 在 `docs/README.<lang>.md` 顶部，可直接替换为同步横幅。
 - 不在本任务新增语言；es/fr/id/it 由 T8 负责。
+- 可读性人工复核（AC4）：逐段通读 de 与 ja 两份；术语表（Provider、resident/常駐、Cockpit、Quay、Architecture、Inference profiles）七份保持一致；语言切换条顺序与英文 README 相同，当前语言加粗、英文 `../README.md` 可点。局限：本复核由实现者完成，未做母语者终校；语言质量无法机械证明，机械判据只保证结构（标题层级、图片引用、链接集合、Provider 表、同步横幅）。
+- 同步横幅记录 `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6`（根 README 最近一次改动）与 `source-date: 2026-12-16`；七份横幅均由 `scripts/docs/i18n.mjs` 机械校验。
+- 机械读数：`node scripts/docs-check.mjs --scope i18n` → `docs-check i18n: ok (7 translations, 12 headings, 3 images, 43 links)`（exit 0）；`--self-test` 的 i18n 臂证明少一个标题（heading-level 漂移）或少一张图（image references 漂移）都会 exit 1。
+- 裸文件名扫描：`registry-bare-filename-scan.js --check` 在本 checkout 返回 1，原因是 canary 载体 `plugin/scripts/quay-deliver.ts` 不在此仓库（该路径在本仓库历史中从未存在），develop 上读数相同 ⇒ 记 not-applicable，非本任务引入。
+- 架构棘轮：本任务只重写 docs/ 翻译并新增 scripts/docs 校验，未改 shared/src/server 的模块边界与导入图；`scripts/tsconfig.json` typecheck 与 oxlint 均绿。
+该轴仍暗,理由:本任务只重写 docs/ 七份 README 翻译并新增 scripts/docs/i18n.mjs 结构校验，未改 shared/src/server 的模块边界与导入图，没有可量化的新读数。
+
+## Blocker
+
+**2026-12-16T13:55:10.983Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded e3355bf9ee958611db81e08f2cbc7a7c6fe0a601 observed 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. The pre-landing checks verified 27467e11106ee0b9b1c9a07451e2f094b024b7f9 on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop is now 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 27467e11106ee0b9b1c9a07451e2f094b024b7f9 was verified on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：0945d116-00f1-43f2-8fff-b330c974fb61

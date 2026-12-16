@@ -11,12 +11,17 @@
  *   node scripts/docs-check.mjs --scope images      [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --scope screenshots [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --scope readme      [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope i18n        [--root <dir>] [--json]
  *   node scripts/docs-check.mjs --self-test
  *
  * The readme scope validates the root README against `scripts/docs/links.mjs`: the 13-section
  * layout, the provider table read from the registry, the settings and workspace lists read from
  * their tab strips, relative links and images that resolve, and no old-narrative or drift-prone
  * commit/file counts.
+ *
+ * The i18n scope validates the seven `docs/README.<lang>.md` translations against that README's
+ * shape — heading levels, image references, relative links, language switcher, provider table and
+ * sync banner — via `scripts/docs/i18n.mjs`. It pins the structure, never the translated words.
  *
  * The screenshots scope validates `docs/screenshots/manifest.json` against the PNG files and the
  * gallery in `docs/user/screenshots.md`: sixteen entries, every required field, every file a PNG
@@ -36,6 +41,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { isExternalTarget, listMarkdownReferences, readPngHeader } from './docs/images.mjs';
+import { LANGUAGES, validateI18n } from './docs/i18n.mjs';
 import { collectMarkdownFiles, resolveTarget, runLinks, validateReadme } from './docs/links.mjs';
 import { validateScreenshots } from './docs/manifest.mjs';
 
@@ -44,7 +50,7 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 
 /**
  * @typedef {{ file: string, line: number, target: string, reason: string }} Finding
- * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'readme' | 'self-test', json: boolean }} Options
+ * @typedef {{ root: string, scope: 'links' | 'images' | 'screenshots' | 'readme' | 'i18n' | 'self-test', json: boolean }} Options
  */
 
 export { runLinks };
@@ -87,15 +93,75 @@ function runSelf(args) {
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
+/** Writes a minimal English README plus seven translations for the i18n self-test arms. */
+/** @param {string} dir @param {{ dropHeadingIn?: string, dropImageIn?: string }} [options] */
+function writeI18nTree(dir, { dropHeadingIn = '', dropImageIn = '' } = {}) {
+  fs.mkdirSync(path.join(dir, 'docs', 'screenshots'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'docs', 'screenshots', 'shot.png'), ONE_PIXEL_PNG);
+  fs.writeFileSync(path.join(dir, 'docs', 'guide.md'), '# Guide\n');
+  const switcher = LANGUAGES.map((language) => `<a href="./docs/README.${language}.md">${language}</a>`).join(' · ');
+  const english = [
+    '<div align="center">',
+    '  <h1>Cloudpit</h1>',
+    `  <p>${switcher}</p>`,
+    '</div>',
+    '',
+    '## Hero screenshot',
+    '',
+    '<img src="docs/screenshots/shot.png" alt="shot">',
+    '',
+    '## Supported agents',
+    '',
+    '| Agent | Runtime id |',
+    '| --- | --- |',
+    '| Claude | `claude` |',
+    '',
+    'See [guide](docs/guide.md).',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'README.md'), english);
+  for (const language of LANGUAGES) {
+    const others = [
+      '<a href="../README.md">English</a>',
+      ...LANGUAGES.filter((other) => other !== language).map((other) => `<a href="./README.${other}.md">${other}</a>`),
+    ].join(' · ');
+    const headings = language === dropHeadingIn ? ['## Supported agents'] : ['## Hero screenshot', '## Supported agents'];
+    const translation = [
+      '<!-- cloudpit-translation-banner -->',
+      '> **Translation of the [English README](../README.md).** `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6` · `source-date: 2026-12-16`',
+      '',
+      '<div align="center">',
+      '  <h1>Cloudpit</h1>',
+      `  <p>${others}</p>`,
+      '</div>',
+      '',
+      headings[0],
+      '',
+      ...(language === dropImageIn ? [] : ['<img src="./screenshots/shot.png" alt="shot">', '']),
+      ...(headings.length > 1 ? [headings[1], ''] : []),
+      '| Agent | Runtime id |',
+      '| --- | --- |',
+      '| Claude | `claude` |',
+      '',
+      'See [guide](./guide.md).',
+      '',
+    ].join('\n');
+    fs.writeFileSync(path.join(dir, 'docs', `README.${language}.md`), translation);
+  }
+}
+
 /** Writes the three fixture trees the self-test drives, and reports each arm. */
 function runSelfTest() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-selftest-'));
   /** @type {string[]} */
   const failures = [];
   try {
-    for (const fixture of ['good', 'bad-link', 'bad-image']) {
+    for (const fixture of ['good', 'bad-link', 'bad-image', 'i18n-good', 'i18n-heading', 'i18n-image']) {
       fs.mkdirSync(path.join(root, fixture, 'docs'), { recursive: true });
     }
+    writeI18nTree(path.join(root, 'i18n-good'));
+    writeI18nTree(path.join(root, 'i18n-heading'), { dropHeadingIn: 'de' });
+    writeI18nTree(path.join(root, 'i18n-image'), { dropImageIn: 'ja' });
     fs.writeFileSync(path.join(root, 'good', 'docs', 'readme.md'), '# Readme\n');
     fs.writeFileSync(path.join(root, 'good', 'docs', 'shot.png'), ONE_PIXEL_PNG);
     fs.writeFileSync(
@@ -111,6 +177,9 @@ function runSelfTest() {
       { name: 'images-good', args: ['--scope', 'images', '--root', path.join(root, 'good')], want: 0, includes: '' },
       { name: 'links-bad', args: ['--scope', 'links', '--root', path.join(root, 'bad-link')], want: 1, includes: 'missing.md' },
       { name: 'images-bad', args: ['--scope', 'images', '--root', path.join(root, 'bad-image')], want: 1, includes: 'missing.png' },
+      { name: 'i18n-good', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-good')], want: 0, includes: '' },
+      { name: 'i18n-heading-bad', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-heading')], want: 1, includes: 'heading-level' },
+      { name: 'i18n-image-bad', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-image')], want: 1, includes: 'image references' },
     ];
     for (const arm of arms) {
       const result = runSelf(arm.args);
@@ -127,7 +196,7 @@ function runSelfTest() {
     for (const failure of failures) process.stderr.write(`docs-check: self-test failed: ${failure}\n`);
     return 1;
   }
-  process.stdout.write('self-test: ok (good/links/images accepted; bad-link and bad-image rejected)\n');
+  process.stdout.write('self-test: ok (good/links/images/i18n accepted; bad-link and bad-image rejected; i18n missing-heading and missing-image rejected)\n');
   return 0;
 }
 
@@ -139,7 +208,7 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === '--scope') {
       const scope = argv[index += 1] ?? '';
-      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'readme' && scope !== 'self-test') {
+      if (scope !== 'links' && scope !== 'images' && scope !== 'screenshots' && scope !== 'readme' && scope !== 'i18n' && scope !== 'self-test') {
         process.stderr.write(`docs-check: unknown --scope: ${scope}\n`);
         process.exit(2);
       }
@@ -148,7 +217,7 @@ function parseArgs(argv) {
     else if (arg === '--json') options.json = true;
     else if (arg === '--self-test') options.scope = 'self-test';
     else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|readme|self-test [--root <dir>] [--json]\n');
+      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|screenshots|readme|i18n|self-test [--root <dir>] [--json]\n');
       process.exit(0);
     } else {
       process.stderr.write(`docs-check: unknown argument: ${arg}\n`);
@@ -172,6 +241,19 @@ function main() {
     } else if (report.problems.length === 0) {
       process.stdout.write(
         `docs-check readme: ok (${report.sections} sections, ${report.providers} providers, ${report.settings} settings sections, ${report.surfaces} workspace tabs, ${report.images} images, ${report.links} links)\n`,
+      );
+    } else {
+      for (const problem of report.problems) process.stdout.write(`${problem}\n`);
+    }
+    process.exit(report.problems.length === 0 ? 0 : 1);
+  }
+  if (options.scope === 'i18n') {
+    const report = validateI18n(options.root);
+    if (options.json) {
+      process.stdout.write(`${JSON.stringify({ scope: 'i18n', root: options.root, ...report }, null, 2)}\n`);
+    } else if (report.problems.length === 0) {
+      process.stdout.write(
+        `docs-check i18n: ok (${report.languages} translations, ${report.headings} headings, ${report.images} images, ${report.links} links)\n`,
       );
     } else {
       for (const problem of report.problems) process.stdout.write(`${problem}\n`);
