@@ -87,6 +87,7 @@ const SHIPPING_FILES = [
   // every one of these modules, so a fixture copied without them cannot load the
   // module under test.
   'src/shared/utils/index.ts',
+  'src/shared/utils/attachmentPolicy.ts',
   'src/shared/utils/classNames.ts',
   'src/shared/utils/clipboard.ts',
   'src/shared/utils/editableTarget.ts',
@@ -97,6 +98,16 @@ const SHIPPING_FILES = [
   'src/shared/utils/records.ts',
   'src/shared/utils/stores.ts',
   'src/shared/api/voiceConfig.ts',
+  // The `@/shared/api` alias edges `index.ts` and `voiceConfig.ts` reach. The closure helper
+  // follows relative specifiers only, so an alias target is named here or the fixture cannot
+  // load the module under test (`Cannot find package '@/shared'`) and every behavioural reading
+  // comes back as PROBE_THREW instead of the reading the case mutates.
+  'src/shared/api/client.ts',
+  'src/shared/api/clientCore.ts',
+  'src/shared/api/clientTail.ts',
+  'src/shared/api/requests.ts',
+  'src/shared/voice/labels/voiceEditLabels.ts',
+  'src/shared/replySuggestionsFailure/index.ts',
   'server/modules/voice/voice.service.ts',
   // The service's runtime siblings (the concern split in `gap-voice-service-concern-split`): the
   // service composes the capture seam and re-exports the browser recogniser's asset surface from

@@ -241,13 +241,13 @@ the release version, the provider involved and the relevant lines from the serve
 
 ## Relationship to upstream
 
-Cloudpit is a fork of [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui), published
-to npm as [`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit). The fork
-diverged from upstream at `v1.37.3` and has since grown its own providers, session runtime and
-workspace surfaces. Upstream work after the split is not merged automatically, and the
-`@cloudcli-ai` npm scope and the Docker images built from it are upstream's, not this repository's.
-Fork-specific history lives in [CHANGELOG.md](CHANGELOG.md) and on
-[GitHub Releases](https://github.com/yaleh/cloudpit/releases).
+> Cloudpit is a fork of [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui), published
+> to npm as [`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit). The fork
+> diverged from upstream at `v1.37.3` and has since grown its own providers, session runtime and
+> workspace surfaces. Upstream work after the split is not merged automatically, and the
+> `@cloudcli-ai` npm scope and the Docker images built from it are upstream's, not this repository's.
+> Fork-specific history lives in [CHANGELOG.md](CHANGELOG.md) and on
+> [GitHub Releases](https://github.com/yaleh/cloudpit/releases).
 
 ---
 
