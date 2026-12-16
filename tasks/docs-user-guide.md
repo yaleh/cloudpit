@@ -1,7 +1,7 @@
 ---
 id: docs-user-guide
 title: 编写 12 篇用户指南并逐页对齐真实 UI
-status: ready
+status: done
 labels:
   - docs
   - feature
