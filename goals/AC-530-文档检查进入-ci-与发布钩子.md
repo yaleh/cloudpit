@@ -1,7 +1,7 @@
 ---
 id: AC-530
 title: 文档检查进入 CI 与发布钩子
-status: draft
+status: active
 kind: criterion
 goal: GOAL-065
 criterion: npm run docs:check
@@ -12,4 +12,15 @@ expect: exit 0：docs:check 覆盖 links/images/facts/i18n/screenshots；node
   260 行上限拆分，无新依赖。
 origin: 没有机械检查，README 会在三周内再次腐烂（当前截图停在 2025-07/2026-03 就是证据）。用户要求纯 Markdown，因此用
   scripts/docs-check.mjs + GitHub Actions 做链接、图片、事实钉子、翻译结构与截图新鲜度检查。
+activatedAt: 2026-12-16T08:16:28.943Z
+statusLog:
+  - at: 2026-12-16T08:16:28.943Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
+fidelity:
+  verdict: not-evaluated
+  reason: no judge configured
+  at: 2026-12-16T08:16:28.943Z
 ---
