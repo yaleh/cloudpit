@@ -63,6 +63,11 @@ README 与用户指南需要 16 张真实界面截图，但现有 `public/screen
 - docs/user/screenshots.md (new)
 - scripts/docs-check.mjs (screenshots scope)
 - scripts/docs/manifest.mjs (new)
+- scripts/docs/capture-plan.mjs (new)
+- scripts/docs/capture-state.mjs (new)
+- scripts/docs/capture-screenshots.mjs (new)
+- scripts/fixtures/docs-demo/quay/tasks.json (new)
+- .gitignore (docs demo fixture un-ignore)
 - tasks/docs-screenshot-capture.md
 
 ## Notes
