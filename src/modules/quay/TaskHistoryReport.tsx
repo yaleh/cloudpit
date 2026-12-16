@@ -1,12 +1,12 @@
 import { useCallback } from 'react';
 
 import { usePaletteOps } from '@/modules/command-palette';
-import type { TaskHistoryReportFailure, TaskHistoryReportSummary } from '@/modules/quay/taskHistoryReport';
+import type { TaskHistoryReportFailure, TaskHistoryReportSummary } from '@/modules/quay/taskHistoryReportModel';
 import {
   summarizeTaskHistoryReport,
   taskEvidenceBoardPath,
   unavailableTaskHistoryReportSummary,
-} from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
 import { useTaskHistoryReport } from '@/modules/quay/useTaskHistoryReport';
 import { TaskHistoryReportReadingBody } from '@/modules/quay/TaskHistoryReportSections';
 

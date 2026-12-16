@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '@/shared/api';
-import type { TaskHistoryReportAnswer } from '@/modules/quay/taskHistoryReport';
+import type { TaskHistoryReportAnswer } from '@/modules/quay/taskHistoryReportModel';
 
 /** The report generation job's state (THSR-005), mirrored from the server's polling route. */
 export type TaskHistoryGenerationStatus = 'idle' | 'running' | 'succeeded' | 'failed';

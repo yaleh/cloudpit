@@ -8,7 +8,7 @@ import TaskHistoryReport from '@/modules/quay/TaskHistoryReport';
 import type {
   TaskHistoryReportReading,
   TaskHistoryReportSummary,
-} from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
 
 /**
  * The cockpit project view's report surface (THSR-004).
