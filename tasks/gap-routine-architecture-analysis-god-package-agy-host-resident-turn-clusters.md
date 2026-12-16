@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-host-resident-turn-cluster
 title: "architecture-analysis: Fresh scope bcc56acf:
   modules/providers/list/agy/host = 12 direct files / 53 entities (just over the
   50 floor) / fanIn 15 / fanOut 144, tripping all three th"
-status: done
+status: ready
 labels:
   - gap
   - routine-filed
