@@ -62,6 +62,7 @@ GitHub 默认分支是 `main`，但 fork 的 `main` 停在 fork 点 `fd424f3f`�
 - AC5：`docs/operations/releasing.md` 写明 ff 语义、非 ff 处置、分支保护处置与发布检查单（含「main 已 fast-forward 到 release tag」）；`CONTRIBUTING.md` 的 Releases 段落链到该文档。
 - AC6：`git diff --name-only develop` = `.github/workflows/release.yml`、`CONTRIBUTING.md`、`docs/operations/releasing.md`，三条均在 Touches 内；无产品代码改动。
 - 收尾扫描（not-evaluated）：`registry-bare-filename-scan.js --check --root <worktree>` 与 pristine develop 同为基线红（`RED: known-sample supervisor-bus-identity.sh not found by scan`）；本工作区没有 `plugin/scripts/registry-bare-filename-scan.ts`，机械 fan-in 判 `not-applicable`，不是本 delta 的 bare-pin。anti-drift Touches 检查：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
+- 2026-12-16 第二轮（exited-not-landed 续做）：上轮 suite 的 5 个红（session-filter-realdata / fleet-cli-contracts / session-rename-writeback / voice-realtime-omission-fill-params-source / session-synchronizer-exclusions）根因是 0.36.0 full-suite-runner 的 provider-HOME 隔离（默认 `QUAY_SUITE_HOME_MODE=isolated`）把 `~/.cloudcli`、`~/.quay-fleet`、voice journal 藏进 /tmp 的 suite HOME；5 个文件在操作者 HOME 下单跑 30/30 全绿。按宿主 hotfix（`~/.config/quay/suite-home-mode` 注释）为本 worktree 加 `inherit` 作用域后，全量 suite `tests 1122 / pass 1122 / fail 0`（exit 0）。本任务 delta 仍为 `.github/workflows/release.yml`、`CONTRIBUTING.md`、`docs/operations/releasing.md` 三文件（anti-drift OK；registry-bare-filename-scan 与 pristine develop 同为 canary-missing 基线红，not-applicable）。
 
 该轴仍暗,理由:本任务只改 CI 发布工作流与发布文档，架构与导入图未变，无新读数
 
