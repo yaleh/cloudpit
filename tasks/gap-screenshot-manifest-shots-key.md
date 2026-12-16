@@ -1,7 +1,7 @@
 ---
 id: gap-screenshot-manifest-shots-key
 title: docs 截图 manifest 暴露 AC-523 判据读取的顶层 shots 键（生产者/校验器同源）
-status: ready
+status: done
 labels:
   - gap
 parent: null
