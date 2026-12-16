@@ -2,7 +2,7 @@
 
 *Keep one agent process alive between turns, and understand what that changes.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 A **resident** session keeps a provider process running after a turn finishes. The next message is
 delivered to the same live process instead of starting a new one, which preserves the agent's
@@ -21,7 +21,7 @@ execute without asking for as long as the session lives. The switch carries a no
 - *"Trust boundary: that process belongs to your Unix user. Any other process running as the same
   Unix user can reach it and drive this session."*
 
-## How to use it
+## 怎么用（How to use it）
 
 **Start resident.** On a new session, the switch **Keep this session running (resident)** sits
 directly under the model card. Turn it on before the first send. Providers that support both
@@ -65,7 +65,7 @@ process; the others own one host per session. See [Providers and models](./provi
 
 ![A resident session row in its real not-running state](../screenshots/resident-running.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why does the badge say "not running"?**
 Resident says how the session is meant to live, not that a process is alive now. A fresh server, a
@@ -88,7 +88,7 @@ for the same session. Queued turns that were not handled are not replayed silent
 Yes. **Fork session** copies the conversation into a new session (*"Continue from a copy, leaving
 this one untouched."*). The copy starts with its own lifecycle.
 
-## Related
+## 相关（Related）
 
 - [Providers and models](./providers-and-models.md) — which providers support resident mode.
 - [Chat and composer](./chat-and-composer.md) — queued messages, stop controls and the transcript.

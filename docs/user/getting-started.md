@@ -2,7 +2,7 @@
 
 *Install Cloudpit, complete the first-run setup, and open your first session.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 Cloudpit is a self-hosted web interface for AI coding agents. One server process serves the
 browser UI on `http://localhost:3001`, discovers the projects and conversations already on the
@@ -12,7 +12,7 @@ The first launch has two parts: an **onboarding wizard** that records your git i
 you connect agent accounts, and the **Fleet overview** that becomes the landing page afterwards.
 Nothing in the wizard contacts a model; it only prepares the account the sessions will use.
 
-## How to use it
+## 怎么用（How to use it）
 
 **1. Run the server.** Node.js 22 or newer is required.
 
@@ -66,7 +66,7 @@ If the agent account is not connected yet, the turn answers with the agent's own
 Claude, *"Not logged in · Please run /login"* — and the session still exists. Connect the account
 in **Settings → Agents**, then send again.
 
-## Common questions
+## 常见问题（Common questions）
 
 **Does Cloudpit need its own database of conversations?**
 No. It discovers the transcript files the agent CLIs already write under your home directory and
@@ -84,7 +84,7 @@ straight to the Fleet overview; the same settings stay editable under **Settings
 `3001` by default. The admin guide covers changing it, running under systemd and reverse proxies:
 [Deployment](../admin/deployment.md) and [Configuration](../reference/configuration.md).
 
-## Related
+## 相关（Related）
 
 - [Workspace and sessions](./workspace-and-sessions.md) — projects, conversations and the sidebar.
 - [Chat and composer](./chat-and-composer.md) — sending a first message.

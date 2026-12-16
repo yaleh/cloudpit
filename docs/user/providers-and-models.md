@@ -2,7 +2,7 @@
 
 *The seven coding agents, what each can do, and how to choose a model.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 A **provider** is one coding-agent runtime. Cloudpit ships seven, and every session belongs to
 exactly one of them:
@@ -26,7 +26,7 @@ Models come from the provider's own catalog plus, where supported, custom rows. 
 dialog's **Agents** section calls the shipped rows the **BUILT-IN MODELS** library, and every model
 picker reads the same list.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Connect an agent.** Open **Settings → Agents**. Each of the seven providers has a card with its
 **Connection Status** and a **Login** / **Re-login** button. A card reports **Connected**,
@@ -62,7 +62,7 @@ budgets. It is separate from the agent credentials on the **Agents** page.
 
 ![Settings → Inference: one provider, two fixed profiles](../screenshots/inference-profiles.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why does my session say "Not logged in · Please run /login"?**
 That is Claude's own message: the account behind the `claude` CLI is not authenticated for the
@@ -83,7 +83,7 @@ models. Antigravity's model list is its own CLI catalog, and CodeBuddy reads its
 connected apps and OAuth clients. Agent credentials live on the **Agents** page. Operator-level
 configuration is covered in [Configuration](../reference/configuration.md).
 
-## Related
+## 相关（Related）
 
 - [Chat and composer](./chat-and-composer.md) — model chip, permission menu and session behavior.
 - [Resident sessions](./resident-sessions.md) — which providers keep a process alive.

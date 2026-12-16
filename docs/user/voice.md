@@ -2,7 +2,7 @@
 
 *Dictation into the composer, read-aloud for answers, and the Live Voice session.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 Cloudpit has three voice surfaces, all off until you enable them:
 
@@ -16,7 +16,7 @@ Voice input and read-aloud use a recognition/synthesis backend (OpenAI-compatibl
 or one of the built-in recognisers). Live Voice is a separate realtime relay with its own
 **DashScope API key (Live Voice)** credential.
 
-## How to use it
+## 怎么用（How to use it）
 
 **1. Enable voice.** Open **Settings → Voice**. With voice off, the page has one row:
 **Enable voice** — *"Show the mic button and the read-aloud button on messages."* Turn it on.
@@ -58,7 +58,7 @@ not heard. Exit and start Live Voice again."** with **"The server has no voice s
 configured."** Live Voice itself needs the DashScope key from **Settings → Voice → Live Voice** — or
 the relay deployment described in [Voice realtime deployment](../operations/voice-five-vad-offline-comparison.md).
 
-## Common questions
+## 常见问题（Common questions）
 
 **I enabled voice but there is no microphone button.**
 The mic appears only when the server reports a configured recogniser. Set **Recognition service**
@@ -78,7 +78,7 @@ Configuring one does not configure the other.
 The notice *"Voice disconnected — what you say now is not heard."* means the audio stream is gone.
 Exit and start Live Voice again; nothing said during the gap is recoverable.
 
-## Related
+## 相关（Related）
 
 - [Chat and composer](./chat-and-composer.md) — the input box the transcript goes into.
 - [Settings and diagnostics](./settings-and-diagnostics.md) — the Voice tab in the settings map.
