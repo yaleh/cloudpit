@@ -5,7 +5,7 @@
     "access": "public"
   },
   "productName": "Cloudpit",
-  "description": "A web-based UI for Claude Code CLI",
+  "description": "Self-hosted web UI for AI coding agents: Claude Code, Codex, Cursor, OpenCode, CodeBuddy, DeepSeek and Antigravity",
   "type": "module",
   "main": "dist-server/server/index.js",
   "bin": {
@@ -144,18 +144,24 @@
     }
   },
   "keywords": [
+    "ai coding agents",
     "claude code",
     "claude-code",
-    "claude-code-ui",
     "cloudpit",
     "codex",
     "cursor",
     "cursor-cli",
+    "opencode",
+    "codebuddy",
+    "deepseek",
+    "antigravity",
+    "resident sessions",
     "anthropic",
     "openai",
     "google",
     "coding-agent",
     "web-ui",
+    "self-hosted",
     "ui",
     "mobile IDE"
   ],
