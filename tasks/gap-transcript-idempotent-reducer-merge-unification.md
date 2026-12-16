@@ -83,10 +83,8 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 
 ## Blocker
 
-**2026-12-15T23:50:42.017Z — worker 未落地（exited-not-landed）**
+**2026-12-16T02:27:26.456Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-transcript-idempotent-reducer-merge-unification.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: FF FAILED — fatal: Not possible to fast-forward, aborting.; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
-fan-in-ff-merge: measure ff_only_locked=false
+- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
-- session_id：2a785f05-b9ac-4df3-a8c2-5ebe1f6a48be
+- session_id：28ce71d0-81fe-4bdb-8038-75edba6d54fb
