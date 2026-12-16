@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { CAPTURE_PLAN, viewportOf } from './capture-plan.mjs';
-import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, sha256File, scanForbiddenText } from './manifest.mjs';
+import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
 import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
@@ -194,10 +194,8 @@ async function main() {
   if (fs.existsSync(databasePath)) setResidentLifecycle(databasePath, RESIDENT_SESSION);
   if (!options.keepAcceptance) options.prunedAcceptanceProject = await pruneAcceptanceProject(options.baseUrl, options.token);
 
-  const existing = fs.existsSync(path.join(options.root, options.manifest))
-    ? JSON.parse(fs.readFileSync(path.join(options.root, options.manifest), 'utf8'))
-    : { screenshots: [] };
-  const bySlug = new Map((existing.screenshots ?? []).map((/** @type {any} */ entry) => [entry.slug, entry]));
+  const existing = readManifest(options.root, options.manifest);
+  const bySlug = new Map(readManifestEntries(existing).map((/** @type {any} */ entry) => [entry.slug, entry]));
   const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
   if (options.only && wanted.length !== options.only.length) {
     throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
@@ -223,7 +221,12 @@ async function main() {
     process.exit(1);
   }
   const screenshots = CAPTURE_PLAN.map((entry) => bySlug.get(entry.slug)).filter(Boolean);
-  const manifest = { schema: 'docs-screenshots/v1', generatedAt: new Date().toISOString(), sourceSha: options.sourceSha, sourceUrl: options.baseUrl, screenshots };
+  const manifest = buildManifest({
+    entries: screenshots,
+    sourceSha: options.sourceSha,
+    sourceUrl: options.baseUrl,
+    generatedAt: new Date().toISOString(),
+  });
   const manifestPath = path.join(options.root, options.manifest);
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);

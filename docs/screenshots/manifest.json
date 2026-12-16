@@ -3,6 +3,703 @@
   "generatedAt": "2026-12-16T11:17:39.048Z",
   "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
   "sourceUrl": "http://127.0.0.1:6331",
+  "shots": [
+    {
+      "slug": "home-overview",
+      "file": "docs/screenshots/home-overview.png",
+      "route": "/",
+      "state": "Landing overview with the three demo projects and the fleet readings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:17:39.026Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Fleet overview",
+          "northwind-api",
+          "northwind-console",
+          "northwind-notes"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "b5fe80e915c7b994473f8163e833390e28a74525a91f47f55c76ecf7408d547c"
+    },
+    {
+      "slug": "chat-hero",
+      "file": "docs/screenshots/chat-hero.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "Demo conversation with tool rows, thinking rows and the composer",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:14:35.734Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "visible": [
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "ba37fdec16eb4674be083f68f69f766d096cd45742b86fbcb74e68263d2baee2"
+    },
+    {
+      "slug": "chat-dark",
+      "file": "docs/screenshots/chat-dark.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "The same conversation in the dark theme",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:14:39.611Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:6331",
+        "theme": "dark",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "visible": [
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "f9c2a0fffe1ebdf07cceb7a09067c0bc72426b303deb056bd920c1309048cce3"
+    },
+    {
+      "slug": "new-session",
+      "file": "docs/screenshots/new-session.png",
+      "route": "/",
+      "state": "New Session state for northwind-console: provider card, resident switch and composer",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:14:46.642Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "northwind-console - Cloudpit",
+        "visible": [
+          "Choose Your AI Assistant",
+          "Keep this session running"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "413338c80b7c5af8dacbfd27145552654294f537afe27881580855a533301b4b"
+    },
+    {
+      "slug": "agents-settings",
+      "file": "docs/screenshots/agents-settings.png",
+      "route": "/",
+      "state": "Settings dialog, Agents section: the built-in model library",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:17:05.138Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Agents",
+          "BUILT-IN MODELS",
+          "Default (recommended)"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "6fb58c212039f8bc67d62dabc053904765ace292f280a6cb8ce0afbfe50fc91d"
+    },
+    {
+      "slug": "resident-running",
+      "file": "docs/screenshots/resident-running.png",
+      "route": "/",
+      "state": "northwind-api expanded; the resident session row in its real, not-running state",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:14:57.366Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "northwind-api - Cloudpit",
+        "visible": [
+          "Move the legacy handlers onto the shared router"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "a1a1e3f82e35baee314f14d23b52ac9aebca61179559bc283449001a8bcacd2b",
+      "substitutedFor": "a live running resident process",
+      "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
+    },
+    {
+      "slug": "cockpit-stage",
+      "file": "docs/screenshots/cockpit-stage.png",
+      "route": "/cockpit?view=cards",
+      "state": "Cockpit Cards view over the demo fleet, with the fixture card provider switched on",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:01.237Z",
+      "readings": {
+        "route": "/cockpit?view=cards",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Cards",
+          "Deploy credential"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "48ed9b5892876503ebf2125b6315e5e9552c99f746a77aa3993bc59a4c6f7f7b"
+    },
+    {
+      "slug": "quay-panel",
+      "file": "docs/screenshots/quay-panel.png",
+      "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+      "state": "Quay side panel for northwind-api reading the demo board through the quay CLI",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:06.958Z",
+      "readings": {
+        "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Move the legacy handlers onto the shared router. Start with the projects routes.",
+        "visible": [
+          "quay status",
+          "API-015"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "fca77e50cf0ebd63e180a76a0899d48affd268b0ab4d2ff5299cde2366aee830"
+    },
+    {
+      "slug": "architecture",
+      "file": "docs/screenshots/architecture.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41/architecture",
+      "state": "Standalone architecture page: the demo file/entity graph around the mentioned Composer entity",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:10.826Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41/architecture",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "src/app.ts.App",
+          "Composer",
+          "File graph"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "cd12dfa0849fcdaf5b68125af22c47793e442c3e7d2802706c78c9d0ccb62d91"
+    },
+    {
+      "slug": "workspace-tabs",
+      "file": "docs/screenshots/workspace-tabs.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "Workspace Files view: the side tab strip and the demo project tree",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:16.520Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "visible": [
+          "Project Files",
+          "package.json",
+          "src"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "f367a7a9403d691ff7ff39f21c82afa352fc7f44c45f74686e9bcf4172b83b37"
+    },
+    {
+      "slug": "inference-profiles",
+      "file": "docs/screenshots/inference-profiles.png",
+      "route": "/",
+      "state": "Settings dialog, Inference section: the shared provider and the two fixed profiles",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:22.015Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "INFERENCE",
+          "REPLY SUGGESTIONS",
+          "PROVIDER"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "7a14c331518865f74e8ef702e918fbf0060a0ad34ad7ce75401746341d9a08cf"
+    },
+    {
+      "slug": "diagnostics",
+      "file": "docs/screenshots/diagnostics.png",
+      "route": "/",
+      "state": "Settings dialog, Diagnostics section: feature health and recent failures",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:27.515Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Diagnostics & Logs",
+          "Feature health",
+          "Recent failures"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "9a90e21da5ef867aa9049d8712c284f1313ee66c6f38bfbe2bf32cbe4564e3ae"
+    },
+    {
+      "slug": "onboarding",
+      "file": "docs/screenshots/onboarding.png",
+      "route": "/",
+      "state": "First-run onboarding wizard (has_completed_onboarding=0 in the isolated database)",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:31.453Z",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Git"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "8f9b0db36eb647c4c257943266a0de0ab0020e5578e56234d3940ad6226bcba3"
+    },
+    {
+      "slug": "mobile-chat",
+      "file": "docs/screenshots/mobile-chat.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "The demo conversation at 390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:35.333Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "visible": [
+          "Chat",
+          "Composer.tsx"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "8eea0712fcd88d2e6ef67f142dc335eb1eb6badb08fd2def76786dd07826ce21"
+    },
+    {
+      "slug": "mobile-tabs",
+      "file": "docs/screenshots/mobile-tabs.png",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "The Files view at 390x844, with the scrollable workspace tab strip",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:41.078Z",
+      "readings": {
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "visible": [
+          "Project Files",
+          "package.json"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "380967d0775b9b9ffd67b8fb285010a3dbedb08829815eefee0f904a511a289c"
+    },
+    {
+      "slug": "cockpit-remote",
+      "file": "docs/screenshots/cockpit-remote.png",
+      "route": "/cockpit/remote",
+      "state": "The cockpit phone remote: the input half of the same hub",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "docs-demo/v1",
+      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
+      "capturedAt": "2026-12-16T11:15:44.943Z",
+      "readings": {
+        "route": "/cockpit/remote",
+        "url": "http://127.0.0.1:6331",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Phone remote",
+          "CONNECTED"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "home-directory",
+          "operator-login",
+          "bearer-header",
+          "api-key-prefix",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74"
+    }
+  ],
   "screenshots": [
     {
       "slug": "home-overview",

@@ -6,6 +6,11 @@
  * contract that only lived in the writer would let the reader drift from the writer. Both import
  * this file, so a field rename breaks compilation of the writer and the check in one place.
  *
+ * THE KEY IS PART OF THE CONTRACT. The entries live under `shots` (the key the goal criterion
+ * reads) and `buildManifest()` also mints the `screenshots` alias from the same array for older
+ * readers. Producers must go through `buildManifest()`; the validator reports a manifest whose
+ * alias disagrees with its primary key.
+ *
  * WHAT IS FORBIDDEN. The screenshots come from an isolated demo instance, so no live identity may
  * appear in any captured page: a real home path, the operator's login name, the live projects'
  * names, a bearer header or an API key. The scan walks the page's VISIBLE text (`innerText`),
@@ -27,6 +32,18 @@ import { readPngHeader } from './images.mjs';
 export const SCREENSHOT_DIR = 'docs/screenshots';
 export const MANIFEST_FILE = 'docs/screenshots/manifest.json';
 export const GALLERY_FILE = 'docs/user/screenshots.md';
+
+/** The manifest schema tag the producer writes. */
+export const MANIFEST_SCHEMA = 'docs-screenshots/v1';
+
+/**
+ * The top-level key the entries live under. The goal criterion (AC-523) reads `manifest.shots`,
+ * so that is the contract; `LEGACY_ENTRIES_KEY` is a compatibility alias minted from the SAME
+ * array by `buildManifest`, so a v1 reader (`docs-user-guide`) keeps working without a second
+ * source of truth. A hand-edited divergence is named by the validator's `manifest-alias-drift`.
+ */
+export const MANIFEST_ENTRIES_KEY = 'shots';
+export const LEGACY_ENTRIES_KEY = 'screenshots';
 
 /** The fixed inventory. Exactly these sixteen, no more and no fewer. */
 export const SCREENSHOT_SLUGS = [
@@ -111,6 +128,36 @@ export function readManifest(root, manifestFile = MANIFEST_FILE) {
   }
 }
 
+/**
+ * Builds the manifest object. One entries array feeds BOTH keys, so the alias can never say
+ * something the primary key does not; an empty capture still writes both keys (presence is a
+ * contract, not an inference from length).
+ */
+/** @param {{ entries: any[], sourceSha: string, sourceUrl: string, generatedAt: string, schema?: string }} input @returns {any} */
+export function buildManifest({ entries, sourceSha, sourceUrl, generatedAt, schema = MANIFEST_SCHEMA }) {
+  const primary = [...entries];
+  return {
+    schema,
+    generatedAt,
+    sourceSha,
+    sourceUrl,
+    [MANIFEST_ENTRIES_KEY]: primary,
+    [LEGACY_ENTRIES_KEY]: [...primary],
+  };
+}
+
+/**
+ * Reads the entries out of a manifest object, accepting the legacy key so a `--only` partial
+ * re-capture does not discard entries written before the key migration.
+ */
+/** @param {any} manifest @returns {any[]} */
+export function readManifestEntries(manifest) {
+  if (!manifest || typeof manifest !== 'object') return [];
+  if (Array.isArray(manifest[MANIFEST_ENTRIES_KEY])) return manifest[MANIFEST_ENTRIES_KEY];
+  if (Array.isArray(manifest[LEGACY_ENTRIES_KEY])) return manifest[LEGACY_ENTRIES_KEY];
+  return [];
+}
+
 /** A non-empty string field; numbers and objects are checked separately. */
 /** @param {any} value @returns {boolean} */
 function filled(value) {
@@ -133,8 +180,21 @@ export function validateScreenshots(root, manifestFile = MANIFEST_FILE, galleryF
   const findings = [];
   const manifest = readManifest(root, manifestFile);
   if (!manifest) return [`manifest-unreadable: ${manifestFile}`];
+  const primary = manifest[MANIFEST_ENTRIES_KEY];
+  const legacy = manifest[LEGACY_ENTRIES_KEY];
   /** @type {any[]} */
-  const entries = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
+  let entries = [];
+  if (!Array.isArray(primary)) {
+    // The producer contract is the `shots` key; a manifest that only carries the old alias is
+    // red here so a future capture cannot silently drift back to the pre-migration shape.
+    findings.push(`manifest-missing-key: ${MANIFEST_ENTRIES_KEY}`);
+    if (Array.isArray(legacy)) entries = legacy;
+  } else {
+    entries = primary;
+    if (Array.isArray(legacy) && JSON.stringify(primary) !== JSON.stringify(legacy)) {
+      findings.push(`manifest-alias-drift: ${MANIFEST_ENTRIES_KEY} != ${LEGACY_ENTRIES_KEY}`);
+    }
+  }
   if (entries.length !== SCREENSHOT_SLUGS.length) {
     findings.push(`manifest-count: ${entries.length}, expected ${SCREENSHOT_SLUGS.length}`);
   }
