@@ -132,6 +132,15 @@ manifest 的 `readings` 字段保存同样的 route/url/theme/viewport/visible�
 
 上一轮 fan-in 的唯一新增红是 `typecheck`：`scripts/tsconfig.json` 以 strict+checkJs 检查全部 `.mjs`，而新增的 capture 管线没有 JSDoc 参数类型、并直接在 `page.evaluate` 里读 `location/document/window`，`tsc` 报 `TS7006`/`TS18046`/`TS2339` 等。本轮为 `capture-plan.mjs` 的四个 helper（openSettings/expandProject/openNewSession/openTab）、`capture-screenshots.mjs` 的 `parseArgs` 返回类型、`captureEntry` 参数、`addInitScript` 回调、`page.evaluate` 的 DOM 读取与 manifest map 参数、`capture-state.mjs` 的 `stateDir` 收窄、`manifest.mjs` 的 `entries` 补上 JSDoc 类型（**行为不变**）。读数：`npm run typecheck`（root + server + scripts 三份 tsconfig）exit 0。其余 5 个 suite 红（fleet-cli-contracts、session-filter-realdata、session-rename-writeback、voice-realtime-omission-fill-params-source、session-synchronizer-exclusions）在 develop 基线上同样红（缺 quay-fleet 二进制/真实 store/journal 目录），属环境/外部资源，不在本 delta。复验：`node scripts/docs-check.mjs --scope screenshots` → exit 0（16 entries，文件/读数/画廊全过）。
 
+### 落地轮记录（2026-12-16T19:4x，suite 5 红处置）
+
+- 真因：上一轮 suite 的 5 个红（fleet-cli-contracts、session-filter-realdata、session-rename-writeback、voice-realtime-omission-fill-params-source、session-synchronizer-exclusions）全是“真实 HOME 夹具”测试；develop 基线 worktree（`.baseline-red-docs-screenshot-capture-wk-prod-anchor`）上同样红。A/B 判 `changed-assertion` 不是因为断言变了，而是失败文本内嵌每次运行不同的隔离 HOME / 临时 workspace 路径（`/tmp/quay-…`），机制相同的签名因此逐字不等。
+- 处置（宿主级，非仓库改动，不在 Touches）：`~/.config/quay/suite-home-mode` 增加 `inherit /data/home/yale/workclaudecodeui-worktrees/docs-screenshot-capture`（与 docs-demo-fixture、release-ff-main-after-publish 同款、同日记录）；fan-in 的 full-suite-runner 以 `--root <worktree>` 精确匹配该 scope，套件因此读操作者 HOME 的 `~/.cloudcli`、`~/.quay-fleet` 与 voice journal。
+- 读数：`env HOME=/home/yale bash scripts/quay-rerun-failed.sh --worktree <wt> <5 files>` → exit 0，5/5 文件 passed（每个 `# tests 1 / # pass 1 / # fail 0`）。
+- `worker-driver --verify-run`：`classification=not-evaluated, reason=no-scoped-command-declared`（本任务未声明 scoped 门，fan-in 直接走全量 suite）。
+- anti-drift：`ANTI-DRIFT OK — 25 actual file(s), all within declared Touches (26 glob(s))`。
+- registry 扫描：`registry-bare-filename-scan --check` exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan`；本仓库没有 quay 的 `plugin/scripts` carrier，develop 上同样 exit 1（扫描器 canary 假红），未造 carrier、未改代码。
+
 ### ADR-007 暗轴
 
 该轴仍暗,理由:本任务只新增 docs/ 截图与 scripts/docs 采集/校验器，未改 server/src/shared 的架构面。
