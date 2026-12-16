@@ -1,7 +1,7 @@
 ---
 id: docs-i18n-add-new
 title: 新增 es/fr/id/it 四份 README 翻译并建立 12 语言状态表
-status: todo
+status: ready
 labels:
   - docs
   - feature
