@@ -4,13 +4,13 @@ import {
   fetchInferenceReading,
   postInferenceTest,
   putInferenceSettings,
-} from '@/modules/settings/hooks/inferenceProfileApi';
+} from '@/modules/settings/hooks/inference/inferenceProfileApi';
 import {
   createInferenceSettingsController,
   type InferenceSettingsSnapshot,
-} from '@/modules/settings/hooks/inferenceSettingsController';
-import type { InferenceDraft, ProfileDraft } from '@/modules/settings/hooks/inferenceProfileDraft';
-import type { InferenceProfileId } from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceSettingsController';
+import type { InferenceDraft, ProfileDraft } from '@/modules/settings/hooks/inference/inferenceProfileDraft';
+import type { InferenceProfileId } from '@/modules/settings/hooks/inference/inferenceProfileModel';
 
 /**
  * The Settings → Inference tab's React binding: one controller per tab, subscribed through

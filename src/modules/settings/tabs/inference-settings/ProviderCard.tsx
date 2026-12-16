@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InferenceCard, InferenceField, InferenceSelect } from '@/modules/settings/tabs/inference-settings/InferenceField';
-import type { InferenceDraft } from '@/modules/settings/hooks/inferenceProfileDraft';
-import type { InferenceTestReading } from '@/modules/settings/hooks/inferenceProfileModel';
+import type { InferenceDraft } from '@/modules/settings/hooks/inference/inferenceProfileDraft';
+import type { InferenceTestReading } from '@/modules/settings/hooks/inference/inferenceProfileModel';
 
 /**
  * The Provider card: protocol, base URL and the WRITE-ONLY access token, plus Save and the

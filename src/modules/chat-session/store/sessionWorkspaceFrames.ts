@@ -38,7 +38,13 @@ export type SessionFramePorts = {
   subscribeSentAt: (sessionId: string) => number | undefined;
   markProcessing: (sessionId: string, activity?: { statusText?: string; canInterrupt?: boolean }) => void;
   markIdle: (sessionId: string, opts?: { ifStartedBefore?: number }) => void;
-  accumulateDelta: (sessionId: string, text: string, blockKey?: string, timestamp?: string) => void;
+  accumulateDelta: (
+    sessionId: string,
+    text: string,
+    blockKey?: string,
+    timestamp?: string,
+    identity?: { runId?: string; seq?: number },
+  ) => void;
   settleStream: (sessionId: string, blockKey?: string) => void;
   emit: (event: ServerEvent) => void;
   /**
@@ -150,6 +156,10 @@ export function createSessionFrameIngest(ports: SessionFramePorts): (event: Serv
             text,
             typeof event.blockKey === 'string' ? event.blockKey : undefined,
             typeof event.timestamp === 'string' ? event.timestamp : undefined,
+            // The accumulator keeps its own last-applied identity: this ledger is
+            // per connection and is empty after a reconnect, where a replay can
+            // still hand the same frame to the buffer twice.
+            { runId: typeof event.runId === 'string' ? event.runId : undefined, seq: event.seq },
           );
         }
         return true;

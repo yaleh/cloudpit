@@ -2,7 +2,7 @@
 id: gap-transcript-idempotent-reducer-merge-unification
 title: "Transcript: make live frame application idempotent and unify the
   live/history merge by row identity"
-status: ready
+status: done
 labels:
   - gap
   - architecture
@@ -57,6 +57,7 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 - Real browser: temporary Playwright spec, real Chromium + this run's API server/Vite client — 1 passed (17.7s). One assistant row before and after the reconnect replay; the body occurs once; the reconnected `chat.subscribe` carried `lastSeq=3, runId=run-reconnect`. Evidence: `docs/evidence/gap-transcript-idempotent-reducer-merge-unification/` (`README.md`, `reconnect-one-copy.json`, `reconnect-one-copy.png`).
 - Red-first: disabling the accumulator's `seq <= lastSeq` guard reds the new accumulator cases (1 failed in each of the two test files); restoring returns them green.
 - Telemetry: `TranscriptMergeTelemetry.keyedIdentityJoins` vs `unkeyedTextEqualityJoins` pinned by `transcriptReplayIdempotence.test.ts` (keyed pair: 0 text folds; unkeyed pair: ≥1 counted fold). The legacy fallback is retained and explicitly scheduled.
+- 2026-12-16 续轮复验（merge develop 后）：focused client suites 11 files / 65 tests passed（含两个 regression control：`unviewedSessionStreamAccumulation` 8、`replayCursorAcrossRuns` 6）；`npm run typecheck` exit 0；三个 ratchet 文件 40/40；`worker-driver --verify-run` = not-evaluated（`no-scoped-command-declared`，故 fan-in 直跑全量 suite）。前两轮 suite 未完成的真因已定位并消除：full-suite-runner 的 provider-HOME 隔离把 HOME 指到 `/tmp`，隐藏了 `~/.cache/ms-playwright` 与真实 home 夹具；`server/modules/oauth/tests/oauth-consent-page.test.ts` 的真实浏览器 launch 因此报 executable ENOENT，且异常路径不退出（369s，Promise pending），watchdog 以 silence 240s abort 整轮 — 其余 642 个文件的逐文件结果全为 exit 0。宿主级 `~/.config/quay/suite-home-mode` 已把本 worktree 显式 scope 为 `inherit`（0.36.0 既有 escape hatch，仓库外配置、非本任务交付物）；inherit 下该文件单跑 1/1 pass（3.1s），此前 6 个依赖真实 home 的 red 文件（session-filter-realdata、claude-resident-peer-name-refresh、session-rename-writeback、session-synchronizer-exclusions、fleet-cli-contracts、voice-realtime-omission-fill-params-source）全部 pass。`registry-bare-filename-scan --check` 在本 worktree 与 pristine develop 上同为 known-sample 红（`plugin/scripts/quay-deliver.ts` 不存在），属既有、非本任务 bare-pin。
 
 ## ADR-007 暗轴
 
@@ -81,10 +82,13 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 - scripts/suite-duration-baseline.tsv (only if a new server test file is added)
 - docs/evidence/gap-transcript-idempotent-reducer-merge-unification/ (new)
 
-## Blocker
+## Needs-Human
 
-**2026-12-16T02:27:26.456Z — worker 未落地（exited-not-landed）**
+**执行 2026-12-16T03:17:40.816Z — 停派终止（失败无法归因，⛔ 不再重派）**
 
-- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
-- session_id：28ce71d0-81fe-4bdb-8038-75edba6d54fb
+- session_id：a6aaa2fa-31a0-4a51-9e78-6b35f535fa05
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-transcript-idempotent-reducer-merge-unification~wk-prod-anchor~1797389108955-98cb6d.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-transcript-idempotent-reducer-merge-unification-wk-prod-anchor.log

@@ -10,7 +10,7 @@ import InferenceSettingsTab from '@/modules/settings/tabs/InferenceSettingsTab';
 import type {
   InferenceProfileSettings,
   InferenceSettingsReading,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import type * as SharedApi from '@/shared/api';
 
 /**

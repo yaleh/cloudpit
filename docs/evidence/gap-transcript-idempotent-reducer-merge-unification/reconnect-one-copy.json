@@ -1,0 +1,31 @@
+{
+  "task": "gap-transcript-idempotent-reducer-merge-unification",
+  "capturedAt": "2026-12-15T23:29:26.583Z",
+  "stack": "real Chromium, the run's real API server + Vite client, isolated e2e data dir",
+  "scenario": "sequenced stream_delta frames, the app socket forced closed and reconnected, then the replay overlap dispatched on the app's own socket",
+  "runId": "run-reconnect",
+  "blockKey": "msg_reconnect:0",
+  "tokenCount": 3,
+  "deliveredFrames": 3,
+  "appReconnected": true,
+  "assistantRowsBeforeReconnect": 1,
+  "assistantRowsAfterReplay": 1,
+  "replyTextBeforeReconnect": "Claudeidempotent replayMD6:00:00 PM",
+  "replyTextAfterReplay": "Claudeidempotent replay!MD6:00:00 PM",
+  "expectedReplyText": "idempotent replay!",
+  "cursorBeforeReconnect": {
+    "type": "chat.subscribe",
+    "sessions": [
+      {
+        "sessionId": "c315dfb9-aef0-4f90-86b0-1cfeca6e53ed",
+        "lastSeq": 0
+      }
+    ]
+  },
+  "cursorAfterReconnect": {
+    "sessionId": "c315dfb9-aef0-4f90-86b0-1cfeca6e53ed",
+    "lastSeq": 3,
+    "runId": "run-reconnect"
+  },
+  "reading": "the reply stays one row; the replay contributes each frame once; the reconnected subscribe carries the cursor it applied"
+}

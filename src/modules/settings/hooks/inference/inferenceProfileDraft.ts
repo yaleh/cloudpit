@@ -15,7 +15,7 @@ import type {
   InferenceProfileId,
   InferenceProfileSettings,
   InferenceSettingsReading,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 
 export type ProfileDraft = {
   model: string;
