@@ -1,7 +1,7 @@
 ---
 id: gap-cloudpit-v3.2-release
 title: Cloudpit v3.2.0 发布：三处发布门红修复、版本钉、release notes 与外部发布窗口
-status: needs-human
+status: ready
 labels:
   - gap
   - release
@@ -41,10 +41,10 @@ Cloudpit v3.1.0 之后 `develop` 已积累 5300 个提交（非 merge 855；71 `
 - [x] AC4 版本钉一致：`release.yml` 的 `increment.default` 为 `3.2.0`；`cloudpit-distribution-check.mjs` 的 `NEW_VERSION = '3.2.0'`；测试注释同步且保留 `2.0.0` 历史臂。
 - [x] AC5 release notes 存在：`docs/operations/cloudpit-v3.2.0-release-notes.md` 含 Highlights / Upgrade / Distribution 三节，`npm run docs:check` 退出 0。
 - [x] AC6 预检全绿：Proposal 第 4 条列出的七条命令全部退出 0。
-- [ ] AC7（待外部）Release 工作流成功，`npm view @yalehwang/cloudpit version` 为 `3.2.0`，GitHub Release `v3.2.0` 存在
-- [ ] AC8（待外部）桌面资产可下载：`cloudpit-desktop-3.2.0-win-x64.exe`、`SHASUMS256-windows.txt`、`cloudpit-local-server-v3.2.0-win-x64.tar.gz(.sha256)`
-- [ ] AC9（待外部）分发核验：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 退出 0、`violations: []`
-- [ ] AC10（待外部）证据留存：`docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 记录命令、采集时间、退出码与完整 `--json` 输出并提交
+- [x] AC7 Release 工作流成功，`npm view @yalehwang/cloudpit version` 为 `3.2.0`，GitHub Release `v3.2.0` 存在
+- [x] AC8 桌面资产可下载：`cloudpit-desktop-3.2.0-win-x64.exe`、`SHASUMS256-windows.txt`、`cloudpit-local-server-v3.2.0-win-x64.tar.gz(.sha256)`
+- [x] AC9 分发核验：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 退出 0、`violations: []`
+- [x] AC10 证据留存：`docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 记录命令、采集时间、退出码与完整 `--json` 输出并提交
 
 ## DoD
 
@@ -64,6 +64,15 @@ Cloudpit v3.1.0 之后 `develop` 已积累 5300 个提交（非 merge 855；71 `
 - AC5 `docs/operations/cloudpit-v3.2.0-release-notes.md` 含 `## Highlights` / `## Upgrade` / `## Distribution`；`npm run docs:check` → exit 0，末行 `docs-check readme: ok (13 sections, 7 providers, 14 settings sections, 8 workspace tabs, 3 images, 50 links)`。
 - AC6 七条预检退出码：`npm run typecheck` = 0；`npm run docs:check` = 0；`npm run build` = 0；`npm run test:client` = 0（`Test Files 477 passed`，`Tests 4391 passed | 1 skipped`）；`bash scripts/test.sh` = 0（`# pass 1124` / `# fail 0`，e2e `e2e/session-lifecycle-scenario.spec.ts passed=true`）；`node --test --test-concurrency=4 "scripts/**/*.test.mjs"` = 0（`ℹ tests 793  ℹ pass 793  ℹ fail 0`；首跑曾出现 3 条 `scripts/task-history-report.test.mjs` 对 `scripts/__fixtures__/task-history/frozen-10/tasks` 的瞬时 ENOENT，单跑该文件 15/15 绿、整套复跑 793/793 绿，判为共享 fixture 的并发抖动而非本任务 delta）；`npx tsx --tsconfig server/tsconfig.json --test scripts/cloudpit-distribution-check.test.mjs` = 0（`ℹ tests 9  ℹ pass 9  ℹ fail 0`）。
 - AC7–AC10（待外部）本会话没有触发发布窗口：`npm view @yalehwang/cloudpit version` → `3.1.0`；`gh release view v3.2.0` → `release not found`。仓库侧停在人工确认门。
+
+
+### 外部发布窗口（2026-12-17）
+
+- AC7：GitHub Release `v3.2.0` 已创建（2026-12-16T23:16:41Z，run `49929235494` success）；`npm view @yalehwang/cloudpit version` → `3.2.0`（OIDC trusted publishing，provenance signed）。
+- AC8：桌面/本地运行时资产已上传：`cloudpit-desktop-3.2.0-win-x64.exe`, `cloudpit-local-server-v3.2.0-win-x64.tar.gz`, `cloudpit-local-server-v3.2.0-win-x64.tar.gz.sha256`, `SHASUMS256-windows.txt`；pre-release `cloudpit-local-server-v3.2.0` 含 `.tar.gz` 与 `.sha256`（Desktop Release run `49931131788` success）。
+- AC9：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` → exitCode `0`、`violations: []`（6 项检查：old-package / new-package / tarball-bin / repository / desktop-assets / ownership）。
+- AC10：证据文件 `docs/evidence/cloudpit-v3.2.0-distribution-check.txt`（commit `9d491fcac`）记录命令、采集时间、退出码与完整 JSON。
+- 发布阻塞与修复：首次 Desktop Release（run `49929881372`）在 Windows typecheck 失败——`taskHistoryReport.ts` 与 `TaskHistoryReport.tsx` 仅大小写不同，Windows 无法区分；修复提交 `a31f8cfc4`（重命名为 `taskHistoryReportModel.ts` 并更新 8 处 import，无行为变更），重跑 Desktop Release 成功。桌面资产由 `a31f8cfc4` 构建；`v3.2.0` tag 与 npm 3.2.0 的 provenance 指向 `c92f42219`。
 
 ## ADR-007
 
