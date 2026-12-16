@@ -1,7 +1,7 @@
 ---
 id: gap-docs-user-guide-heading-contract
 title: 恢复 12 篇用户指南的中文 H2 字面契约并重新对齐真实 UI
-status: todo
+status: ready
 labels:
   - gap
   - docs
