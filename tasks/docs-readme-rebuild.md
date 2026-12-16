@@ -30,11 +30,11 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 
 ## AC
 
-- [ ] AC1：`node scripts/docs-check.mjs --scope readme` 退出 0；7 Provider 全部出现；不含 `2,200 non-merge`、`930 changed files`、`Claude Code UI`、未授权 `siteboon`；无易漂移的提交/文件数字。
-- [ ] AC2：README 13 节结构；图片只用相对 `docs/screenshots/...`，全部存在；所有相对链接可解析；不引用 `public/screenshots/`。
-- [ ] AC3：`package.json` description/keywords 与 `index.html` meta description 更新；`npm pack --dry-run` 含 README.md。
-- [ ] AC4：Supported agents 表与 registry 一致；Workspace surfaces 与 `WorkspaceTabs.tsx` 一致；设置 tab 数与 `src/modules/settings` 一致。
-- [ ] AC5：`git diff --name-only` 只列 README.md、package.json、index.html、scripts/docs-check.mjs、scripts/docs/links.mjs、任务文件。
+- [x] AC1：`node scripts/docs-check.mjs --scope readme` 退出 0；7 Provider 全部出现；不含 `2,200 non-merge`、`930 changed files`、`Claude Code UI`、未授权 `siteboon`；无易漂移的提交/文件数字。
+- [x] AC2：README 13 节结构；图片只用相对 `docs/screenshots/...`，全部存在；所有相对链接可解析；不引用 `public/screenshots/`。
+- [x] AC3：`package.json` description/keywords 与 `index.html` meta description 更新；`npm pack --dry-run` 含 README.md。
+- [x] AC4：Supported agents 表与 registry 一致；Workspace surfaces 与 `WorkspaceTabs.tsx` 一致；设置 tab 数与 `src/modules/settings` 一致。
+- [x] AC5：`git diff --name-only` 只列 README.md、package.json、index.html、scripts/docs-check.mjs、scripts/docs/links.mjs、任务文件。
 
 ## DoD
 
@@ -59,3 +59,19 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 
 
 2026-12-16 决定：每次发布后 ff main（不 merge、不 force），由 release-ff-main-after-publish 落地；上文“需另做 ops 决策”已关闭。README 仍只使用相对路径。
+
+## Evidence
+
+实现 commit：`docs: rebuild README as the current product landing page`（worktree `docs-readme-rebuild`，branch `task/docs-readme-rebuild`）。README 为 H1 hero + 12 个 H2（Hero screenshot、Why Cloudpit、Quick start、Supported agents、Feature tour、Workspace surfaces、Configuration & data、Security、Development、Releasing、FAQ、Relationship to upstream），合计 13 节；License 作为结尾段落保留（非第 14 节）。
+
+- **AC1**：`node scripts/docs-check.mjs --scope readme` → `docs-check readme: ok (13 sections, 7 providers, 14 settings sections, 8 workspace tabs, 3 images, 50 links)`，exit 0。Supported agents 表含全部 7 个 runtime id：`claude` `codex` `cursor` `opencode` `codebuddy` `dsh` `agy`。`grep -c '2,200 non-merge\|930 changed files\|Claude Code UI' README.md` → 0。`siteboon` 只出现 1 行（`fork of [siteboon/claudecodeui]` 归属句，`scripts/cloudpit-distribution-check.mjs` 的必需形状）；检查器把任何其它行的 siteboon 记为 `"siteboon" outside the fork attribution line`。做了一次真实负控：在临时副本删除 DeepSeek 行并注入旧叙事后，`validateReadme` 返回 forbidden old-narrative、drift-prone commit-count/changed-file-count、`Supported agents is missing runtime id dsh` 等 findings（非空），证明检查非空转。
+- **AC2**：readme scope 逐条校验 50 个引用（Markdown + HTML `<a>/<img>/<source>`）；3 张图全部是 `docs/screenshots/{chat-hero,chat-dark,mobile-chat}.png`，`path.posix.normalize` 后都落在 `docs/screenshots/` 且存在、PNG 头可读、非空；`public/screenshots/` 0 命中；`#anchor` 按标题 slug 解析。Hero 为 `<picture>` + `prefers-color-scheme: dark` source（chat-dark）+ 默认 light（chat-hero）+ 独立手机图（mobile-chat）。`node scripts/docs-check.mjs --scope images` exit 0；`--scope screenshots` exit 0（16 条 manifest/文件/读数/画廊）。
+- **AC3**：`package.json` description 改为 `Self-hosted web UI for AI coding agents: Claude Code, Codex, Cursor, OpenCode, CodeBuddy, DeepSeek and Antigravity`；keywords 增加 opencode/codebuddy/deepseek/antigravity/resident sessions/self-hosted，删除 `claude-code-ui`。`index.html` 新增 `<meta name="description">`。`npm pack --dry-run` 输出含 `12.8kB README.md`，exit 0。
+- **AC4**：readme scope 从代码实读并逐一比对——`server/shared/types/provider-message.ts` 的 `LLMProvider` union 与 `provider.registry.ts` 的注册键都是 7 个且集合相等，README 表逐 id 出现；`SettingsSidebar.tsx` 的 NAV_ITEMS 14 个，README 句 `Settings has 14 sections:` 与 14 个 label 全中；`WorkspaceTabs.tsx` 的 8 个内置 tab id（chat/quay/architecture/files/git/browser/tasks/shell）各自对应 README 表行。新增/改名 tab 或 provider 会在 readme scope 报 unknown id 或 missing label，因此不是静态快照。
+- **AC5**：worktree `git status --porcelain` 仅 `M README.md`、`M index.html`、`M package.json`、`M scripts/docs-check.mjs`、`?? scripts/docs/links.mjs`（本任务文件经 task_write 记录，不在 worktree diff 内）。无其它文件改动。
+- **回归读数**：`npm run typecheck`（root + server + scripts）exit 0；`node --test scripts/docs-demo-seed.test.mjs` 6/6 pass；`node scripts/docs-check.mjs --self-test` exit 0。`--scope links` 在 develop 上本就红（`docs/README.md` 指向 docs-check-ci 尚未落地的 `docs/development/docs.md`，另有 dated internal records 的旧链），不在本任务 Touches，未改动。
+- **DoD**：表格有 Markdown 分隔行；`<picture>` 与 alt 文本独立可读（hero 两图 + 手机图 alt 都描述页面内容）；每个功能行链接一跳到达对应 user/admin/reference 页；Relationship to upstream 为 4 句、无提交/文件数字。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只改 README、包元数据（package.json/index.html 非运行时代码）与 scripts/docs 的检查器，未触碰 server/src/shared 的模块、导入边或导出符号，无 L_D/L_G 可测。
