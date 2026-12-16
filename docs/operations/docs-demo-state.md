@@ -77,6 +77,16 @@ node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state"
 to the first project ("Acceptance fixture conversation"); it is a real session in that project and
 can be hidden with the project's session filter if a screenshot must not show it.
 
+One naming caveat: a project's display name is derived from its directory name when the server
+first indexes it, so the first project shows as `acceptance-fixture-project` until it is renamed.
+Rename it once after start (the screenshot task should do this before the first capture):
+
+```bash
+curl -sS -X PUT "http://127.0.0.1:<port>/api/projects/<projectId>/rename" \
+  -H "authorization: Bearer <token>" -H 'content-type: application/json' \
+  -d '{"displayName":"northwind-console"}'
+```
+
 ## Isolation boundary
 
 - The seed writes **only** under `--state-dir`. It never reads or writes `~/.claude`, `~/.cloudpit`
