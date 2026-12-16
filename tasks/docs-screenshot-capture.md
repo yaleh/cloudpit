@@ -144,11 +144,3 @@ manifest 的 `readings` 字段保存同样的 route/url/theme/viewport/visible�
 ### ADR-007 暗轴
 
 该轴仍暗,理由:本任务只新增 docs/ 截图与 scripts/docs 采集/校验器，未改 server/src/shared 的架构面。
-
-## Blocker
-
-**2026-12-16T11:36:24.897Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfidocss-S7uxRz/quay-run-mfidocss/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
-- run_id：wk-prod-anchor
-- session_id：a1c3f807-32be-4331-986d-316e678575c3
