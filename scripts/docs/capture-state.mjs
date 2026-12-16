@@ -57,8 +57,8 @@ function rewriteContent(value, from, to) {
 }
 
 /** Rewrites every JSONL transcript of one project, in place. */
-/** @param {string} claudeProjects @param {string} from @param {string} to */
-function rewriteTranscripts(claudeProjects, from, to) {
+/** @param {string} claudeProjects @param {string} from @param {string} to @param {boolean} [includeCwd] */
+function rewriteTranscripts(claudeProjects, from, to, includeCwd = false) {
   const directory = path.join(claudeProjects, transcriptDirectoryName(from));
   if (!fs.existsSync(directory)) return 0;
   let files = 0;
@@ -66,7 +66,35 @@ function rewriteTranscripts(claudeProjects, from, to) {
     if (!name.endsWith('.jsonl')) continue;
     const filePath = path.join(directory, name);
     const lines = fs.readFileSync(filePath, 'utf8').split('\n').filter(Boolean);
-    const rewritten = lines.map((line) => JSON.stringify(rewriteContent(JSON.parse(line), from, to)));
+    const rewritten = lines.map((line) => {
+      const row = JSON.parse(line);
+      const body = rewriteContent(row, from, to);
+      // The row-level `cwd` is the project identity the server indexes the session under; the
+      // display rewrite must leave it alone, the directory rename must NOT.
+      if (includeCwd && typeof row.cwd === 'string') body.cwd = row.cwd.split(from).join(to);
+      return JSON.stringify(body);
+    });
+    fs.writeFileSync(filePath, `${rewritten.join('\n')}\n`);
+    files += 1;
+  }
+  return files;
+}
+
+/** Rewrites only the top-level `cwd` of a project's transcripts, in its current directory. */
+/** @param {string} claudeProjects @param {string} directoryProject @param {string} from @param {string} to */
+function repairTranscriptCwd(claudeProjects, directoryProject, from, to) {
+  const directory = path.join(claudeProjects, transcriptDirectoryName(directoryProject));
+  if (!fs.existsSync(directory)) return 0;
+  let files = 0;
+  for (const name of fs.readdirSync(directory)) {
+    if (!name.endsWith('.jsonl')) continue;
+    const filePath = path.join(directory, name);
+    const lines = fs.readFileSync(filePath, 'utf8').split('\n').filter(Boolean);
+    const rewritten = lines.map((line) => {
+      const row = JSON.parse(line);
+      if (typeof row.cwd === 'string') row.cwd = row.cwd.split(from).join(to);
+      return JSON.stringify(row);
+    });
     fs.writeFileSync(filePath, `${rewritten.join('\n')}\n`);
     files += 1;
   }
@@ -111,13 +139,16 @@ export function prepareState(stateDir) {
 
   // 1. Rename the demo frontend out of the acceptance fixture's directory name.
   if (fs.existsSync(oldDir) && !fs.existsSync(newDir)) {
-    rewriteTranscripts(claudeProjects, oldDir, newDir);
+    rewriteTranscripts(claudeProjects, oldDir, newDir, true);
     const oldTranscripts = path.join(claudeProjects, transcriptDirectoryName(oldDir));
     const newTranscripts = path.join(claudeProjects, transcriptDirectoryName(newDir));
     if (fs.existsSync(oldTranscripts) && !fs.existsSync(newTranscripts)) fs.renameSync(oldTranscripts, newTranscripts);
     fs.renameSync(oldDir, newDir);
     result.renamed = true;
   }
+  // A state prepared by an older run (or by hand) can still carry the old `cwd`; repair it so
+  // the server indexes these sessions under the renamed directory.
+  result.transcripts += repairTranscriptCwd(claudeProjects, newDir, oldDir, newDir);
 
   // 2. Replace the host path the transcript CONTENT prints with the invented /work root.
   for (const slug of DEMO_SLUGS) {
