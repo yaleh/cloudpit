@@ -1,0 +1,10 @@
+{
+  "projects": 3,
+  "sessions": 6,
+  "residentRunning": 1,
+  "quayInFlight": 2,
+  "cockpitCards": 2,
+  "architectureFixtures": 1,
+  "stateRoot": "tmp/docs-demo/state",
+  "capturedAt": "2026-12-16T09:55:58.375Z"
+}

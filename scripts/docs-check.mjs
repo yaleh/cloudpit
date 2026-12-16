@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+/**
+ * The documentation checker skeleton: relative links, image files, and a self-test.
+ *
+ * WHY IT EXISTS. The README grew a set of absolute image URLs and dead relative links that no
+ * mechanical check ever saw. This script is the seam the docs tasks extend: `--scope links` and
+ * `--scope images` today, with facts/i18n/screenshots scopes landing in `docs-check-ci`.
+ *
+ * USAGE
+ *   node scripts/docs-check.mjs --scope links  [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --scope images [--root <dir>] [--json]
+ *   node scripts/docs-check.mjs --self-test
+ *
+ * EXIT CODES
+ *   0  no findings (or every self-test arm behaved)
+ *   1  findings (each one names the file, line and target)
+ *   2  usage error (missing/unknown --scope, unreadable root)
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { isExternalTarget, listMarkdownReferences, readPngHeader } from './docs/images.mjs';
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
+
+/**
+ * @typedef {{ file: string, line: number, target: string, reason: string }} Finding
+ * @typedef {{ root: string, scope: 'links' | 'images' | 'self-test', json: boolean }} Options
+ */
+
+/** Every Markdown file this check owns: the root README plus `docs/**`. */
+/** @param {string} root @returns {string[]} */
+function collectMarkdownFiles(root) {
+  /** @type {string[]} */
+  const files = [];
+  const readme = path.join(root, 'README.md');
+  if (fs.existsSync(readme)) files.push(readme);
+  /** @param {string} directory */
+  const walk = (directory) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const entryPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(entryPath);
+      else if (entry.isFile() && entry.name.endsWith('.md')) files.push(entryPath);
+    }
+  };
+  walk(path.join(root, 'docs'));
+  return files;
+}
+
+/** Resolves a Markdown target against its file (and repo-root-relative `/…` targets). */
+/** @param {string} root @param {string} filePath @param {string} target @returns {string} */
+function resolveTarget(root, filePath, target) {
+  const withoutFragment = target.split('#')[0];
+  const unwrapped = withoutFragment.replace(/^<(.*)>$/, '$1');
+  return unwrapped.startsWith('/')
+    ? path.join(root, unwrapped.slice(1))
+    : path.resolve(path.dirname(filePath), decodeURIComponent(unwrapped));
+}
+
+/** @param {string} root @returns {Finding[]} */
+export function runLinks(root) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const filePath of collectMarkdownFiles(root)) {
+    const markdown = fs.readFileSync(filePath, 'utf8');
+    for (const reference of listMarkdownReferences(markdown)) {
+      if (reference.image || isExternalTarget(reference.target)) continue;
+      const resolved = resolveTarget(root, filePath, reference.target);
+      if (!fs.existsSync(resolved)) {
+        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'missing-link-target' });
+      }
+    }
+  }
+  return findings;
+}
+
+/** @param {string} root @returns {Finding[]} */
+export function runImages(root) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const filePath of collectMarkdownFiles(root)) {
+    const markdown = fs.readFileSync(filePath, 'utf8');
+    for (const reference of listMarkdownReferences(markdown)) {
+      if (!reference.image || isExternalTarget(reference.target)) continue;
+      const resolved = resolveTarget(root, filePath, reference.target);
+      if (!fs.existsSync(resolved)) {
+        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'missing-image-file' });
+        continue;
+      }
+      if (!resolved.toLowerCase().endsWith('.png')) continue;
+      const header = readPngHeader(fs.readFileSync(resolved));
+      if (header === null) {
+        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: 'not-a-png' });
+      } else if (header.width === 0 || header.height === 0 || header.bytes === 0) {
+        findings.push({ file: filePath, line: reference.line, target: reference.target, reason: `empty-png:${header.width}x${header.height}` });
+      }
+    }
+  }
+  return findings;
+}
+
+/** A 1x1 transparent PNG, enough for the good fixture's image arm. */
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** Runs this script as a child process so the self-test checks REAL exit codes. */
+/** @param {string[]} args @returns {{ status: number | null, stdout: string, stderr: string }} */
+function runSelf(args) {
+  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8' });
+  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+}
+
+/** Writes the three fixture trees the self-test drives, and reports each arm. */
+function runSelfTest() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-selftest-'));
+  /** @type {string[]} */
+  const failures = [];
+  try {
+    for (const fixture of ['good', 'bad-link', 'bad-image']) {
+      fs.mkdirSync(path.join(root, fixture, 'docs'), { recursive: true });
+    }
+    fs.writeFileSync(path.join(root, 'good', 'docs', 'readme.md'), '# Readme\n');
+    fs.writeFileSync(path.join(root, 'good', 'docs', 'shot.png'), ONE_PIXEL_PNG);
+    fs.writeFileSync(
+      path.join(root, 'good', 'docs', 'guide.md'),
+      '# Guide\n\nSee [readme](./readme.md) and ![shot](./shot.png).\n',
+    );
+    fs.writeFileSync(path.join(root, 'bad-link', 'docs', 'guide.md'), '# Guide\n\nSee [gone](./missing.md).\n');
+    fs.writeFileSync(path.join(root, 'bad-image', 'docs', 'guide.md'), '# Guide\n\n![gone](./missing.png)\n');
+
+    /** @type {Array<{ name: string, args: string[], want: number, includes: string }>} */
+    const arms = [
+      { name: 'links-good', args: ['--scope', 'links', '--root', path.join(root, 'good')], want: 0, includes: '' },
+      { name: 'images-good', args: ['--scope', 'images', '--root', path.join(root, 'good')], want: 0, includes: '' },
+      { name: 'links-bad', args: ['--scope', 'links', '--root', path.join(root, 'bad-link')], want: 1, includes: 'missing.md' },
+      { name: 'images-bad', args: ['--scope', 'images', '--root', path.join(root, 'bad-image')], want: 1, includes: 'missing.png' },
+    ];
+    for (const arm of arms) {
+      const result = runSelf(arm.args);
+      const combined = `${result.stdout}${result.stderr}`;
+      if (result.status !== arm.want || !combined.includes(arm.includes)) {
+        failures.push(`${arm.name}: exit ${result.status}, expected ${arm.want} mentioning ${JSON.stringify(arm.includes)}`);
+      }
+      process.stdout.write(`self-test ${arm.name}: exit ${result.status} (expected ${arm.want})\n`);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  if (failures.length > 0) {
+    for (const failure of failures) process.stderr.write(`docs-check: self-test failed: ${failure}\n`);
+    return 1;
+  }
+  process.stdout.write('self-test: ok (good/links/images accepted; bad-link and bad-image rejected)\n');
+  return 0;
+}
+
+/** @param {string[]} argv @returns {Options} */
+function parseArgs(argv) {
+  /** @type {Options} */
+  const options = { root: REPO_ROOT, scope: 'links', json: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--scope') {
+      const scope = argv[index += 1] ?? '';
+      if (scope !== 'links' && scope !== 'images' && scope !== 'self-test') {
+        process.stderr.write(`docs-check: unknown --scope: ${scope}\n`);
+        process.exit(2);
+      }
+      options.scope = scope;
+    } else if (arg === '--root') options.root = path.resolve(argv[index += 1] ?? '');
+    else if (arg === '--json') options.json = true;
+    else if (arg === '--self-test') options.scope = 'self-test';
+    else if (arg === '--help' || arg === '-h') {
+      process.stdout.write('usage: node scripts/docs-check.mjs --scope links|images|self-test [--root <dir>] [--json]\n');
+      process.exit(0);
+    } else {
+      process.stderr.write(`docs-check: unknown argument: ${arg}\n`);
+      process.exit(2);
+    }
+  }
+  if (!fs.existsSync(options.root) || !fs.statSync(options.root).isDirectory()) {
+    process.stderr.write(`docs-check: root is not a directory: ${options.root}\n`);
+    process.exit(2);
+  }
+  return options;
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.scope === 'self-test') process.exit(runSelfTest());
+  const findings = options.scope === 'links' ? runLinks(options.root) : runImages(options.root);
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify({ scope: options.scope, root: options.root, findings }, null, 2)}\n`);
+  } else if (findings.length === 0) {
+    process.stdout.write(`docs-check ${options.scope}: ok (${collectMarkdownFiles(options.root).length} markdown files)\n`);
+  } else {
+    for (const finding of findings) {
+      process.stdout.write(`${path.relative(options.root, finding.file)}:${finding.line}: ${finding.reason} ${finding.target}\n`);
+    }
+  }
+  process.exit(findings.length === 0 ? 0 : 1);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
