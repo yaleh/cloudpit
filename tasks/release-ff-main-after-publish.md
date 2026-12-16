@@ -61,5 +61,6 @@ GitHub 默认分支是 `main`，但 fork 的 `main` 停在 fork 点 `fd424f3f`�
 - AC4：release.yml 中 `--force` 命中 0、`push -f|--force` 命中 0、`+refs` 命中 0、`set -euo pipefail` 命中 1；`if ! git merge --ff-only` 分支 `exit 1`，其余命令由 `set -e` 兜底（失败不吞）。
 - AC5：`docs/operations/releasing.md` 写明 ff 语义、非 ff 处置、分支保护处置与发布检查单（含「main 已 fast-forward 到 release tag」）；`CONTRIBUTING.md` 的 Releases 段落链到该文档。
 - AC6：`git diff --name-only develop` = `.github/workflows/release.yml`、`CONTRIBUTING.md`、`docs/operations/releasing.md`，三条均在 Touches 内；无产品代码改动。
+- 收尾扫描（not-evaluated）：`registry-bare-filename-scan.js --check --root <worktree>` 与 pristine develop 同为基线红（`RED: known-sample supervisor-bus-identity.sh not found by scan`）；本工作区没有 `plugin/scripts/registry-bare-filename-scan.ts`，机械 fan-in 判 `not-applicable`，不是本 delta 的 bare-pin。anti-drift Touches 检查：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
 
 该轴仍暗,理由:本任务只改 CI 发布工作流与发布文档，架构与导入图未变，无新读数
