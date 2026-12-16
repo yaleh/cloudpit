@@ -72,8 +72,10 @@ goal_ac: AC-523
 
 ## Blocker
 
-**2026-12-16T12:31:09.260Z — worker 未落地（exited-not-landed）**
+**2026-12-16T12:44:44.217Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapsc-kueWuQ/quay-run-mfigapsc/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-screenshot-manifest-shots-key.md）⇒ 判惰性，⛔ 未调分类器
+fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 09bfc4707034a8cefa071b1af23077591368cc83 observed 268b26429bf6fe003ed807452fccedd7f713851a. The pre-landing checks verified 44c2eca738d745a9c73531a80bbd0f040824a703 on base 09bfc4707034a8cefa071b1af23077591368cc83; develop is now 268b26429bf6fe003ed807452fccedd7f713851a. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 44c2eca738d745a9c73531a80bbd0f040824a703 was verified on base 09bfc4707034a8cefa071b1af23077591368cc83; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：c227f6b8-54bf-4b5d-9e0f-a8dd2e6bd090
+- session_id：7bcd644e-7da5-4ca4-984b-7f0d682435b9
