@@ -184,6 +184,36 @@ if [ -n "$SUITE_TMP_ROOT" ]; then
   trap '[ -z "$SUITE_TMP_ROOT" ] || rm -rf "$SUITE_TMP_ROOT"' EXIT
 fi
 
+# ── Playwright's browser registry must survive the suite's isolated provider HOME ─────────────
+# WHY. quay's full-suite-runner runs every child with an ISOLATED provider HOME by default
+# (QUAY_SUITE_HOME_MODE=isolated): HOME and XDG_CACHE_HOME point into <tmp>/quay-run-<id>/home and
+# the runner seeds only credential/config FILES, not the browser cache. Playwright resolves its
+# registry as $PLAYWRIGHT_BROWSERS_PATH, else $HOME/.cache/ms-playwright, so a server test that
+# launches a real Chromium — server/modules/oauth/tests/oauth-consent-page.test.ts leg (l) —
+# fails in `browserType.launch` under the isolated home. That failure ALSO wedges the file: the
+# browser/server handles opened before the throw are never closed, the event loop stays pending,
+# and the runner's silence watchdog records the whole suite as "incomplete" after 240 s (measured
+# 2026-12-16: 642/643 files had already produced a result; the one pending file aborted the round).
+# WHAT. When no PLAYWRIGHT_BROWSERS_PATH is already set, the isolated cache holds no browser
+# build, and the OPERATOR home (read from the passwd entry — the isolated HOME no longer names it)
+# does hold one, point the registry at that cache. This is read-only reuse of the operator's
+# installed browsers; it does not install, copy, or write anything. With no operator cache the
+# previous behaviour is kept (the test's own browser preflight reports the missing build), so
+# this can never manufacture a green.
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -n "${HOME:-}" ] \
+   && [ ! -d "$HOME/.cache/ms-playwright" ] && command -v getent >/dev/null 2>&1; then
+  _suite_pw_operator_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"
+  if [ -n "$_suite_pw_operator_home" ] && [ "$_suite_pw_operator_home" != "$HOME" ] \
+     && [ -d "$_suite_pw_operator_home/.cache/ms-playwright" ]; then
+    PLAYWRIGHT_BROWSERS_PATH="$_suite_pw_operator_home/.cache/ms-playwright"
+    export PLAYWRIGHT_BROWSERS_PATH
+    # stderr only: stdout is the anchored `__PERFILE__` / dry-run contract face.
+    printf 'test.sh: PLAYWRIGHT_BROWSERS_PATH -> %s (suite HOME is isolated; operator browser cache reused)\n' \
+      "$PLAYWRIGHT_BROWSERS_PATH" >&2
+  fi
+  unset _suite_pw_operator_home
+fi
+
 CONCURRENCY=4
 # ── 服务端阶段的并发【上限夹取】(gap-server-phase-concurrency-clamp；
 #    上限按 effective CPU 自适应：gap-test-sh-concurrency-ceiling-adapts-to-effective-cpu) ─────
