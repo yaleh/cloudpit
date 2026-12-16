@@ -65,11 +65,3 @@ GitHub 默认分支是 `main`，但 fork 的 `main` 停在 fork 点 `fd424f3f`�
 - 2026-12-16 第二轮（exited-not-landed 续做）：上轮 suite 的 5 个红（session-filter-realdata / fleet-cli-contracts / session-rename-writeback / voice-realtime-omission-fill-params-source / session-synchronizer-exclusions）根因是 0.36.0 full-suite-runner 的 provider-HOME 隔离（默认 `QUAY_SUITE_HOME_MODE=isolated`）把 `~/.cloudcli`、`~/.quay-fleet`、voice journal 藏进 /tmp 的 suite HOME；5 个文件在操作者 HOME 下单跑 30/30 全绿。按宿主 hotfix（`~/.config/quay/suite-home-mode` 注释）为本 worktree 加 `inherit` 作用域后，全量 suite `tests 1122 / pass 1122 / fail 0`（exit 0）。本任务 delta 仍为 `.github/workflows/release.yml`、`CONTRIBUTING.md`、`docs/operations/releasing.md` 三文件（anti-drift OK；registry-bare-filename-scan 与 pristine develop 同为 canary-missing 基线红，not-applicable）。
 
 该轴仍暗,理由:本任务只改 CI 发布工作流与发布文档，架构与导入图未变，无新读数
-
-## Blocker
-
-**2026-12-16T08:36:53.942Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfirelea-R8inFN/quay-run-mfirelea/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
-- run_id：wk-prod-anchor
-- session_id：deab86bd-6f92-4771-bd29-3694d2da317e
