@@ -33,7 +33,9 @@ Errors raised through `AppError` return the matching HTTP status and:
 ```
 
 A few older routers (git, file-tree, the auth middleware's 401s, the API-key refusal) answer
-`{ "error": "…" }` without the envelope. Clients should branch on the HTTP status, not on the
+`{ "error": "…" }` without the envelope, and the auth router returns its payloads unwrapped
+(`{success,user,token}` from login/register, `{user}` from `GET /api/auth/user`,
+`{needsSetup,isAuthenticated}` from status). Clients should branch on the HTTP status, not on the
 presence of `success`.
 
 `GET /api/diagnostics/bundle` is the one non-JSON success response: `text/plain; charset=utf-8`.
