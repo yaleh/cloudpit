@@ -1,7 +1,7 @@
 ---
 id: AC-530
 title: 文档检查进入 CI 与发布钩子
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-065
 criterion: npm run docs:check
@@ -19,6 +19,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-16T14:36:47.409Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
