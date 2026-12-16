@@ -29,7 +29,7 @@ import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** @param {string[]} argv */
+/** @param {string[]} argv @returns {Record<string, any>} */
 function parseArgs(argv) {
   /** @type {Record<string, any>} */
   const options = { baseUrl: null, stateDir: null, sourceSha: null, only: null, out: SCREENSHOT_DIR, manifest: MANIFEST_FILE, json: false, keepAcceptance: false };
@@ -60,7 +60,7 @@ async function login(baseUrl, stateDir) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ username: credentials.username, password: credentials.password }),
   });
-  const body = await response.json().catch(() => ({}));
+  const body = /** @type {any} */ (await response.json().catch(() => ({})));
   if (!response.ok || typeof body.token !== 'string') throw new Error(`login failed: HTTP ${response.status}`);
   return body.token;
 }
@@ -69,7 +69,8 @@ async function login(baseUrl, stateDir) {
 /** @param {string} baseUrl @param {string} token */
 async function pruneAcceptanceProject(baseUrl, token) {
   const response = await fetch(`${baseUrl}/api/projects`, { headers: { authorization: `Bearer ${token}` } });
-  const body = await response.json().catch(() => []);
+  const body = /** @type {any} */ (await response.json().catch(() => []));
+  /** @type {any[]} */
   const projects = Array.isArray(body) ? body : body.projects ?? [];
   const fixture = projects.find((project) => String(project.fullPath ?? project.path ?? '').endsWith('/acceptance-fixture-project'));
   if (!fixture) return null;
@@ -81,7 +82,7 @@ async function pruneAcceptanceProject(baseUrl, token) {
   return fixture.projectId;
 }
 
-/** @param {any} entry @param {string} baseUrl @param {string} sourceSha */
+/** @param {import('playwright').Browser} browser @param {any} entry @param {string} baseUrl @param {string} sourceSha @param {Record<string, any>} options */
 async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
   const viewport = viewportOf(entry);
   const context = await browser.newContext({
@@ -94,11 +95,14 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
     isMobile: entry.viewport === 'mobile',
     hasTouch: entry.viewport === 'mobile',
   });
-  const token = options.token;
-  await context.addInitScript(([storedToken, theme]) => {
+  const token = /** @type {string} */ (options.token);
+  /** @param {any[]} session */
+  const seedCredentials = (session) => {
+    const [storedToken, theme] = session;
     localStorage.setItem('auth-token', storedToken);
     localStorage.setItem('device-settings', JSON.stringify({ theme }));
-  }, [token, entry.theme]);
+  };
+  await context.addInitScript(seedCredentials, [token, entry.theme]);
 
   if (entry.onboarding) setOnboardingPending(options.stateDir, true);
   const page = await context.newPage();
@@ -139,13 +143,17 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
     if (!header || header.width !== viewport.width || header.height !== viewport.height) {
       problems.push(`png-size: ${header ? `${header.width}x${header.height}` : 'unreadable'} != ${viewport.width}x${viewport.height}`);
     }
-    const readings = await page.evaluate(() => ({
-      route: `${location.pathname}${location.search}`,
-      url: location.origin,
-      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-      viewport: { width: window.innerWidth, height: window.innerHeight },
-      title: document.title,
-    }));
+    const readings = await page.evaluate(() => {
+      const win = /** @type {any} */ (globalThis);
+      const doc = win.document;
+      return {
+        route: `${win.location.pathname}${win.location.search}`,
+        url: win.location.origin,
+        theme: doc.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        viewport: { width: win.innerWidth, height: win.innerHeight },
+        title: doc.title,
+      };
+    });
     if (readings.theme !== entry.theme) problems.push(`reading-theme: ${readings.theme} != ${entry.theme}`);
     if (readings.viewport.width !== viewport.width || readings.viewport.height !== viewport.height) {
       problems.push(`reading-viewport: ${readings.viewport.width}x${readings.viewport.height}`);
@@ -178,6 +186,7 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
 }
 
 async function main() {
+  /** @type {Record<string, any>} */
   const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
   options.token = await login(options.baseUrl, options.stateDir);
   // The resident marker can only be written once the server has created the isolated database.
@@ -188,10 +197,10 @@ async function main() {
   const existing = fs.existsSync(path.join(options.root, options.manifest))
     ? JSON.parse(fs.readFileSync(path.join(options.root, options.manifest), 'utf8'))
     : { screenshots: [] };
-  const bySlug = new Map((existing.screenshots ?? []).map((entry) => [entry.slug, entry]));
+  const bySlug = new Map((existing.screenshots ?? []).map((/** @type {any} */ entry) => [entry.slug, entry]));
   const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
   if (options.only && wanted.length !== options.only.length) {
-    throw new Error(`unknown slug in --only: ${options.only.filter((slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
+    throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
   }
 
   /** @type {string[]} */

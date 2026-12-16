@@ -255,10 +255,11 @@ function parseArgs(argv) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
+  const stateDir = /** @type {string} */ (options.stateDir);
   /** @type {Record<string, any>} */
-  const result = { ok: true, stateDir: options.stateDir };
-  if (options.prepare) result.prepared = prepareState(options.stateDir);
-  if (options.onboarding !== null) result.onboardingRows = setOnboardingPending(options.stateDir, options.onboarding === 'off');
+  const result = { ok: true, stateDir };
+  if (options.prepare) result.prepared = prepareState(stateDir);
+  if (options.onboarding !== null) result.onboardingRows = setOnboardingPending(stateDir, options.onboarding === 'off');
   if (options.json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }

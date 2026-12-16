@@ -20,6 +20,7 @@ export const DEMO_SESSIONS = {
 };
 
 /** Opens the settings dialog, one section, and (optionally) one agent sub-category. */
+/** @param {import('playwright').Page} page @param {string} tab @param {string|null} [category] */
 export async function openSettings(page, tab, category = null) {
   await page.locator('[data-testid="open-settings"]').first().click();
   await page.locator('[data-settings-tab="agents"]').first().waitFor({ state: 'visible' });
@@ -31,6 +32,7 @@ export async function openSettings(page, tab, category = null) {
 }
 
 /** Expands one project row so its sessions are visible. A swallowed early click is retried. */
+/** @param {import('playwright').Page} page @param {string} name */
 export async function expandProject(page, name) {
   const row = page.locator('[data-testid="sidebar-project-row"]', { hasText: name }).first();
   await row.waitFor({ state: 'visible' });
@@ -47,6 +49,7 @@ export async function expandProject(page, name) {
 }
 
 /** Opens the New Session state for one project. */
+/** @param {import('playwright').Page} page @param {string} name */
 export async function openNewSession(page, name) {
   await expandProject(page, name);
   await page.getByText('New Session', { exact: true }).first().click();
@@ -54,6 +57,7 @@ export async function openNewSession(page, name) {
 }
 
 /** The stable tab ids, so a label can address the same view on either layout. */
+/** @type {Record<string, string>} */
 const TAB_IDS = {
   Chat: 'chat',
   Architecture: 'architecture',
@@ -72,6 +76,7 @@ const TAB_IDS = {
  * labels the ACTIVE view and lists every view in its dialog. Both carry `data-workspace-tab`,
  * which is the address this helper uses when the tab role is not on screen.
  */
+/** @param {import('playwright').Page} page @param {string} name */
 export async function openTab(page, name) {
   const tab = page.getByRole('tab', { name });
   if ((await tab.count()) > 0 && (await tab.first().isVisible())) {

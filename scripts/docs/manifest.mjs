@@ -133,6 +133,7 @@ export function validateScreenshots(root, manifestFile = MANIFEST_FILE, galleryF
   const findings = [];
   const manifest = readManifest(root, manifestFile);
   if (!manifest) return [`manifest-unreadable: ${manifestFile}`];
+  /** @type {any[]} */
   const entries = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
   if (entries.length !== SCREENSHOT_SLUGS.length) {
     findings.push(`manifest-count: ${entries.length}, expected ${SCREENSHOT_SLUGS.length}`);
