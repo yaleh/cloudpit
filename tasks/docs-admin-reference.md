@@ -1,7 +1,7 @@
 ---
 id: docs-admin-reference
 title: 编写 8 篇运维与参考文档并用真实命令验证
-status: todo
+status: ready
 labels:
   - docs
   - feature
