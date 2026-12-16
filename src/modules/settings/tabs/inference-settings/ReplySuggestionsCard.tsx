@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { InferenceCard, InferenceField } from '@/modules/settings/tabs/inference-settings/InferenceField';
-import type { ProfileDraft } from '@/modules/settings/hooks/inferenceProfileDraft';
+import type { ProfileDraft } from '@/modules/settings/hooks/inference/inferenceProfileDraft';
 
 /**
  * The Reply suggestions card: the `default` profile — model, timeout, output ceiling,

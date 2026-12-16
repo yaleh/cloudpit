@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22
 title: "architecture-analysis: Fresh scope 93e0a992 (staleness=fresh):
   modules/settings/hooks = 22 direct .ts files / 37 entities / fanIn 40 / fanOut
   188, tripping tooManyFiles(>=20)+highF"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
@@ -92,12 +92,3 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - run_id：wk-prod-anchor
 - session_id：8f48d730-29f1-41f2-9271-e44c73784f10
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-src-settings-hooks-flat-22-wk-prod-anchor.log
-
-## Blocker
-
-**2026-12-15T23:31:26.296Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /data/home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:   ?? scripts/task-history-generate.ts
-- run_id：wk-prod-anchor
-- session_id：8767369f-3192-4c6b-858f-1a760a1c1156

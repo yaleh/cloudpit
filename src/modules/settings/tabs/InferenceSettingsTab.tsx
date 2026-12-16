@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import SettingsSection from '@/modules/settings/ui/SettingsSection';
-import { useInferenceSettings } from '@/modules/settings/hooks/useInferenceSettings';
-import { inferenceSource } from '@/modules/settings/hooks/inferenceProfileModel';
+import { useInferenceSettings } from '@/modules/settings/hooks/inference/useInferenceSettings';
+import { inferenceSource } from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import ProviderCard from '@/modules/settings/tabs/inference-settings/ProviderCard';
 import ReplySuggestionsCard from '@/modules/settings/tabs/inference-settings/ReplySuggestionsCard';
 import TaskHistoryCard from '@/modules/settings/tabs/inference-settings/TaskHistoryCard';

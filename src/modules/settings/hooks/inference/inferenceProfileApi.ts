@@ -2,16 +2,16 @@ import { authenticatedFetch, readApiJson } from '@/shared/api';
 import {
   INFERENCE_SETTINGS_ROUTE,
   INFERENCE_TEST_ROUTE,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import type {
   InferenceProfileId,
   InferenceSettingsReading,
   InferenceTestReading,
-} from '@/modules/settings/hooks/inferenceProfileModel';
+} from '@/modules/settings/hooks/inference/inferenceProfileModel';
 import {
   draftBody,
   type InferenceDraft,
-} from '@/modules/settings/hooks/inferenceProfileDraft';
+} from '@/modules/settings/hooks/inference/inferenceProfileDraft';
 
 /**
  * The three HTTP calls Settings → Inference makes, each unwrapped through the shared error
