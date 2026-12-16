@@ -104,15 +104,6 @@ candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab0
 - session_id：4eec11e5-453d-4093-aa10-e6e30e54edcf
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-quay-pulse-long-range-window-density-rendering-wk-prod-anchor.log
 
-## Blocker
-
-**2026-12-16T13:50:26.379Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded f98c4afa2cccc6dcc2175c795d0712a4b53f535c observed e3355bf9ee958611db81e08f2cbc7a7c6fe0a601. The pre-landing checks verified fee669b901e9cf081104638b305181fd04be9e8c on base f98c4afa2cccc6dcc2175c795d0712a4b53f535c; develop is now e3355bf9ee958611db81e08f2cbc7a7c6fe0a601. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate fee669b901e9cf081104638b305181fd04be9e8c was verified on base f98c4afa2cccc6dcc2175c795d0712a4b53f535c; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
-- run_id：wk-prod-anchor
-- session_id：fcc52b8e-a3fa-43c6-a201-b5ef37b50c98
-
 ## Needs-Human
 
 **执行 2026-12-16T13:50:27.667Z — 连续修满重试上限仍不合格（标 needs-human）**
