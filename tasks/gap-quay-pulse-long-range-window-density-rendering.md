@@ -88,3 +88,11 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 ## ADR-007
 
 该轴仍暗,理由:本任务只扩展 Loop pulse 窗口集合与长窗口像素密度渲染，未改变任务/代码血统（lineage）读数，L_D/L_G 无新增可测值。
+
+## Blocker
+
+**2026-12-16T12:21:44.668Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapqu-gwi7Io/quay-run-mfigapqu/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：66c91ccd-a809-42db-bbb3-dd9d56f73fb2
