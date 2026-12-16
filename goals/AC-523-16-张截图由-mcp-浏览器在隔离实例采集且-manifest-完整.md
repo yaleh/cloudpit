@@ -1,7 +1,7 @@
 ---
 id: AC-523
 title: 16 张截图由 MCP 浏览器在隔离实例采集且 manifest 完整
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-065
 criterion: node -e "const fs=require('fs'),crypto=require('crypto');const
@@ -28,6 +28,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-16T22:42:03.426Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
