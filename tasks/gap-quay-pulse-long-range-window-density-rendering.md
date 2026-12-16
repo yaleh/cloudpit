@@ -70,7 +70,7 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## Evidence
 
-提交 sha：`c720e5a93`（任务分支 `task/gap-quay-pulse-long-range-window-density-rendering`）。
+提交 sha：`c720e5a93`（任务分支 `task/gap-quay-pulse-long-range-window-density-rendering`；合并 develop 的 merge commit `7a80af3b0`）。
 
 - AC1 服务端：`npx tsx --test --tsconfig server/tsconfig.json server/modules/quay/tests/quay-lanes-window.test.ts` → 8/8 pass；封闭集精确 `[1,3,6,12,24,168,720]`；`5/721/0/abc/-1/1.5 → 3`；白名单恰好 7 条 lanes 条目，`1000`/`721` 拒绝。
 - AC2 回显：fake runner `windowHours:3` 应答 720 请求 → `{gantt:null, unavailable:'plugin-lacks-wide-window'}`；1/3/6/12/24 回显相等时正常返回；168/720 在同版本插件回显时正常。类型 union 在 `src/shared/types/quay.ts` 与 `server/shared/types/mcp-tools.ts` 同步；`GANTT_UNAVAILABLE_REASONS` 三条文案互不相同（24h 升级提示）。
@@ -79,9 +79,10 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 - AC5 轮询：24h 下 30s 后 lanes 调用 1→2；168h 下 90s 后仍为 1；切到 720 恰好多 1 次且再 90s 不增；`visibilitychange → visible` 恰好多 1 次。
 - AC6 轴/空窗：24h 两个时钟刻度；168/720 四个 `M/D` 刻度且至少 2 个不同值（浏览器实测 `11/16 11/26 12/6 12/16`）；720h 空窗文案 `No runs in the last 30 days.`。
 - AC7 真实浏览器（Playwright，隔离数据目录；注入 30d lane 回显）：1440×900 与 390×844 的 Quay tab / popover 各读 30d 与 3h；`docScrollWidth` 390、`panelScrollWidth` 390（无横向溢出）、select 高度 44px、7 option、popover `rect` 未越界、图表 bar 数 2,960（非空白）。截图 8 张：`tmp/evidence-long-range-window/{quay-tab,popover}-{1440,390}-30d-{light,dark}.png`。
-- AC8 静态：`npx tsc --noEmit -p tsconfig.json` exit 0；`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（仅既有 warning）；`npx vitest run src/modules/quay/tests` 10 files / 164 tests pass；server quay 全目录 251 pass / 1 skip。
+- AC8 静态：`npx tsc --noEmit -p tsconfig.json` exit 0；`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint src/modules/quay server/modules/quay` exit 0（仅既有 warning）；`npx vitest run src/modules/quay/tests` 10 files / 164 tests pass；server quay 全目录 251 pass / 1 skip（合并 develop 后重跑同样通过）。
 - DoD 性能：真实 CLI `quay lanes --json --window-hours 720` 三次 0.73/0.74/0.75s，当前安装的 quay 0.36.0 回显 `windowHours:3`、payload 2,266 B（因此判 `plugin-lacks-wide-window`）；24h 读取 0.73–0.75s、payload 16,912 B；合成 4,000-run/30d 文档 588,138 B。30d 不注册 30s 定时器（fake timers 断言）。
 - DoD 负控制：`GANTT_WINDOW_HOURS = [1,3,6,12]` 时 7 档用例 FAIL；删除回显校验后降级用例 actual `['plugin-lacks-lanes-verb', null, 'lanes-read-failed']` FAIL；恢复后两处均 pass。
+- 预合并门：`registry-bare-filename-scan --check` exit 1，输出 `RED: known-sample supervisor-bus-identity.sh not found` —— 这是本仓库（非 quay 树，无 `plugin/scripts/quay-deliver.ts` carrier）的既有环境读数，非本任务 bare-pin；机械 fan-in 在缺少 `plugin/scripts/registry-bare-filename-scan.ts` 时记 `not-applicable`，未添加 carrier/脚本。`anti-drift-touches-check --merge-target develop` exit 0：19 个实际文件全部在 Touches 内。
 - 已知限制：旧版 quay 的非零退出仍归为 `plugin-lacks-lanes-verb`（既有分类合流未在本任务修）；24h 轴标签沿用 `TimelineBar` 的同一 locale 时钟格式（en-US 为 `05:00 PM`），保证三张图同一时刻同文案。
 
 ## ADR-007
