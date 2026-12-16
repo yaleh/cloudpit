@@ -1,7 +1,7 @@
 ---
 id: gap-quay-pulse-long-range-window-density-rendering
 title: Quay 甘特图 30d 长范围：7 档窗口选择器、>24h 像素密度渲染与旧版 quay fallback
-status: todo
+status: ready
 labels:
   - gap
 parent: null
