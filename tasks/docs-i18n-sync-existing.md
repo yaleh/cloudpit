@@ -66,10 +66,9 @@ goal_ac: AC-528
 
 ## Blocker
 
-**2026-12-16T13:45:12.775Z — worker 未落地（exited-not-landed）**
+**2026-12-16T13:55:10.983Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/docs-i18n-sync-existing.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 39cc817fb00a9c1d775d79ac85ca416b5bf8b109 observed f98c4afa2cccc6dcc2175c795d0712a4b53f535c. The pre-landing checks verified 2e0a62cea5dabede2678e1edba247fd3c42899d0 on base 39cc817fb00a9c1d775d79ac85ca416b5bf8b109; develop is now f98c4afa2cccc6dcc2175c795d0712a4b53f535c. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 2e0a62cea5dabede2678e1edba247fd3c42899d0 was verified on base 39cc817fb00a9c1d775d79ac85ca416b5bf8b109; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded e3355bf9ee958611db81e08f2cbc7a7c6fe0a601 observed 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. The pre-landing checks verified 27467e11106ee0b9b1c9a07451e2f094b024b7f9 on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop is now 2bb1349bf4f09fd4e2d81adf8033bd6f464dca16. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 27467e11106ee0b9b1c9a07451e2f094b024b7f9 was verified on base e3355bf9ee958611db81e08f2cbc7a7c6fe0a601; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：7cf045bc-e681-429c-96be-e029398aa3a4
+- session_id：0945d116-00f1-43f2-8fff-b330c974fb61
