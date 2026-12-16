@@ -2,7 +2,7 @@
 id: gap-transcript-idempotent-reducer-merge-unification
 title: "Transcript: make live frame application idempotent and unify the
   live/history merge by row identity"
-status: ready
+status: needs-human
 labels:
   - gap
   - architecture
@@ -83,10 +83,19 @@ Demonstrate a reconnect mid-stream in a real browser: the reply draws once and t
 
 ## Blocker
 
-**2026-12-15T23:50:42.017Z — worker 未落地（exited-not-landed）**
+**2026-12-16T02:27:26.456Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=ff: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-transcript-idempotent-reducer-merge-unification.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: FF FAILED — fatal: Not possible to fast-forward, aborting.; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
-fan-in-ff-merge: measure ff_only_locked=false
+- 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
-- session_id：2a785f05-b9ac-4df3-a8c2-5ebe1f6a48be
+- session_id：28ce71d0-81fe-4bdb-8038-75edba6d54fb
+
+## Needs-Human
+
+**执行 2026-12-16T03:17:40.816Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed 失败无法归因（基建/契约疑似，非实现缺陷）——停止重派，⛔ 不再拿新会话撞同一堵墙：suite red could not be attributed to any failing test file in 2 consecutive rounds (bounded to at most one retry) — infra/contract suspected, not an implementable defect (parser extracted 0 of 1 failing lines and attributed none to a file; pseudo-stage tokens: suite-watchdog); stopping instead of spending another worker session
+- 失败步/判词：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
+- run_id：wk-prod-anchor
+- session_id：a6aaa2fa-31a0-4a51-9e78-6b35f535fa05
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-transcript-idempotent-reducer-merge-unification~wk-prod-anchor~1797389108955-98cb6d.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-transcript-idempotent-reducer-merge-unification-wk-prod-anchor.log
