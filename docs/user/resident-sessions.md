@@ -32,21 +32,16 @@ chosen at creation time.
 (*"Keep the session running between turns."*). The server may refuse while a turn is in flight; the
 row reports that and the session stays per-run.
 
-**Read the status dock.** The row's **Resident** badge has a details control (its title reads
-**Resident session, not running** when the host is down) and the dock reports one of:
+**Read the status dock.** The sidebar row's badge names the lifecycle state in its accessible name:
+**Resident session, not running**, **Resident session, idle**, or **Resident session, running**. In
+the session header the **Resident** badge is the details control — its title reads
+**Resident session (process running): show details**, or *process not running* / *process exited* /
+*state unknown*. The panel it opens shows the provider **ADDRESS**, the diagnostic identifiers, and
+the controls **Copy address**, **Start** (when no process is live) or **Restart** (after the process
+exited), **Close resident process**, and **Force close**.
 
-| Reading | Meaning |
-| --- | --- |
-| **Resident · Not running (reason)** | The row is resident, but no process is live. The reason says why. |
-| **Resident · Idle** | A process is live and waiting for the next turn. |
-| **Resident · Running** | A turn is being processed. |
-| **Resident process exited (detail)** | The process ended; **Restart** starts a new one. |
-| **Resident · State unknown** | The server could not read the state. |
-
-The dock offers **Start**, **Restart**, **Close resident process**, and **Copy address**. The
-address is the provider's own session address when it publishes one; otherwise the dock says
-**Address unavailable** and names the reason (for example *"No live process is running for this
-session."*).
+When no process is live the address reads **—** and the panel names the reason, for example *"No
+live process is running for this session."*
 
 **Send while busy.** A message sent during a turn is queued. The pending row says *"Will be handled
 after this answer finishes"*, then **Started processing**; **Withdraw** removes it before it is
