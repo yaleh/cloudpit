@@ -63,3 +63,11 @@ goal_ac: AC-528
 - 裸文件名扫描：`registry-bare-filename-scan.js --check` 在本 checkout 返回 1，原因是 canary 载体 `plugin/scripts/quay-deliver.ts` 不在此仓库（该路径在本仓库历史中从未存在），develop 上读数相同 ⇒ 记 not-applicable，非本任务引入。
 - 架构棘轮：本任务只重写 docs/ 翻译并新增 scripts/docs 校验，未改 shared/src/server 的模块边界与导入图；`scripts/tsconfig.json` typecheck 与 oxlint 均绿。
 该轴仍暗,理由:本任务只重写 docs/ 七份 README 翻译并新增 scripts/docs/i18n.mjs 结构校验，未改 shared/src/server 的模块边界与导入图，没有可量化的新读数。
+
+## Blocker
+
+**2026-12-16T13:36:42.922Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfidocsi-RGqx8I/quay-run-mfidocsi/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：9e12025c-5e22-47c5-9dfa-cffe3d86eaf0
