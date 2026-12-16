@@ -86,6 +86,15 @@ ADR-007 暗轴记录：
 - `npx oxlint server/ src/ scripts/` → 仅既有 warning，无 error
 - anti-drift-touches-check → 40 个实际文件全部在声明的 Touches 内
 
+**suite 未完成的真因与修复（2026-12-16，第三轮 fan-in 红）**：读 `.quay/fan-in-suite-...~1797389952747-52a1af.log` 与 `.quay/suite-logs/20261216T110253-3573051` 的逐文件产物：643 个计划文件里 642 个已产出结果（637 rc=0、5 rc=1），唯一缺失的是 `server/modules/oauth/tests/oauth-consent-page.test.ts`；其 `.out` 显示 leg (l) `browserType.launch: Executable doesn't exist at /tmp/quay-suite-mfigapro-*/quay-run-mfigapro/home/.cache/ms-playwright/chromium_headless_shell-1243/...`，随后事件循环仍 pending（`Promise resolution is still pending but the event loop has already resolved`），整文件 369.9s 后 cancelled；runner 的 silence watchdog 在 240s 无输出后把整轮判成 incomplete（`# pass 2 / # fail 1 / # cancelled 644`）。
+根因是 quay full-suite-runner 的默认 `QUAY_SUITE_HOME_MODE=isolated`：HOME/XDG_CACHE_HOME 指向 `<tmp>/quay-run-<id>/home`，而 runner 只 seed 凭据/配置文件、不 seed `~/.cache/ms-playwright`；Playwright 按 HOME 解析 registry，因此找不到 chromium。该测试在 develop 上自 2026-11-02 未改，属 develop-wide 的隔离不兼容，不是本任务拆分引入。
+修复（`scripts/test.sh` prelude，已在 `## Touches` 声明）：当 `PLAYWRIGHT_BROWSERS_PATH` 未设置、隔离 HOME 下无浏览器缓存、而 passwd 记录的 operator home 有缓存时，只读复用 operator 缓存并导出该变量（不安装、不拷贝、不写盘）；operator 缓存也不存在时保持原行为（不制造 green）。复现与验证（本 worktree 实跑）：
+- 隔离 HOME 复现：`HOME=<tmp>/home XDG_CACHE_HOME=<tmp>/home/.cache bash scripts/test.sh server/modules/oauth/tests/oauth-consent-page.test.ts` → 90s timeout 挂死（EXIT=124）
+- 同一隔离 HOME + 修复 → `test.sh: PLAYWRIGHT_BROWSERS_PATH -> /home/yale/.cache/ms-playwright ...`，`__PERFILE__ ... passed=true`，1/1 pass
+- 正常 HOME + 修复 → 仍 1/1 pass（该块不触发）
+- `quay-test-script.test.ts`（test.sh 的既有 pin）→ 20/20 pass
+- 本轮再次并入 develop（a273ac745，领先 46 个提交，无冲突）后：ratchet + cycle-budget + goal-exit-gate → 32/32 pass；13 个 provider 测试 + provider-runtime-contract → 98/98 pass；`npm run typecheck` → exit 0（root / server / scripts）
+
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `god-package-agy-host-resident-turn-clusters`（routine `architecture-analysis`，runId `architecture-analysis-1797351818981`）所描述的问题被复核并处置
 - [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
@@ -96,6 +105,7 @@ ADR-007 暗轴记录：
 
 ## Touches
 - `scripts/contraction-candidates/dead-exports-baseline.json`
+- `scripts/test.sh`
 - `server/modules/providers/agy/agy-profile-model-catalog.ts`
 - `server/modules/providers/agy/index.ts`
 - `server/modules/providers/list/agy/agy-models.provider.ts`
