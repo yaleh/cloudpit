@@ -71,6 +71,7 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 - **AC5**：worktree `git status --porcelain` 仅 `M README.md`、`M index.html`、`M package.json`、`M scripts/docs-check.mjs`、`?? scripts/docs/links.mjs`（本任务文件经 task_write 记录，不在 worktree diff 内）。无其它文件改动。
 - **回归读数**：`npm run typecheck`（root + server + scripts）exit 0；`node --test scripts/docs-demo-seed.test.mjs` 6/6 pass；`node scripts/docs-check.mjs --self-test` exit 0。`--scope links` 在 develop 上本就红（`docs/README.md` 指向 docs-check-ci 尚未落地的 `docs/development/docs.md`，另有 dated internal records 的旧链），不在本任务 Touches，未改动。
 - **DoD**：表格有 Markdown 分隔行；`<picture>` 与 alt 文本独立可读（hero 两图 + 手机图 alt 都描述页面内容）；每个功能行链接一跳到达对应 user/admin/reference 页；Relationship to upstream 为 4 句、无提交/文件数字。
+- **Post-merge（合并 develop 后复验）**：`docs-check --scope readme` 仍 exit 0；anti-drift `ANTI-DRIFT OK: task docs-readme-rebuild — 5 actual file(s), all within declared Touches (6 glob(s))`；`worker-driver --verify-run` → `classification=not-evaluated, reason=no-scoped-command-declared`；`--verify-rerun` → `not-evaluated, reason=verify-state-missing`。registry bare-filename scan `--check` exit 1，报 `known-sample supervisor-bus-identity.sh not found by scan`；在 develop 主 checkout 上同样 exit 1（本仓库不是 quay 的 `plugin/scripts` carrier），属 canary not-applicable，不造 carrier、不改代码。
 
 ## ADR-007
 
