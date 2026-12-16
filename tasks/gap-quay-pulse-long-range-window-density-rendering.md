@@ -93,15 +93,6 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 该轴仍暗,理由:本任务只扩展 Loop pulse 窗口集合与长窗口像素密度渲染，未改变任务/代码血统（lineage）读数，L_D/L_G 无新增可测值。
 
-## Blocker
-
-**2026-12-16T12:59:34.608Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ac540ab09328f57af67a9cb8854b4c00343a468a observed b7da0654e0e407cdea7152ac7147946c688ea43f. The pre-landing checks verified 88b48136039aece59a6eb15a12dbd1162658de65 on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop is now b7da0654e0e407cdea7152ac7147946c688ea43f. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
-- run_id：wk-prod-anchor
-- session_id：4eec11e5-453d-4093-aa10-e6e30e54edcf
-
 ## Needs-Human
 
 **执行 2026-12-16T12:59:35.816Z — 连续修满重试上限仍不合格（标 needs-human）**
@@ -112,3 +103,12 @@ candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab0
 - run_id：wk-prod-anchor
 - session_id：4eec11e5-453d-4093-aa10-e6e30e54edcf
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-quay-pulse-long-range-window-density-rendering-wk-prod-anchor.log
+
+## Blocker
+
+**2026-12-16T13:30:21.283Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 61ea3e883087774948b0d48db3e8711b091dd73c observed 7d2505f50aaf61242fbbc051e848e8a390c534d9. The pre-landing checks verified c71da84f585e1a6561107bab168b982620e3dc53 on base 61ea3e883087774948b0d48db3e8711b091dd73c; develop is now 7d2505f50aaf61242fbbc051e848e8a390c534d9. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate c71da84f585e1a6561107bab168b982620e3dc53 was verified on base 61ea3e883087774948b0d48db3e8711b091dd73c; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：b78ab9a9-c567-4fba-9804-3f6d0e765b02
