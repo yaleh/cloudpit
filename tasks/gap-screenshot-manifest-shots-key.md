@@ -55,6 +55,9 @@ goal_ac: AC-523
 - `node scripts/docs-check.mjs --self-test` exit 0。
 - registry-bare-filename-scan `--check --root <wt>` exit 1：`RED: known-sample supervisor-bus-identity.sh not found by scan ...`；同一命令在主检出 develop 上同样 exit 1，且 worktree `plugin/scripts/` 只有 `runner-static-gate.ts`（无 quay carrier）⇒ 环境性 canary 缺失，fan-in 记 not-applicable；未造 carrier。
 - anti-drift-touches-check `--task gap-screenshot-manifest-shots-key --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK`，3 个改动文件全部在声明的 Touches 内。
+- 复跑轮（2026-12-16T20:14Z，`git merge develop` 后）：AC1–AC5 与 `docs-check --self-test` 逐条复跑 exit 0（含 AC2 负臂 `manifest-missing-key: shots`），`git status --porcelain` 为空；anti-drift 仍为 `ANTI-DRIFT OK`。
+- 套件红归属（决定性证据）：驱动自己那轮 develop 基线日志 `fan-in-suite-gap-screenshot-manifest-shots-key~wk-prod-anchor~baseline-1797422911379-d71eea.log` 的 `not ok` 集合与本轮任务日志逐文件相同（session-filter-realdata / session-rename-writeback / session-synchronizer-exclusions / fleet-cli-contracts / voice-realtime-omission-fill-params）⇒ 5 条红是 develop 继承红；`changed-assertion` 只是失败文本内嵌每轮不同的 `/tmp/quay-suite-*` 路径、签名无法逐字相等的已知取法伪影（同型见 `gap-baseline-red-claude-peer-name-freeze-leg-cli-drift` / `gap-ac351-…`）。在本 worktree 以 operator HOME 直跑 `scripts/quay-rerun-failed.sh` 这 5 个文件 → 全部 exit 0（RERUN RC=0）⇒ 红来自隔离 suite HOME 缺数据（fail-closed），不是本任务 3 个 Touches 文件的 delta。
+- develop-red 优先级信号本轮无法自愈：`.quay/develop-red-set.json` 的 `prioritySignal.action=filing-failed`（`Cannot find module <root>/packages/quay-native/bin/quay-native.ts`）⇒ 修 develop 基线的任务未能被立案；本任务不越界改驱动或 develop 基线。
 
 该轴仍暗,理由:本任务只改文档截图 manifest 的键契约与其生产/校验脚本并迁移既有 manifest，不新增模块目录或跨模块 import 边，L_D/L_G 没有可读的架构增删读数。
 
