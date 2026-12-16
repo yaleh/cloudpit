@@ -41,11 +41,19 @@ export async function openNewSession(page, name) {
   await page.waitForTimeout(1600);
 }
 
-/** Switches the workspace's side tab. */
+/** Switches the workspace's side tab. Tabs that did not fit the strip live in its overflow menu. */
 export async function openTab(page, name) {
   const tab = page.getByRole('tab', { name });
-  await tab.first().waitFor({ state: 'visible' });
-  await tab.first().click();
+  if ((await tab.count()) > 0 && (await tab.first().isVisible())) {
+    await tab.first().click();
+  } else {
+    const more = page.getByRole('button', { name: /More views|More actions/i });
+    await more.first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    await more.first().click();
+    const item = page.getByRole('menuitem', { name }).first();
+    if (await item.count()) await item.click();
+    else await page.getByText(name, { exact: true }).last().click();
+  }
   await page.waitForTimeout(1800);
 }
 
@@ -134,7 +142,7 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'Standalone architecture page: the demo file/entity graph around the mentioned Composer entity',
-    visible: ['Architecture', 'src/app.ts.App', 'Composer'],
+    visible: ['src/app.ts.App', 'Composer', 'File graph'],
   },
   {
     slug: 'workspace-tabs',
@@ -160,7 +168,7 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'Settings dialog, Diagnostics section: feature health and recent failures',
-    visible: ['DIAGNOSTICS', 'Recent failures'],
+    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures'],
     prepare: (page) => openSettings(page, 'diagnostics'),
   },
   {

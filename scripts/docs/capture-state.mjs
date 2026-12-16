@@ -34,7 +34,7 @@ const require = createRequire(import.meta.url);
 const OLD_SLUG = 'acceptance-fixture-project';
 const NEW_SLUG = 'northwind-console';
 const DEMO_SLUGS = ['northwind-console', 'northwind-api', 'northwind-notes'];
-const RESIDENT_SESSION = 'c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63';
+export const RESIDENT_SESSION = 'c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63';
 
 /** Claude stores a project's transcripts under the project path with non-alphanumerics dashed. */
 /** @param {string} projectPath @returns {string} */
@@ -124,9 +124,11 @@ export function prepareState(stateDir) {
     const projectDir = path.join(projectsRoot, slug);
     const displayRoot = `/work/${slug}`;
     result.transcripts += rewriteTranscripts(claudeProjects, projectDir, displayRoot);
-    // 3. A seeded ArchGuard manifest lists the project's absolute source roots.
+    // 3. A seeded ArchGuard manifest lists the project's absolute source roots. The rename in
+    //    step 1 moved a manifest that still names the OLD directory, so both spellings are folded.
     if (fs.existsSync(projectDir)) {
       result.archguardFiles += rewriteArchguardPaths(projectDir, projectDir, displayRoot);
+      result.archguardFiles += rewriteArchguardPaths(projectDir, oldDir, displayRoot);
     }
   }
 

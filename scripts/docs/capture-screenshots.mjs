@@ -25,7 +25,7 @@ import { chromium } from 'playwright';
 import { CAPTURE_PLAN, viewportOf } from './capture-plan.mjs';
 import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, sha256File, scanForbiddenText } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
-import { setOnboardingPending } from './capture-state.mjs';
+import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -108,6 +108,11 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
     await page.goto(`${baseUrl}${entry.route}`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2600);
     if (entry.prepare) await entry.prepare(page);
+    // The first marker doubles as the readiness wait: a lazy session list or an asynchronous
+    // graph request must land before the page is read, or a blank state would be captured.
+    if (entry.visible?.[0]) {
+      await page.getByText(entry.visible[0], { exact: false }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+    }
     await page.waitForTimeout(900);
 
     const text = await page.locator('body').innerText();
@@ -166,6 +171,9 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
 async function main() {
   const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
   options.token = await login(options.baseUrl, options.stateDir);
+  // The resident marker can only be written once the server has created the isolated database.
+  const databasePath = path.join(options.stateDir, 'cloudpit', 'auth.db');
+  if (fs.existsSync(databasePath)) setResidentLifecycle(databasePath, RESIDENT_SESSION);
   if (!options.keepAcceptance) options.prunedAcceptanceProject = await pruneAcceptanceProject(options.baseUrl, options.token);
 
   const existing = fs.existsSync(path.join(options.root, options.manifest))
