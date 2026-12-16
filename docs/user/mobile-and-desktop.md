@@ -2,7 +2,7 @@
 
 *How the same workspace rearranges itself on a phone, and what the desktop app adds.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 Cloudpit is one web application with two layouts. The browser decides between them from its width;
 there is no separate mobile app and no mobile-only feature set.
@@ -18,7 +18,7 @@ there is no separate mobile app and no mobile-only feature set.
 The phone captures in this guide are **390×844**; the desktop captures are **1440×900**. Both are
 the same seeded demo instance, not two products.
 
-## How to use it
+## 怎么用（How to use it）
 
 **On a phone, open a project.** Tap **Open menu**, choose a project, then tap a conversation or
 **New Session**. The sidebar closes when a conversation opens; **Close sidebar** dismisses it
@@ -51,7 +51,7 @@ let it start one; the first run downloads a matching local-server runtime.
 
 ![The phone remote for the cockpit stage](../screenshots/cockpit-remote.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why is a view missing from the phone picker?**
 The picker lists what the project offers. **Quay** needs `.quay/config.yml`, **Architecture** needs
@@ -70,7 +70,7 @@ app is separate and Windows-only.
 No. Device-scoped settings (theme, send key, voice shortcuts) are per browser, so a phone and a
 desktop can differ; everything else is per account and is the same wherever you sign in.
 
-## Related
+## 相关（Related）
 
 - [Workspace and sessions](./workspace-and-sessions.md) — the sidebar on both layouts.
 - [Workspace tabs](./workspace-tabs.md) — the full view list.

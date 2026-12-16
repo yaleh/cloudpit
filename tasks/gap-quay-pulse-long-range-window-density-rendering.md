@@ -95,8 +95,10 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## Blocker
 
-**2026-12-16T12:21:44.668Z — worker 未落地（exited-not-landed）**
+**2026-12-16T12:40:06.489Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapqu-gwi7Io/quay-run-mfigapqu/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/shared-domain-boundary.test.ts,server/shared/tests/frontend-import-cycle-budget.test.ts changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-quay-pulse-long-range-window-density-rendering.md）⇒ 判惰性，⛔ 未调分类器
+fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 18e3a9897a4505384080a0436d281ef04371e960 observed b6b50c9f70797933140a86ea80e251395bce3a48. The pre-landing checks verified adf4371e0609782372007ea957e057482d002a0c on base 18e3a9897a4505384080a0436d281ef04371e960; develop is now b6b50c9f70797933140a86ea80e251395bce3a48. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate adf4371e0609782372007ea957e057482d002a0c was verified on base 18e3a9897a4505384080a0436d281ef04371e960; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：66c91ccd-a809-42db-bbb3-dd9d56f73fb2
+- session_id：6f97bfa0-784a-46ae-bf8a-3532006ef965

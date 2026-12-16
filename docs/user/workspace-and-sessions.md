@@ -2,7 +2,7 @@
 
 *Projects, conversations, and the sidebar that moves between them.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 A **project** is a directory on the server. A **session** is one conversation inside a project,
 bound to one provider and stored as that provider's own transcript.
@@ -16,7 +16,7 @@ Each project row carries a count of its sessions and small warning/status marks;
 shows **New Session** and the project's conversations, newest first, with relative times such as
 `1d`.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Create a project.** In the **Projects** tab click the **Create new project** button. The **Create
 New Project** wizard has three steps:
@@ -64,7 +64,7 @@ groups.
 
 ![Starting a conversation in a project: provider card, resident switch, composer](../screenshots/new-session.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Where did my projects come from?**
 Cloudpit scans the agent transcript stores under your home directory and derives one project per
@@ -82,7 +82,7 @@ See [Providers and models](./providers-and-models.md).
 They are offered only when the project is configured for them: `.quay/config.yml` for Quay and an
 `.archguard/query/manifest.json` for Architecture. See [Workspace tabs](./workspace-tabs.md).
 
-## Related
+## 相关（Related）
 
 - [Getting started](./getting-started.md) — install and the first-run wizard.
 - [Chat and composer](./chat-and-composer.md) — everything inside a conversation.

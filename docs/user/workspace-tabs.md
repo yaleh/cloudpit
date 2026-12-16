@@ -2,7 +2,7 @@
 
 *The strip of views inside a session: Chat, Quay, Architecture, Files, Source Control, Browser, Tasks, Shell, and plugins.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 A workspace is one session's set of views. The tab strip runs across the top of the session and
 each tab is a view onto the same project:
@@ -23,7 +23,7 @@ each tab is a view onto the same project:
 project-level views; then come the file/history views; **Shell** is last among the built-ins so the
 terminal never splits the session's views; plugins follow a divider.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Switch views.** On a desktop layout, click a tab in the strip. The active tab always spells its
 name; when the strip is tight, other tabs shrink to icons and their names move into a tooltip. Tabs
@@ -63,7 +63,7 @@ integrations.
 
 ![The same tab strip on a phone, scrollable](../screenshots/mobile-tabs.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why is there no Quay tab?**
 The tab is offered only for a project that carries `.quay/config.yml`. Run the project's Quay setup
@@ -81,7 +81,7 @@ choice is per layout, not a setting.
 The session is resident. **Close resident mode** in the session menu re-enables it. See
 [Resident sessions](./resident-sessions.md).
 
-## Related
+## 相关（Related）
 
 - [Quay](./quay.md) — the task board inside the Quay tab.
 - [Architecture](./architecture.md) — reading the graph view.

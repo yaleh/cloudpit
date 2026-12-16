@@ -2,7 +2,7 @@
 
 *Sending turns, reading the transcript, and the controls around the input box.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 The **Chat** tab is the conversation with one agent. A transcript is a sequence of rows: your
 messages (`U`), the assistant's prose, collapsible **Thinking** rows, tool rows (for example
@@ -13,7 +13,7 @@ The **composer** is the input box at the bottom. Its footer holds the controls t
 next turn: attachments, the model chip, the permission menu, scheduling, voice, and the send/stop
 button.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Send a message.** Type into the box whose placeholder is
 *"Type / for commands, @ for files, or ask Claude anything..."* (`Claude` is replaced by the active
@@ -80,7 +80,7 @@ answers **Adds … to Allowed Tools.** and asks you to retry.
 
 ![The same conversation in the dark theme](../screenshots/chat-dark.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **The turn failed with "Not logged in · Please run /login".**
 The agent account is not connected. Fix it in **Settings → Agents**, then send again; the session
@@ -98,7 +98,7 @@ finishes.
 The chip chooses model and reasoning effort; the hand-shaped control chooses how tool calls are
 approved. Both apply to the session from the next turn.
 
-## Related
+## 相关（Related）
 
 - [Providers and models](./providers-and-models.md) — providers, models and effort levels.
 - [Resident sessions](./resident-sessions.md) — queued turns and the process status dock.

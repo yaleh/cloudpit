@@ -2,7 +2,7 @@
 
 *The task board inside a project: states, evidence, the driver, and the session's own tasks.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 Quay is Cloudpit's task store and work driver. The **Quay** workspace tab reads one project's board
 through that project's quay CLI and shows it beside the conversation:
@@ -26,7 +26,7 @@ in progress, **done**, **superseded**. A task's AC line reads **AC N/M achieved*
 The tab is offered only when the project carries `.quay/config.yml`. The cockpit's fleet view reads
 the same store across projects; see [Cockpit](./cockpit.md).
 
-## How to use it
+## 怎么用（How to use it）
 
 **Turn it on for a project.** Run the project's Quay setup (for example `/quay:init`), which writes
 `.quay/config.yml` and pins the project-scoped CLI. Reopen the project; the **Quay** tab appears
@@ -58,7 +58,7 @@ refresh the panel.
 
 ![The Quay side panel reading the demo board](../screenshots/quay-panel.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why is a task "ready" but not "done"?**
 A task reaches done only when its acceptance criteria and definition of done carry passed evidence.
@@ -77,7 +77,7 @@ last record and configuration issues; a stale driver does not change task states
 The project has no `.quay/config.yml`, or the server cannot resolve a quay CLI. Run the setup, then
 reopen the project.
 
-## Related
+## 相关（Related）
 
 - [Cockpit](./cockpit.md) — fleet-level attention, decisions and the phone remote.
 - [Workspace tabs](./workspace-tabs.md) — where the Quay tab sits in the strip.
