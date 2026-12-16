@@ -82,6 +82,13 @@ goal_ac: AC-522
 - AC7：AC-522 的 `node -e` 判据在 worktree 根 exit 0。
 - 测试：`node --test scripts/docs-demo-seed.test.mjs` 6/6 pass。
 
+### 续做记录（2026-12-16 第二轮，worktree `docs-demo-fixture`）
+
+- 上轮 suite 红的 5 个文件是 0.36.0 full-suite-runner 的 provider-HOME 隔离（`QUAY_SUITE_HOME_MODE=isolated`）造成的：隔离 HOME 里没有 `~/.cloudcli/auth.db`、`~/.quay-fleet/bin/quay-fleet`、`~/.cloudcli/voice-realtime-log` 与真实 claude 会话库。按宿主 hotfix `~/.config/quay/suite-home-mode` 为本 worktree 增加 `inherit /data/home/yale/work/claudecodeui-worktrees/docs-demo-fixture` 作用域后，5 个文件在操作者 HOME 下逐文件单跑全绿（`scripts/quay-rerun-failed.sh` 逐个 exit 0：session-filter-realdata、fleet-cli-contracts、session-rename-writeback、voice-realtime-omission-fill-params-source、session-synchronizer-exclusions；每个 `# tests 1 / pass 1 / fail 0`）。
+- 全量 suite：同一 worktree 下 `bash scripts/test.sh`（操作者 HOME，TMPDIR 隔离）exit 0，`# tests 1122 / # pass 1122 / # fail 0`；静态阶段（typecheck/lint）同轮通过，故 AC5 仍成立。
+- 本轮 AC 复核：AC1 在 `/var/tmp/docs-demo-ac1` 种后 `--verify` 退出 0，counts `projects=3 sessions=6 residentRunning=1 quayInFlight=2 cockpitCards=2 architectureFixtures=1`；AC3 二次 `--verify` 退出 0；AC4 `docs-check.mjs --self-test` 退出 0（good/bad 四臂）；AC7 对 `docs/evidence/docs-demo-state/verify.json` 的 8 字段判据退出 0；AC2 由 `--verify` 的 path-escape 断言覆盖（复核 state-dir 下三路径均在内）；AC6 沿用首轮真实 acceptance instance 记录（本轮未重启实例）。
+- 收尾：`git merge --no-edit develop` 干净；anti-drift `ANTI-DRIFT OK — 15 actual file(s), all within declared Touches (17 glob(s))`；`registry-bare-filename-scan --check` 与 pristine develop 同为 canary-missing 红（`known-sample supervisor-bus-identity.sh not found by scan`），非本 delta 的 bare-pin（fan-in 判 not-applicable）。
+
 ### 缺口（交给截图任务；其 AC5 可记 substitutedFor）
 
 - running resident：种子写入 `resident/sessions.json` 的 1 条 running marker，但隔离实例没有 provider 进程与凭据，且启动器强制 `residentRestore.enabled=false`，所以 verify 的 `residentRunning=1` 是种子描述符读数，不是活进程读数。
@@ -99,5 +106,6 @@ goal_ac: AC-522
 **2026-12-16T10:07:57.148Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfidocsd-lsSivc/quay-run-mfidocsd/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- 处置：见上方「续做记录（2026-12-16 第二轮）」——provider-HOME 隔离导致；inherit 作用域下 5 个文件单跑全绿、全量 suite 1122/1122。该 Blocker 保留为上一轮历史记录。
 - run_id：wk-prod-anchor
 - session_id：3159e60e-300e-4e45-9dfd-f28e36d66d98
