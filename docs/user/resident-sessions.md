@@ -1,0 +1,96 @@
+# Resident sessions
+
+*Keep one agent process alive between turns, and understand what that changes.*
+
+## What this is
+
+A **resident** session keeps a provider process running after a turn finishes. The next message is
+delivered to the same live process instead of starting a new one, which preserves the agent's
+in-memory state and makes queued turns possible.
+
+Resident mode is a lifecycle, not a second kind of conversation. The session, its transcript and
+its place in the sidebar are the same; the row gains a **Resident** badge and the workspace gains a
+process status dock.
+
+The trade is real: a resident process runs unattended with **Bypass Permissions**, so tool calls
+execute without asking for as long as the session lives. The switch carries a notice titled
+**Before you turn on resident mode** with two statements:
+
+- *"A resident session keeps a process alive between turns and runs it with bypassPermissions: tool
+  calls are executed without asking you first for as long as the session lives."*
+- *"Trust boundary: that process belongs to your Unix user. Any other process running as the same
+  Unix user can reach it and drive this session."*
+
+## How to use it
+
+**Start resident.** On a new session, the switch **Keep this session running (resident)** sits
+directly under the model card. Turn it on before the first send. Providers that support both
+lifecycles default to resident for Claude and Codex; the switch is the only place the mode is
+chosen at creation time.
+
+**Convert an existing session.** In the session row's `⋯` menu, choose **Convert to resident**
+(*"Keep the session running between turns."*). The server may refuse while a turn is in flight; the
+row reports that and the session stays per-run.
+
+**Read the status dock.** The row's **Resident** badge has a details control (its title reads
+**Resident session, not running** when the host is down) and the dock reports one of:
+
+| Reading | Meaning |
+| --- | --- |
+| **Resident · Not running (reason)** | The row is resident, but no process is live. The reason says why. |
+| **Resident · Idle** | A process is live and waiting for the next turn. |
+| **Resident · Running** | A turn is being processed. |
+| **Resident process exited (detail)** | The process ended; **Restart** starts a new one. |
+| **Resident · State unknown** | The server could not read the state. |
+
+The dock offers **Start**, **Restart**, **Close resident process**, and **Copy address**. The
+address is the provider's own session address when it publishes one; otherwise the dock says
+**Address unavailable** and names the reason (for example *"No live process is running for this
+session."*).
+
+**Send while busy.** A message sent during a turn is queued. The pending row says *"Will be handled
+after this answer finishes"*, then **Started processing**; **Withdraw** removes it before it is
+handled. This is different from an ordinary per-run queue: the resident host keeps the input stream
+open.
+
+**Leave resident mode.** **Close resident mode** in the session menu lets the session stop when the
+page closes and re-enables the **Shell** tab. A resident session's **Shell** tab stays visible but
+disabled, with the title *"Shell is unavailable for resident sessions. Close resident mode to use
+it."* — the terminal would otherwise attach to the very process resident mode exists to keep under
+the app's control.
+
+**Know the provider support.** Claude and Codex offer both lifecycles; Cursor and OpenCode are
+per-run; CodeBuddy, DeepSeek and Antigravity are resident-only. DeepSeek multiplexes one host
+process; the others own one host per session. See [Providers and models](./providers-and-models.md).
+
+![A resident session row in its real not-running state](../screenshots/resident-running.png)
+
+## Common questions
+
+**Why does the badge say "not running"?**
+Resident says how the session is meant to live, not that a process is alive now. A fresh server, a
+closed process or a missing credential leaves the row resident and not running; **Start** or
+**Restart** is the next step.
+
+**Is a resident session less safe?**
+It is unattended by design. Bypass permissions apply to its tool calls, and any process running as
+the same Unix user can reach the host. Use it for trusted workspaces and close it when you are
+done.
+
+**Why can I not use the Shell tab?**
+The Shell tab is disabled for resident sessions, by design. Close resident mode to use it.
+
+**What happens if the host dies mid-turn?**
+The dock reports the exit; the transcript keeps what was written, and **Restart** starts a new host
+for the same session. Queued turns that were not handled are not replayed silently.
+
+**Can I fork a resident session?**
+Yes. **Fork session** copies the conversation into a new session (*"Continue from a copy, leaving
+this one untouched."*). The copy starts with its own lifecycle.
+
+## Related
+
+- [Providers and models](./providers-and-models.md) — which providers support resident mode.
+- [Chat and composer](./chat-and-composer.md) — queued messages, stop controls and the transcript.
+- [Workspace tabs](./workspace-tabs.md) — the Shell tab and its resident closure.
+- [Workspace and sessions](./workspace-and-sessions.md) — the session menu.
