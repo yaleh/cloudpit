@@ -1,12 +1,18 @@
 ---
 id: GOAL-065
 title: 以当前产品面重建 Cloudpit 文档：README、用户/运维指南、12 语言与 16 张实机截图
-status: active
+status: achieved
 kind: goal
 origin: 用户 yale 2026-12-16：基于 v3.1.0..develop 的 5,070 个提交与 375
   个完成任务复核，确认做完整用户/运维指南、README 图片只用相对路径（只保证 GitHub）、翻译补到 12 种语言、纯 Markdown +
   docs/README.md 索引、用 MCP 浏览器截 16 张建议截图；要求创建 goal 并激活。
 activatedAt: 2026-12-16T08:13:59.046Z
+statusLog:
+  - at: 2026-12-16T22:44:13.433Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
