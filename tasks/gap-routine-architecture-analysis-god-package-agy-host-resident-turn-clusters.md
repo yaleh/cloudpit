@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-agy-host-resident-turn-cluster
 title: "architecture-analysis: Fresh scope bcc56acf:
   modules/providers/list/agy/host = 12 direct files / 53 entities (just over the
   50 floor) / fanIn 15 / fanOut 144, tripping all three th"
-status: ready
+status: needs-human
 labels:
   - gap
   - routine-filed
@@ -156,3 +156,14 @@ fan-in-ff-merge:    M server/modules/quay/tests/task-history-generation.test.ts
 - 未落地原因：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
 - run_id：wk-prod-anchor
 - session_id：90ea6907-0341-4982-843f-dc2dbfa1f569
+
+## Needs-Human
+
+**执行 2026-12-16T03:24:58.180Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=suite: incomplete suite (643/643 files) — recovery exhausted at floor concurrency 16 — no declared rung produced a complete verdict (16); needs a code/config fix, see plugin/scripts/full-suite-runner.ts
+- run_id：wk-prod-anchor
+- session_id：90ea6907-0341-4982-843f-dc2dbfa1f569
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters~wk-prod-anchor~1797389952747-52a1af.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters-wk-prod-anchor.log
