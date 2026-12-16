@@ -12,19 +12,24 @@ Cloudpit 的界面提供 12 种语言（`en`、`de`、`es`、`fr`、`id`、`it`�
 | 语言 | 语言代码 | 文件 | 最后同步 commit | 覆盖范围 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | English | `en` | [README.md](../README.md) | `9d70b0b48` (2026-12-16) | README + 全部指南（权威源） | 当前 |
-| Deutsch | `de` | [README.de.md](./README.de.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
+| Deutsch | `de` | [README.de.md](./README.de.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
 | Español | `es` | [README.es.md](./README.es.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前；语言质量待人工复核 |
 | Français | `fr` | [README.fr.md](./README.fr.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前；语言质量待人工复核 |
 | Bahasa Indonesia | `id` | [README.id.md](./README.id.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前；语言质量待人工复核 |
 | Italiano | `it` | [README.it.md](./README.it.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前；语言质量待人工复核 |
-| 日本語 | `ja` | [README.ja.md](./README.ja.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
-| 한국어 | `ko` | [README.ko.md](./README.ko.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
-| Русский | `ru` | [README.ru.md](./README.ru.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
-| Türkçe | `tr` | [README.tr.md](./README.tr.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
-| 简体中文 | `zh-CN` | [README.zh-CN.md](./README.zh-CN.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
-| 繁體中文 | `zh-TW` | [README.zh-TW.md](./README.zh-TW.md) | `a3f0eb349` (2026-11-02) | 仅 README | 滞后（重建前结构） |
+| 日本語 | `ja` | [README.ja.md](./README.ja.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
+| 한국어 | `ko` | [README.ko.md](./README.ko.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
+| Русский | `ru` | [README.ru.md](./README.ru.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
+| Türkçe | `tr` | [README.tr.md](./README.tr.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
+| 简体中文 | `zh-CN` | [README.zh-CN.md](./README.zh-CN.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
+| 繁體中文 | `zh-TW` | [README.zh-TW.md](./README.zh-TW.md) | `9d70b0b48` (2026-12-16) | 仅 README | 当前 |
 
-“最后同步 commit”指该翻译最后一次对齐的英文 README commit：新增翻译记录其翻译时对应的英文 commit，已存在的翻译记录最后一次触碰该文件的 commit。滞后条目在 `docs-i18n-sync-existing` 把它们重写到当前结构后，应更新为本表所记的英文 commit。
+“最后同步 commit”指该翻译最后一次对齐的英文 README commit；每份翻译顶部的同步横幅也记录同一个 `source-commit`。英文 README 变更后，对应翻译需要重新对齐并更新本表与横幅。
+
+## 已知缺口（后续任务）
+
+- `scripts/docs/i18n.mjs` 的 `LANGUAGES` 目前只列 de/ja/ko/ru/tr/zh-CN/zh-TW 七种；es/fr/id/it 的结构检查由本任务单独用同一契约核验（12 个二级标题、3 张图、33 条正文链接、同步横幅、7 个 Provider id 全部一致），把四种新语言并入脚本的 `LANGUAGES` 属后续任务。
+- 英文 `README.md` 与 T7 同步的 7 份翻译，其语言切换条仍只列 7 种；本任务新增的 4 份切换条已列全 12 种。把英文与其余 7 份的切换条补齐到 12 种，同属后续任务（不在本任务 Touches 内）。
 
 ## 术语与结构约定
 
@@ -40,8 +45,8 @@ Cloudpit 的界面提供 12 种语言（`en`、`de`、`es`、`fr`、`id`、`it`�
 3. 运行结构检查与链接检查：
 
 ```bash
-node scripts/docs-check.mjs --scope i18n   # 11 份翻译的标题/图片/链接结构
-node scripts/docs-check.mjs --scope links  # 全部相对链接 0 死链
+node scripts/docs-check.mjs --scope i18n   # 结构检查（当前枚举 7 种；es/fr/id/it 见“已知缺口”）
+node scripts/docs-check.mjs --scope links  # 全部相对链接
 ```
 
 语言质量（语气、术语自然度）无法由脚本证明；本表只记录“对齐到哪个 commit、覆盖到哪里”，人工复核结果另行记录。
