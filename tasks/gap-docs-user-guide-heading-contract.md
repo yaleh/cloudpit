@@ -1,7 +1,7 @@
 ---
 id: gap-docs-user-guide-heading-contract
 title: 恢复 12 篇用户指南的中文 H2 字面契约并重新对齐真实 UI
-status: ready
+status: done
 labels:
   - gap
   - docs
@@ -34,12 +34,12 @@ GOAL-065 的 AC-525 criterion 逐文件断言四个中文字面二级标题（`#
 
 ## AC
 
-- [ ] AC1：逐字运行 AC-525 的原 criterion（`node -e "..."`，12 个文件名与四个中文 H2 原样）exit 0，无 missing 报错。
-- [ ] AC2：`node -e` 断言 12 篇每篇恰好 4 个 H2，且四行分别是 `## 这个功能是什么（What this is）`、`## 怎么用（How to use it）`、`## 常见问题（Common questions）`、`## 相关（Related）`；exit 0。
-- [ ] AC3：`docs/README.md` User guide 表的 12 个 `./user/<slug>.md` 链接缺失 0；12 篇内相对链接 0 死链；图片引用全部命中 `docs/screenshots/manifest.json` 条目（输出 missing=0，并记录所用 manifest 键名）。
-- [ ] AC4：隔离实例（记录 URL、buildSha、私有 state 路径）上新会话、resident、voice 三条流程各走通一次，Notes 附每条的 MCP `ui_visible_context` 读数与可见标签；至少记录一条真实失败/降级读数（如未登录 provider 的 error 帧或 voice 未配置的 disconnected 文案），不只写成功路径。
-- [ ] AC5：Provider 名（7 个）、设置 tab 数、工作区 tab 名、文档中出现的命令与默认值与代码及运行实例实读一致，Notes 附实读值；settings tab 数以实测为准并注明与旧文案 13 的差异。
-- [ ] AC6：`git diff --name-only develop...HEAD` 只列 12 篇 `docs/user/*.md` 与 `tasks/gap-docs-user-guide-heading-contract.md`，不含产品代码。
+- [x] AC1：逐字运行 AC-525 的原 criterion（`node -e "..."`，12 个文件名与四个中文 H2 原样）exit 0，无 missing 报错。
+- [x] AC2：`node -e` 断言 12 篇每篇恰好 4 个 H2，且四行分别是 `## 这个功能是什么（What this is）`、`## 怎么用（How to use it）`、`## 常见问题（Common questions）`、`## 相关（Related）`；exit 0。
+- [x] AC3：`docs/README.md` User guide 表的 12 个 `./user/<slug>.md` 链接缺失 0；12 篇内相对链接 0 死链；图片引用全部命中 `docs/screenshots/manifest.json` 条目（输出 missing=0，并记录所用 manifest 键名）。
+- [x] AC4：隔离实例（记录 URL、buildSha、私有 state 路径）上新会话、resident、voice 三条流程各走通一次，Notes 附每条的 MCP `ui_visible_context` 读数与可见标签；至少记录一条真实失败/降级读数（如未登录 provider 的 error 帧或 voice 未配置的 disconnected 文案），不只写成功路径。
+- [x] AC5：Provider 名（7 个）、设置 tab 数、工作区 tab 名、文档中出现的命令与默认值与代码及运行实例实读一致，Notes 附实读值；settings tab 数以实测为准并注明与旧文案 13 的差异。
+- [x] AC6：`git diff --name-only develop...HEAD` 只列 12 篇 `docs/user/*.md` 与 `tasks/gap-docs-user-guide-heading-contract.md`，不含产品代码。
 
 ## DoD
 
@@ -63,3 +63,25 @@ GOAL-065 的 AC-525 criterion 逐文件断言四个中文字面二级标题（`#
 - docs/user/settings-and-diagnostics.md
 - docs/user/mobile-and-desktop.md
 - tasks/gap-docs-user-guide-heading-contract.md
+
+## Notes
+
+交付（worktree `/data/home/yale/work/claudecodeui-worktrees/gap-docs-user-guide-heading-contract`，分支 `task/gap-docs-user-guide-heading-contract`）：
+
+- 12 篇用户指南的四个 H2 改为双语形（如 `## 这个功能是什么（What this is）`），正文、相对链接与图片引用未动。AC1 原 criterion 逐字运行 exit 0（无输出）；AC2 断言 12×4 精确匹配 PASS；AC3 读数 `manifestKey=screenshots entries=16 readmeMissing=0 links=98 dead=0 images=24 imgMissing=0`。
+- 同批修正 `docs/user/resident-sessions.md` 的「Read the status dock」：旧五行 `Resident · Not running/Idle/Running/exited/State unknown` 文案在当前代码里已无渲染点（`resident.statusBar.unstarted|idle|busy|exited` 仅剩 i18n 与测试），按实机读数改写为徽标 aria + details 面板（ADDRESS / diagnostic identifiers / Start|Restart / Close resident process / Force close / Copy address）。
+
+隔离实例复验（2026-12-16）：
+
+- URL `http://127.0.0.1:21941`，buildSha `a7e87f46e5836dceb3abc0fba997899f723fca89`（= 候选 HEAD），私有 state `/data/home/yale/work/claudecodeui-worktrees/gap-docs-user-guide-heading-contract/tmp/docs-demo/state`。
+- 启动：`node scripts/acceptance-instance.mjs start --worktree <WT> --state-dir <state> --candidate <sha> --json`；种子：`node scripts/docs-demo-seed.mjs --state-dir <state> --verify --json` → `projects=3 sessions=6 residentRunning=1 quayInFlight=2 cockpitCards=2 architectureFixtures=1`。
+- `/mcp` 需要 `MCP_ENABLED=true`，shipped launcher 无该 env 透传；按 `docs/operations/isolated-acceptance-environment.md` 记录的手工起法，在同一私有 state 的同一 snapshot 上用 `systemd-run --user --unit=cloudpit-acceptance-manual-361a966d3b15de79.service` + `instance.json`/`secrets.json` 的 env 重起（URL/buildSha 不变）。收尾：acceptance unit 已 `stop`（residuals 全 0），manual unit 已 `systemctl --user stop`，端口 21941 已释放。
+- 三条流程的 MCP `ui_visible_context` 读数（同一设备 `Chrome · Linux`，HTTP 200，每次 1 device / 1 tab）：
+  1. 新会话：`panel="chat"`，`selectedProject=e4b2f40b-5de2-4b04-ab31-ebdcc0d9734d`，`selectedSession=null`，`visibleMessages={first:null,last:null}`；可见标签 `Choose Your AI Assistant`、`Claude · Default (recommended)`、`Keep this session running (resident)`（switch `aria-checked=true`，与文档「Claude 默认 resident」一致），composer placeholder `Type / for commands, @ for files, or ask Claude anything...`。
+  2. resident：发出首条消息后 `selectedSession=50e10843-d2a3-4b1b-8705-2c2b31259703`、`visibleMessages={first:"b75ef7f7-13f1-4a0e-a733-ae752177094b",last:"80f0a994-3d60-493f-b0a4-c4cb8d003651_0"}`、`panel="chat"`。真实降级读数：Claude `Not logged in · Please run /login`；头部徽标 aria `Resident session (process running): show details`，Shell tab 显示 `Shell is unavailable for resident sessions. Close resident mode to use it.`；点 Close resident process 后徽标 aria `Resident session (process not running): show details`、侧栏 aria `Resident session, not running`、面板 ADDRESS 为 `—` 且给出 `No live process is running for this session.`。
+  3. voice：Settings → Voice 初始仅 `Enable voice` 一行；打开（switch aria-checked false→true）后出现 `KEYBOARD SHORTCUTS`、`Voice Input`/`Live Voice`、`Voice activity detection (VAD)`、`BACKEND`（6 个 service：`openai-compatible`,`multimodal`,`dashscope-omni`,`sensevoice-local`,`sensevoice-wasm`,`dashscope-omni-relay`）、`LOCAL VOICE DATA`；composer 仍只有 `Start Live Voice`（无 mic，符合未配置 recogniser）。真实降级读数：`Voice disconnected — what you say now is not heard. Exit and start Live Voice again.` + `The server has no voice service credentials configured.`。
+- AC5 实读：Agents 7 个 Provider `Claude / Cursor / Codex / OpenCode / Antigravity / CodeBuddy / DeepSeek`；设置 dialog 侧栏去重 14 个 tab（Agents, Appearance, This device, Git, API & Tokens, Voice, Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About, Diagnostics）——与文档「fourteen」一致，**不是**旧文案 13；工作区 tab 实读 `Chat / Architecture / Files / Source Control / Shell`（Quay/Browser/Tasks 按项目条件出现，文档已如此写）；命令/默认值：`package.json` name `@yalehwang/cloudpit`、bin `cloudpit`、version `3.1.0`（UI 页脚 `Cloudpit v3.1.0 – Open Source`）、`.env.example` `SERVER_PORT=3001`；隔离实例的 21941 只用于验收，未写入文档。
+- AC6 读数（merge develop 前）：`git diff --name-only develop...HEAD` = 13 行，恰为 12 篇 `docs/user/*.md` + `tasks/gap-docs-user-guide-heading-contract.md`，无产品代码。
+- 预合并 bare-filename 扫描：手工跑插件 dist 的 `registry-bare-filename-scan.js --check --root <worktree>` exit 1，原因是它自己的 known-sample 自检（`plugin/scripts/supervisor-bus-identity.sh` 不存在）；pristine develop 主检出同样 exit 1。该 worktree 没有 `plugin/scripts/registry-bare-filename-scan.ts`，机械 fan-in 的 dead-set-check 按 `not-applicable` 处理；本任务未新增/改动任何 carrier 文件。
+
+该轴仍暗,理由:本任务仅改文档标题与一段文档正文，无代码结构/依赖图变化，L_D 与 L_G 无可归因读数。

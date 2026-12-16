@@ -2,7 +2,7 @@
 
 *The file and entity graph for a conversation, and how to send a piece of it back to chat.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 The **Architecture** view draws the project's code as a graph: packages, files, classes,
 interfaces, enums, functions and entities, with the relations between them (inheritance,
@@ -17,7 +17,7 @@ Two graph kinds are offered:
 The view is built from an analysis index at `.archguard/query/manifest.json`. A project without
 that index does not offer the tab.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Open it.** Select a session whose project has been analyzed, then click the **Architecture** tab.
 The standalone page has the same view at `/session/<session-id>/architecture`; it opens in its own
@@ -47,7 +47,7 @@ for copying or narrow screens. Zoom in/out and **Fit to view** are beside the ca
 
 ![The standalone architecture page for a demo session](../screenshots/architecture.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Why does the tab say "Select a session to see the architecture of the files it touched."?**
 The view is per session. On the standalone route, open it from a conversation, or the page has no
@@ -64,7 +64,7 @@ is the one that offers **Class diagram**.
 **Does sending a subgraph change the code?**
 No. It writes a text reference into the chat input. Nothing in the repository is edited.
 
-## Related
+## 相关（Related）
 
 - [Workspace tabs](./workspace-tabs.md) — where the Architecture tab sits.
 - [Quay](./quay.md) — the project-level task board beside it.

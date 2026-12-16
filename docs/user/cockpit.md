@@ -2,7 +2,7 @@
 
 *The attention view over your projects: what needs a decision, what is in flight, and a remote for the stage.*
 
-## What this is
+## 这个功能是什么（What this is）
 
 Cockpit is a fleet-level surface, not a conversation view. It reads the projects registered with
 **quay-fleet** and turns them into an attention queue:
@@ -20,7 +20,7 @@ Cockpit is a fleet-level surface, not a conversation view. It reads the projects
 The cockpit is also a controller: you can focus a project or card, speak or type a phrase, and send
 a message to a conversation from the stage.
 
-## How to use it
+## 怎么用（How to use it）
 
 **Open it.** Use the **Sessions / Cockpit** switch at the top of the sidebar. From inside a
 conversation, the gauge button in the session header opens the cockpit column and carries a red
@@ -60,7 +60,7 @@ surface for the instance, not for a project.
 
 ![The phone remote: direction pad, hold-to-talk and send](../screenshots/cockpit-remote.png)
 
-## Common questions
+## 常见问题（Common questions）
 
 **Cockpit says "quay-fleet was not found on this server".**
 The fleet registry binary is missing: *"set QUAY_FLEET_BIN so projects can be registered."* Set it
@@ -79,7 +79,7 @@ the conversation, or the standalone `/cockpit` page when no conversation is unde
 No. It is delivered to the target conversation as a message. If there is no target, the stage says
 *"“…” has no target conversation to route to."* instead of creating one.
 
-## Related
+## 相关（Related）
 
 - [Quay](./quay.md) — the per-project task board.
 - [Architecture](./architecture.md) — the graph the observation tiles open.
