@@ -1,7 +1,7 @@
 ---
 id: gap-quay-pulse-long-range-window-density-rendering
 title: Quay 甘特图 30d 长范围：7 档窗口选择器、>24h 像素密度渲染与旧版 quay fallback
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -95,9 +95,20 @@ Cloudpit 的 Quay tab 与 session pulse popover 目前只提供 1h/3h/6h/12h 四
 
 ## Blocker
 
-**2026-12-16T12:49:29.293Z — worker 未落地（exited-not-landed）**
+**2026-12-16T12:59:34.608Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 268b26429bf6fe003ed807452fccedd7f713851a observed 4a33adda232fa4f9cea2fbe36c23a41692fbaadd. The pre-landing checks verified 7780d9fdc4fbf597ef56bd819faf680f5ec2611b on base 268b26429bf6fe003ed807452fccedd7f713851a; develop is now 4a33adda232fa4f9cea2fbe36c23a41692fbaadd. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 7780d9fdc4fbf597ef56bd819faf680f5ec2611b was verified on base 268b26429bf6fe003ed807452fccedd7f713851a; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ac540ab09328f57af67a9cb8854b4c00343a468a observed b7da0654e0e407cdea7152ac7147946c688ea43f. The pre-landing checks verified 88b48136039aece59a6eb15a12dbd1162658de65 on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop is now b7da0654e0e407cdea7152ac7147946c688ea43f. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：fdba500f-42b9-46d7-b526-5bab06e2f212
+- session_id：4eec11e5-453d-4093-aa10-e6e30e54edcf
+
+## Needs-Human
+
+**执行 2026-12-16T12:59:35.816Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ac540ab09328f57af67a9cb8854b4c00343a468a observed b7da0654e0e407cdea7152ac7147946c688ea43f. The pre-landing checks verified 88b48136039aece59a6eb15a12dbd1162658de65 on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop is now b7da0654e0e407cdea7152ac7147946c688ea43f. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 88b48136039aece59a6eb15a12dbd1162658de65 was verified on base ac540ab09328f57af67a9cb8854b4c00343a468a; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：4eec11e5-453d-4093-aa10-e6e30e54edcf
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-quay-pulse-long-range-window-density-rendering-wk-prod-anchor.log
