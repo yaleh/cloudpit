@@ -357,7 +357,7 @@ export type QuayGanttInterval = {
  * silently loses data.
  */
 export type QuayGanttLanes = {
-  /** The window the intervals were filtered to, in hours (quay's own 1/3/6/12). */
+  /** The window the intervals were filtered to, in hours (quay's own closed set, 1 … 720). */
   windowHours: number;
   /** The `now` instant the intervals were merged against, Unix epoch milliseconds. */
   nowMs: number;
@@ -369,11 +369,12 @@ export type QuayGanttLanes = {
  * Why a Loop pulse lane reading is missing, when it is.
  *
  * The card must not collapse every missing reading into one sentence: "the installed plugin has
- * no `lanes` verb" is the normal state of an un-upgraded project, while "the verb ran and its
- * document could not be read" is a read failure. Those are different facts and the reader acts
- * differently on each — one calls for an upgrade, the other for a retry.
+ * no `lanes` verb" is the normal state of an un-upgraded project, "the verb silently clamped a
+ * 7d/30d request back to its default" is a normal state of a plugin that predates wide windows,
+ * and "the verb ran and its document could not be read" is a read failure. Those are different
+ * facts and the reader acts differently on each — two call for an upgrade, one for a retry.
  */
-export type QuayGanttUnavailableReason = 'plugin-lacks-lanes-verb' | 'lanes-read-failed';
+export type QuayGanttUnavailableReason = 'plugin-lacks-lanes-verb' | 'plugin-lacks-wide-window' | 'lanes-read-failed';
 
 /**
  * The lanes-only reading the title bar's mini gantt polls

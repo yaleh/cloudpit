@@ -16,16 +16,19 @@ import { QUAY_FAN_IN_READ_COMMAND, QUAY_SUITE_READ_COMMAND } from './quay-suite-
 
 /**
  * The windows the Loop pulse card offers, in hours — quay's own set, with quay's own default.
- * A window is a *data* filter (the interval set is re-selected), never a visual zoom.
+ * A window is a *data* filter (the interval set is re-selected), never a visual zoom. The live
+ * windows run to 24h; 168/720 are the history ranges, which an older plugin silently clamps
+ * back to its default (the echo check in `createGanttCollector` turns that into a stated
+ * `plugin-lacks-wide-window` reading instead of drawing a 3h window as 30d).
  */
-export const QUAY_GANTT_WINDOW_HOURS = [1, 3, 6, 12] as const;
+export const QUAY_GANTT_WINDOW_HOURS = [1, 3, 6, 12, 24, 168, 720] as const;
 export const DEFAULT_QUAY_GANTT_WINDOW_HOURS = 3;
 
 /**
  * Coerces a requested window to one this card offers, falling back to the default.
  *
  * The set is closed deliberately: the window drives how far back the history read and the
- * packing go, and the card has a button for exactly these four values. Anything else — a
+ * packing go, and the card has a control for exactly these seven values. Anything else — a
  * negative, a fraction, a string from a stray query param — reads as "not a window I offer"
  * rather than being honoured, so a malformed request can never widen the read.
  */

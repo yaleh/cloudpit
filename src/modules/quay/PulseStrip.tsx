@@ -9,6 +9,7 @@ import {
   LOOP_PULSE_PLOT_HEIGHT,
   TIMELINE_PLOT_HEIGHT,
 } from '@/modules/quay/chartGeometry';
+import { QUAY_GANTT_WINDOW_HOURS } from '@/modules/quay/ganttWindow';
 import LoopPulseGantt from '@/modules/quay/LoopPulseGantt';
 import TimelineBar from '@/modules/quay/TimelineBar';
 import { fanInTimelineRanges, resolveTimelineWindow, testsTimelineRanges } from '@/modules/quay/timelineMapping';
@@ -46,7 +47,7 @@ import { fanInTimelineRanges, resolveTimelineWindow, testsTimelineRanges } from 
  */
 
 /** The windows the Quay tab's Loop pulse card offers, re-exported for callers that select one. */
-export const PULSE_WINDOW_HOURS = [6, 24, 72] as const;
+export const PULSE_WINDOW_HOURS = QUAY_GANTT_WINDOW_HOURS;
 
 /** The fallback window when the reading carries no lane reading and the host selects none. */
 export const DEFAULT_PULSE_WINDOW_HOURS = 24;

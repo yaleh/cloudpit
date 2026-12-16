@@ -8,47 +8,44 @@ import type {
   QuaySessionMentionsReading,
   QuaySnapshot,
 } from '@/shared/types';
+import {
+  DEFAULT_QUAY_GANTT_WINDOW_HOURS,
+  QUAY_GANTT_WINDOW_HOURS,
+  normalizeGanttWindowHours,
+} from '@/modules/quay/ganttWindow';
 
 /**
- * The title bar's Loop pulse readings.
- *
- * Three hooks live here, each with one owner in `src/modules/quay/`:
- *
- * - `useSessionPulseWindow` — the per-project window, persisted in localStorage;
- * - `useSessionPulse` — the 30 s lanes poll behind the mini gantt and the popover's chart;
- * - `useSessionSnapshot` — the one-shot project snapshot read the popover's counts band and
- *   in-flight list render;
- * - `useSessionMentions` — the one-shot session-mentions read the popover's list renders.
- *
- * They are separate so the popover can own its one-shot reads without making the trigger's
- * poll (or its window) depend on whether the popover is open.
+ * The title bar's Loop pulse readings: the per-project window, the lanes poll behind the mini
+ * gantt and the popover's chart, and the two one-shot reads the popover owns (the project
+ * snapshot and the session mentions). They are separate so the popover's one-shot reads never
+ * make the trigger's poll — or its window — depend on whether the popover is open.
  */
 
 /** The Loop pulse windows the card offers, mirroring the backend's closed set. */
-export const PULSE_WINDOW_HOURS = [1, 3, 6, 12] as const;
+export const PULSE_WINDOW_HOURS = QUAY_GANTT_WINDOW_HOURS;
 
 /** The window a project with no persisted choice shows. */
-export const DEFAULT_PULSE_WINDOW_HOURS = 3;
+export const DEFAULT_PULSE_WINDOW_HOURS = DEFAULT_QUAY_GANTT_WINDOW_HOURS;
 
 /** The lanes poll interval, aligned with the backend's lanes TTL (30 s). */
 export const PULSE_POLL_INTERVAL_MS = 30_000;
+
+/**
+ * The widest window that stays on the 30 s timer. A 7d/30d reading is a history view: polling
+ * it would spawn a full lanes read every half minute for data that changes a few times a day,
+ * so wider windows read on open / switch / re-visible only.
+ */
+export const PULSE_MAX_POLLED_WINDOW_HOURS = 24;
 
 /** localStorage key prefix for `quay-pulse-window:<projectId>` (one value per project). */
 const PULSE_WINDOW_STORAGE_PREFIX = 'quay-pulse-window:';
 
 /**
  * Coerces a persisted/requested window to one the card offers, falling back to the default.
- * The set is closed for the same reason the backend closes it: the window drives how far back
- * the read goes and the card has a button for exactly these four values.
+ * The set is closed for the same reason the backend closes it.
  */
 export function normalizePulseWindowHours(value: unknown): number {
-  const parsed = typeof value === 'string' ? Number(value) : value;
-  if (typeof parsed !== 'number' || !Number.isFinite(parsed)) {
-    return DEFAULT_PULSE_WINDOW_HOURS;
-  }
-  return (PULSE_WINDOW_HOURS as readonly number[]).includes(parsed)
-    ? parsed
-    : DEFAULT_PULSE_WINDOW_HOURS;
+  return normalizeGanttWindowHours(value, PULSE_WINDOW_HOURS);
 }
 
 /** The localStorage key one project's window lives under. */
@@ -84,17 +81,15 @@ function persistPulseWindowHours(projectId: string | null, hours: number): void 
 
 /**
  * One project's selected Loop pulse window, persisted under `quay-pulse-window:<projectId>`.
- *
- * The trigger and the popover both read the value this hook returns, so a window change in the
- * popover immediately moves the mini gantt behind the trigger too. Switching projects re-reads
- * that project's own stored value instead of carrying the previous one across.
+ * The trigger and the popover read this one value, so a change in either moves both; switching
+ * projects re-reads that project's own stored value.
  */
 export function useSessionPulseWindow(projectId: string | null): {
   windowHours: number;
   setWindowHours: (hours: number) => void;
 } {
-  // The selected window; it is the only data filter the trigger's poll and the popover's chart
-  // share, and it must survive the popover being closed and reopened.
+  // The only data filter the trigger's poll and the popover's chart share; it must survive the
+  // popover closing and reopening.
   const [windowHours, setWindowHoursState] = useState<number>(() => readPulseWindowHours(projectId));
   const projectIdRef = useRef(projectId);
 
@@ -132,12 +127,12 @@ export type SessionPulseReading = {
 /**
  * Polls the lanes-only reading behind the title bar's mini gantt.
  *
- * 30 seconds, matching the backend's lanes TTL. The poll pauses while the page is hidden and
- * catches up immediately when it becomes visible again; switching project or window re-reads at
- * once. Every response is tagged with a request id, so a slow reply for a project the user has
- * already left cannot overwrite the current one's view (the same discipline `useQuayStatus`
- * uses). The hook is mounted inside the memoized `SessionPulse`, so a poll re-renders that
- * component only — never `WorkspaceHeader`'s ancestors.
+ * 30 seconds for every live window (≤24 h), matching the backend's lanes TTL; a 7d/30d window
+ * is read on mount/switch/re-visible and is NOT put on the timer. The poll pauses while the
+ * page is hidden and catches up when it becomes visible; switching project or window re-reads
+ * at once. Responses are tagged with a request id, so a slow reply for a project the user has
+ * left cannot overwrite the current one's view. The hook lives inside the memoized
+ * `SessionPulse`, so a poll re-renders that component only — never `WorkspaceHeader`'s ancestors.
  */
 export function useSessionPulse(
   projectId: string | null,
@@ -162,6 +157,8 @@ export function useSessionPulse(
 
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // A live window is polled; a 7d/30d history window is read on demand only.
+    const polled = windowHours <= PULSE_MAX_POLLED_WINDOW_HOURS;
 
     const load = async () => {
       const requestId = (requestIdRef.current += 1);
@@ -201,6 +198,9 @@ export function useSessionPulse(
     };
 
     const schedule = () => {
+      if (!polled) {
+        return;
+      }
       timer = setTimeout(() => {
         // A hidden tab must not keep spawning quay CLI reads. The visibility listener below
         // performs the catch-up read instead, so no reading is simply skipped.
@@ -219,8 +219,9 @@ export function useSessionPulse(
 
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        // Re-visible is a fresh reading for EVERY window; only a polled window re-arms a timer.
         void load();
-        if (timer !== null) {
+        if (polled && timer !== null) {
           clearTimeout(timer);
         }
         schedule();

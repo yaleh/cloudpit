@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
 import type { QuaySnapshot } from '@/shared/types';
+import {
+  DEFAULT_QUAY_GANTT_WINDOW_HOURS,
+  QUAY_GANTT_WINDOW_HOURS,
+  normalizeGanttWindowHours,
+} from '@/modules/quay/ganttWindow';
 
 /**
  * The four states `QuayPanel` renders. Kept as a discriminated union so the
@@ -32,8 +37,8 @@ type UseQuayStatusResult = {
 };
 
 /** The Loop pulse windows the card offers, mirroring the backend's closed set. */
-const WINDOW_HOURS = [1, 3, 6, 12] as const;
-const DEFAULT_WINDOW_HOURS = 3;
+const WINDOW_HOURS = QUAY_GANTT_WINDOW_HOURS;
+const DEFAULT_WINDOW_HOURS = DEFAULT_QUAY_GANTT_WINDOW_HOURS;
 
 /**
  * localStorage key prefix for `quay-tab-window:<projectId>` (one value per project).
@@ -47,15 +52,11 @@ const TAB_WINDOW_STORAGE_PREFIX = 'quay-tab-window:';
 /**
  * Coerces a persisted/requested window to one the card offers, falling back to the default.
  * The set is closed for the same reason the backend closes it: the window drives how far back
- * the read goes, and the card has a button for exactly these four values — anything else (a
+ * the read goes, and the card has a control for exactly these seven values — anything else (a
  * `5` written into localStorage, an old URL param) reads as "not a window I offer".
  */
 function normalizeWindowHours(value: unknown): number {
-  const parsed = typeof value === 'string' ? Number(value) : value;
-  if (typeof parsed !== 'number' || !Number.isFinite(parsed)) {
-    return DEFAULT_WINDOW_HOURS;
-  }
-  return (WINDOW_HOURS as readonly number[]).includes(parsed) ? parsed : DEFAULT_WINDOW_HOURS;
+  return normalizeGanttWindowHours(value, WINDOW_HOURS);
 }
 
 /** Reads one project's persisted window; an absent, unreadable or illegal value reads as 3. */

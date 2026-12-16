@@ -664,11 +664,13 @@ test.describe('the Quay panel on a 390px phone', () => {
       await page.waitForTimeout(300);
 
       // The Quay tab's window is persisted per project in localStorage, not in the URL, and it
-      // must not touch the title-bar popover's key. The injected lane reading enables the
-      // selector even though the fixture project has no live worker.
-      const windowSelector = page.getByTestId('quay-gantt-window-6');
-      await expect(windowSelector).toBeEnabled({ timeout: 10_000 });
-      await windowSelector.click();
+      // must not touch the title-bar popover's key. On a phone the seven-window control is the
+      // native `<select>` (the chip groups would not fit 390px at a 44px touch target).
+      const windowSelector = page.getByTestId('quay-gantt-window-select');
+      await expect(windowSelector).toBeVisible({ timeout: 10_000 });
+      await expect(windowSelector).toBeEnabled();
+      await expect(windowSelector.locator('option')).toHaveCount(7);
+      await windowSelector.selectOption('6');
       await page.waitForTimeout(200);
       const windowReading = await page.evaluate(() => {
         const tabKeys = Object.keys(window.localStorage).filter((key) => key.startsWith('quay-tab-window:'));
@@ -684,7 +686,7 @@ test.describe('the Quay panel on a 390px phone', () => {
       expect(windowReading.tabValue).toBe('6');
       expect(windowReading.search).not.toContain('quayWindow');
       expect(windowReading.pulseKeys).toHaveLength(0);
-      await page.getByTestId('quay-gantt-window-3').click();
+      await windowSelector.selectOption('3');
       await page.waitForTimeout(200);
 
       // THREE LAYERS, in order: status band → charts → session panel → details. Below `lg` the
