@@ -76,3 +76,11 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 ## ADR-007
 
 该轴仍暗,理由:本任务只改 README、包元数据（package.json/index.html 非运行时代码）与 scripts/docs 的检查器，未触碰 server/src/shared 的模块、导入边或导出符号，无 L_D/L_G 可测。
+
+## Blocker
+
+**2026-12-16T12:25:53.648Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfidocsr-M55WN6/quay-run-mfidocsr/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：a715146e-07e4-4c6c-8f7f-58e0b578728a
