@@ -1566,13 +1566,14 @@ test('a task parked in fan-in reads as fan-in in the card and the gantt, with no
 
 test('normalizeGanttWindowHours accepts only the offered windows and falls back otherwise', () => {
   // The set is closed because the window drives how far back the history read goes: an
-  // arbitrary value from a stray query param must not widen that read.
-  for (const hours of [1, 3, 6, 12]) {
+  // arbitrary value from a stray query param must not widen that read. The live windows end at
+  // 24h and the long ranges are 168/720 (7d/30d).
+  for (const hours of [1, 3, 6, 12, 24, 168, 720]) {
     assert.equal(normalizeGanttWindowHours(hours), hours);
     assert.equal(normalizeGanttWindowHours(String(hours)), hours);
   }
 
-  for (const rejected of [0, -3, 2, 24, 1.5, '', 'abc', null, undefined, {}, []]) {
+  for (const rejected of [0, -3, 2, 5, 48, 721, 1.5, '', 'abc', null, undefined, {}, []]) {
     assert.equal(
       normalizeGanttWindowHours(rejected),
       3,

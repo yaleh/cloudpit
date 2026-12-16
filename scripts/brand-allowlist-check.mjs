@@ -253,12 +253,13 @@ export const BRAND_ALLOWLIST = [
     pattern: /the CloudCLI path stays readable/g,
     files: ['electron/localServer.js'],
   },
-  // The distribution checker asserts the README/NOTICE attribution string; it is upstream copy,
-  // not a product title.
+  // The distribution checker asserts the README/NOTICE attribution string, and the docs i18n
+  // guard lists the same string as forbidden translation text; both name upstream copy, not a
+  // product title.
   {
     name: 'upstream-ui-attribution',
     pattern: /CloudCLI UI/g,
-    files: ['scripts/cloudpit-distribution-check.mjs'],
+    files: ['scripts/cloudpit-distribution-check.mjs', 'scripts/docs/i18n.mjs'],
   },
   // Third-party plugin repository URL and its i18n key: the upstream project is called
   // `CloudCLI-GLM-Usage`, and the key spelling is part of the locale contract.

@@ -100,17 +100,12 @@ export function createSuiteFanInCache(
 }
 
 /**
- * Builds the lanes-only collector: it spawns ONLY quay's `lanes` verb.
+ * Builds the lanes-only collector: it spawns ONLY quay's `lanes` verb — the whole cost of a
+ * window switch, since every other snapshot section is window-independent. The full pass uses
+ * the same collector for its `gantt` field, so there is one implementation of the read.
  *
- * This is the whole cost of a window switch. A window is a *data* filter over the same
- * project — the task/goal/ADR/driver/config sections do not depend on it — so re-reading
- * them on every click is pure waste (and, on a large store, 3–4 s of it). The full pass
- * still uses this collector for its `gantt` field, so there is one implementation of the read.
- *
- * A missing reading is classified rather than flattened: "the plugin has no such verb" and
- * "the verb ran but its document was unreadable" are different facts, and the panel states
- * which one it is. A non-zero exit is the CLI refusing the sub-command (an un-upgraded
- * plugin); anything else that yields no document is a read failure.
+ * A missing reading is classified rather than flattened: no such verb, a silently clamped wide
+ * window, and an unreadable document are different facts, and the panel states which one it is.
  */
 export function createGanttCollector(runQuayCommand: RunQuayCommand): GanttCollector {
   const collectGantt = async (
@@ -129,7 +124,17 @@ export function createGanttCollector(runQuayCommand: RunQuayCommand): GanttColle
     }
     try {
       const gantt = readGanttLanes(parseJson(result.stdout));
-      return gantt ? { gantt, unavailable: null } : { gantt: null, unavailable: 'lanes-read-failed' };
+      if (gantt === null) {
+        return { gantt: null, unavailable: 'lanes-read-failed' };
+      }
+      // An older plugin does not refuse a wide window: it silently clamps the request back to
+      // its own default (quay 0.36.0 answers 3 for 168/720, exit 0). The echoed `windowHours`
+      // is the only place that says so, and drawing that 3h document as a 30d reading would be
+      // a false chart — so the mismatch is stated as its own, upgrade-shaped reason.
+      if (gantt.windowHours !== windowHours) {
+        return { gantt: null, unavailable: 'plugin-lacks-wide-window' };
+      }
+      return { gantt, unavailable: null };
     } catch {
       return { gantt: null, unavailable: 'lanes-read-failed' };
     }
@@ -343,15 +348,10 @@ export function createQuaySnapshotReader(options: QuaySnapshotReaderOptions): Qu
   };
 
   /**
-   * Loads (and caches) the FULL snapshot for one project at one window.
-   *
-   * The per-project cache and in-flight dedupe are keyed by `projectId` alone and hold the
-   * DEFAULT window — that is the reading AC-247's `overview` fans out over, and its contract
-   * is one entry per project. It is only entered when no fresh default reading can answer the
-   * request: a window change reuses the default reading's non-gantt sections and re-reads just
-   * the lanes (`loadGantt`), and `forceRefresh` recomputes everything in place. A non-default
-   * window therefore reaches `collectSnapshot` directly and writes nothing to the per-project
-   * cache.
+   * Loads (and caches) the FULL snapshot for one project at one window. The per-project cache
+   * and in-flight dedupe are keyed by `projectId` alone and hold the DEFAULT window — AC-247's
+   * `overview` contract is one entry per project. A non-default window therefore reaches
+   * `collectSnapshot` directly, and `forceRefresh` recomputes everything in place.
    */
   const loadSnapshot = (
     projectId: string,
@@ -391,12 +391,9 @@ export function createQuaySnapshotReader(options: QuaySnapshotReaderOptions): Qu
 
   /**
    * Loads (and caches) the Loop pulse lane set for one (project, window), spawning only the
-   * `lanes` verb.
-   *
-   * This is what makes a window switch cheap: the sections that do not depend on the window
-   * are reused from the fresh default reading, and only this read is re-run. The cache is
-   * keyed by BOTH ids because the window is part of the question — a 3h entry must never
-   * answer a 12h request (`{lanes, overflow}` differ per window) — and `cached: true` says
+   * `lanes` verb. A window switch reuses the window-independent sections from the fresh default
+   * reading and re-runs only this read. The cache is keyed by BOTH ids because the window is
+   * part of the question — a 3h entry must never answer a 12h request — and `cached: true` says
    * this exact (project, window) reading was reused rather than re-spawned.
    */
   const loadGantt = async (
@@ -448,10 +445,8 @@ export function createQuaySnapshotReader(options: QuaySnapshotReaderOptions): Qu
   /**
    * The lanes-only reading (`GET /api/quay/:projectId/lanes`): one `quay lanes` read, reused
    * inside its TTL, with the window normalised through the same closed set the snapshot uses.
-   *
-   * It rides {@link loadGantt} rather than re-implementing the read, so the TTL cache, the
-   * in-flight dedupe and the `plugin-lacks-lanes-verb` / `lanes-read-failed` classification are
-   * the ones the snapshot already has. `null` is an unknown project, which the route answers 404.
+   * It rides {@link loadGantt}, so the TTL cache, the in-flight dedupe and the unavailability
+   * classification are the ones the snapshot already has. `null` is an unknown project (404).
    */
   const getQuayLanes = async (
     projectId: string,

@@ -72,9 +72,20 @@ goal_ac: AC-523
 
 ## Blocker
 
-**2026-12-16T12:54:41.733Z — worker 未落地（exited-not-landed）**
+**2026-12-16T13:04:18.542Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 4a33adda232fa4f9cea2fbe36c23a41692fbaadd observed ac540ab09328f57af67a9cb8854b4c00343a468a. The pre-landing checks verified 0b25b41c791034c694b4a3c19e1258b374a795bf on base 4a33adda232fa4f9cea2fbe36c23a41692fbaadd; develop is now ac540ab09328f57af67a9cb8854b4c00343a468a. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 0b25b41c791034c694b4a3c19e1258b374a795bf was verified on base 4a33adda232fa4f9cea2fbe36c23a41692fbaadd; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded b7da0654e0e407cdea7152ac7147946c688ea43f observed 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7. The pre-landing checks verified d9d868255bc52ae053fc54525d59c38dc0962402 on base b7da0654e0e407cdea7152ac7147946c688ea43f; develop is now 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate d9d868255bc52ae053fc54525d59c38dc0962402 was verified on base b7da0654e0e407cdea7152ac7147946c688ea43f; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：6a54da1a-ab1e-4d22-9d15-85b12e35331e
+- session_id：b7bd5dd0-c7b2-4a31-a2fa-2bbe06f6bdc6
+
+## Needs-Human
+
+**执行 2026-12-16T13:04:19.788Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded b7da0654e0e407cdea7152ac7147946c688ea43f observed 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7. The pre-landing checks verified d9d868255bc52ae053fc54525d59c38dc0962402 on base b7da0654e0e407cdea7152ac7147946c688ea43f; develop is now 90055b0fae703c400a9c5d5dabd8ee176cc7a9e7. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate d9d868255bc52ae053fc54525d59c38dc0962402 was verified on base b7da0654e0e407cdea7152ac7147946c688ea43f; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：b7bd5dd0-c7b2-4a31-a2fa-2bbe06f6bdc6
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-screenshot-manifest-shots-key-wk-prod-anchor.log

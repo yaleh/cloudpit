@@ -1,0 +1,69 @@
+---
+id: gap-cloudpit-v3.2-release
+title: Cloudpit v3.2.0 发布：三处发布门红修复、版本钉、release notes 与外部发布窗口
+status: ready
+labels:
+  - gap
+  - release
+parent: null
+children: []
+extra:
+  schema: execution
+---
+## Proposal
+
+Cloudpit v3.1.0 之后 `develop` 已积累 5300 个提交（非 merge 855；71 `feat`、181 `fix`、0 个 breaking），且 `yaleh/develop` 落后本地 5299 个提交。`release.yml` checkout 的是 `yaleh/develop`，不先 push 就会把新版本发到旧代码上。本条把 v3.2.0（minor）的仓库侧准备做齐，并把外部发布窗口留给人工确认后执行。
+
+仓库侧要做的三件发布门红：
+
+1. `scripts/brand-allowlist-check.test.mjs` 红在 `scripts/docs/i18n.mjs:45` 的 `'CloudCLI UI'` 未进 allowlist。修法：把该文件加进 `scripts/brand-allowlist-check.mjs` 的 `upstream-ui-attribution`（`pattern: /CloudCLI UI/g`）的 `files`，保持 file-scoped，不放宽为全局规则。
+2. `scripts/release/tests/fork-release-workflows.test.mjs` 的 README 守卫红：`siteboon/claudecodeui` 出现在 fork-notice 引用块外。修法：把 README `## Relationship to upstream` 段改成 blockquote（每行前缀 `> `），不改守卫。
+3. `scripts/build-skew-check.test.mjs` 夹具仍写 `Restart=on-failure`，而 `scripts/restart-server-detached.sh` 现在要求 `Restart=always`（2026-12-12 的决定）。修法：第 217 行单元内容与第 249 行 `systemctl` stub 返回值都改为 `always`。
+
+版本钉：`.github/workflows/release.yml` 的 `increment.default` 与描述示例改 `3.2.0`；`scripts/cloudpit-distribution-check.mjs` 的 `NEW_VERSION` 与文件头注释改 `3.2.0`；`scripts/cloudpit-distribution-check.test.mjs` 注释改 `3.2.0`，保留历史 `2.0.0` 兼容臂；新增 `docs/operations/cloudpit-v3.2.0-release-notes.md`。`package.json` / `package-lock.json` / `CHANGELOG.md` 由 release-it 写，不手改。
+
+外部窗口（人工确认后执行）：push `yaleh develop` → `release.yml -f increment=3.2.0` → `desktop-release.yml -f tag=v3.2.0` → `cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 必须 `exitCode: 0`、`violations: []` → 采集 `docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 并提交。
+
+## Plan
+
+1. 三处发布门红按 Proposal 第 1–3 条修好；每条先跑对应守卫，红转绿。
+2. 版本钉按 Proposal 改齐；`grep -RIn "3\.1\.0"` 在发布面只剩历史/任务文本。
+3. 新增 `docs/operations/cloudpit-v3.2.0-release-notes.md`，按 v3.1.0 的结构写 Highlights / Upgrade / Distribution。
+4. 预检：`npm run typecheck`、`npm run docs:check`、`npm run build`、`npm run test:client`、`bash scripts/test.sh`、`node --test --test-concurrency=4 "scripts/**/*.test.mjs"`、`npx tsx --tsconfig server/tsconfig.json --test scripts/cloudpit-distribution-check.test.mjs` 全部退出 0。`scripts/` 套件在 Node 24.21 下用 `--test-concurrency=16` 会产生 `'Promise resolution is still pending'` 假红，统一降到 4。
+5. 预检通过后停下，等人工确认外部发布窗口。
+6. 窗口执行后把 npm / GitHub Release / 桌面资产 / checker 的读数写回本任务并提交证据。
+
+## AC
+
+- [ ] AC1 品牌守卫绿：`node --test scripts/brand-allowlist-check.test.mjs` 退出 0；`scripts/docs/i18n.mjs` 只通过 `upstream-ui-attribution` 的 file-scoped span 放行。
+- [ ] AC2 README 守卫绿：`node --test scripts/release/tests/fork-release-workflows.test.mjs` 退出 0；`## Relationship to upstream` 段每行以 `> ` 开头，守卫未改。
+- [ ] AC3 build-skew 绿：`node --test scripts/build-skew-check.test.mjs` 退出 0（9/9），夹具单元与 stub 均为 `Restart=always`。
+- [ ] AC4 版本钉一致：`release.yml` 的 `increment.default` 为 `3.2.0`；`cloudpit-distribution-check.mjs` 的 `NEW_VERSION = '3.2.0'`；测试注释同步且保留 `2.0.0` 历史臂。
+- [ ] AC5 release notes 存在：`docs/operations/cloudpit-v3.2.0-release-notes.md` 含 Highlights / Upgrade / Distribution 三节，`npm run docs:check` 退出 0。
+- [ ] AC6 预检全绿：Proposal 第 4 条列出的七条命令全部退出 0。
+- [ ] AC7（待外部）Release 工作流成功，`npm view @yalehwang/cloudpit version` 为 `3.2.0`，GitHub Release `v3.2.0` 存在。
+- [ ] AC8（待外部）桌面资产可下载：`cloudpit-desktop-3.2.0-win-x64.exe`、`SHASUMS256-windows.txt`、`cloudpit-local-server-v3.2.0-win-x64.tar.gz(.sha256)`。
+- [ ] AC9（待外部）分发核验：`GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json` 退出 0、`violations: []`。
+- [ ] AC10（待外部）证据留存：`docs/evidence/cloudpit-v3.2.0-distribution-check.txt` 记录命令、采集时间、退出码与完整 `--json` 输出并提交。
+
+## DoD
+
+- 贴出 AC1–AC5 的命令末行与退出码；AC6 贴出七条预检的退出码。
+- 贴出 AC7–AC10 的外部读数：npm 版本、`gh release view v3.2.0` 资产列表、checker 的完整 JSON、证据文件提交 SHA。
+- 只改 `## Touches` 列出的文件；`package.json` / `package-lock.json` / `CHANGELOG.md` 只由 release-it 在发布窗口写入，仓库侧不手改。
+- 预检未通过不得触发发布；预检通过后停在人工确认门。
+
+## Touches
+
+- tasks/gap-cloudpit-v3.2-release.md
+- scripts/brand-allowlist-check.mjs
+- README.md
+- scripts/build-skew-check.test.mjs
+- .github/workflows/release.yml
+- scripts/cloudpit-distribution-check.mjs
+- scripts/cloudpit-distribution-check.test.mjs
+- docs/operations/cloudpit-v3.2.0-release-notes.md
+- docs/evidence/cloudpit-v3.2.0-distribution-check.txt
+- package.json
+- package-lock.json
+- CHANGELOG.md

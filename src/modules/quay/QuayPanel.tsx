@@ -783,13 +783,11 @@ function DetailsCard({
 }
 
 /**
- * Loop pulse card: quay's own packed gantt lanes for this project's recent worker runs.
- *
- * The lanes are computed upstream (by quay's `lanes` verb, over its `dashboard-kernel`), not
- * here — see `LoopPulseGantt`. A `null` reading never renders as an empty chart: an unreported
- * lane set and a genuinely idle window are different readings, and only one of them means
- * "nothing ran". When the host can change the window, the card still renders (selector included)
- * and states the reason in place of the plot; otherwise the reading is a plain unavailable line.
+ * Loop pulse card: quay's own packed gantt lanes for this project's recent worker runs. The
+ * lanes are computed upstream by quay's `lanes` verb, not here (see `LoopPulseGantt`). A `null`
+ * reading never renders as an empty chart: an unreported lane set and a genuinely idle window
+ * are different readings. When the host can change the window, the card still renders (selector
+ * included) and states the reason in place of the plot.
  */
 function LoopPulseCard({
   gantt,
@@ -797,12 +795,15 @@ function LoopPulseCard({
   windowHours,
   onWindowChange,
   refreshing,
+  isMobile = false,
 }: {
   gantt: QuaySnapshot['gantt'];
   ganttUnavailable?: QuaySnapshot['ganttUnavailable'];
   windowHours?: number;
   onWindowChange?: (hours: number) => void;
   refreshing?: boolean;
+  /** True below 768 px: the selector is a native select (the panel already folds details there). */
+  isMobile?: boolean;
 }) {
   const lanes = gantt ?? null;
 
@@ -820,6 +821,7 @@ function LoopPulseCard({
           onWindowChange={onWindowChange}
           refreshing={refreshing}
           unavailableReason={ganttUnavailable ?? null}
+          isMobile={isMobile}
         />
       ) : (
         <p className="text-xs text-muted-foreground" data-testid="quay-panel-loop-pulse-unavailable">
@@ -1033,11 +1035,9 @@ function LoadedQuayPanel({
       )}
 
       {/*
-        Layer 1 (lower half) + Layer 2: the three time charts on the left and the current
-        session's panel on the right. On desktop they sit side by side (charts ~3/5, session
-        ~2/5); below `lg` they stack with the charts first. The charts share one container and
-        one window, so their time axes line up — they used to live in separate cells of a
-        two-column grid.
+        Layer 1 (lower half) + Layer 2: the three time charts and the session panel. On desktop
+        they sit side by side; below `lg` they stack with the charts first. They share one
+        container and one window, so the three time axes line up.
       */}
       <div
         data-testid="quay-tab-layers"
@@ -1050,6 +1050,7 @@ function LoadedQuayPanel({
             windowHours={windowHours}
             onWindowChange={onWindowChange}
             refreshing={ganttRefreshing}
+            isMobile={collapsibleDetails}
           />
           <TestsCard tests={snapshot.tests} window={timelineWindow} reading={snapshot.carrierReadings?.suite} />
           <FanInCard fanIn={snapshot.fanIn} window={timelineWindow} reading={snapshot.carrierReadings?.fanIn} />

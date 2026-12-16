@@ -1,10 +1,8 @@
-import type { QuayGanttInterval, QuayGanttLanes, QuayGanttUnavailableReason } from '@/shared/types';
+import type { QuayGanttLanes, QuayGanttUnavailableReason } from '@/shared/types';
 import {
   QUAY_DEFAULT_STATE_TEXT_CLASS,
   QUAY_STATE_TEXT_CLASSES,
-  QUAY_UNKNOWN_STATE,
 } from '@/shared/constants';
-import { cn } from '@/shared/utils';
 import {
   LOOP_PULSE_AXIS_Y,
   LOOP_PULSE_BAR_HEIGHT,
@@ -18,6 +16,17 @@ import {
   PLOT_WIDTH,
   PLOT_WIDTH_INNER,
 } from '@/modules/quay/chartGeometry';
+import GanttWindowSelector from '@/modules/quay/GanttWindowSelector';
+import { ganttDensityTitle, formatGanttDuration, ganttIntervalState, pixelColumnBars } from '@/modules/quay/ganttDensity';
+import {
+  DEFAULT_QUAY_GANTT_WINDOW_HOURS,
+  QUAY_GANTT_WINDOW_HOURS,
+  formatGanttAxisTick,
+  ganttAxisTickMs,
+  ganttEmptyWindowText,
+  ganttWindowRange,
+  isLongGanttWindow,
+} from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * How many lane guide lines to draw. Fixed at quay's own `FIXED_GANTT_LANES`, and
@@ -33,42 +42,14 @@ export const GANTT_LANES = LOOP_PULSE_LANES;
 // an overflow badge as real text, and non-uniform scaling would distort them.
 
 /**
- * The windows the dashboard offers, in hours. The default mirrors quay's own
- * `DEFAULT_TIMELINE_HOURS`; a switch is a *data* window change (the interval set is
- * re-filtered upstream), not a visual zoom of the same intervals.
+ * The windows the dashboard offers, in hours. The single source is `ganttWindow.ts`; this
+ * export keeps the card's own name for callers and for the selector, so the negative-control
+ * arm (restating the old four-value list here) still reds the seven-window assertion.
  */
-export const GANTT_WINDOW_HOURS = [1, 3, 6, 12] as const;
-
-const HOUR_MS = 3_600_000;
-
-/**
- * The state key an interval is coloured by: the in-flight phase, else the terminal state. The
- * title bar's trigger derives the same key the same way, from the shared state-colour map.
- */
-function intervalState(interval: QuayGanttInterval): string {
-  return interval.phase ?? interval.finalState ?? QUAY_UNKNOWN_STATE;
-}
+export const GANTT_WINDOW_HOURS = QUAY_GANTT_WINDOW_HOURS;
 
 function stateClass(state: string): string {
   return QUAY_STATE_TEXT_CLASSES[state] ?? QUAY_DEFAULT_STATE_TEXT_CLASS;
-}
-
-/** Human-readable elapsed time for one interval's tooltip. */
-function formatDuration(startMs: number, endMs: number): string {
-  const seconds = Math.max(0, Math.round((endMs - startMs) / 1000));
-  if (seconds < 60) {
-    return `${seconds}s`;
-  }
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) {
-    return `${minutes}m ${seconds % 60}s`;
-  }
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-/** `HH:MM` for an axis label, in the reader's own locale. */
-function formatClock(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 type LoopPulseGanttProps = {
@@ -94,29 +75,25 @@ type LoopPulseGanttProps = {
   /** True while the host is re-reading the lanes for a newly requested window. */
   refreshing?: boolean;
   /**
-   * Why there is no lane reading, when there is none. Two distinct reasons are rendered
-   * differently: an un-upgraded plugin (no `lanes` verb) is a normal state, while a failed
-   * read is a fault — the reader acts differently on each. Absent/unknown renders a neutral
-   * fallback rather than claiming a specific cause.
+   * Why there is no lane reading, when there is none. Three distinct reasons are rendered
+   * differently: an un-upgraded plugin (no `lanes` verb) and one that silently clamps a wide
+   * window are both normal states, while a failed read is a fault — the reader acts differently
+   * on each. Absent/unknown renders a neutral fallback rather than claiming a specific cause.
    */
   unavailableReason?: QuayGanttUnavailableReason | null;
+  /** True below 768 px: the selector becomes a native `<select>` with optgroups. */
+  isMobile?: boolean;
 };
 
 /**
- * The windows the card offers, in hours, with quay's own default. A window is a *data* filter
- * (the interval set is re-selected upstream), never a visual zoom of the same intervals.
- */
-const DEFAULT_GANTT_WINDOW_HOURS = 3;
-
-/**
  * The reason shown when the card has no lane reading to plot, keyed by WHY the reading is
- * missing. The two sentences must differ: "the plugin is old" and "the read failed" are
- * different facts, and collapsing them into one generic line would tell the reader nothing
- * about whether to upgrade or to retry. Each is about the *reading*, not the window: the
- * window is still selectable, so blaming it would be false.
+ * missing. The sentences must differ: "the plugin is old", "the plugin clamps wide windows" and
+ * "the read failed" are different facts, and collapsing them into one generic line would tell
+ * the reader nothing about whether to upgrade or to retry.
  */
 const GANTT_UNAVAILABLE_REASONS: Record<QuayGanttUnavailableReason, string> = {
   'plugin-lacks-lanes-verb': 'the installed quay plugin has no `lanes` verb (it predates the Loop pulse reading).',
+  'plugin-lacks-wide-window': 'the installed quay plugin does not support windows beyond 24h — upgrade quay to read 7d/30d.',
   'lanes-read-failed': 'the `lanes` read failed — quay did not return a usable lane document.',
 };
 /** Used when the host reported a missing reading without a classified reason. */
@@ -141,38 +118,28 @@ export default function LoopPulseGantt({
   onWindowChange,
   refreshing = false,
   unavailableReason = null,
+  isMobile = false,
 }: LoopPulseGanttProps) {
-  const activeWindow = windowHours ?? gantt?.windowHours ?? DEFAULT_GANTT_WINDOW_HOURS;
+  const activeWindow = windowHours ?? gantt?.windowHours ?? DEFAULT_QUAY_GANTT_WINDOW_HOURS;
   const unavailable = gantt === null;
   const reasonText = unavailableReason
     ? GANTT_UNAVAILABLE_REASONS[unavailableReason]
     : GANTT_UNAVAILABLE_FALLBACK;
 
   return (
-    <div data-testid="quay-gantt">
+    <div data-testid="quay-gantt" data-window-hours={activeWindow}>
       {onWindowChange && (
-        <div className="mb-1 flex flex-wrap items-center gap-1" data-testid="quay-gantt-windows">
-          {GANTT_WINDOW_HOURS.map((hours) => (
-            <button
-              key={hours}
-              type="button"
-              onClick={() => onWindowChange(hours)}
-              // An unreadable lane set leaves the selector visible but inert: the reader still
-              // sees which windows exist and which one is selected, and the disabled state
-              // points at the reason below rather than hiding the whole control.
-              disabled={unavailable}
-              aria-pressed={hours === activeWindow}
-              className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-medium disabled:cursor-not-allowed disabled:opacity-50',
-                hours === activeWindow
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-accent',
-              )}
-              data-testid={`quay-gantt-window-${hours}`}
-            >
-              {hours}h
-            </button>
-          ))}
+        <div className="mb-1 flex flex-wrap items-center gap-1">
+          <GanttWindowSelector
+            windowHours={activeWindow}
+            windows={GANTT_WINDOW_HOURS}
+            onWindowChange={onWindowChange}
+            // An unreadable lane set leaves the selector visible but inert: the reader still
+            // sees which windows exist and which one is selected, and the disabled state
+            // points at the reason below rather than hiding the whole control.
+            disabled={unavailable}
+            isMobile={isMobile}
+          />
           {refreshing && (
             <span className="text-[10px] text-muted-foreground" data-testid="quay-gantt-refreshing">
               refreshing…
@@ -193,9 +160,10 @@ export default function LoopPulseGantt({
 }
 
 /**
- * The plotted chart for a present lane set: five fixed lanes, one bar per interval, the
- * overflow count and the axis labels. Split out so `LoopPulseGantt`'s selector can render
- * without a lane set (and without the geometry work that assumes one).
+ * The plotted chart for a present lane set: five fixed lanes, one bar per interval (or one per
+ * occupied pixel column above 24 h), the overflow count and the axis labels. Split out so
+ * `LoopPulseGantt`'s selector can render without a lane set (and without the geometry work that
+ * assumes one).
  *
  * `overflow` is rendered, never ignored: `packLanes` drops the intervals that had no
  * free lane, so `lanes` alone does not account for the whole window whenever it is
@@ -203,51 +171,70 @@ export default function LoopPulseGantt({
  */
 function GanttPlot({ gantt }: { gantt: QuayGanttLanes }) {
   const { lanes, overflow, windowHours, nowMs } = gantt;
-  const windowStartMs = nowMs - windowHours * HOUR_MS;
-  const spanMs = windowHours * HOUR_MS;
+  const { startMs: windowStartMs, spanMs } = ganttWindowRange(nowMs, windowHours);
   const toX = (timeMs: number): number => PLOT_LEFT + ((timeMs - windowStartMs) / spanMs) * PLOT_WIDTH_INNER;
+  const density = isLongGanttWindow(windowHours);
 
-  const bars = lanes.flatMap((lane, laneIndex) =>
-    lane.map((interval, index) => {
-      // Clamp to the window: an in-flight run that started before it still begins at the
-      // left edge, and nothing is drawn past `now`.
-      const left = toX(Math.max(interval.startMs, windowStartMs));
-      const right = toX(Math.min(interval.endMs, nowMs));
-      const state = intervalState(interval);
-      const top = LOOP_PULSE_TOP + laneIndex * LOOP_PULSE_LANE_HEIGHT;
-      return (
+  // Above 24 h the runs stay one-per-interval in the data; only the marks are folded into
+  // pixel columns, so the DOM is bounded by PLOT_WIDTH_INNER × lanes regardless of run count.
+  const bars = density
+    ? pixelColumnBars(lanes, windowStartMs, nowMs).map((bar) => (
         <rect
-          key={`${interval.taskId}-${interval.startMs}-${index}`}
-          x={left}
-          y={top}
-          width={Math.max(MIN_BAR_WIDTH, right - left)}
+          key={`${bar.laneIndex}-${bar.column}`}
+          x={bar.x}
+          y={LOOP_PULSE_TOP + bar.laneIndex * LOOP_PULSE_LANE_HEIGHT}
+          width={Math.max(MIN_BAR_WIDTH, bar.width)}
           height={LOOP_PULSE_BAR_HEIGHT}
-          rx={2}
+          rx={1}
           fill="currentColor"
-          className={stateClass(state)}
+          className={stateClass(bar.state)}
           data-testid="quay-gantt-bar"
-          data-state={state}
-          data-lane={laneIndex}
+          data-state={bar.state}
+          data-lane={bar.laneIndex}
+          data-run-count={bar.runCount}
         >
-          <title>
-            {`${interval.taskId} · ${state} · ${formatDuration(interval.startMs, interval.endMs)} · `
-              + `${new Date(interval.startMs).toISOString()} → ${new Date(interval.endMs).toISOString()}`}
-          </title>
+          <title>{ganttDensityTitle(bar)}</title>
         </rect>
+      ))
+    : lanes.flatMap((lane, laneIndex) =>
+        lane.map((interval, index) => {
+          // Clamp to the window: an in-flight run that started before it still begins at the
+          // left edge, and nothing is drawn past `now`.
+          const left = toX(Math.max(interval.startMs, windowStartMs));
+          const right = toX(Math.min(interval.endMs, nowMs));
+          const state = ganttIntervalState(interval);
+          return (
+            <rect
+              key={`${interval.taskId}-${interval.startMs}-${index}`}
+              x={left}
+              y={LOOP_PULSE_TOP + laneIndex * LOOP_PULSE_LANE_HEIGHT}
+              width={Math.max(MIN_BAR_WIDTH, right - left)}
+              height={LOOP_PULSE_BAR_HEIGHT}
+              rx={2}
+              fill="currentColor"
+              className={stateClass(state)}
+              data-testid="quay-gantt-bar"
+              data-state={state}
+              data-lane={laneIndex}
+            >
+              <title>
+                {`${interval.taskId} · ${state} · ${formatGanttDuration(interval.startMs, interval.endMs)} · `
+                  + `${new Date(interval.startMs).toISOString()} → ${new Date(interval.endMs).toISOString()}`}
+              </title>
+            </rect>
+          );
+        }),
       );
-    }),
-  );
 
   // "Nothing ran" and "every run was crowded out of the lanes" are different readings, and
-  // only the first may render the empty line. `packLanes` reports the intervals it could not
-  // place in `overflow`, so a gate on `bars` alone would drop that count on the floor whenever
-  // no interval found a free lane — the reader would be told nothing ran while `overflow` said
-  // otherwise. The badge lives inside the SVG, so the chart must still render for it to show.
+  // only the first may render the empty line. The badge lives inside the SVG, so the chart
+  // must still render for it to show.
   const isEmpty = bars.length === 0 && overflow === 0;
+  const ticks = ganttAxisTickMs(windowStartMs, nowMs, windowHours);
 
   return isEmpty ? (
     <p className="text-xs text-muted-foreground" data-testid="quay-gantt-empty">
-      No runs in the last {windowHours}h.
+      {ganttEmptyWindowText(windowHours)}
     </p>
   ) : (
     <svg
@@ -294,19 +281,20 @@ function GanttPlot({ gantt }: { gantt: QuayGanttLanes }) {
       )}
 
       <line x1={PLOT_LEFT} y1={LOOP_PULSE_AXIS_Y} x2={PLOT_WIDTH - PAD} y2={LOOP_PULSE_AXIS_Y} stroke="currentColor" className="text-border" />
-      <text x={PLOT_LEFT} y={LOOP_PULSE_PLOT_HEIGHT - 1} fontSize={9} fill="currentColor" className="text-muted-foreground">
-        {formatClock(windowStartMs)}
-      </text>
-      <text
-        x={PLOT_WIDTH - PAD}
-        y={LOOP_PULSE_PLOT_HEIGHT - 1}
-        fontSize={9}
-        textAnchor="end"
-        fill="currentColor"
-        className="text-muted-foreground"
-      >
-        {formatClock(nowMs)}
-      </text>
+      {ticks.map((tick, index) => (
+        <text
+          key={tick}
+          x={density ? toX(tick) : index === 0 ? PLOT_LEFT : PLOT_WIDTH - PAD}
+          y={LOOP_PULSE_PLOT_HEIGHT - 1}
+          fontSize={9}
+          textAnchor={index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'}
+          fill="currentColor"
+          className="text-muted-foreground"
+          data-testid="quay-gantt-axis-tick"
+        >
+          {formatGanttAxisTick(tick, windowHours)}
+        </text>
+      ))}
     </svg>
   );
 }

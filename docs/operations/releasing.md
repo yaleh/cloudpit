@@ -63,8 +63,11 @@ force-push" rules). A rejected `git push yaleh main` fails the job; that is expe
 
 - [ ] The **Release** workflow run is green end to end.
 - [ ] GitHub Release `v<version>` exists and npm has `@yalehwang/cloudpit@<version>`.
-- [ ] `main` has been fast-forwarded to the release tag: `git rev-parse yaleh/main` equals
-      `git rev-parse v<version>` (the workflow prints both).
+- [ ] **`release-ff-main-after-publish`** — **main 已 ff 到 release tag**: `git rev-parse yaleh/main`
+      equals `git rev-parse v<version>` (the workflow prints both; never merge, never force-push).
+- [ ] Documentation is current per [`docs/development/docs.md`](../development/docs.md):
+      `npm run docs:check` exits 0, and screenshots were recaptured if the release changed a UI
+      surface.
 - [ ] `CHANGELOG.md` contains the new version.
 - [ ] Desktop assets, if any, are attached by the **Desktop Release** workflow.
 

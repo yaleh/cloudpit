@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
-import React from 'react';
+import { fireEvent, render } from '@testing-library/react';
+import React, { useState } from 'react';
 import { test } from 'vitest';
 
 import type { QuayGanttInterval, QuayGanttLanes } from '@/shared/types';
-import LoopPulseGantt, { GANTT_LANES } from '@/modules/quay/LoopPulseGantt';
+import { LOOP_PULSE_LANES, MIN_BAR_WIDTH, PLOT_WIDTH_INNER } from '@/modules/quay/chartGeometry';
+import LoopPulseGantt, { GANTT_LANES, GANTT_WINDOW_HOURS } from '@/modules/quay/LoopPulseGantt';
+import { ganttWindowRange } from '@/modules/quay/gantt/ganttWindow';
 
 /**
  * The gantt card renders quay's *packed* lanes; it does not pack anything itself. These
@@ -266,4 +268,198 @@ test('an interval reaching outside the window is clamped to it rather than drawn
   assert.ok(bar, 'the clamped interval must still render');
   const x = Number(bar.getAttribute('x'));
   assert.ok(x >= 0 && x <= 600, `bar x must stay inside the plot, read ${x}`);
+});
+
+/* ── the long-range windows ───────────────────────────────────────────────────── */
+
+test('the selector offers the seven windows in Live and History groups', () => {
+  assert.deepEqual([...GANTT_WINDOW_HOURS], [1, 3, 6, 12, 24, 168, 720]);
+
+  const { getByTestId } = render(
+    <LoopPulseGantt
+      gantt={gantt([[interval('a', 2, 1, { phase: 'implementing' })]], 0, 24)}
+      windowHours={24}
+      onWindowChange={() => {}}
+    />,
+  );
+
+  for (const hours of GANTT_WINDOW_HOURS) {
+    assert.ok(getByTestId(`quay-gantt-window-${hours}`), `${hours}h must be offered`);
+  }
+  assert.equal(getByTestId('quay-gantt-window-24').getAttribute('aria-pressed'), 'true');
+
+  // Two visibly separate groups: the live windows end at 24h, the history group is 7d/30d.
+  const live = getByTestId('quay-gantt-window-group-live');
+  const history = getByTestId('quay-gantt-window-group-history');
+  assert.equal(live.querySelectorAll('button').length, 5);
+  assert.equal(history.querySelectorAll('button').length, 2);
+  assert.equal(getByTestId('quay-gantt-window-168').textContent, '7d');
+  assert.equal(getByTestId('quay-gantt-window-720').textContent, '30d');
+});
+
+test('below 768px the control is a native select with the same two optgroups, and a change moves data-window-hours', () => {
+  function MobileHarness() {
+    const [hours, setHours] = useState(3);
+    return (
+      <LoopPulseGantt
+        gantt={gantt([[interval('a', 2, 1, { phase: 'implementing' })]], 0, 3)}
+        windowHours={hours}
+        onWindowChange={setHours}
+        isMobile
+      />
+    );
+  }
+
+  const { getByTestId, queryByTestId } = render(<MobileHarness />);
+
+  // The phone layout is the select, not seven chips: chips at 44px would overflow 390px.
+  assert.equal(queryByTestId('quay-gantt-window-3'), null, 'no chip group on a phone');
+  const select = getByTestId('quay-gantt-window-select') as HTMLSelectElement;
+  assert.equal(select.querySelectorAll('optgroup').length, 2);
+  assert.deepEqual(
+    Array.from(select.querySelectorAll('option')).map((option) => (option as HTMLOptionElement).value),
+    ['1', '3', '6', '12', '24', '168', '720'],
+  );
+  assert.equal(getByTestId('quay-gantt').getAttribute('data-window-hours'), '3');
+
+  fireEvent.change(select, { target: { value: '720' } });
+  assert.equal(getByTestId('quay-gantt').getAttribute('data-window-hours'), '720');
+  assert.equal((getByTestId('quay-gantt-window-select') as HTMLSelectElement).value, '720');
+});
+
+test('a 30d window folds runs into pixel columns: the DOM is bounded and a merged column states its run count and span', () => {
+  // 2,000 runs in one lane, all starting in the same pixel column (identical start): the
+  // per-interval renderer would draw 2,000 rects, the density renderer exactly one.
+  const many: QuayGanttInterval[] = Array.from({ length: 2_000 }, (_unused, index) => ({
+    ...interval('dense', 700, 1, { finalState: index % 2 === 0 ? 'completed' : 'failed' }),
+    runId: `worker-${index}`,
+  }));
+  const { container } = render(<LoopPulseGantt gantt={gantt([many], 0, 720)} />);
+
+  const bars = barsOf(container);
+  assert.ok(bars.length >= 1, 'the merged column must render');
+  assert.ok(
+    bars.length <= PLOT_WIDTH_INNER * GANTT_LANES,
+    `DOM must stay within ${PLOT_WIDTH_INNER * GANTT_LANES} bars, read ${bars.length}`,
+  );
+  assert.equal(bars.length, 1, 'identical starts fold into one column');
+
+  const merged = bars[0] as Element;
+  assert.equal(merged.getAttribute('data-run-count'), '2000');
+  const title = merged.querySelector('title')?.textContent ?? '';
+  assert.ok(title.includes('2000 runs'), `the column must state its run count: ${title}`);
+  // Ties between completed/failed are broken towards the state a reader must not miss.
+  assert.equal(merged.getAttribute('data-state'), 'failed');
+});
+
+test('a ≤24h window still renders one bar per interval', () => {
+  const runs = [
+    interval('one', 3, 0.5, { finalState: 'completed' }),
+    interval('two', 2, 0.5, { finalState: 'failed' }),
+    interval('three', 1, 0.5, { phase: 'implementing' }),
+  ];
+  const { container } = render(<LoopPulseGantt gantt={gantt([runs], 0, 24)} />);
+
+  assert.equal(barsOf(container).length, runs.length);
+});
+
+test('a long-window interval reaching outside the window is clamped to the window edges', () => {
+  const nowMs = NOW_MS;
+  const { startMs: windowStartMs } = ganttWindowRange(nowMs, 720);
+  const long: QuayGanttInterval = {
+    taskId: 'cross-window',
+    runId: 'worker-cross-window',
+    startMs: windowStartMs - 5 * HOUR_MS, // began before the 30d window
+    endMs: nowMs + 5 * HOUR_MS, // still open past `now`
+    phase: 'implementing',
+    finalState: null,
+    fanInOutcome: null,
+  };
+  const { container } = render(<LoopPulseGantt gantt={{ windowHours: 720, nowMs, lanes: [[long]], overflow: 0 }} />);
+
+  const bar = barsOf(container)[0];
+  assert.ok(bar, 'the clamped interval must still render');
+  const x = Number(bar.getAttribute('x'));
+  assert.ok(x >= 0 && x <= 600, `bar x must stay inside the plot, read ${x}`);
+  const title = bar.querySelector('title')?.textContent ?? '';
+  assert.ok(title.includes(new Date(windowStartMs).toISOString()), `the tooltip starts at the window edge: ${title}`);
+  assert.ok(title.includes(new Date(nowMs).toISOString()), `the tooltip ends at now: ${title}`);
+});
+
+test('the axis switches from clock labels at 24h to date labels at 7d/30d', () => {
+  const withBar = (hours: number) =>
+    gantt([[interval('a', Math.min(hours, 23), 1, { phase: 'implementing' })]], 0, hours);
+
+  const day = render(<LoopPulseGantt gantt={withBar(24)} />);
+  const dayTicks = Array.from(day.container.querySelectorAll('[data-testid="quay-gantt-axis-tick"]'))
+    .map((tick) => tick.textContent ?? '');
+  assert.equal(dayTicks.length, 2);
+  for (const tick of dayTicks) {
+    // The locale's own clock label (e.g. `09:00` or `05:00 PM`), never a date.
+    assert.match(tick, /^\d{2}:\d{2}(?:\s?[AP]M)?$/, `a 24h tick reads a clock time, got ${tick}`);
+  }
+  day.unmount();
+
+  for (const hours of [168, 720]) {
+    const long = render(<LoopPulseGantt gantt={withBar(hours)} />);
+    const ticks = Array.from(long.container.querySelectorAll('[data-testid="quay-gantt-axis-tick"]'))
+      .map((tick) => tick.textContent ?? '');
+    assert.equal(ticks.length, 4, `${hours}h gets four date ticks`);
+    for (const tick of ticks) {
+      assert.match(tick, /^\d{1,2}\/\d{1,2}$/, `${hours}h tick reads M/D, got ${tick}`);
+    }
+    assert.ok(new Set(ticks).size >= 2, `the ${hours}h ticks must be distinguishable dates: ${ticks.join(',')}`);
+    long.unmount();
+  }
+});
+
+test('an empty 30d window says “No runs in the last 30 days”, not “720h”', () => {
+  const emptyText = (container: HTMLElement) =>
+    container.querySelector('[data-testid="quay-gantt-empty"]')?.textContent ?? '';
+
+  const month = render(<LoopPulseGantt gantt={gantt([], 0, 720)} />);
+  assert.equal(emptyText(month.container), 'No runs in the last 30 days.');
+
+  const week = render(<LoopPulseGantt gantt={gantt([], 0, 168)} />);
+  assert.equal(emptyText(week.container), 'No runs in the last 7 days.');
+});
+
+test('a clamped wide window renders its own upgrade-shaped reason, distinct from a missing verb', () => {
+  const reason = (container: HTMLElement) =>
+    container.querySelector('[data-testid="quay-gantt-unavailable-reason"]')?.textContent ?? '';
+
+  const wide = render(
+    <LoopPulseGantt gantt={null} windowHours={720} onWindowChange={() => {}} unavailableReason="plugin-lacks-wide-window" />,
+  );
+  const verb = render(
+    <LoopPulseGantt gantt={null} windowHours={720} onWindowChange={() => {}} unavailableReason="plugin-lacks-lanes-verb" />,
+  );
+
+  assert.match(reason(wide.container), /24h/i);
+  assert.notEqual(reason(wide.container), reason(verb.container));
+  // The selector survives the failed reading, still marking the requested window.
+  const pressed = wide.container
+    .querySelector('[data-testid="quay-gantt-window-720"]')
+    ?.getAttribute('aria-pressed');
+  assert.equal(pressed, 'true');
+});
+
+test('the density renderer marks a zero-length run at least one visible pixel wide', () => {
+  // A run whose start and end are the same instant still happened; 1 × MIN_BAR_WIDTH keeps it
+  // visible rather than dropping it.
+  const zero: QuayGanttInterval = {
+    taskId: 'instant',
+    runId: 'worker-instant',
+    startMs: NOW_MS - 24 * HOUR_MS,
+    endMs: NOW_MS - 24 * HOUR_MS,
+    phase: 'implementing',
+    finalState: null,
+    fanInOutcome: null,
+  };
+  const { container } = render(<LoopPulseGantt gantt={{ windowHours: 720, nowMs: NOW_MS, lanes: [[zero]], overflow: 0 }} />);
+  const bar = barsOf(container)[0];
+  assert.ok(bar);
+  assert.ok(Number(bar.getAttribute('width')) >= MIN_BAR_WIDTH);
+  assert.equal(Number(bar.getAttribute('data-lane')), 0);
+  assert.equal(LOOP_PULSE_LANES, 5);
 });

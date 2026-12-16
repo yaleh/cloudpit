@@ -579,6 +579,80 @@ test('lanes poll every 30 s without re-rendering the parent, pause when hidden a
   assert.equal(apiMock.quayLanes.mock.calls.length, 5, 'becoming visible catches up immediately');
 });
 
+/* ── 长窗口不轮询 ─────────────────────────────────────────────────────── */
+
+test('a 24h window is the widest polled window: it still reads once per 30 s', async () => {
+  vi.useFakeTimers();
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '24');
+  render(<PulseHarness />);
+  await flush();
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 24]);
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1);
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, '24h is still a live window');
+});
+
+test('7d/30d windows are read on open, switch and re-visible — never on the 30 s timer', async () => {
+  vi.useFakeTimers();
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '168');
+  render(<PulseHarness />);
+  await flush();
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 168], 'opening reads the 7d window once');
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1);
+
+  // Three poll intervals: a history window must not spawn a single one.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(90_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1, 'no timer is registered for a 7d window');
+
+  // A window switch is a NEW reading and re-runs the effect exactly once.
+  await openPopover();
+  await act(async () => {
+    fireEvent.click(document.querySelector('[data-testid="quay-gantt-window-720"]') as HTMLElement);
+  });
+  await flush();
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, 'selecting 30d reads once');
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 720]);
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(90_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, 'switching to 30d does not arm a timer');
+
+  // Re-visible is a fresh read for every window, even an unpolled one.
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 3, 're-visible triggers exactly one read');
+});
+
+test('the tab and popover windows persist under different keys and never overwrite each other', async () => {
+  // The Quay tab owns `quay-tab-window:<id>`; the title bar popover owns
+  // `quay-pulse-window:<id>`. Changing one must leave the other untouched — they are separate
+  // settings even when they name the same project.
+  window.localStorage.setItem('quay-tab-window:proj-a', '12');
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '6');
+
+  render(<PulseHarness />);
+  await flush();
+  assert.equal(trigger().getAttribute('data-window-hours'), '6', 'the popover reads its OWN key');
+
+  await openPopover();
+  await act(async () => {
+    fireEvent.click(document.querySelector('[data-testid="quay-gantt-window-24"]') as HTMLElement);
+  });
+  await flush();
+
+  assert.equal(window.localStorage.getItem(pulseWindowStorageKey('proj-a')), '24');
+  assert.equal(window.localStorage.getItem('quay-tab-window:proj-a'), '12', 'the tab key is untouched');
+});
+
 test('a slow reply for the previous project cannot overwrite the new project’s view', async () => {
   let resolveSlow: (value: Response) => void = () => {};
   apiMock.quayLanes.mockImplementationOnce(

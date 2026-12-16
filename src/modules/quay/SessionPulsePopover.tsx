@@ -562,6 +562,7 @@ export default function SessionPulsePopover({
           onWindowChange={onWindowChange}
           refreshing={refreshing}
           unavailableReason={ganttUnavailable}
+          isMobile={isMobile}
         />
       </div>
 

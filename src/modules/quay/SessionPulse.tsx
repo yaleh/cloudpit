@@ -6,7 +6,6 @@ import type { QuayGanttInterval, QuayGanttLanes } from '@/shared/types';
 import {
   QUAY_DEFAULT_STATE_TEXT_CLASS,
   QUAY_STATE_TEXT_CLASSES,
-  QUAY_UNKNOWN_STATE,
 } from '@/shared/constants';
 import { cn } from '@/shared/utils';
 import {
@@ -21,16 +20,16 @@ import {
   PLOT_WIDTH,
   PLOT_WIDTH_INNER,
 } from '@/modules/quay/chartGeometry';
+import { ganttDensityTitle, ganttIntervalState, pixelColumnBars } from '@/modules/quay/ganttDensity';
+import { isLongGanttWindow } from '@/modules/quay/gantt/ganttWindow';
 import SessionPulsePopover from '@/modules/quay/SessionPulsePopover';
 import { useSessionPulse, useSessionPulseWindow } from '@/modules/quay/hooks/useSessionPulse';
 
 /**
  * The title bar's Loop pulse entry: a mini gantt (desktop), pulse strip (narrow) or 64×14
- * thumbnail (the phone title row) that opens the session's task/goal popover.
- *
- * Used by `WorkspaceHeader` only, and only for a project whose listing carries `hasQuayConfig`.
- * The trigger's reading comes from the lanes-only endpoint, polled here inside the memoized
- * component: a 30 s refresh re-renders this subtree, never `WorkspaceHeader`'s ancestors.
+ * thumbnail (the phone title row) that opens the session's task/goal popover. Used by
+ * `WorkspaceHeader` only; its lanes poll lives inside this memoized component, so a refresh
+ * re-renders this subtree and never `WorkspaceHeader`'s ancestors.
  */
 
 /** Header width at which the trigger becomes the 110 px mini gantt rather than the pulse strip. */
@@ -47,47 +46,58 @@ export const PULSE_TRIGGER_COMPACT_HEIGHT_PX = 14;
 
 const HOUR_MS = 3_600_000;
 
-/** The state key a bar is coloured by: the in-flight phase, else the terminal state. */
-function intervalState(interval: QuayGanttInterval): string {
-  return interval.phase ?? interval.finalState ?? QUAY_UNKNOWN_STATE;
-}
-
 /**
  * The trigger's drawing, in the SAME coordinate space as `LoopPulseGantt` (`chartGeometry`):
- * five lane guides and one bar per interval, both stretched non-uniformly to the trigger's
- * fixed box. Unlike the card it carries no axis labels or overflow badge — at 43 px wide those
- * would be illegible — but every mark the card draws from the lane set is drawn here too.
- *
- * `degraded` is "there is no lane reading", and it draws only the guides plus the amber dot: a
- * blank bar area would read as "nothing ran", which is a different, false, statement.
+ * five lane guides and one bar per interval (one per occupied pixel column above 24 h), both
+ * stretched non-uniformly to the trigger's fixed box. It carries no axis labels or overflow
+ * badge — at 43 px wide those would be illegible. `degraded` draws only the guides plus the
+ * amber dot: a blank bar area would read as "nothing ran", a different and false statement.
  */
 function PulseMiniGantt({ gantt, degraded }: { gantt: QuayGanttLanes | null; degraded: boolean }) {
   const bars = gantt === null
     ? []
-    : gantt.lanes.flatMap((lane, laneIndex) =>
-        lane.map((interval, index) => {
+    : isLongGanttWindow(gantt.windowHours)
+      ? pixelColumnBars(gantt.lanes, gantt.nowMs - gantt.windowHours * HOUR_MS, gantt.nowMs).map((bar) => (
+          <rect
+            key={`${bar.laneIndex}-${bar.column}`}
+            x={bar.x}
+            y={LOOP_PULSE_TOP + bar.laneIndex * LOOP_PULSE_LANE_HEIGHT}
+            width={Math.max(MIN_BAR_WIDTH, bar.width)}
+            height={LOOP_PULSE_BAR_HEIGHT}
+            rx={1}
+            fill="currentColor"
+            className={QUAY_STATE_TEXT_CLASSES[bar.state] ?? QUAY_DEFAULT_STATE_TEXT_CLASS}
+            data-testid="quay-pulse-bar"
+            data-state={bar.state}
+            data-run-count={bar.runCount}
+          >
+            <title>{ganttDensityTitle(bar)}</title>
+          </rect>
+        ))
+      : gantt.lanes.flatMap((lane, laneIndex) => {
           const windowStartMs = gantt.nowMs - gantt.windowHours * HOUR_MS;
           const spanMs = gantt.windowHours * HOUR_MS;
           const toX = (timeMs: number) => PLOT_LEFT + ((timeMs - windowStartMs) / spanMs) * PLOT_WIDTH_INNER;
-          const left = toX(Math.max(interval.startMs, windowStartMs));
-          const right = toX(Math.min(interval.endMs, gantt.nowMs));
-          const state = intervalState(interval);
-          return (
-            <rect
-              key={`${interval.taskId}-${interval.startMs}-${index}`}
-              x={left}
-              y={LOOP_PULSE_TOP + laneIndex * LOOP_PULSE_LANE_HEIGHT}
-              width={Math.max(MIN_BAR_WIDTH, right - left)}
-              height={LOOP_PULSE_BAR_HEIGHT}
-              rx={2}
-              fill="currentColor"
-              className={QUAY_STATE_TEXT_CLASSES[state] ?? QUAY_DEFAULT_STATE_TEXT_CLASS}
-              data-testid="quay-pulse-bar"
-              data-state={state}
-            />
-          );
-        }),
-      );
+          return lane.map((interval: QuayGanttInterval, index: number) => {
+            const left = toX(Math.max(interval.startMs, windowStartMs));
+            const right = toX(Math.min(interval.endMs, gantt.nowMs));
+            const state = ganttIntervalState(interval);
+            return (
+              <rect
+                key={`${interval.taskId}-${interval.startMs}-${index}`}
+                x={left}
+                y={LOOP_PULSE_TOP + laneIndex * LOOP_PULSE_LANE_HEIGHT}
+                width={Math.max(MIN_BAR_WIDTH, right - left)}
+                height={LOOP_PULSE_BAR_HEIGHT}
+                rx={2}
+                fill="currentColor"
+                className={QUAY_STATE_TEXT_CLASSES[state] ?? QUAY_DEFAULT_STATE_TEXT_CLASS}
+                data-testid="quay-pulse-bar"
+                data-state={state}
+              />
+            );
+          });
+        });
 
   return (
     <>
@@ -138,10 +148,8 @@ type SessionPulseProps = {
   /** Switches the workspace to the Quay tab. Passed in because quay must not import project-workspace. */
   onOpenQuayPanel: () => void;
   /**
-   * The phone title row's 64×14 in-flight thumbnail. Compact decides the trigger's SIZE and
-   * SHAPE only (64×14, `rounded-sm`); its click semantics are identical to every other variant —
-   * it toggles the popover. The way into the full Quay view is the popover's own footer button,
-   * not the thumbnail.
+   * The phone title row's 64×14 in-flight thumbnail. It changes the trigger's SIZE and SHAPE
+   * only; its click semantics are identical to every other variant (it toggles the popover).
    */
   compact?: boolean;
 };
@@ -149,11 +157,9 @@ type SessionPulseProps = {
 type PulseTriggerVariant = 'wide' | 'narrow' | 'compact';
 
 /**
- * Reads the width of the header this trigger lives in and resolves the trigger's shape.
- *
- * The breakpoint is the HEADER's own width, not the viewport's: with the sidebar open the header
- * is narrower than the window, and the mini gantt must yield to the pulse strip exactly when the
- * header itself gets tight.
+ * Reads the width of the header this trigger lives in and resolves the trigger's shape. The
+ * breakpoint is the HEADER's own width, not the viewport's: with the sidebar open the header is
+ * narrower than the window, and the mini gantt must yield exactly when the header gets tight.
  */
 function usePulseTriggerVariant(isMobile: boolean, compact: boolean): {
   rootRef: RefObject<HTMLButtonElement>;
@@ -200,14 +206,13 @@ function SessionPulse({ projectId, sessionId, isMobile, onOpenQuayPanel, compact
   const { rootRef, variant } = usePulseTriggerVariant(isMobile, compact);
   const { windowHours, setWindowHours } = useSessionPulseWindow(projectId);
   const reading = useSessionPulse(projectId, true, windowHours);
-  // Whether the popover is open. Essential state: the trigger owns `aria-expanded`, the popover's
-  // position is computed from the live header rect on open, and focus has to return on close.
+  // Whether the popover is open: the trigger owns `aria-expanded`, the position is computed from
+  // the live header rect on open, and focus has to return on close.
   const [isOpen, setIsOpen] = useState(false);
 
   const close = useCallback(() => {
     setIsOpen(false);
-    // Focus returns to the control that opened the layer, so a keyboard reader is not dropped at
-    // the top of the document when the popover closes.
+    // Return focus to the control that opened the layer.
     rootRef.current?.focus();
   }, [rootRef]);
 
@@ -225,11 +230,9 @@ function SessionPulse({ projectId, sessionId, isMobile, onOpenQuayPanel, compact
         type="button"
         data-testid="quay-pulse-trigger"
         data-variant={variant}
-        // The window the trigger's poll and the popover's chart share, exposed as a reading so
-        // a test can see the trigger follow a selection made in the popover.
+        // The window the trigger's poll and the popover's chart share, exposed as a reading.
         data-window-hours={windowHours}
-        // Every shape, compact included, opens the same dialog: the variant never changes what a
-        // press DOES, only how large the trigger is drawn.
+        // Every shape opens the same dialog; the variant changes only the drawn size.
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={t('quayPulse.triggerLabel')}

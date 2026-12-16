@@ -1,0 +1,157 @@
+/**
+ * Explicit criteria for the docs check (task docs-check-ci).
+ *
+ * HOW TO RUN: `node --test scripts/docs-check.test.mjs` (the task AC records this explicitly:
+ * `scripts/*.test.mjs` are not selected by the suite's `--for-task` dispatch).
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLI = path.join(ROOT, 'scripts', 'docs-check.mjs');
+
+/** @param {string[]} args @param {string} [cwd] */
+function runCli(args, cwd = ROOT) {
+  const result = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
+  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+}
+
+/** @param {string} file @param {string} text */
+function write(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+/** A minimal tree that passes `--scope facts`; callers mutate one fact at a time. */
+/** @param {string} dir */
+function factsFixture(dir) {
+  write(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.3' }));
+  write(path.join(dir, 'server/shared/types/provider-message.ts'), "export type LLMProvider = 'claude';\n");
+  write(
+    path.join(dir, 'server/modules/providers/provider.registry.ts'),
+    'const providers: Record<string, IProvider> = {\n  claude: new ClaudeProvider(),\n};\n',
+  );
+  fs.mkdirSync(path.join(dir, 'src/modules/i18n/locales/en'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'src/modules/i18n/locales/de'), { recursive: true });
+  write(
+    path.join(dir, 'docs/README.i18n.md'),
+    '# Translations\n\n| Language | Code |\n| --- | --- |\n| English | `en` |\n| Deutsch | `de` |\n',
+  );
+  write(path.join(dir, 'docs/README.de.md'), '# Deutsch\n');
+  write(
+    path.join(dir, 'README.md'),
+    '# Cloudpit\n\n## Supported agents\n\n| Agent | Runtime id |\n| --- | --- |\n| Claude | `claude` |\n',
+  );
+  write(path.join(dir, 'docs/reference/providers.md'), '# Providers\n\n| id | Agent |\n| --- | --- |\n| `claude` | Claude Code |\n');
+  write(
+    path.join(dir, 'docs/user/providers-and-models.md'),
+    '# Providers\n\n| Provider | Runtime id |\n| --- | --- |\n| **Claude** | `claude` |\n',
+  );
+  write(path.join(dir, 'docs/admin/diagnostics.md'), '# Diagnostics\n\n```json\n{\n  "version": "1.2.3"\n}\n```\n');
+  write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
+}
+
+test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots', () => {
+  const result = spawnSync('npm', ['run', 'docs:check', '--silent'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  for (const scope of ['links', 'images', 'facts', 'i18n', 'screenshots']) {
+    assert.match(result.stdout, new RegExp(`docs-check ${scope}: ok`));
+  }
+  assert.match(result.stdout, /facts: ok \(7 providers, 12 locales, package v/);
+  assert.match(result.stdout, /i18n: ok \(11 translations/);
+});
+
+test('node scripts/docs-check.mjs --self-test exits 0; negative controls are real', () => {
+  const result = runCli(['--self-test']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /bad-link and bad-image rejected/);
+  assert.match(result.stdout, /facts-bad: exit 1 \(expected 1\)/);
+  for (const arm of ['links-bad', 'images-bad', 'facts-bad']) {
+    assert.match(result.stdout, new RegExp(`${arm}: exit 1 \\(expected 1\\)`));
+  }
+});
+
+test('facts names provider, locale, translation, screenshot and version drift', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-facts-'));
+  try {
+    factsFixture(dir);
+    const clean = runCli(['--scope', 'facts', '--root', dir]);
+    assert.equal(clean.status, 0, clean.stderr);
+
+    write(
+      path.join(dir, 'server/shared/types/provider-message.ts'),
+      "export type LLMProvider = 'claude' | 'beta';\n",
+    );
+    write(
+      path.join(dir, 'server/modules/providers/provider.registry.ts'),
+      'const providers: Record<string, IProvider> = {\n  claude: new ClaudeProvider(),\n  beta: new BetaProvider(),\n};\n',
+    );
+    fs.mkdirSync(path.join(dir, 'src/modules/i18n/locales/fr'), { recursive: true });
+    write(path.join(dir, 'docs/README.es.md'), '# Español\n');
+    write(path.join(dir, 'docs/screenshots/extra.png'), 'not-a-real-png');
+    write(path.join(dir, 'docs/admin/diagnostics.md'), '# Diagnostics\n\n```json\n{\n  "version": "9.9.9"\n}\n```\n');
+
+    const drift = runCli(['--scope', 'facts', '--root', dir]);
+    assert.equal(drift.status, 1);
+    assert.match(drift.stderr, /README\.md:1: missing-provider-runtime-id beta/);
+    assert.match(drift.stderr, /docs\/reference\/providers\.md:1: missing-provider-runtime-id beta/);
+    assert.match(drift.stderr, /docs\/README\.i18n\.md:1: locale-state-table-drift fr/);
+    assert.match(drift.stderr, /docs\/README\.fr\.md:1: missing-translation-for-locale fr/);
+    assert.match(drift.stderr, /docs\/README\.es\.md:1: translation-without-locale es/);
+    assert.match(drift.stderr, /docs\/screenshots\/extra\.png:1: screenshot-not-in-manifest/);
+    assert.match(drift.stderr, /docs\/admin\/diagnostics\.md:5: version-mismatch-package-1\.2\.3 9\.9\.9/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('.github/workflows/docs.yml parses and runs npm run docs:check on the right paths', () => {
+  const workflow = YAML.parse(fs.readFileSync(path.join(ROOT, '.github/workflows/docs.yml'), 'utf8'));
+  const paths = ['README.md', 'docs/**', 'package.json'];
+  assert.deepEqual(workflow.on.pull_request.paths, paths);
+  assert.deepEqual(workflow.on.push.paths, paths);
+  const steps = workflow.jobs['docs-check'].steps;
+  assert.ok(steps.some((/** @type {any} */ step) => step.run === 'npm run docs:check'));
+  const nodeStep = steps.find((/** @type {any} */ step) => step.uses?.startsWith('actions/setup-node'));
+  assert.equal(nodeStep.with['node-version'], 22);
+});
+
+test('scripts stay within 260 lines, import only Node built-ins/local modules, and docs pin the hooks', () => {
+  const limited = [
+    'scripts/docs-check.mjs',
+    'scripts/docs-check.test.mjs',
+    'scripts/docs/links.mjs',
+    'scripts/docs/images.mjs',
+    'scripts/docs/facts.mjs',
+    'scripts/docs/i18n.mjs',
+    'scripts/docs/selftest.mjs',
+    'scripts/docs/fact-readers.mjs',
+    'scripts/docs/readme-contract.mjs',
+  ];
+  for (const relative of limited) {
+    const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+    assert.ok(text.split('\n').length <= 260, `${relative} exceeds the 260-line cap`);
+    if (relative.endsWith('.test.mjs')) continue;
+    for (const match of text.matchAll(/^import .* from '([^']+)'/gm)) {
+      const specifier = match[1];
+      assert.ok(specifier.startsWith('node:') || specifier.startsWith('./'), `${relative} imports external ${specifier}`);
+    }
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts['docs:check'], 'node scripts/docs-check.mjs');
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/development/docs.md'), 'utf8');
+  for (const slug of ['home-overview', 'cockpit-remote', 'mobile-tabs']) assert.ok(guide.includes(slug));
+  assert.match(guide, /manifest\.json/);
+  assert.match(guide, /release-ff-main-after-publish/);
+  const releasing = fs.readFileSync(path.join(ROOT, 'docs/operations/releasing.md'), 'utf8');
+  assert.ok(releasing.includes('docs/development/docs.md'));
+  assert.ok(releasing.includes('release-ff-main-after-publish'));
+  assert.ok(releasing.includes('main 已 ff 到 release tag'));
+});
