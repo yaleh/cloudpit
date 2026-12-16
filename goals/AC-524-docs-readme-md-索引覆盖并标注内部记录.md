@@ -1,7 +1,7 @@
 ---
 id: AC-524
 title: docs/README.md 索引覆盖并标注内部记录
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-065
 criterion: node -e "const fs=require('fs');const
@@ -23,6 +23,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-16T08:23:15.139Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

@@ -30,14 +30,18 @@ v3.1.0（2026-11-22）是上次发布。此后 develop 增加 5,070 个提交（
 - 不写自动化 Playwright 截图 spec；截图以 MCP 浏览器为采集方式。
 - 不改产品运行时代码；只新增文档、夹具与检查脚本。
 
+## 发布可见性
+
+GitHub 默认分支保持 `main`；每次发布成功后由独立任务 `release-ff-main-after-publish` 把 `main` 快进到新 release tag（不 merge、不 force，不能 ff 则发布失败）。该任务是本 goal 的外部前置，不属于 9 条 AC；它保证相对图片与 README 在 GitHub 首页可见。
+
 ## 退出条件
 
-- AC-522：隔离演示状态可复现且只写 state dir；`node scripts/docs-demo-seed.mjs --verify --json` 退出 0。
-- AC-523：16 张截图由 MCP 浏览器在隔离实例采集；`node scripts/docs-check.mjs --scope screenshots` 退出 0。
+- AC-522：隔离演示状态可复现且只写 state dir；判据读取 `docs/evidence/docs-demo-state/verify.json`。
+- AC-523：16 张截图由 MCP 浏览器在隔离实例采集；判据读取 `docs/screenshots/manifest.json` 与 PNG 尺寸/哈希。
 - AC-524：docs/README.md 覆盖全部顶层目录并标注内部记录；链接 0 死链。
 - AC-525：12 篇用户指南存在、互链、结构一致，3 条代表流程经真实 UI 走通。
 - AC-526：8 篇运维/参考文档存在，命令/路由/配置实读验证。
-- AC-527：README 重建为当前产品面，7 Provider、无过期数字、相对图片全部存在；`--scope readme` 退出 0。
+- AC-527：README 重建为当前产品面，7 Provider、无过期数字、相对图片全部存在。
 - AC-528：现有 7 份翻译与新 README 结构同步。
 - AC-529：新增 4 份翻译，12 语言状态表完整。
 - AC-530：`npm run docs:check` 退出 0；三类负控各自非 0；CI 与发布钩子生效。

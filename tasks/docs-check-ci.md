@@ -67,3 +67,6 @@ goal_ac: AC-530
 - 不新增 npm 依赖；PNG 头、Markdown 链接、YAML 路径都用现有 Node/文件能力。
 - 截图新鲜度只警告不 fail（manifest 的 capturedAt 距最新 tag > 60 天）。
 - 发布钩子以文档检查单形式落地，不把截图采集塞进 release.yml（需要浏览器与隔离实例，成本过高）。
+
+
+发布检查单必须把 release-ff-main-after-publish 的“main 已 ff 到 release tag”列为完成条件；docs/development/docs.md 与 docs/operations/releasing.md 需互相链接。

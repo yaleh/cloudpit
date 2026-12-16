@@ -56,3 +56,6 @@ README 当前是 fork diff 叙事：首段仍写 Claude Code/Cursor/Codex 三 CL
 - 用户已确认相对路径只保证 GitHub；不写绝对 raw/jsDelivr URL。
 - `main` 目前停在 fork 点 `fd424f3f`；GitHub 默认分支需另做 ops 决策（切 develop 或发布后 ff main），不在本任务改仓库设置。
 - 16 张图必须由 T2 产出；本任务不新截、不合成。
+
+
+2026-12-16 决定：每次发布后 ff main（不 merge、不 force），由 release-ff-main-after-publish 落地；上文“需另做 ops 决策”已关闭。README 仍只使用相对路径。
