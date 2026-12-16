@@ -17,128 +17,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { isExternalTarget, listMarkdownReferences, readPngHeader } from './images.mjs';
+import {
+  collectMarkdownFiles,
+  collapseHyphens,
+  isExternalTarget,
+  listHtmlReferences,
+  listMarkdownReferences,
+  parseHeadings,
+  readPngHeader,
+  resolveTarget,
+  slugify,
+} from './images.mjs';
+import { readProviderIds, readSettingsIds, readWorkspaceIds } from './fact-readers.mjs';
+import {
+  DRIFT_PATTERNS,
+  FORBIDDEN_README_TEXT,
+  FORK_ATTRIBUTION,
+  PROVIDER_LABELS,
+  README_SECTIONS,
+  SETTINGS_SURFACE_LABELS,
+  WORKSPACE_SURFACE_LABELS,
+} from './readme-contract.mjs';
+
+export { collectMarkdownFiles, resolveTarget, README_SECTIONS };
 
 /** @typedef {{ file: string, line: number, target: string, reason: string }} Finding */
-/** @typedef {{ level: number, text: string, line: number }} Heading */
 /** @typedef {{ problems: string[], sections: number, providers: number, settings: number, surfaces: number, images: number, links: number }} ReadmeReport */
-
-/**
- * The README's 13 sections: the hero block (an H1, either Markdown or HTML) plus these H2 headings
- * in this order. `Hero screenshot` is the second section; the hero itself carries the title, the
- * one-line promise and the entry links.
- */
-export const README_SECTIONS = [
-  'Hero screenshot',
-  'Why Cloudpit',
-  'Quick start',
-  'Supported agents',
-  'Feature tour',
-  'Workspace surfaces',
-  'Configuration & data',
-  'Security',
-  'Development',
-  'Releasing',
-  'FAQ',
-  'Relationship to upstream',
-];
-
-/** Provider runtime id → the display name the README's agent table uses. */
-const PROVIDER_LABELS = {
-  claude: 'Claude',
-  codex: 'Codex',
-  cursor: 'Cursor',
-  opencode: 'OpenCode',
-  codebuddy: 'CodeBuddy',
-  dsh: 'DeepSeek',
-  agy: 'Antigravity',
-};
-
-/**
- * Workspace tab id → the label the README's workspace-surfaces table uses. The ids are read from
- * `WorkspaceTabs.tsx`; this map is the translation the README has to keep in step with it.
- */
-const WORKSPACE_SURFACE_LABELS = {
-  chat: 'Chat',
-  quay: 'Quay',
-  architecture: 'Architecture',
-  files: 'Files',
-  git: 'Source Control',
-  browser: 'Browser',
-  tasks: 'Tasks',
-  shell: 'Shell',
-};
-
-/** Settings tab id → the label the README's settings sentence uses. Ids come from `SettingsSidebar.tsx`. */
-const SETTINGS_SURFACE_LABELS = {
-  agents: 'Agents',
-  appearance: 'Appearance',
-  thisDevice: 'This device',
-  git: 'Git',
-  api: 'API & Tokens',
-  voice: 'Voice',
-  tasks: 'Tasks',
-  inference: 'Inference',
-  cockpit: 'Cockpit',
-  browser: 'Browser',
-  plugins: 'Plugins',
-  notifications: 'Notifications',
-  about: 'About',
-  diagnostics: 'Diagnostics',
-};
-
-/** Old narrative that must not come back into the landing page. */
-const FORBIDDEN_README_TEXT = ['2,200 non-merge', '930 changed files', 'Claude Code UI'];
-
-/**
- * Drift-prone quantities: commit and changed-file counts, churn totals, and raw commit ids. Version
- * tags and product counts (seven agents, a port number) are not in this list.
- */
-const DRIFT_PATTERNS = [
-  { name: 'commit-count', pattern: /\b\d[\d,]*\s+(?:non-merge\s+)?commits?\b/i },
-  { name: 'changed-file-count', pattern: /\b\d[\d,]*\s+(?:changed\s+)?files?\b/i },
-  { name: 'churn-total', pattern: /\babout\s+\+?\d+k\s*\/\s*[−-]?\d+k\b/i },
-  { name: 'commit-id', pattern: /(?:commit|sha)\s+`?[0-9a-f]{7,40}`?/i },
-  { name: 'backticked-commit-id', pattern: /`[0-9a-f]{7,40}`/ },
-];
-
-/** The fork attribution the upstream licence terms require; the only place `siteboon` may appear. */
-const FORK_ATTRIBUTION = /fork of\s+\[?siteboon\/claudecodeui/i;
-
-/** Every Markdown file the link scopes own: the root README plus `docs/**`. */
-/** @param {string} root @returns {string[]} */
-export function collectMarkdownFiles(root) {
-  /** @type {string[]} */
-  const files = [];
-  const readme = path.join(root, 'README.md');
-  if (fs.existsSync(readme)) files.push(readme);
-  /** @param {string} directory */
-  const walk = (directory) => {
-    let entries = [];
-    try {
-      entries = fs.readdirSync(directory, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const entryPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) walk(entryPath);
-      else if (entry.isFile() && entry.name.endsWith('.md')) files.push(entryPath);
-    }
-  };
-  walk(path.join(root, 'docs'));
-  return files;
-}
-
-/** Resolves a Markdown target against its file (and repo-root-relative `/…` targets). */
-/** @param {string} root @param {string} filePath @param {string} target @returns {string} */
-export function resolveTarget(root, filePath, target) {
-  const withoutFragment = target.split('#')[0];
-  const unwrapped = withoutFragment.replace(/^<(.*)>$/, '$1');
-  return unwrapped.startsWith('/')
-    ? path.join(root, unwrapped.slice(1))
-    : path.resolve(path.dirname(filePath), decodeURIComponent(unwrapped));
-}
 
 /** @param {string} root @returns {Finding[]} */
 export function runLinks(root) {
@@ -155,64 +59,6 @@ export function runLinks(root) {
     }
   }
   return findings;
-}
-
-/** @param {string} text @returns {string} */
-function slugify(text) {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .replace(/\s+/g, '-');
-}
-
-/** @param {string} slug @returns {string} */
-function collapseHyphens(slug) {
-  return slug.replace(/-{2,}/g, '-');
-}
-
-/**
- * HTML-syntax references the landing page needs because Markdown does not render inside a raw
- * `<div>` block: `<a href>` for the entry links and `<img>`/`<source>` for the hero `<picture>`.
- * Markdown image and link syntax is read by `images.mjs`; this covers the HTML half.
- */
-/** @param {string} markdown @returns {{ target: string, line: number, image: boolean }[]} */
-function listHtmlReferences(markdown) {
-  /** @type {{ target: string, line: number, image: boolean }[]} */
-  const references = [];
-  /** @param {RegExp} pattern @param {boolean} image */
-  const collect = (pattern, image) => {
-    let match;
-    while ((match = pattern.exec(markdown)) !== null) {
-      const before = markdown.slice(0, match.index);
-      const line = before.split('\n').length;
-      const raw = match[1].trim();
-      const target = image ? raw.split(',')[0].trim().split(/\s+/)[0] : raw;
-      references.push({ target, line, image });
-    }
-  };
-  collect(/<a\b[^>]*?\bhref\s*=\s*"([^"]+)"/gi, false);
-  collect(/<(?:img|source)\b[^>]*?\b(?:src|srcset)\s*=\s*"([^"]+)"/gi, true);
-  return references;
-}
-
-/** @param {string} markdown @returns {Heading[]} */
-function parseHeadings(markdown) {
-  /** @type {Heading[]} */
-  const headings = [];
-  let fenced = false;
-  const lines = markdown.split('\n');
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
-      continue;
-    }
-    if (fenced) continue;
-    const match = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-    if (match) headings.push({ level: match[1].length, text: match[2], line: index + 1 });
-  }
-  return headings;
 }
 
 /**
@@ -240,56 +86,9 @@ function sectionBody(markdown, heading) {
   return body.join('\n');
 }
 
-/** @param {string} file @param {string} source @param {RegExp} pattern @returns {string[]} */
-function uniqueMatches(file, source, pattern) {
-  /** @type {string[]} */
-  const values = [];
-  let match;
-  while ((match = pattern.exec(source)) !== null) {
-    if (!values.includes(match[1])) values.push(match[1]);
-  }
-  return values;
-}
-
-/** Reads the README's hero H1, Markdown or HTML. @param {string} markdown @returns {boolean} */
+/** @param {string} markdown @returns {boolean} */
 function hasHero(markdown) {
   return /^#\s+Cloudpit\s*$/m.test(markdown) || /<h1[^>]*>\s*Cloudpit\s*<\/h1>/i.test(markdown);
-}
-
-/**
- * The provider ids the code declares: the `LLMProvider` union is the product list, and the registry
- * must register exactly those. Two sources so a union entry without an implementation is a finding
- * rather than a silently shorter README table.
- */
-/** @param {string} root @returns {{ union: string[], registry: string[] }} */
-function readProviderIds(root) {
-  const unionFile = path.join(root, 'server', 'shared', 'types', 'provider-message.ts');
-  const registryFile = path.join(root, 'server', 'modules', 'providers', 'provider.registry.ts');
-  const unionSource = fs.existsSync(unionFile) ? fs.readFileSync(unionFile, 'utf8') : '';
-  const registrySource = fs.existsSync(registryFile) ? fs.readFileSync(registryFile, 'utf8') : '';
-  const unionMatch = /export type LLMProvider = ([^;]+);/.exec(unionSource);
-  const unionText = unionMatch ? unionMatch[1] : '';
-  const union = uniqueMatches(unionFile, unionText, /'([a-z][a-z0-9]*)'/g);
-  const registry = uniqueMatches(
-    registryFile,
-    registrySource,
-    /^\s{2}([a-z][a-z0-9]*):\s*new\s+[A-Z]\w*Provider\(/gm,
-  );
-  return { union, registry };
-}
-
-/** @param {string} root @returns {string[]} */
-function readSettingsIds(root) {
-  const file = path.join(root, 'src', 'modules', 'settings', 'SettingsSidebar.tsx');
-  if (!fs.existsSync(file)) return [];
-  return uniqueMatches(file, fs.readFileSync(file, 'utf8'), /\{\s*id:\s*'([A-Za-z]+)'/g);
-}
-
-/** @param {string} root @returns {string[]} */
-function readWorkspaceIds(root) {
-  const file = path.join(root, 'src', 'modules', 'project-workspace', 'WorkspaceTabs.tsx');
-  if (!fs.existsSync(file)) return [];
-  return uniqueMatches(file, fs.readFileSync(file, 'utf8'), /\{\s*id:\s*'([a-z][A-Za-z]*)'/g);
 }
 
 /** @param {string[]} ids @param {Record<string, string>} labels @param {string} body @param {string} subject @param {string[]} problems */

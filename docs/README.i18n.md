@@ -28,8 +28,7 @@ Cloudpit 的界面提供 12 种语言（`en`、`de`、`es`、`fr`、`id`、`it`�
 
 ## 已知缺口（后续任务）
 
-- `scripts/docs/i18n.mjs` 的 `LANGUAGES` 目前只列 de/ja/ko/ru/tr/zh-CN/zh-TW 七种；es/fr/id/it 的结构检查由本任务单独用同一契约核验（12 个二级标题、3 张图、33 条正文链接、同步横幅、7 个 Provider id 全部一致），把四种新语言并入脚本的 `LANGUAGES` 属后续任务。
-- 英文 `README.md` 与 T7 同步的 7 份翻译，其语言切换条仍只列 7 种；本任务新增的 4 份切换条已列全 12 种。把英文与其余 7 份的切换条补齐到 12 种，同属后续任务（不在本任务 Touches 内）。
+- 英文 `README.md` 与 T7 同步的 7 份翻译，其语言切换条仍只列 7 种；本任务新增的 4 份切换条已列全 12 种。把英文与其余 7 份的切换条补齐到 12 种，同属后续任务（不在本任务 Touches 内）。`scripts/docs-check.mjs --scope i18n` 目前校验全部 11 份翻译的结构，并对切换条只要求链接到存在的翻译文件，因此不把该缺口记为失败。
 
 ## 术语与结构约定
 
@@ -45,8 +44,9 @@ Cloudpit 的界面提供 12 种语言（`en`、`de`、`es`、`fr`、`id`、`it`�
 3. 运行结构检查与链接检查：
 
 ```bash
-node scripts/docs-check.mjs --scope i18n   # 结构检查（当前枚举 7 种；es/fr/id/it 见“已知缺口”）
-node scripts/docs-check.mjs --scope links  # 全部相对链接
+node scripts/docs-check.mjs --scope i18n        # 全部 11 份翻译的结构检查
+node scripts/docs-check.mjs --scope links       # 全部相对链接
+node scripts/docs-check.mjs --scope facts       # Provider/locale/版本事实钉子
 ```
 
 语言质量（语气、术语自然度）无法由脚本证明；本表只记录“对齐到哪个 commit、覆盖到哪里”，人工复核结果另行记录。
