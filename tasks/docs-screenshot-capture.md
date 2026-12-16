@@ -128,6 +128,10 @@ manifest 的 `readings` 字段保存同样的 route/url/theme/viewport/visible�
 
 **已知非本 delta 的红**：`node scripts/docs-check.mjs --scope links` 在 develop 上红（docs/README.md 指向尚未存在的 `docs/user/*` 与 `docs/development/docs.md`）；不在本任务 Touches，未改动。`--scope images` 与 `--self-test` 均 exit 0。
 
+### 续轮修复（2026-12-16，typecheck 红）
+
+上一轮 fan-in 的唯一新增红是 `typecheck`：`scripts/tsconfig.json` 以 strict+checkJs 检查全部 `.mjs`，而新增的 capture 管线没有 JSDoc 参数类型、并直接在 `page.evaluate` 里读 `location/document/window`，`tsc` 报 `TS7006`/`TS18046`/`TS2339` 等。本轮为 `capture-plan.mjs` 的四个 helper（openSettings/expandProject/openNewSession/openTab）、`capture-screenshots.mjs` 的 `parseArgs` 返回类型、`captureEntry` 参数、`addInitScript` 回调、`page.evaluate` 的 DOM 读取与 manifest map 参数、`capture-state.mjs` 的 `stateDir` 收窄、`manifest.mjs` 的 `entries` 补上 JSDoc 类型（**行为不变**）。读数：`npm run typecheck`（root + server + scripts 三份 tsconfig）exit 0。其余 5 个 suite 红（fleet-cli-contracts、session-filter-realdata、session-rename-writeback、voice-realtime-omission-fill-params-source、session-synchronizer-exclusions）在 develop 基线上同样红（缺 quay-fleet 二进制/真实 store/journal 目录），属环境/外部资源，不在本 delta。复验：`node scripts/docs-check.mjs --scope screenshots` → exit 0（16 entries，文件/读数/画廊全过）。
+
 ### ADR-007 暗轴
 
 该轴仍暗,理由:本任务只新增 docs/ 截图与 scripts/docs 采集/校验器，未改 server/src/shared 的架构面。
