@@ -1,7 +1,7 @@
 ---
 id: gap-m2-5-settings-ui
 title: "M2-5: Remote Access settings UI + vendored contract conformance"
-status: ready
+status: needs-human
 labels:
   - connector
   - m2
@@ -82,3 +82,14 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 candidate 133af38bff1578d89a6cf58465b3b875d7525af9 was verified on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
 - session_id：744207ee-d11e-420b-9d9c-efe59f9a27b9
+
+## Needs-Human
+
+**执行 2026-12-17T01:25:30.433Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 2c8fb7d9406593dc3f74e61c9e20c923263c3c97 observed 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. The pre-landing checks verified 133af38bff1578d89a6cf58465b3b875d7525af9 on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop is now 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 133af38bff1578d89a6cf58465b3b875d7525af9 was verified on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：744207ee-d11e-420b-9d9c-efe59f9a27b9
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-m2-5-settings-ui-wk-prod-anchor.log
