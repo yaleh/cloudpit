@@ -363,7 +363,7 @@ function writeReport({ out, metadata, counts, expectedRecords, runtimeReason }) 
     `- model: ${metadata.model.id} revision ${metadata.model.revision} (${metadata.model.status})`,
   ];
   if (runtimeReason) lines.push(`- reason: ${runtimeReason}`);
-  if (!metadata.runtime.available) lines.push(`- runtime: ${runtimeReason ?? RUNTIME_UNAVAILABLE_PREFIX}`);
+  if (!metadata.runtime.available) lines.push('- runtime availability: unavailable (no transcription request was made)');
   lines.push(
     '',
     'Not-evaluated arms are NOT counted as completed and do not enter any go/no-go set (PREREG §6).',
@@ -405,6 +405,7 @@ export async function runExperiment(opts) {
   const runtime = probeRuntime({ baseUrl: opts.baseUrl, serverPid: opts.serverPid });
   const samples = opts.limit > 0 ? manifest.samples.slice(0, opts.limit) : manifest.samples;
   const expectedRecords = samples.length * opts.arms.length;
+  const startedAt = new Date().toISOString();
 
   const prompts = {};
   for (const arm of opts.arms) {
@@ -521,9 +522,12 @@ export async function runExperiment(opts) {
     evaluatedArms: opts.arms.filter((arm) => records.some((row) => row.arm === arm && (row.status === 'ok' || row.status === 'no-speech'))),
     notEvaluatedArms: opts.arms.filter((arm) => !records.some((row) => row.arm === arm && (row.status === 'ok' || row.status === 'no-speech'))),
     blockReason,
-    startedAt: new Date().toISOString(),
+    startedAt,
     finishedAt: new Date().toISOString(),
-    reproCommand: `node ${process.argv[1]} --manifest ${opts.manifest} --models ${opts.models} --out ${opts.out}`,
+    // Repo-relative on purpose: evidence outlives the worker worktree, and a pinned worktree path
+    // would be unreproducible after fan-in cleanup.
+    reproCommand: `node experiments/voice-model-validation/moss/run.mjs --manifest ${opts.manifest} --models ${opts.models} --out ${opts.out}`,
+    reproNote: 'run from the repository root',
   };
   writeFileSync(`${opts.out}.run.json`, `${JSON.stringify(metadata, null, 2)}\n`);
   writeReport({ out: opts.out, metadata, counts, expectedRecords, runtimeReason: blockReason });
