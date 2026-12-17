@@ -11,7 +11,7 @@ extra: {}
 ---
 ## Proposal
 
-Persist and apply the instance public origin and remote-access security posture: `PUBLIC_BASE_URL=https://<slug>.cloudpit.dev>`, `TRUST_PROXY=1`, bind the HTTP server to `127.0.0.1`, and require a strong current password before remote access can be enabled. The origin must be available to MCP OAuth metadata after a restart. Weak/default passwords must be rejected with a user-visible error.
+Persist and apply the instance public origin and remote-access security posture: `PUBLIC_BASE_URL=https://<slug>.cloudpit.dev`, `TRUST_PROXY=1`, bind the HTTP server to `127.0.0.1`, and require a strong current password before remote access can be enabled. The origin must be available to MCP OAuth metadata after a restart. Weak/default passwords must be rejected with a user-visible error.
 
 ## AC
 
