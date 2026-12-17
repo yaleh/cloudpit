@@ -1,7 +1,7 @@
 ---
 id: gap-m2-5-settings-ui
 title: "M2-5: Remote Access settings UI + vendored contract conformance"
-status: ready
+status: needs-human
 labels:
   - connector
   - m2
@@ -67,6 +67,7 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 - `npm run typecheck` -> exit 0; oxlint on the new/changed frontend files -> clean.
 - `server/shared/tests/architecture-ratchet.test.ts` 9/9, `frontend-import-cycle-budget.test.ts` pass, `server-import-cycle-budget.test.ts` 16/16, `server/shared/tests/quay-test-script.test.ts` 20/20 (baseline row added for the new server test).
 - docs-check README/settings facts fixed for the new tab; the one remaining facts finding (`docs/admin/diagnostics.md` package version 3.2.0 vs 3.1.0) is pre-existing develop drift, unrelated to this task.
+- Re-verified on rebuilt base 2026-12-17 (worktree `gap-m2-5-settings-ui`, merge of develop b50254744): checker exit 0, tab vitest 5/5, tamper control exit 1 then restore exit 0, conformance 3/3, `npm run typecheck` exit 0, anti-drift Touches OK (26 files all within declared Touches), `registry-bare-filename-scan --check` exit 1 is the known non-quay-tree canary red (pre-existing, not-applicable in this repo).
 
 ## Dark axis
 
@@ -75,8 +76,20 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 
 ## Blocker
 
-**2026-12-17T00:38:40.894Z — worker 未落地（exited-not-landed）**
+**2026-12-17T01:25:29.163Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapm2-iqk9UN/quay-run-mfigapm2/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 2c8fb7d9406593dc3f74e61c9e20c923263c3c97 observed 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. The pre-landing checks verified 133af38bff1578d89a6cf58465b3b875d7525af9 on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop is now 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 133af38bff1578d89a6cf58465b3b875d7525af9 was verified on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：db18b707-baf0-4b6f-8e82-6422ebe4eda1
+- session_id：744207ee-d11e-420b-9d9c-efe59f9a27b9
+
+## Needs-Human
+
+**执行 2026-12-17T01:25:30.433Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 2c8fb7d9406593dc3f74e61c9e20c923263c3c97 observed 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. The pre-landing checks verified 133af38bff1578d89a6cf58465b3b875d7525af9 on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop is now 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 133af38bff1578d89a6cf58465b3b875d7525af9 was verified on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- run_id：wk-prod-anchor
+- session_id：744207ee-d11e-420b-9d9c-efe59f9a27b9
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-m2-5-settings-ui-wk-prod-anchor.log
