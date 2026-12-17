@@ -130,3 +130,12 @@ Blocked on two human-only actions: (1) cut the release tag on the commit contain
 - CLI task `gap-remote-access-connector-cli`: implementation commit `0d7a44679`; worker-driver mechanical fan-in suite on candidate head `18e5f3878`: **1136 pass / 0 fail / 0 cancelled**, typecheck exit 0; task flip-done validated (merge to develop pending the repository fan-in lock at record time).
 - Tag cut was explicitly authorized by the user in the active conversation (2026-12-17); no push performed.
 - AC2 real dev-hub E2E and AC4 Pitlane AC-007 write-back remain pending; this task stays needs-human.
+
+
+## Dev-hub E2E progress (2026-12-17)
+
+- CLI task `gap-remote-access-connector-cli` landed and fan-in suite is green: 1136 pass / 0 fail / 0 cancelled; tag `v3.2.0-m2-connector.3` cut at `18e5f3878` (user-authorized, local).
+- Pitlane live harness now reaches the released connector: hub session ready, device authorization approved, connector persisted credentials at 0600; then exited at binary resolution:
+  `Pinned cloudflared 2026.12.1 binary is absent at /home/yale/.cloudpit/bin/cloudflared/2026.12.1/cloudflared`.
+- The hub instance was revoked (`POST /api/instances/<id>/revoke` -> 200), Tunnel/DNS cleaned, credentials removed; no orphan.
+- Remaining AC2 blocker: install the SHA-256-verified pinned cloudflared 2026.12.1 (system binary is 2026.9.3 and is correctly rejected), then re-run the dev-hub E2E. AC2/AC4 remain unchecked; this task stays needs-human.
