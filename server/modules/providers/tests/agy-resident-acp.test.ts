@@ -862,6 +862,15 @@ test('(j) a pre-adopt control frame is matched only on its own host and only whe
   adopted.sessionId = 'acp-a';
   notifications[0]?.('session/update', { sessionId: 'acp-a', update: commands });
   assert.deepEqual(adopted.availableCommands, commands.availableCommands);
+
+  // A single unadopted binding on the receiving host owns a pre-adopt frame —
+  // even though the id lookup walks the session map first (`sessions.values()`
+  // is a single-use iterator).
+  sessions.set('app-a3', createAgyResidentSession({
+    appSessionId: 'app-a3', hostId: 'host-a', cwd: '/workspace/agy-m2',
+  }));
+  notifications[0]?.('session/update', { sessionId: 'acp-a3', update: commands });
+  assert.deepEqual(sessions.get('app-a3')?.availableCommands, commands.availableCommands);
 });
 
 // ---------------------------
