@@ -324,6 +324,17 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // readers. Added here and to the JSON together, exactly as the recorded-change contract
   // requires.
   'modules/quay',
+  // RECORDED CHANGE (2026-12-17,
+  // gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth):
+  // the task-history-report.* / task-history-generation.* family was extracted from the
+  // modules/quay package root into the sibling leaf package `modules/quay-history` (a real
+  // extraction, not a quay/ subdir move): root fileCount 21 -> 10, entityCount 50 -> 14.
+  // The package root imports the new directory one-way; nothing in it imports the quay root
+  // back, so the directory graph stays acyclic (sccs=[], cycleGroups untouched) and
+  // utilsLineCount is unchanged at 116. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the recorded-change contract
+  // requires.
+  'modules/quay-history',
   'modules/quay/cli',
   'modules/quay/fleet',
   'modules/quay/read',
