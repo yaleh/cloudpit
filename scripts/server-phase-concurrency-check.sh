@@ -23,6 +23,9 @@
 #      `dry run: args consumed (concurrency=<n>, files=<m>)`（既有契约，
 #      server/shared/tests/quay-test-script.test.ts 也在断言它）。
 #   ⑤ 显式覆盖不被自适应公式改写：模拟低档下 `QUAY_TEST_CONCURRENCY_CEILING=<v>` 的生效值 = v。
+#   ⑥ 内存档也参与夹取：4G/8G/16G/32G 的自适应上限与 `--test-concurrency=16` 的生效值都等于
+#      预算公式 floor((mem_mb × 75% − 2048) / 1024)（±1/16 边界）。负控制：旧公式（只看 CPU）
+#      在 8G 下给 16，本条 8G=4 必须判红。
 #
 # ③ 的档如何模拟：`scripts/effective-capacity.sh` 的 `EFFECTIVE_CAPACITY_TEST_*` 接缝**覆盖的是
 # 原始读数**，所以把 cpu.max 置 max、cpuset 计数与 nproc 都置 c，effective_cpu 就确定为 c（与真机
@@ -147,6 +150,9 @@ dry_line() {
              EFFECTIVE_CAPACITY_TEST_CPU_MAX=max \
              EFFECTIVE_CAPACITY_TEST_CPUSET_COUNT="${1#__tier:}" \
              EFFECTIVE_CAPACITY_TEST_NPROC="${1#__tier:}" \
+             EFFECTIVE_CAPACITY_TEST_MEMORY_MAX=max \
+             EFFECTIVE_CAPACITY_TEST_ANCESTOR_MEMORY_MAX=max \
+             EFFECTIVE_CAPACITY_TEST_MEM_AVAIL_MB=65536 \
              QUAY_TEST_DRY=1 bash "$TEST_SH" "--test-concurrency=$PROBE_HUGE" 2>/dev/null)" || return 1 ;;
     '')
       out="$(QUAY_TEST_DRY=1 bash "$TEST_SH" 2>/dev/null)" || return 1 ;;
@@ -161,6 +167,25 @@ dry_eff() {
   local line val
   line="$(dry_line "$1")" || return 1
   val="$(printf '%s\n' "$line" | sed -n 's/^dry run: args consumed (concurrency=\([0-9]*\), files=[0-9]*)$/\1/p')"
+  [ -n "$val" ] || return 1
+  printf '%s' "$val"
+}
+
+# dry_mem_eff <mem_mb> <requested> — dry-run with the memory tier pinned to <mem_mb> and the
+# CPU tier pinned OUT of the way (128 effective cores, so only the memory budget can bind).
+# The memory reading is the OWN cgroup memory.max seam; ancestors are set to `max` and the
+# fallback is irrelevant once the own reading is set, so the tier is deterministic on any host.
+dry_mem_eff() {
+  local mem_mb="$1" requested="$2" bytes out val
+  bytes=$((mem_mb * 1024 * 1024))
+  out="$(env -u QUAY_TEST_CONCURRENCY_CEILING \
+         EFFECTIVE_CAPACITY_TEST_CPU_MAX=max \
+         EFFECTIVE_CAPACITY_TEST_CPUSET_COUNT=128 \
+         EFFECTIVE_CAPACITY_TEST_NPROC=128 \
+         EFFECTIVE_CAPACITY_TEST_MEMORY_MAX="$bytes" \
+         EFFECTIVE_CAPACITY_TEST_ANCESTOR_MEMORY_MAX=max \
+         QUAY_TEST_DRY=1 bash "$TEST_SH" "--test-concurrency=$requested" 2>/dev/null)" || return 1
+  val="$(printf '%s\n' "$out" | sed -n 's/^dry run: args consumed (concurrency=\([0-9]*\), files=[0-9]*)$/\1/p')"
   [ -n "$val" ] || return 1
   printf '%s' "$val"
 }
@@ -271,8 +296,30 @@ override_eff="$(printf '%s\n' "$override_line" | sed -n 's/^dry run: args consum
 [ "$override_eff" = "$OVERRIDE_PROBE" ] \
   || FAILS+=("⑤ 显式覆盖被公式改写：模拟 cpu=2 下 QUAY_TEST_CONCURRENCY_CEILING=$OVERRIDE_PROBE，实测生效值 = ${override_eff:-?}，应原样为 $OVERRIDE_PROBE")
 
+# ── ⑥ 内存档也必须夹上限（2026-12-17：8G cgroup 下 c16 整轮 fail 0 / cancelled 593）──────────
+# 只按 CPU 推上限时，本机 128 核读数会让 8G cgroup 也跑 16 路；实测同一 cgroup 的 c16 轮被整轮
+# 取消、c4 轮 cancelled 0。期望值 = floor((mem_mb × 75% − 2048MB reserve) / 1024MB per-file)，
+# 下限 1、上限 16。8G ⇒ 4、16G ⇒ 10、32G ⇒ 16（大内存主机行为与旧公式一致）。
+# ⛔ 旧行为（无内存档）在 8G 下给出 16，本节的 8G=4 断言必须判红 —— 这是该守卫的负向控制。
+mem_readout=""
+while IFS=: read -r mem_mb mem_want; do
+  [ -n "${mem_mb:-}" ] || continue
+  got_huge="$(dry_mem_eff "$mem_mb" "$PROBE_HUGE")" || got_huge=""
+  got_16="$(dry_mem_eff "$mem_mb" 16)" || got_16=""
+  mem_readout="${mem_readout}mem=${mem_mb}MB 极大→${got_huge:-?}/要求16→${got_16:-?}(期望 $mem_want) ｜ "
+  [ "$got_huge" = "$mem_want" ] \
+    || FAILS+=("⑥ mem=${mem_mb}MB 档自适应上限 = ${got_huge:-?}，期望 $mem_want（内存预算未参与夹取）")
+  [ "$got_16" = "$mem_want" ] \
+    || FAILS+=("⑥ mem=${mem_mb}MB 档 --test-concurrency=16 的生效值 = ${got_16:-?}，期望 $mem_want（8G 下 c16 正是整轮取消的实测配置）")
+done <<'MEM_TIERS'
+4096:1
+8192:4
+16384:10
+32768:16
+MEM_TIERS
+
 # ── 判词（全部读数集中在同一行）──────────────────────────────────────────────
-verdict_readout="探针 $readout ｜ 上限=$CEILING ｜ 逐档 $tier_readout上限之上实测档=干净${above_clean}/失败${above_unsafe}"
+verdict_readout="探针 $readout ｜ 上限=$CEILING ｜ 逐档 $tier_readout上限之上实测档=干净${above_clean}/失败${above_unsafe} ｜ 内存档 $mem_readout"
 
 if [ ${#FAILS[@]} -gt 0 ]; then
   for m in "${FAILS[@]}"; do
@@ -282,6 +329,6 @@ if [ ${#FAILS[@]} -gt 0 ]; then
   exit 1
 fi
 
-printf 'server-phase-concurrency-check: PASS — ① 极大值与 fan-in 同形值都被夹到上限 ② 调低(4/2/1)与默认(4)原样生效 ③ 每个 effective_cpu 档的公式推荐值都有该档实测 0 失败行支撑 ④ dry-run 行格式逐字未变 ⑤ 显式覆盖原样生效 ｜ %s\n' \
+printf 'server-phase-concurrency-check: PASS — ① 极大值与 fan-in 同形值都被夹到上限 ② 调低(4/2/1)与默认(4)原样生效 ③ 每个 effective_cpu 档的公式推荐值都有该档实测 0 失败行支撑 ④ dry-run 行格式逐字未变 ⑤ 显式覆盖原样生效 ⑥ 内存档 4G/8G/16G/32G 的夹取值符合预算公式 ｜ %s\n' \
   "$verdict_readout"
 exit 0

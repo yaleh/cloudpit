@@ -92,14 +92,31 @@ function main() {
     return finish();
   }
 
-  const source = manifest.source ?? {};
+  // Two manifest shapes are accepted: this task's original {source:{tag,commit}, files:{path: sha}}
+  // and the canonical vendor/connector-v1/VENDOR.json landed by gap-m2-5-vendor-contract
+  // ({tag, sourceCommit/sourceCommitFull, files:[{path, sha256, bytes}]}). The canonical shape must
+  // win when both exist — vendor/connector-v1/check.mjs reads that shape, and this checker must not
+  // become a second, divergent schema.
+  const source = {
+    tag: manifest.tag ?? manifest.source?.tag,
+    commit: manifest.sourceCommitFull ?? manifest.sourceCommit ?? manifest.source?.commit,
+  };
   if (source.tag !== EXPECTED_TAG) {
     note(`VENDOR.json source.tag is ${JSON.stringify(source.tag)}, expected ${EXPECTED_TAG}`);
   }
   if (typeof source.commit !== 'string' || !source.commit.startsWith(EXPECTED_COMMIT_PREFIX)) {
     note(`VENDOR.json source.commit is ${JSON.stringify(source.commit)}, expected a commit starting with ${EXPECTED_COMMIT_PREFIX}`);
   }
-  const manifestFiles = manifest.files && typeof manifest.files === 'object' ? manifest.files : {};
+  /** @type {Record<string, string>} */
+  const manifestFiles = Array.isArray(manifest.files)
+    ? Object.fromEntries(
+        manifest.files
+          .filter((entry) => entry && typeof entry.path === 'string' && typeof entry.sha256 === 'string')
+          .map((entry) => [entry.path, entry.sha256]),
+      )
+    : manifest.files && typeof manifest.files === 'object'
+      ? manifest.files
+      : {};
   let taggedCommit = source.commit;
 
   const actualFiles = collectVendoredFiles(VENDOR_DIR);

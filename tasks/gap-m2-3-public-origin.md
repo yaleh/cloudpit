@@ -1,7 +1,7 @@
 ---
 id: gap-m2-3-public-origin
 title: "M2-3: Remote public origin + security gates"
-status: ready
+status: done
 labels:
   - connector
   - m2
@@ -47,22 +47,15 @@ Implementation commit `aa2265727` on `task/gap-m2-3-public-origin`.
 - DoD: `npm run typecheck` exits 0 (client + server + scripts). `npx oxlint server/modules/cloud server/index.ts server/shared/tests/cloudpit-goal-exit-gate.test.ts` exits 0.
 - DoD (no bypass): `enableRemoteAccess` is the only function that writes an enabled record; it runs the strength check first and the required verifier second, and returns before `writeRemoteAccessRecord` on every refusal (asserted by the no-file-written arms). The verifier is a required field, so no password-less enable path exists.
 - Structural gates after adding the `server/modules/cloud` directory: `cloudpit-goal-exit-gate.test.ts` pass 3/3 (recorded change registers `modules/cloud` in both the source pin and the JSON in this same commit); `server-import-cycle-budget.test.ts` pass 16/16 (the new directory is a leaf: imports only `server/shared/**` and node builtins, zero inbound `server/modules/**` edges); `architecture-ratchet.test.ts` pass 9/9 (every new file <= 260 lines).
+- Post-merge re-measure (round 3, base develop `71996f2ee` after m2-1 `connector-client` landed): `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-origin.test.ts server/modules/cloud/tests/remote-access-policy.test.ts` -> pass 8 / fail 0; `npm run typecheck` exits 0; combined structural run (`cloudpit-goal-exit-gate` + `server-import-cycle-budget` + `architecture-ratchet` + `architecture-ratchet-pin-freshness`) -> pass 32 / fail 0. The L_G/L_D readings below are the post-merge values (files/staticEdges rose from the pre-merge 945/3850 because m2-1's connector files are now in the tree; `cycles=0` unchanged).
 - Pre-merge registry-bare-filename-scan: exit 1 with "known-sample supervisor-bus-identity.sh not found by scan"; the IDENTICAL reading (exit 1) comes from the pristine develop checkout, because the canary carrier `plugin/scripts/quay-deliver.ts` does not exist in this workspace. That is the known not-applicable reading for a non-quay-shaped root, not a bare-pin introduced by this task; no carrier was fabricated.
 - Persistence design: the record lives beside the database (`<dirname(DATABASE_PATH)>/remote-access.json`, 0600, atomic). It cannot live in `server.settings.json` because the boot must apply `PUBLIC_BASE_URL` before the composition root's imports evaluate (the OAuth gate latches it then); reading the settings loader at that point would evaluate modules ahead of the bootstrap. `server/modules/settings/server-settings.ts` was therefore left unchanged, and `server/index.ts` re-installs the bootstrap with the loopback host.
 - Round 2 (suite reds from the first landing round): two real reds, both fixed and re-measured. (1) `cloudpit-runtime-flip.test.ts` pins `server/index.ts` at ≤20 lines; the first round left it at 38, so the boot posture moved into `server/modules/cloud/remote-access-boot.ts` (`applyRemoteAccessBootPosture`) and `index.ts` is now 18 lines with exactly one static import (`import './load-env.js';`) — criterion pass 16/16. (2) `quay-test-script.test.ts` AC7 requires the duration baseline to cover ≥90% of collected server test files; the two new criterion files put it at 580/646 = 89.78%, so `scripts/reseal-change-impact-pins.mjs` appended their rows (582/646 = 90.09%) — criterion pass 20/20. The other five suite reds (`session-filter-realdata`, `session-rename-writeback`, `session-synchronizer-exclusions`, `voice-realtime-omission-fill-params-source`, `fleet-cli-contracts`) are present verbatim in the develop baseline log (isolated-HOME ENOENT / missing `quay-fleet`), unrelated to this delta.
 
-L_G server-import-cycle-budget: cycles=0 files=945 staticEdges=3850
+L_G server-import-cycle-budget: cycles=0 files=953 staticEdges=3875
 L_D architecture-lineBudget: total=314310 pinned=314310 newFileLimit=260
 
 ## Cross-repo
 
 - repo: pitlane#contract-m0-connector-v1
 - contract: connector-api-v1.0.0 (commit b4d53c9)
-
-## Blocker
-
-**2026-12-17T00:57:54.714Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapm2-OMLx7X/quay-run-mfigapm2/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-runtime-flip.test.ts,server/shared/tests/quay-test-script.test.ts,server/shared/tests/cloudpit-runtime-flip.test.ts changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
-- run_id：wk-prod-anchor
-- session_id：b68de69c-8d63-4166-b237-44a695f7dca0
