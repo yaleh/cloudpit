@@ -62,3 +62,12 @@ goal_ac: AC-531
 
 ## ADR-007
 该轴仍暗,理由:本任务只新增 experiments/ 下的语料冻结与预注册，未改 server/src/shared 或生产导入边，架构暗轴不由本任务观测。
+
+## Blocker
+
+**2026-12-17T07:14:15.122Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M .quay/profiles.yml
+- run_id：wk-prod-anchor
+- session_id：eb224ce2-2d72-4581-91f9-45184f622fb3
