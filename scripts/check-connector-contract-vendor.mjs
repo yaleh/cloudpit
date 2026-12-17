@@ -53,7 +53,7 @@ function collectVendoredFiles(dir, relative = '') {
     const rel = relative ? `${relative}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       files.push(...collectVendoredFiles(path.join(dir, entry.name), rel));
-    } else if (entry.isFile() && rel !== 'VENDOR.json') {
+    } else if (entry.isFile() && rel !== 'VENDOR.json' && rel !== 'check.mjs') {
       files.push(rel);
     }
   }
@@ -107,12 +107,14 @@ function main() {
   if (typeof source.commit !== 'string' || !source.commit.startsWith(EXPECTED_COMMIT_PREFIX)) {
     note(`VENDOR.json source.commit is ${JSON.stringify(source.commit)}, expected a commit starting with ${EXPECTED_COMMIT_PREFIX}`);
   }
+  /** @type {Array<{ path?: unknown, sha256?: unknown }>} */
+  const manifestEntries = Array.isArray(manifest.files) ? manifest.files : [];
   /** @type {Record<string, string>} */
   const manifestFiles = Array.isArray(manifest.files)
     ? Object.fromEntries(
-        manifest.files
-          .filter((entry) => entry && typeof entry.path === 'string' && typeof entry.sha256 === 'string')
-          .map((entry) => [entry.path, entry.sha256]),
+        manifestEntries
+          .filter((entry) => typeof entry.path === 'string' && typeof entry.sha256 === 'string')
+          .map((entry) => [String(entry.path), String(entry.sha256)]),
       )
     : manifest.files && typeof manifest.files === 'object'
       ? manifest.files
