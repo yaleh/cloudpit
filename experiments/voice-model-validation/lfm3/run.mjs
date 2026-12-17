@@ -513,7 +513,7 @@ export async function runExperiment(opts) {
     counts,
     startedAt,
     finishedAt: new Date().toISOString(),
-    reproCommand: `node ${process.argv[1]} --manifest ${opts.manifest} --models ${opts.models} --out ${opts.out}`,
+    reproCommand: `node experiments/voice-model-validation/lfm3/run.mjs ${process.argv.slice(2).join(' ')}`,
   };
   writeFileSync(`${opts.out}.run.json`, `${JSON.stringify(metadata, null, 2)}\n`);
 
