@@ -242,6 +242,39 @@ export function findAgyResidentSession(
   return null;
 }
 
+/**
+ * The single session on this host whose ACP id has not been adopted yet, or null.
+ *
+ * `multiplexedHost: false`: one `agy acp` process carries exactly one
+ * conversation. A control frame (`available_commands_update`,
+ * `current_mode_update`, `config_option_update`) can arrive in the SAME stdout
+ * chunk as the `session/new` reply that names its session. Readline dispatches
+ * every line of that chunk synchronously, before the reply promise's
+ * continuation writes `session.sessionId`; the frame therefore names an id no
+ * resident session matches yet. On a one-session host the lone unadopted
+ * binding is unambiguously the frame's owner — no chunk-timing bet is needed.
+ *
+ * Exactly one candidate is required. Zero means there is nothing to attribute;
+ * two or more would turn attribution into a guess, so the frame is dropped
+ * rather than written to the wrong conversation.
+ */
+export function findAgyUnadoptedHostSession(
+  sessions: Iterable<AgyResidentSession>,
+  hostId: string,
+): AgyResidentSession | null {
+  let candidate: AgyResidentSession | null = null;
+  for (const session of sessions) {
+    if (session.hostId !== hostId || session.sessionId !== null) {
+      continue;
+    }
+    if (candidate) {
+      return null;
+    }
+    candidate = session;
+  }
+  return candidate;
+}
+
 /** What one resident session reads as, including the pid its host's connection reports. */
 export type AgyResidentSessionReading = {
   hostId: string;

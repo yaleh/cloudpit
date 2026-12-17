@@ -247,7 +247,7 @@ function createContext(): ProviderRuntimeContext {
  * (`agy-acp-process.ts`) is exercised exactly as in production — including the
  * detached process group the residue assertion reads.
  */
-async function createFakeRig(): Promise<{
+async function createFakeRig(options: { env?: NodeJS.ProcessEnv } = {}): Promise<{
   driver: InstanceType<typeof AgyHostDriver>;
   host: ProcessHost;
   sink: ReturnType<typeof createSink>;
@@ -255,7 +255,7 @@ async function createFakeRig(): Promise<{
   sandbox: Awaited<ReturnType<typeof createFakeAgySandbox>>;
   dispose: () => Promise<void>;
 }> {
-  const sandbox = await createFakeAgySandbox();
+  const sandbox = await createFakeAgySandbox({ env: options.env });
   const executable = path.join(sandbox.dir, 'bin', 'agy');
   const driver = new AgyHostDriver({
     launch: { command: executable, args: ['acp'], cwd: sandbox.dir, env: sandbox.env },
@@ -733,7 +733,11 @@ test('(e) agy declares resident only with measured features and mounts the drive
 // ---------------------------
 //--------------- (g) THE ADVERTISED COMMANDS SURVIVE THE NO-TURN EARLY RETURN ------------
 test('(g) an available_commands_update sent with no turn in flight is stored on the resident session', async () => {
-  const rig = await createFakeRig();
+  // The deterministic single-chunk arm: `session/new`'s reply and the commands
+  // frame leave the fake in ONE stdout write, so readline dispatches the frame
+  // before the reply continuation adopts the ACP session id on every run — the
+  // pre-adopt race is a criterion, not a ~1-in-10 load accident.
+  const rig = await createFakeRig({ env: { FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS: '1' } });
   try {
     // The fake emits the frame right after its `session/new` reply and before it
     // accepts any prompt — the same ordering the real 1.5.25 server produced.
@@ -773,6 +777,91 @@ test('(g) an available_commands_update sent with no turn in flight is stored on 
   } finally {
     await rig.dispose();
   }
+});
+
+// ---------------------------
+//--------------- (j) A PRE-ADOPT FRAME NEVER CROSSES A HOST BOUNDARY ------------
+test('(j) a pre-adopt control frame is matched only on its own host and only when unambiguous', async () => {
+  const { AgyHostUpdateRouter } = await import('@/modules/providers/list/agy/host/turn/agy-host-update-router.js');
+  const { createAgyResidentSession } = await import('@/modules/providers/list/agy/host/resident/agy-resident-state.js');
+
+  // Only the notification seam is exercised: no process is spawned here.
+  const notifications: Array<(method: string, params: unknown) => void> = [];
+  const connection = {
+    pid: null,
+    isAlive: () => false,
+    onNotification(handler: (method: string, params: unknown) => void): () => void {
+      notifications.push(handler);
+      return () => {};
+    },
+    onServerRequest(): () => void {
+      return () => {};
+    },
+    onExit(): void {},
+  };
+  const sessions = new Map<string, ReturnType<typeof createAgyResidentSession>>();
+  // Every session starts unadopted (`sessionId === null`) — the shape at the
+  // instant a coalesced `session/new` chunk is dispatched.
+  sessions.set('app-b', createAgyResidentSession({
+    appSessionId: 'app-b', hostId: 'host-b', cwd: '/workspace/agy-m2',
+  }));
+
+  const noop = (): void => {};
+  const router = new AgyHostUpdateRouter({
+    sessions,
+    clients: new Map(),
+    connections: new Map(),
+    activeTurns: new Map(),
+    createConnection: () => connection as never,
+    hostLaunchFor: () => ({}) as never,
+    requireOpenHost: noop,
+    requireBoundSession: () => { throw new Error('not needed in this arm'); },
+    handleExit: noop,
+    permissions: { handlePermissionRequest: noop } as never,
+    clientOptions: {},
+    interruptGraceMs: 1,
+    gatewayAuthFor: () => false,
+    activity: noop,
+    holdTurnLease: noop,
+    releaseTurnLease: noop,
+    ensureProviderSession: async () => { throw new Error('not needed in this arm'); },
+    resolveBuiltinModel: () => null,
+    recordResolvedModel: null,
+    invalidateProfileCatalog: null,
+  });
+  const commands = {
+    sessionUpdate: 'available_commands_update',
+    availableCommands: [{ name: 'goal', description: 'Run until done.' }],
+  };
+
+  // host-a's client receives a frame naming an id no session holds. host-b owns
+  // the only unadopted session; it must NOT be attributed across the boundary.
+  router.clientFor('host-a');
+  notifications[0]?.('session/update', { sessionId: 'acp-a', update: commands });
+  assert.equal(
+    sessions.get('app-b')?.availableCommands,
+    null,
+    "a frame on one host must never reach another host's unadopted session",
+  );
+
+  // Two unadopted sessions on ONE host make attribution a guess: drop the frame.
+  sessions.set('app-a1', createAgyResidentSession({
+    appSessionId: 'app-a1', hostId: 'host-a', cwd: '/workspace/agy-m2',
+  }));
+  sessions.set('app-a2', createAgyResidentSession({
+    appSessionId: 'app-a2', hostId: 'host-a', cwd: '/workspace/agy-m2',
+  }));
+  notifications[0]?.('session/update', { sessionId: 'acp-a', update: commands });
+  assert.equal(sessions.get('app-a1')?.availableCommands, null, 'an ambiguous attribution must drop the frame');
+  assert.equal(sessions.get('app-a2')?.availableCommands, null);
+
+  // An already adopted session keeps the exact-id fast path.
+  sessions.delete('app-a1');
+  const adopted = sessions.get('app-a2');
+  assert.ok(adopted);
+  adopted.sessionId = 'acp-a';
+  notifications[0]?.('session/update', { sessionId: 'acp-a', update: commands });
+  assert.deepEqual(adopted.availableCommands, commands.availableCommands);
 });
 
 // ---------------------------

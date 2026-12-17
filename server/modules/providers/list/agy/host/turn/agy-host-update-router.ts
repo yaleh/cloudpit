@@ -25,8 +25,9 @@ import {
 import type { AgyPermissionBroker } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
 import type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import {
-  beginAgyTurn, drainAgyOpenToolCalls, findAgyResidentSession, setAgyAvailableCommands,
-  setAgyCancelling, setAgyLiveMode, settleAgyTurn, trackAgyToolFrame, waitForAgyCancellation,
+  beginAgyTurn, drainAgyOpenToolCalls, findAgyResidentSession, findAgyUnadoptedHostSession,
+  setAgyAvailableCommands, setAgyCancelling, setAgyLiveMode, settleAgyTurn, trackAgyToolFrame,
+  waitForAgyCancellation,
 } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import { createAgyTurnKeyMinter } from '@/modules/providers/list/agy/acp/agy-turn-step-anchor.js';
 import { agyResidentModel } from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
@@ -78,6 +79,19 @@ export type AgyUpdateRouterDeps = AgyModelModeCallbacks & {
   ): Promise<string>;
 };
 
+/**
+ * The frames a `session/new` reply can be followed by before its id is adopted.
+ *
+ * Each describes the conversation's control state, not a turn, and each is read
+ * before the active-turn guard. A transcript frame never qualifies: it still
+ * requires a live turn's writer.
+ */
+const PRE_ADOPT_CONTROL_UPDATES = new Set([
+  'available_commands_update',
+  'current_mode_update',
+  'config_option_update',
+]);
+
 /** One driver instance's wire-to-stream routing. */
 export class AgyHostUpdateRouter {
   /** Mints `agy-<appSession>-<durable step anchor>`; see `agy-turn-anchor.ts`. */
@@ -93,9 +107,19 @@ export class AgyHostUpdateRouter {
     if (existing) return existing;
     const client = new AgyAcpClient(this.connectionFor(hostId), this.deps.clientOptions);
     client.onUpdate(({ sessionId, update }) => {
-      const session = findAgyResidentSession(sessions.values(), sessionId);
-      if (!session || !update) return;
+      if (!update) return;
       const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      // The `session/new` reply and the first control frame can share one stdout
+      // chunk: readline dispatches the frame before the reply's continuation
+      // adopts the ACP id, so the exact-id lookup misses. One process carries
+      // one session (`multiplexedHost: false`), so the host's single unadopted
+      // binding owns the frame — no chunk-timing bet, and transcript frames
+      // never take this fallback.
+      const session = findAgyResidentSession(sessions.values(), sessionId)
+        ?? (PRE_ADOPT_CONTROL_UPDATES.has(updateKind)
+          ? findAgyUnadoptedHostSession(sessions.values(), hostId)
+          : null);
+      if (!session) return;
       // Commands arrive right after `session/new`, before any turn: keep them.
       if (updateKind === 'available_commands_update') {
         const advertised = readAgyAcpAvailableCommands(update);
