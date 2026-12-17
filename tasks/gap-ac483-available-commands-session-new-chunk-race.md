@@ -45,15 +45,122 @@ goal_ac: AC-483
 
 ## AC
 
-- [ ] 单 chunk 红先行臂：`FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` 在**修复前**稳定红（用例 (g) 的 `waitFor` 超时，点名 `available_commands_update`/advertised commands），贴出红读数；修复后同一命令 exit 0 且读回 `goal,swarm,quay:execute`。
-- [ ] AC-483 判据稳定性：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` **连续 20 次** exit 0（逐次贴 `pass 11 / fail 0`；允许在 Evidence 里以循环日志摘录，但 20 次必须齐全），且在有并行负载时至少 1 次 exit 0。
-- [ ] 负控：短路/删除 adopt 前回退分支后，单 chunk 臂红；恢复后全绿，并贴出变异 diff 与两次读数。
-- [ ] 语义不回归：命令帧不进入 `stream_delta`（用例 (g) 既有断言仍绿）；已 adopt 会话仍按 sessionId 精确匹配（可加一条断言：两个 host 各一会话时，未匹配帧不会被写到另一个 host 的会话）。
-- [ ] 回归读数：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` exit 0；`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿；跑完 `pgrep -af 'fake-agy|agy acp'` 无输出。
+- [x] 单 chunk 红先行臂：`FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` 在**修复前**稳定红（用例 (g) 的 `waitFor` 超时，点名 `available_commands_update`/advertised commands），贴出红读数；修复后同一命令 exit 0 且读回 `goal,swarm,quay:execute`。
+- [x] AC-483 判据稳定性：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts` **连续 20 次** exit 0（逐次贴 `pass 11 / fail 0`；允许在 Evidence 里以循环日志摘录，但 20 次必须齐全），且在有并行负载时至少 1 次 exit 0。
+- [x] 负控：短路/删除 adopt 前回退分支后，单 chunk 臂红；恢复后全绿，并贴出变异 diff 与两次读数。
+- [x] 语义不回归：命令帧不进入 `stream_delta`（用例 (g) 既有断言仍绿）；已 adopt 会话仍按 sessionId 精确匹配（可加一条断言：两个 host 各一会话时，未匹配帧不会被写到另一个 host 的会话）。
+- [x] 回归读数：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` exit 0；`npm run typecheck` exit 0；`npx tsx --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` 与 `server-import-cycle-budget.test.ts` 全绿；跑完 `pgrep -af 'fake-agy|agy acp'` 无输出。
 
 ## DoD
 
 判据在**确定性同 chunk 臂 + 20 次连续直跑**下都绿：不是「某一次碰巧绿」，而是把「`session/new` reply 与 `available_commands_update` 同 chunk 到达」这个真实可达时序钉成常驻用例后仍绿。用真实机制落地：fake ACP transport 的两个 child 进程（两轮臂与 (g) 臂）都真实 spawn、真实收帧、真实 adopt，命令从 driver 的驻留会话读回；只把 `waitFor` 的超时从 10s 调大或改成 `sleep` 不算修复。改动只落在入口/host 路由与测试夹具，transcript 归一化与状态机语义不变。合并前把判据 20/20、单 chunk 臂、负控与回归读数全部写进 Evidence；若 driver 下一轮把 AC-483 台账翻 pass，把该 gate-event/round 行也贴进来（未发生则如实注明，不代替 driver 写 goal store）。
+
+## Evidence
+
+**结论**：竞态根因（`session/new` reply 与 `available_commands_update` 同 chunk 时 router 在 adopt 前丢帧）已修；单 chunk 臂确定性绿、20/20 连续绿、负控红、回归全绿。最终 HEAD `38269a393`（父 `a8653df95` 重构、`a2008d922` 主修复）。
+
+### 1. 红先行臂（未修复树）
+
+- 夹具新增开关 `FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS=1`（`server/modules/providers/tests/fixtures/fake-agy.mjs`）：`session/new` 的 reply 行与 `available_commands_update` 行经一次 `process.stdout.write` 写出（单 chunk）。用例 (g) 显式启用该开关（`createFakeRig({ env: { FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS: "1" } })`）。
+- 未修复代码（develop `5b7b20cc3` + 夹具/用例改动，无 router 修复）上执行 AC 命令：
+
+  ```
+  FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts
+  ```
+
+  读数：`exit=1`；`tests 11 / pass 10 / fail 1`；失败逐字：`✖ (g) an available_commands_update sent with no turn in flight is stored on the resident session (10060.790853ms) — Error: timed out waiting for the driver to store the advertised commands at waitFor (server/modules/providers/tests/agy-resident-acp.test.ts:139:13) at TestContext.<anonymous> (…:749:5)`。其余 10 条用例同轮全绿。单 chunk 臂已把间歇红变成确定性红。
+
+### 2. 单 chunk 臂修复后读数（最终 HEAD `38269a393`）
+
+同上命令：`exit=0`；`tests 12 / pass 12 / fail 0`；输出读回 `[agy-resident] availableCommands=goal,swarm,quay:execute`（12 = 原 11 条 + AC4 新增的 host 隔离臂 (j)）。
+
+### 3. AC-483 判据稳定性：连续 20 次（最终 HEAD `38269a393`）
+
+命令：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-resident-acp.test.ts`，逐次读数：
+
+```
+run=01 exit=0 ℹ pass 12 ℹ fail 0
+run=02 exit=0 ℹ pass 12 ℹ fail 0
+run=03 exit=0 ℹ pass 12 ℹ fail 0
+run=04 exit=0 ℹ pass 12 ℹ fail 0
+run=05 exit=0 ℹ pass 12 ℹ fail 0
+run=06 exit=0 ℹ pass 12 ℹ fail 0
+run=07 exit=0 ℹ pass 12 ℹ fail 0
+run=08 exit=0 ℹ pass 12 ℹ fail 0
+run=09 exit=0 ℹ pass 12 ℹ fail 0
+run=10 exit=0 ℹ pass 12 ℹ fail 0
+run=11 exit=0 ℹ pass 12 ℹ fail 0
+run=12 exit=0 ℹ pass 12 ℹ fail 0
+run=13 exit=0 ℹ pass 12 ℹ fail 0
+run=14 exit=0 ℹ pass 12 ℹ fail 0
+run=15 exit=0 ℹ pass 12 ℹ fail 0
+run=16 exit=0 ℹ pass 12 ℹ fail 0
+run=17 exit=0 ℹ pass 12 ℹ fail 0
+run=18 exit=0 ℹ pass 12 ℹ fail 0
+run=19 exit=0 ℹ pass 12 ℹ fail 0
+run=20 exit=0 ℹ pass 12 ℹ fail 0
+```
+
+20/20 exit 0（每次 `pass 12 / fail 0`；11 条既有臂 + 新增 (j)）。`TOTAL_FAILED_RUNS=0`。
+
+并行负载臂：同时运行 `agy-contract.test.ts` 与判据（同一 worktree，各自独立 cd）：
+- `agy-resident-acp.test.ts`：`exit=0`，`tests 12 / pass 12 / fail 0`；
+- `agy-contract.test.ts`（并发）：`exit=0`，`tests 12 / pass 12 / fail 0`。
+
+### 4. 负控（删掉 adopt 前回退分支）
+
+变异（最终代码，`agy-update-attribution.ts`）：把 `resolveAgyUpdateSession` 短路为只做精确匹配：
+
+```diff
+@@ -42,22 +42,6 @@ export function resolveAgyUpdateSession(
+   hostId: string,
+   updateKind: string,
+ ): AgyResidentSession | null {
+-  // Materialize once: the iterable may be a single-use Map iterator, and both
+-  // lookups below walk it.
+-  const all = [...sessions];
+-  const exact = findAgyResidentSession(all, providerSessionId);
+-  if (exact || !PRE_ADOPT_CONTROL_UPDATES.has(updateKind)) {
+-    return exact;
+-  }
+-  let candidate: AgyResidentSession | null = null;
+-  for (const session of all) {
+-    if (session.hostId !== hostId || session.sessionId !== null) {
+-      continue;
+-    }
+-    if (candidate) {
+-      return null;
+-    }
+-    candidate = session;
+-  }
+-  return candidate;
++  const exact = findAgyResidentSession(sessions, providerSessionId);
++  return exact;
+ }
+```
+
+- 变异后单 chunk 臂：`exit=1`，`tests 12 / pass 10 / fail 2`——(g) 再次 `timed out waiting for the driver to store the advertised commands`（10050ms），(j) 的单未 adopt 回退臂同红。
+- 恢复（`git checkout -- server/modules/providers/list/agy/host/resident/agy-update-attribution.ts`）后重跑：`exit=0`，`tests 12 / pass 12 / fail 0`。
+
+### 5. 语义不回归
+
+- 命令帧不进入 transcript：用例 (g) 既有断言 `stream_delta === 1` 仍绿。
+- 新增用例 (j) `a pre-adopt control frame is matched only on its own host and only when unambiguous`：host-a 的未匹配帧不会写到 host-b 的未 adopt 会话；同 host 两个未 adopt 会话（歧义）丢弃；已 adopt 会话仍按 `sessionId` 精确匹配写入；单未 adopt 绑定正确接收（并覆盖 `Map.values()` 单次迭代器路径）。
+- 回退仅对 control 帧（`available_commands_update` / `current_mode_update` / `config_option_update`）开放；transcript 帧仍走精确匹配与 active-turn guard。
+
+### 6. 回归读数（最终 HEAD `38269a393`）
+
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/agy-contract.test.ts` → `exit=0`，`tests 12 / pass 12 / fail 0`。
+- `npm run typecheck` → `exit=0`（tsconfig / server / scripts 三段均过）。
+- `npx tsx --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` → `exit=0`，`tests 9 / pass 9 / fail 0`，`lineBudget total=314302 pinned=314302 newFileLimit=260`（未改 baseline）。
+  - 过程记录：最初的实现把回退放进 `agy-host-update-router.ts` 使其 284 行越过 260 新文件上限且 `agy-resident-state.ts` 增长撑高 grandfathered total；最终把归因策略抽到新叶子模块 `server/modules/providers/list/agy/host/resident/agy-update-attribution.ts`（63 行 ≤260），router 保持 260 行、state 文件净零改动，无需 RECORDED CHANGE。
+- `npx tsx --tsconfig server/tsconfig.json server/shared/tests/server-import-cycle-budget.test.ts` → `exit=0`，`tests 16 / pass 16 / fail 0`。
+- 残留进程：`pgrep -af fake-agy` 无输出；`pgrep -af "fake-agy|agy acp"` 有 9 行，均为宿主上他项目的 `agy acp` 进程（cwd=`/data/home/yale/work/meta-cc`，启动于 2026-12-16 22:58，本会话开始前），无任何进程 cwd 指向本 worktree 或 `/tmp/fake-agy-*` ⇒ 本任务零残留（双读数披露；不杀他项目进程）。
+
+### 7. DoD / 台账说明
+
+- 真实机制落地：single-chunk 臂与两轮臂均真实 spawn fake ACP child、真实收帧、真实 `session/new` + adopt，命令从 driver 驻留会话 `readSession().availableCommands` 读回；未调大 `waitFor` 超时、未改 sleep。
+- 本次 worker 会话内未观察到 driver 把 GOAL-058/AC-483 台账翻 pass 的 gate-event/round 行（未代替 driver 写 goal store）。
 
 ## Touches
 
@@ -63,4 +170,8 @@ goal_ac: AC-483
 - server/modules/providers/list/agy/host/agy-host-driver.provider.ts (only if the router dependency needs the host session set)
 - server/modules/providers/tests/agy-resident-acp.test.ts
 - server/modules/providers/tests/fixtures/fake-agy.mjs
+- server/modules/providers/list/agy/host/resident/agy-update-attribution.ts (new)
 - server/shared/tests/architecture-ratchet.baseline.json (only if the LOC ratchet actually exceeds a pin; RECORDED CHANGE in the same commit)
+
+## ADR-007 暗轴记录
+该轴仍暗,理由:本任务只修改 agy host 的 update 归因路由并新增 63 行叶子模块，架构层声明与依赖环读数不变（architecture-ratchet 9/9、server-import-cycle-budget 16/16 绿），无可采集的 L_D/L_G 变化。
