@@ -73,6 +73,15 @@ AC 要求 `modules/quay` fileCount<20 且 entityCount<50 —— 10 / 14 双满�
 - `server/modules/quay{,-history}/tests/*.test.ts` → 252 tests / 251 pass / 0 fail / 1 skipped
 - `npm run typecheck`（src + server + scripts）→ rc=0
 
+**2026-12-17 续做（上轮 suite red 的真实根因修复）：**
+
+上轮 fan-in 全量 suite 的 `added` 红集只有两项真正由本任务引入，均已修复并单测验证：
+
+1. `server/shared/tests/cloudpit-goal-exit-gate.test.ts` — 新模块目录 `modules/quay-history` 未登记：同一次评审改动里同时写入 `GATE_DIRECTORY_PIN` 与 `cloudpit-goal-exit-gate.baseline.json.moduleDirectories`（含 RECORDED CHANGE note）。实测：`[ac455] directory arm: measured=136 frozen=137 cycleManifest=135 extra=[]`、`pin=137 baselineOutsidePin=[]`、3/3 pass。
+2. `server/shared/tests/quay-test-script.test.ts` AC7 — 搬走的两个测试文件仍以旧路径留在 `scripts/suite-duration-baseline.tsv`，导致 `baseline covers 579/645 collected files (< 90%)`；把 `task-history-report.refresh.test.ts`（1183 ms）与 `task-history-generation.test.ts`（1077 ms）两行重键到 `modules/quay-history/tests/` 新路径。实测 AC7 pass（覆盖回到 ≥90%）。
+
+其余红集（fleet-cli-contracts 找不到 quay-fleet、session-filter-realdata 缺 auth.db、voice-realtime 缺 journal dir、session-rename-writeback 临时路径、session-synchronizer-exclusions）在本 worktree 单跑 `session-synchronizer-exclusions` 为 pass：均为 suite 沙箱环境差异（消息里含每次 run 不同的 `/tmp/quay-suite-*` 路径），A/B 归为 `changed` 而非 `added`，非本任务 delta 引入。
+
 ## Touches
 - `server/modules/quay-history/index.ts` (new)
 - `server/modules/quay-history/task-history-generation.model.ts` (new)
@@ -95,6 +104,9 @@ AC 要求 `modules/quay` fileCount<20 且 entityCount<50 —— 10 / 14 双满�
 - `server/shared/tests/architecture-ratchet.baseline.json`
 - `server/shared/tests/server-import-cycle-budget.baseline.json`
 - `server/shared/tests/server-import-cycle-budget.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.test.ts`
+- `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`
+- `scripts/suite-duration-baseline.tsv`
 - `tasks/gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth.md`
 
 ## Blocker
