@@ -67,6 +67,7 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 - `npm run typecheck` -> exit 0; oxlint on the new/changed frontend files -> clean.
 - `server/shared/tests/architecture-ratchet.test.ts` 9/9, `frontend-import-cycle-budget.test.ts` pass, `server-import-cycle-budget.test.ts` 16/16, `server/shared/tests/quay-test-script.test.ts` 20/20 (baseline row added for the new server test).
 - docs-check README/settings facts fixed for the new tab; the one remaining facts finding (`docs/admin/diagnostics.md` package version 3.2.0 vs 3.1.0) is pre-existing develop drift, unrelated to this task.
+- Re-verified on rebuilt base 2026-12-17 (worktree `gap-m2-5-settings-ui`, merge of develop b50254744): checker exit 0, tab vitest 5/5, tamper control exit 1 then restore exit 0, conformance 3/3, `npm run typecheck` exit 0, anti-drift Touches OK (26 files all within declared Touches), `registry-bare-filename-scan --check` exit 1 is the known non-quay-tree canary red (pre-existing, not-applicable in this repo).
 
 ## Dark axis
 
@@ -75,8 +76,9 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 
 ## Blocker
 
-**2026-12-17T00:38:40.894Z — worker 未落地（exited-not-landed）**
+**2026-12-17T01:10:37.016Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapm2-iqk9UN/quay-run-mfigapm2/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ed5ce02e20919d755e5626e264bf147b1c9e5643 observed c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. The pre-landing checks verified cf619fe6e2e4fde71418d419641c33b316f51249 on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop is now c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate cf619fe6e2e4fde71418d419641c33b316f51249 was verified on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：db18b707-baf0-4b6f-8e82-6422ebe4eda1
+- session_id：02209be3-8418-413f-8410-4ad4d3f1b777
