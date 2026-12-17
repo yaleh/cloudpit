@@ -68,12 +68,17 @@ const THSR001 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-001');
 const THSR002 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-002');
 const THSR003 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-003');
 const THSR004 = path.join(REPO_ROOT, 'docs', 'evidence', 'THSR-004');
-const PRESENTATION_SPEC = path.join(REPO_ROOT, 'e2e', 'cockpit-task-history-report.spec.ts');
-const PRESENTATION_SERVICE = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'task-history-report.service.ts');
-const PRESENTATION_ROUTE = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'task-history-report.routes.ts');
-const PRESENTATION_VIEW = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'TaskHistoryReport.tsx');
-const PRESENTATION_CONTRACT = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'taskHistoryReport.ts');
-const PRESENTATION_SERVER_TEST = path.join(REPO_ROOT, 'server', 'modules', 'quay', 'tests', 'task-history-report.test.ts');
+export const PRESENTATION_SPEC = path.join(REPO_ROOT, 'e2e', 'cockpit-task-history-report.spec.ts');
+// The presentation sources moved twice after THSR-004 landed: `a31f8cfc4` renamed the frontend
+// contract (`taskHistoryReport.ts` → `taskHistoryReportModel.ts`) and `a1b2490ee` extracted the
+// server task-history family into `server/modules/quay-history/`. These constants are the gate's
+// only bindings to the real files, so they must be repointed whenever those files move —
+// `scripts/task-history-goal-gate.test.mjs` pins that every one of them resolves to a real file.
+export const PRESENTATION_SERVICE = path.join(REPO_ROOT, 'server', 'modules', 'quay-history', 'task-history-report.service.ts');
+export const PRESENTATION_ROUTE = path.join(REPO_ROOT, 'server', 'modules', 'quay-history', 'task-history-report.routes.ts');
+export const PRESENTATION_VIEW = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'TaskHistoryReport.tsx');
+export const PRESENTATION_CONTRACT = path.join(REPO_ROOT, 'src', 'modules', 'quay', 'taskHistoryReportModel.ts');
+export const PRESENTATION_SERVER_TEST = path.join(REPO_ROOT, 'server', 'modules', 'quay-history', 'tests', 'task-history-report.test.ts');
 const VALIDATION_CLI = path.join(HERE, 'task-history-validation.mjs');
 const VALIDATION_TEST = path.join(HERE, 'task-history-validation.test.mjs');
 const JUDGMENTS_MODULE = path.join(HERE, 'task-history-judgments.mjs');
