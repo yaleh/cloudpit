@@ -19,6 +19,7 @@ Implement the Cloudpit-side Connector API v1 client and Device Flow coordinator.
 - [x] rotate-secret uses a required Idempotency-Key; same key + same body replays the same new secret without the old secret; old secret then returns 401; new secret returns 200.
 - [x] Credentials are written atomically before cloudflared start; file mode is 0600 (or keychain); no secret appears in logs or argv.
 - [x] Negative control: omit Connector-API-Version -> 426; omit Idempotency-Key on rotate -> 400 invalid_request.
+- [x] PITLANE_BASE_URL 未设置时使用 DEFAULT_PITLANE_BASE_URL；设置为 http://127.0.0.1:8787/api/connector 时 client 使用 dev URL；非 localhost 的 HTTP base URL 被拒绝；源码扫描中 hub.cloudpit.dev / api/connector 各只出现一次（默认配置值）；每个请求仍带 Connector-API-Version: 1；publicOrigin/verificationUri 取自控制面响应，connector 不拼接。
 
 ## DoD
 
@@ -36,6 +37,7 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - server/modules/cloud/connector-contract.types.ts (new)
 - server/modules/cloud/connector-client.http.ts (new)
 - scripts/suite-duration-baseline.tsv
+- server/modules/cloud/cloud-wiring.service.ts (new)
 
 ## Cross-repo
 
@@ -48,11 +50,20 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 
 ## Evidence
 
-- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → `tests 12 / pass 12 / fail 0`, exit 0. Cases: authorize 200, authorization_pending, slow_down, expired_token, access_denied, quota_exceeded, provisioning (400 + Retry-After), provisioning_unavailable (503 + Retry-After), rotate-secret replay with the same key and no usable old secret, old secret 401 / new secret 200, missing Connector-API-Version → 426, missing Idempotency-Key on rotate → 400 invalid_request, atomic 0600 persistence before the cloudflared-start boundary, no secret in logs or argv.
-- `npm run typecheck` → exit 0 (root + server + scripts).
-- `npx oxlint server/modules/cloud server/cloud-wiring.ts` → exit 0.
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass / 0 fail; the 260-line new-file ceiling holds (largest new non-test file: `connector-client.http.ts` = 256 lines).
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16 pass / 0 fail. `server/modules/cloud` is a new leaf directory (out-edges only to `server/shared/**` and itself), so `sccs=[]` and the unresolved-internal budget is unchanged.
-- `scripts/suite-duration-baseline.tsv`: appended the new test file (1365 ms) via `node scripts/reseal-change-impact-pins.mjs --test server/modules/cloud/tests/connector-client.test.ts`; coverage after the append is 581/645 = 90.08% (≥ 90% floor). The pin file is declared in Touches because it is generated data.
-- Contract harness: the test resolves the frozen mock from `vendor/connector-v1/mock-server.mjs` (M2-5) first, then `CONNECTOR_CONTRACT_DIR` / `PITLANE_CONTRACT_DIR`, then the pinned Pitlane checkout; this run used Pitlane's frozen `b4d53c9` mock because M2-5 has not landed. No OpenAPI shape is copied into the repo.
-- Concurrent-session note: a `driver-anchor` (quay 0.38.0) session also implemented this task in the main checkout and rewrote this body at 2026-12-17 08:24 while the worker-driver run (`wk-prod-anchor`, worker pid 3011012) owned the worktree. The worker-driver worktree implementation is the delivered one; the readings above were taken after aligning the file split to this Touches list. The anchor's uncommitted main-checkout copy was not adopted.
+- Canonical implementation: worker worktree `/data/home/yale/work/claudecodeui-worktrees/gap-m2-1-connector-client`, branch `task/gap-m2-1-connector-client`, base commit `39893ce47`; the main-checkout anchor was not adopted.
+- Reconciliation: the earlier 12/12 and 10/10 readings described the two pre-reconciliation copies; they are superseded by the canonical worker-worktree reading below (13/13). The worker worktree is canonical.
+- Ported (uncommitted): `vendor/connector-v1/` (12 files + VENDOR.json + check.mjs) and `PITLANE_BASE_URL` (default `https://hub.cloudpit.dev/api/connector`; dev `http://127.0.0.1:8787/api/connector`; non-localhost HTTP rejected; no hard-coding outside the default constants).
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → **13/13 pass**, exit 0 (worker 12 + ported PITLANE_BASE_URL 1).
+- `node vendor/connector-v1/check.mjs` → 12 files OK, exit 0; `contract-lint.mjs` → 19/19/20, exit 0; `smoke.mjs` → 27/27, exit 0; `check.mjs --self-test` → OK, exit 0 (all in the worker worktree).
+- `npm run typecheck` exit 0; `oxlint server/modules/cloud server/cloud-wiring.ts` exit 0; `architecture-ratchet` + `server-import-cycle-budget` → 25/25 pass, exit 0.
+- `PITLANE_BASE_URL` red-first: before the anchor implementation the test failed with `SyntaxError` exit 1 because `DEFAULT_PITLANE_BASE_URL` was not exported; after porting, 13/13 green.
+- Source scan: `hub.cloudpit.dev` / `api/connector` each appear only once across `server/modules/cloud/*.ts` + `server/cloud-wiring.ts`, both in the default constants in `cloud-wiring.service.ts`.
+- Not committed / not lifecycle_complete; awaiting user confirmation for commit/landing.
+
+## Blocker
+
+**2026-12-17T00:43:56.258Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapm2-Uk5zt0/quay-run-mfigapm2/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/cloudpit-goal-exit-gate.test.ts,server/shared/tests/cloudpit-goal-exit-gate.test.ts changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：d8072d7b-213e-41e0-b350-c03730df2fd9
