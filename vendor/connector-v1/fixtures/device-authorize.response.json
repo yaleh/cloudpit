@@ -1,0 +1,8 @@
+{
+  "deviceCode": "dc_test_0123456789abcdef0123456789abcdef",
+  "userCode": "ABCD-1234",
+  "verificationUri": "https://hub.cloudpit.dev/activate",
+  "verificationUriComplete": "https://hub.cloudpit.dev/activate?user_code=ABCD-1234",
+  "expiresIn": 600,
+  "interval": 5
+}

@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import React from 'react';
+import type * as ReactI18next from 'react-i18next';
+import { afterEach, test, vi } from 'vitest';
+
+import RemoteAccessSettingsTab, {
+  type RemoteAccessApi,
+  type RemoteAccessSnapshot,
+} from '@/modules/settings/tabs/RemoteAccessSettingsTab';
+
+/**
+ * Settings → Remote Access criterion.
+ *
+ * Drives the real tab over an injected API and browser opener: connect opens the
+ * verification URI and shows the user code, polling stays pending until the
+ * control plane approves, success shows the public URL/QR/online state/version,
+ * revoked shows the notice, disconnect returns to the not-connected view, and a
+ * leaky payload's tunnelToken/instanceSecret never reach the DOM or console.
+ */
+
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof ReactI18next>();
+  return {
+    ...actual,
+    useTranslation: () => ({
+      t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+    }),
+  };
+});
+
+const TUNNEL_TOKEN = 'tunnel-token-DO-NOT-DISPLAY-9f3a';
+const INSTANCE_SECRET = 'cipl_DO_NOT_DISPLAY_7c1d';
+
+const AUTH = {
+  userCode: 'ABCD-1234',
+  verificationUri: 'https://hub.cloudpit.dev/activate',
+  verificationUriComplete: 'https://hub.cloudpit.dev/activate?code=ABCD-1234',
+  intervalSeconds: 5,
+  expiresInSeconds: 600,
+};
+
+const CONNECTED = {
+  status: 'connected' as const,
+  publicUrl: 'https://demo-1234.cloudpit.dev',
+  qrCodeDataUrl: 'data:image/png;base64,ZmFrZS1xcg==',
+  cloudflaredState: 'online',
+  cloudflaredVersion: '2026.1.0',
+  lastError: null,
+  // Deliberately leaky server payload: the UI must whitelist, never render these.
+  tunnelToken: TUNNEL_TOKEN,
+  instanceSecret: INSTANCE_SECRET,
+} as RemoteAccessSnapshot & { tunnelToken: string; instanceSecret: string };
+
+function makeApi(overrides: Partial<RemoteAccessApi> = {}) {
+  const api: RemoteAccessApi = {
+    status: vi.fn(async () => ({ status: 'disconnected' as const })),
+    connect: vi.fn(async () => AUTH),
+    poll: vi.fn(async () => ({ status: 'pending' as const })),
+    disconnect: vi.fn(async () => ({ status: 'disconnected' as const })),
+    ...overrides,
+  };
+  return api;
+}
+
+async function flush() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+function captureConsole() {
+  const lines: string[] = [];
+  const push = (...args: unknown[]) => { lines.push(args.map((value) => String(value)).join(' ')); };
+  vi.spyOn(console, 'log').mockImplementation(push);
+  vi.spyOn(console, 'warn').mockImplementation(push);
+  vi.spyOn(console, 'error').mockImplementation(push);
+  return lines;
+}
+
+function assertNoSecrets(container: HTMLElement, consoleLines: string[]) {
+  const dom = container.innerHTML;
+  for (const secret of [TUNNEL_TOKEN, INSTANCE_SECRET]) {
+    assert.ok(!dom.includes(secret), `secret leaked into DOM: ${secret}`);
+    assert.ok(!consoleLines.some((line) => line.includes(secret)), `secret leaked into console: ${secret}`);
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test('connect opens the verification URI and shows the pending user code; polling stays pending', async () => {
+  vi.useFakeTimers();
+  const poll = vi.fn(async () => ({ status: 'pending' as const }));
+  const api = makeApi({ poll });
+  const openBrowser = vi.fn();
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={openBrowser} />);
+  await flush();
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'disconnected');
+  fireEvent.click(view.getByTestId('remote-access-connect'));
+  await flush();
+
+  assert.equal(openBrowser.mock.calls.length, 1, 'Connect opens the browser once');
+  assert.equal(openBrowser.mock.calls[0][0], AUTH.verificationUriComplete);
+  assert.equal(view.getByTestId('remote-access-status').getAttribute('data-status'), 'pending');
+  assert.equal(view.getByTestId('remote-access-user-code').textContent, AUTH.userCode);
+  assert.ok(view.getByTestId('remote-access-verification-url').textContent?.includes(AUTH.verificationUri));
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  assert.equal(poll.mock.calls.length, 1, 'poll fires after the server interval');
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'pending');
+  assert.equal(view.getByTestId('remote-access-user-code').textContent, AUTH.userCode);
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  assert.equal(poll.mock.calls.length, 2, 'a pending poll schedules the next poll');
+});
+
+test('poll to success shows the public URL, QR, online status and cloudflared version without secrets', async () => {
+  vi.useFakeTimers();
+  const consoleLines = captureConsole();
+  let polls = 0;
+  const api = makeApi({
+    poll: vi.fn(async () => (polls++ === 0 ? { status: 'pending' as const } : CONNECTED)),
+  });
+  const openBrowser = vi.fn();
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={openBrowser} />);
+  await flush();
+
+  fireEvent.click(view.getByTestId('remote-access-connect'));
+  await flush();
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  assert.equal(view.getByTestId('remote-access-status').getAttribute('data-status'), 'pending');
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'connected');
+  assert.equal(view.getByTestId('remote-access-public-url').textContent, CONNECTED.publicUrl);
+  const qr = view.getByTestId('remote-access-qr');
+  assert.equal(qr.getAttribute('src'), CONNECTED.qrCodeDataUrl);
+  assert.ok(qr.getAttribute('alt')?.includes(String(CONNECTED.publicUrl)));
+  assert.equal(view.getByTestId('remote-access-connection-state').getAttribute('data-connection-state'), 'online');
+  assert.ok(view.getByTestId('remote-access-cloudflared-version').textContent?.includes(String(CONNECTED.cloudflaredVersion)));
+  assert.equal(view.queryByTestId('remote-access-pending'), null, 'pending panel is cleared on success');
+  assertNoSecrets(view.container, consoleLines);
+});
+
+test('revoked poll shows the revoked notice and keeps secrets out of DOM and console', async () => {
+  vi.useFakeTimers();
+  const consoleLines = captureConsole();
+  const revoked = {
+    status: 'revoked' as const,
+    lastError: 'revoked by control plane',
+    tunnelToken: TUNNEL_TOKEN,
+    instanceSecret: INSTANCE_SECRET,
+  } as RemoteAccessSnapshot & { tunnelToken: string; instanceSecret: string };
+  const api = makeApi({ poll: vi.fn(async () => revoked) });
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={vi.fn()} />);
+  await flush();
+
+  fireEvent.click(view.getByTestId('remote-access-connect'));
+  await flush();
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'revoked');
+  assert.ok(view.getByTestId('remote-access-revoked').textContent?.includes('revoked'));
+  assert.equal(view.queryByTestId('remote-access-connected'), null);
+  assert.equal(view.queryByTestId('remote-access-user-code'), null);
+  assertNoSecrets(view.container, consoleLines);
+});
+
+test('disconnect shows the disconnected view again', async () => {
+  const consoleLines = captureConsole();
+  const disconnect = vi.fn(async () => ({ status: 'disconnected' as const }));
+  const api = makeApi({
+    status: vi.fn(async () => CONNECTED),
+    disconnect,
+  });
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={vi.fn()} />);
+  await flush();
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'connected');
+  fireEvent.click(view.getByTestId('remote-access-disconnect'));
+  await flush();
+
+  assert.equal(disconnect.mock.calls.length, 1, 'Disconnect calls the API once');
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'disconnected');
+  assert.ok(view.getByTestId('remote-access-connect'), 'Connect is available again');
+  assert.equal(view.queryByTestId('remote-access-connected'), null);
+  assertNoSecrets(view.container, consoleLines);
+});
+
+test('(mobile 390px component reading) connected view stacks and its controls fit the viewport', async () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  const api = makeApi({ status: vi.fn(async () => CONNECTED) });
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={vi.fn()} />);
+  await flush();
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'connected');
+  const connected = view.getByTestId('remote-access-connected');
+  assert.ok(connected.innerHTML.includes('flex-col'), 'the URL and QR stack vertically at mobile width');
+  assert.ok(view.getByTestId('remote-access-qr').className.includes('max-w-full'), 'QR never exceeds the viewport');
+  const disconnect = view.getByTestId('remote-access-disconnect');
+  assert.ok(disconnect.className.includes('w-full') && disconnect.className.includes('h-11'), 'touch target spans the mobile row');
+});

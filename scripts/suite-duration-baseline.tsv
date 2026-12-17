@@ -824,3 +824,8 @@
 # deleted task-history feature-settings file; no green ledger round contains it yet). One isolated
 # bare run measured 1760 ms (tsx startup included), so the row keeps a real reading.
 1760	server/modules/llm-gateway/tests/inference-settings.token.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/connector-conformance.test.ts
+# (gap-m2-5-settings-ui, added 2026-12-17: the vendored connector contract conformance criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1110 ms (tsx startup
+# included), so the row keeps a real reading below the top-8 slowest probe.
+1110	server/modules/cloud/tests/connector-conformance.test.ts

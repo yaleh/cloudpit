@@ -1,0 +1,23 @@
+{
+  "source": {
+    "repo": "pitlane",
+    "tag": "connector-api-v1.0.0",
+    "commit": "b4d53c951bb87a3b5b9841d7a6910f93382aeb20",
+    "path": "docs/contracts/connector-v1"
+  },
+  "generatedAt": "2026-12-17",
+  "files": {
+    "contract-lint.mjs": "833d4da4937af55e29f3f059cfdaa8257f80170d6b7cb5dfaa4a27d402886d67",
+    "fixtures/device-authorize.request.json": "9679f9fd3699eab5977fcc3b1816594529f1cdb5dcbdc9517dc3063b2efcbb1e",
+    "fixtures/device-authorize.response.json": "fc958ab753d61a8c4e1ae77d0ccea441098c04cdf113bf9da6a15f861ebafac4",
+    "fixtures/device-token.pending.json": "f8c35a9d34ca9e4556a7a41a24107cc285b896c665cd250b1768cd01e9da4da4",
+    "fixtures/device-token.success.json": "3aeab7c6b1fbb1f94fb7e9c01ba0f60badf0527f7c587817aca245e7b283c460",
+    "fixtures/errors.json": "8a638d3d8377ade5a6b59caf906304c8400fb208ee371a0677d0b249de7890aa",
+    "fixtures/heartbeat.request.json": "5ab902c1eed7a8da6da4b8f64f392b877a57166d141b6eb591558ce00e5f9d30",
+    "fixtures/heartbeat.response.json": "9d6f8c842e30dd6193ddee9f4024c8e692fc58f2cf2655be5538c397f612f6fe",
+    "mock-server.mjs": "863931052b3135598af1abfeba7078624743111ce660aa289470e4e0b06f7ec2",
+    "openapi.yaml": "d13b1ab3b63af853ae55a25aa7b257c19711e306bcb9084d541b167f314f0dac",
+    "README.md": "8350da6ec7f98e4d07ba6a7f257c9eb7b97ca8489d6542c2a704d1129bf7f7bf",
+    "smoke.mjs": "6609a06debb67c657855069e519ea5f77006b43fbcd1191fd981b2cbf559af84"
+  }
+}
