@@ -59,8 +59,9 @@ Implementation commit `319042048` on `task/gap-m2-4-heartbeat-lifecycle` (worktr
 
 ## Blocker
 
-**2026-12-17T02:52:49.994Z — worker 未落地（exited-not-landed）**
+**2026-12-17T07:08:47.428Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: the 5 real-home-fixture reds under the isolated suite HOME (see Round 3 evidence above); fixed by the operator-HOME suite scope for this worktree.
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M tasks/gap-routine-architecture-analysis-god-package-src-chat-transcript-flat-26.md
 - run_id：wk-prod-anchor
-- session_id：7babe679-5096-4fef-8868-6999d6a619b8
+- session_id：77bb38e8-e48c-4247-9796-94ce2b171cfe
