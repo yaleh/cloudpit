@@ -87,6 +87,15 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/auth',
   'modules/browser-use',
   'modules/cli',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-17,
+  // gap-m2-1-connector-client): the Cloudpit Connector API v1 client,
+  // Device Flow coordinator and 0600 credential store land in the new leaf
+  // package `modules/cloud` (the composition root `server/cloud-wiring.ts`
+  // imports its barrel one-way). Its files import only server/shared/** and
+  // node builtins, no directory points back, so the directory graph stays
+  // acyclic (sccs=[], cycleGroups untouched) and utilsLineCount is unchanged
+  // at 116. Added here and to cloudpit-goal-exit-gate.baseline.json together,
+  // exactly as the recorded-change contract requires.
   // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-m2-3-public-origin): the
   // remote-access/connector tree (M2) lands in `modules/cloud`. It is a leaf:
   // its services import only `server/shared/**` and node builtins, and no other
