@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "retrievedAt": "2026-12-17",
+  "metadataSource": "https://huggingface.co/api/models/<repo>?blobs=true (sha256 = LFS pointer oid)",
+  "modelsDir": "/data/home/yale/models/voice-validation",
+  "downloadPolicy": "Never downloaded or committed by this repo. Fetch into modelsDir, verify sha256/bytes, then run the per-model harness.",
+  "models": [
+    {
+      "id": "lfm3-omni-2b-gguf",
+      "family": "LFM3-Omni",
+      "parameters": "2B",
+      "hfRepo": "LiquidAI/LFM3-Omni-2B-GGUF",
+      "revision": "d508b88f08a5b4286f2d2805a6a8d69a0ff44c72",
+      "license": "other",
+      "licenseName": "LFM Open License 1.0",
+      "runtime": "llama.cpp (GGUF, CPU)",
+      "files": [
+        {
+          "filename": "LFM3-Omni-2B-Q4_K_M.gguf",
+          "sha256": "9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2",
+          "bytes": 1099630080,
+          "externalPath": "/data/home/yale/models/voice-validation/lfm3-omni-2b-gguf/LFM3-Omni-2B-Q4_K_M.gguf",
+          "status": "not-downloaded"
+        },
+        {
+          "filename": "mmproj-LFM3-Omni-2B-Q4_K_M.gguf",
+          "sha256": "0a746c0794782a16d4456b230c2a0b5888a2d94a6677211edbed7d7a4177a39a",
+          "bytes": 291586720,
+          "externalPath": "/data/home/yale/models/voice-validation/lfm3-omni-2b-gguf/mmproj-LFM3-Omni-2B-Q4_K_M.gguf",
+          "status": "not-downloaded"
+        }
+      ]
+    },
+    {
+      "id": "lfm3-audio-2b-gguf",
+      "family": "LFM3-Audio",
+      "parameters": "2B",
+      "hfRepo": "LiquidAI/LFM3-Audio-2B-GGUF",
+      "revision": "16545e15b5d3a32fb419bc7a35a5874eff7ff830",
+      "license": "other",
+      "licenseName": "LFM Open License 1.0",
+      "runtime": "llama.cpp (GGUF, CPU)",
+      "files": [
+        {
+          "filename": "LFM3-Audio-2B-Q4_K_M.gguf",
+          "sha256": "9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2",
+          "bytes": 1099626016,
+          "externalPath": "/data/home/yale/models/voice-validation/lfm3-audio-2b-gguf/LFM3-Audio-2B-Q4_K_M.gguf",
+          "status": "not-downloaded"
+        },
+        {
+          "filename": "mmproj-LFM3-Audio-2B-Q4_K_M.gguf",
+          "sha256": "1a3a895160aad17c1f52117a6ee4cea8e68988651ea5a33c5b990539e8eae81d",
+          "bytes": 172418048,
+          "externalPath": "/data/home/yale/models/voice-validation/lfm3-audio-2b-gguf/mmproj-LFM3-Audio-2B-Q4_K_M.gguf",
+          "status": "not-downloaded"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-asr-1.7b",
+      "family": "Qwen3-ASR",
+      "parameters": "1.7B",
+      "hfRepo": "Qwen/Qwen3-ASR-1.7B",
+      "revision": "7278e1e70fe206f11671096ffdd38061171dd6e5",
+      "license": "apache-2.0",
+      "licenseName": "Apache-2.0",
+      "runtime": "transformers / vLLM (safetensors)",
+      "files": [
+        {
+          "filename": "model-00001-of-00002.safetensors",
+          "sha256": "a4cd1f1a04d90b757dc7f7dd26254e69a013b19e80efe590a83c6a3bde8608d6",
+          "bytes": 4220320824,
+          "externalPath": "/data/home/yale/models/voice-validation/qwen3-asr-1.7b/model-00001-of-00002.safetensors",
+          "status": "not-downloaded"
+        },
+        {
+          "filename": "model-00002-of-00002.safetensors",
+          "sha256": "6e0b9d9e09e2e0238e7ef3cc8a484ab387e91b90f1900bedf88bc92d7929ccfc",
+          "bytes": 478200688,
+          "externalPath": "/data/home/yale/models/voice-validation/qwen3-asr-1.7b/model-00002-of-00002.safetensors",
+          "status": "not-downloaded"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "family": "Qwen3-ASR",
+      "parameters": "0.6B",
+      "hfRepo": "Qwen/Qwen3-ASR-0.6B",
+      "revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+      "license": "apache-2.0",
+      "licenseName": "Apache-2.0",
+      "runtime": "transformers / vLLM (safetensors)",
+      "files": [
+        {
+          "filename": "model.safetensors",
+          "sha256": "79d6cbd4c98c7bbffe9db2edac07f56cd6637d0d5944b27f6c2b8353840323ea",
+          "bytes": 1876091704,
+          "externalPath": "/data/home/yale/models/voice-validation/qwen3-asr-0.6b/model.safetensors",
+          "status": "not-downloaded"
+        }
+      ]
+    },
+    {
+      "id": "moss-transcribe-diarize-0.9b",
+      "family": "MOSS-Transcribe-Diarize",
+      "parameters": "0.9B",
+      "hfRepo": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
+      "revision": "10304d926740cf5a5cee05a268086e3265197910",
+      "license": "apache-2.0",
+      "licenseName": "Apache-2.0",
+      "runtime": "transformers / vLLM (safetensors)",
+      "files": [
+        {
+          "filename": "model-00000-of-00001.safetensors",
+          "sha256": "9a0ceb4ab7330357db3ff583dba8d83625d5b733b00e1d55d6970e11b07026c4",
+          "bytes": 1817113576,
+          "externalPath": "/data/home/yale/models/voice-validation/moss-transcribe-diarize-0.9b/model-00000-of-00001.safetensors",
+          "status": "not-downloaded"
+        }
+      ]
+    }
+  ]
+}
