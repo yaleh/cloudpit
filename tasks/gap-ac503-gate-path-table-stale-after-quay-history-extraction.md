@@ -3,7 +3,7 @@ id: gap-ac503-gate-path-table-stale-after-quay-history-extraction
 title: "AC-503 gate path table is stale after the quay-history extraction: `--ac
   AC-503` reports not-evaluated because four hard-coded presentation paths still
   point at server/modules/quay and the old frontend contract"
-status: ready
+status: done
 labels:
   - gap
   - defect
