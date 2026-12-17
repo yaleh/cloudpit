@@ -92,3 +92,10 @@ No longer blocked. AC2/AC3/AC4 are evidenced. The only remaining human action is
 - Carrier: `gap-ac007-live-criterion-real-run` (status `done`; supersedes `gap-p0-real-account-e2e`, which remains `superseded`).
 - Evidence: Pitlane commit `3af2136` (`test/live/evidence/p0-real-account-e2e.json`), acceptance run commit `b21f220`.
 - Goal gate: AC-007 pass at rounds 843 (14:37:32Z) and 844 (14:40:31Z).
+
+## Final evidence (2026-12-17)
+
+- Tag `v3.2.0-m2-connector.3` @ `18e5f3878` exists (local annotated; not pushed).
+- CLI task `gap-remote-access-connector-cli` done; fan-in suite 1136 pass / 0 fail / 0 cancelled.
+- Real dev-hub E2E passed: `test/live/evidence/p0-real-account-e2e.json` `status=ok`; hub session ready; device approved; credentials 0600; cloudflared 2026.9.3 `Registered tunnel connection`; iPhone 13 UA public 200; restart reused credentials; revoke + teardown readback `dns=absent`, `tunnel=deleted_at`; no secret recorded.
+- Pitlane AC-007 and GOAL-001 are **achieved**; this release gate is complete.
