@@ -40,10 +40,10 @@ Plan of this leaf:
 
 ## AC
 
-- [ ] `node scripts/task-history-goal-gate.mjs --ac AC-500` exits 0, prints `"status": "supported"`, and every stage verdict under `evidence` (`AC-500`/`AC-501`/`AC-502`/`AC-503`) is `supported`.
-- [ ] The four presentation constants resolve to the post-split files: `server/modules/quay-history/task-history-report.service.ts`, `server/modules/quay-history/task-history-report.routes.ts`, `src/modules/quay/taskHistoryReportModel.ts`, `server/modules/quay-history/tests/task-history-report.test.ts` (stat/grep check; no stale `modules/quay/task-history-report.*` or `quay/taskHistoryReport.ts` path literal remains in the gate).
-- [ ] `node --test scripts/task-history-goal-gate.test.mjs` exits 0, including its negative arm: a scratch copy with one presentation constant pointed at a nonexistent path exits 1 with `status: not-evaluated`, proving the fail-closed arm still works.
-- [ ] `node scripts/task-history-goal-gate.mjs --ac AC-503` exits 0 (`status: supported`) — the stage whose missing-file reasons produced the AC-500 red.
+- [x] `node scripts/task-history-goal-gate.mjs --ac AC-500` exits 0, prints `"status": "supported"`, and every stage verdict under `evidence` (`AC-500`/`AC-501`/`AC-502`/`AC-503`) is `supported`.
+- [x] The four presentation constants resolve to the post-split files: `server/modules/quay-history/task-history-report.service.ts`, `server/modules/quay-history/task-history-report.routes.ts`, `src/modules/quay/taskHistoryReportModel.ts`, `server/modules/quay-history/tests/task-history-report.test.ts` (stat/grep check; no stale `modules/quay/task-history-report.*` or `quay/taskHistoryReport.ts` path literal remains in the gate).
+- [x] `node --test scripts/task-history-goal-gate.test.mjs` exits 0, including its negative arm: a scratch copy with one presentation constant pointed at a nonexistent path exits 1 with `status: not-evaluated`, proving the fail-closed arm still works.
+- [x] `node scripts/task-history-goal-gate.mjs --ac AC-503` exits 0 (`status: supported`) — the stage whose missing-file reasons produced the AC-500 red.
 
 ## DoD
 
@@ -58,3 +58,13 @@ The shipped gate at the shared checkout exits 0 for both `--ac AC-503` and `--ac
 ## ADR-007
 
 该轴仍暗,理由:本任务只修正判据脚本内的文件路径常量并补一条回归测试，未改动 L_D/L_G 架构深轴所测量的运行时代码，故不冒充读数。
+
+## 验证记录 (2026-12-18, implementation commit 3778d384d)
+
+All commands run in the task worktree, whose `scripts/` and `docs/evidence/` are at develop `04151c553`.
+
+- AC-500: `node scripts/task-history-goal-gate.mjs --ac AC-500 --json` → exit 0; `status: "supported"`, `supported: true`, `reasons: []`; evidence stage statuses `AC-500 supported`, `AC-501 supported`, `AC-502 supported`, `AC-503 supported`.
+- AC-503: `node scripts/task-history-goal-gate.mjs --ac AC-503 --json` → exit 0; `status: "supported"`, `reasons: []`, `reportStates: ["fresh","failed","stale"]`, `checkpointCount: 3`, `mechanicalSeparated: true`, `judgmentCandidateCount: 2`, `evidenceTaskIds: ["task-alpha","task-beta"]`, `focusedTests.exit: 0`.
+- Constants: exported `PRESENTATION_SERVICE`/`PRESENTATION_ROUTE`/`PRESENTATION_CONTRACT`/`PRESENTATION_SERVER_TEST` stat to real files at the post-split paths; the gate source contains no `'quay', 'task-history-report…` or `'taskHistoryReport.ts'` literal (asserted by the new test).
+- Regression test: `node --test scripts/task-history-goal-gate.test.mjs` → exit 0; `tests 3`, `pass 3`, `fail 0`. Negative arm: scratch copy with `task-history-report.service.missing.ts` → exit 1, `status: "not-evaluated"`, reason `missing server/modules/quay-history/task-history-report.service.missing.ts`, then restored (scratch deleted).
+- Sibling arms still green: `node --test scripts/task-history-report.test.mjs` → exit 0 (`pass 15`, `fail 0`, includes the AC-503 gate arm); `node --test scripts/task-history-validation.test.mjs` → exit 0 (`pass 16`, `fail 0`).
