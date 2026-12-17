@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-scoring
 title: Voice 小模型验证：统一打分、配对比较与报告
-status: ready
+status: needs-human
 labels:
   - gap
   - voice
@@ -63,8 +63,19 @@ goal_ac: AC-531
 
 ## Blocker
 
-**2026-12-17T08:40:14.601Z — worker 未落地（exited-not-landed）**
+**2026-12-17T08:51:18.769Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T08:40:08.730Z reason="another runner is already in flight (state=running, pid=2946645); re-run after it finishes" — no test was executed by this round
+- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T08:51:09.686Z reason="another runner is already in flight (state=running, pid=3700617); re-run after it finishes" — no test was executed by this round
 - run_id：wk-prod-anchor
-- session_id：35875fc2-b78f-4e68-bcc8-158d77cb6e98
+- session_id：0ad20f43-9eae-41d5-b181-88d7abf1cdb4
+
+## Needs-Human
+
+**执行 2026-12-17T08:51:20.085Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed：本轮失败已被独立证据确认为**基建事件**（subtype=refused），同一代内的基建重试预算已用尽（第二次已确认基建失败）⇒ 停止重派，⛔ 不再拿新会话撞同一堵墙。⛔ 未计入实现重试预算；人的 resolve（needs-human→ready）会开启新一代并恢复整份额度：infra budget: generation=genesis (this task has no needs-human→ready resolve event on the carrier); included=2 attempt(s); verdicts: infra-refused-exempt=2; confirmed-infra=2/1 [refused=2]; excluded-pre-reset=0; duplicate-records=0; remaining=0 — a second confirmed infrastructure failure inside the same generation parks this task instead of spending another worker session; the ordinary implementation retry budget was NOT consumed (confirmed infra failures never do), and a human resolve (needs-human→ready, kind=resolve) starts a new generation with a full budget
+- 失败步/判词：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T08:51:09.686Z reason="another runner is already in flight (state=running, pid=3700617); re-run after it finishes" — no test was executed by this round
+- run_id：wk-prod-anchor
+- session_id：0ad20f43-9eae-41d5-b181-88d7abf1cdb4
+- suite 日志：/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-voice-validation-scoring~wk-prod-anchor~1797497467316-cc274c.log
+- fan-in 日志：/home/yale/work/claudecodeui/.quay/fan-in-gap-voice-validation-scoring-wk-prod-anchor.log
