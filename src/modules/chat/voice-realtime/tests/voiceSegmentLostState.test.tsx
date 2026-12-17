@@ -70,7 +70,7 @@ import {
   SEGMENTED_RELAY_PROTOCOL,
   type VoiceRealtimeSegmentAck,
 } from '@/modules/chat-voice';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage, DiffLine } from '@/shared/types';
 

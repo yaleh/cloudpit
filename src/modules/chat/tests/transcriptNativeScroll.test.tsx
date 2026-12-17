@@ -5,7 +5,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTranscriptScrollController } from '@/modules/chat-session';
-import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
+import { LazyMessageRow } from '@/modules/chat/transcript/rows';
 import type { LazyRowObserver } from '@/modules/chat-transcript';
 
 /**

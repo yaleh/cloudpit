@@ -3,10 +3,11 @@ import React, { useRef } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 
 import { nextPxPerMessage, useLazyRowObserver } from '@/modules/chat-transcript';
-import LazyMessageRow, {
+import {
+  LazyMessageRow,
   ROW_LAYOUT_STATE_ATTRIBUTE,
   rowMeasurementIsTrusted,
-} from '@/modules/chat/transcript/LazyMessageRow';
+} from '@/modules/chat/transcript/rows';
 
 /**
  * Drivable IntersectionObserver stand-in: jsdom has none, so these tests

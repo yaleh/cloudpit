@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import React from 'react';
 import { test } from 'vitest';
 
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
+import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/content';
 
 /**
  * The reasoning block's trigger-to-body gap must collapse with the body.
