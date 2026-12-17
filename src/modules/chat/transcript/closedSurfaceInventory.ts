@@ -69,7 +69,7 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
   {
     id: 'reasoning-content',
     component: 'ReasoningContent',
-    files: ['src/modules/chat/transcript/Reasoning.tsx'],
+    files: ['src/modules/chat/transcript/content/Reasoning.tsx'],
     strategy: 'shared-primitive-unmount',
     unmountEvidence: ['<CollapsibleContent'],
     closedHeader: 'the reasoning trigger line (thinking / duration), never the reasoning body',
@@ -85,7 +85,7 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
   {
     id: 'tool-group-container',
     component: 'ToolGroupContainer',
-    files: ['src/modules/chat/transcript/ToolGroupContainer.tsx'],
+    files: ['src/modules/chat/transcript/rows/ToolGroupContainer.tsx'],
     strategy: 'conditional-render',
     unmountEvidence: ['{showChildren && ('],
     closedHeader: 'the group header: tool label, count and diff totals',
@@ -141,7 +141,7 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
   {
     id: 'memory-citations',
     component: 'MemoryCitations',
-    files: ['src/modules/chat/transcript/MemoryCitations.tsx'],
+    files: ['src/modules/chat/transcript/content/MemoryCitations.tsx'],
     strategy: 'conditional-render',
     unmountEvidence: ['{isOpen && ('],
     closedHeader: 'the "Used N memories" summary',
@@ -165,7 +165,7 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
   {
     id: 'transcript-details',
     component: 'TranscriptDetails',
-    files: ['src/modules/chat/transcript/TranscriptDetails.tsx'],
+    files: ['src/modules/chat/transcript/content/TranscriptDetails.tsx'],
     strategy: 'native-details-controlled',
     unmountEvidence: ['isOpen ? children : null'],
     closedHeader: 'the `<summary>` line',
@@ -173,7 +173,7 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
   {
     id: 'message-component-native-folds',
     component: 'MessageComponent (compaction summary, Monitor events, error details)',
-    files: ['src/modules/chat/transcript/MessageComponent.tsx'],
+    files: ['src/modules/chat/transcript/rows/MessageComponent.tsx'],
     strategy: 'native-details-controlled',
     unmountEvidence: ['<TranscriptDetails'],
     closedHeader: 'the `<summary>` line of each fold (full summary / Monitor events / error code)',

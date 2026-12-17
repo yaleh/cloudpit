@@ -50,7 +50,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { useChatComposerState } from '@/modules/chat-composer';
 import { ChatComposer } from '@/modules/chat-composer';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import ResidentStatusBar from '@/modules/chat/transcript/ResidentStatusBar';
 import deChat from '@/modules/i18n/locales/de/chat.json';
 import enChat from '@/modules/i18n/locales/en/chat.json';

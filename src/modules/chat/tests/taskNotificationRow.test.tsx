@@ -32,7 +32,7 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { test } from 'vitest';
 
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage, DiffLine } from '@/shared/types';
 

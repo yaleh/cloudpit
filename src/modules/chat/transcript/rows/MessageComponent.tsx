@@ -15,16 +15,10 @@ import { SubagentPanel } from '@/modules/chat/tools/SubagentPanel';
 import { shouldHideToolResult } from '@/modules/chat-tool-configs';
 import { useTaskByToolUseId } from '@/modules/chat-session';
 import { LLMProviderLogo } from '@/shared/ui';
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
-import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
-import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
+import { ChatMessageFiles, ChatMessageImages, MemoryCitations, Reasoning, ReasoningContent, ReasoningTrigger, StreamingMarkdown, TranscriptDetails } from '@/modules/chat/transcript/content';
 import { Markdown } from '@/modules/chat/ui/Markdown';
-import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
-import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
-import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
+import { MessageCopyControl, MessageSpeakControl } from '@/modules/chat/transcript/selection';
 import { useIsExportingTranscript } from '@/modules/chat-session';
-import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
-import { TranscriptDetails } from '@/modules/chat/transcript/TranscriptDetails';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
 import {

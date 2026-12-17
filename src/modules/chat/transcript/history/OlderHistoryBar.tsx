@@ -3,8 +3,8 @@ import { ArrowUp, Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OlderHistoryReading } from '@/modules/chat-session';
-import { OlderHistoryNotice } from '@/modules/chat/transcript/OlderHistoryNotice';
-import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistoryNotice';
+import { OlderHistoryNotice } from '@/modules/chat/transcript/history/OlderHistoryNotice';
+import { useOlderHistoryNotice } from '@/modules/chat/transcript/history/useOlderHistoryNotice';
 
 /**
  * The single older-history control at the top of the transcript.

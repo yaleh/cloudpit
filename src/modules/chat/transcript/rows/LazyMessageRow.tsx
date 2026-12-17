@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { ChatMessage } from '@/shared/types';
 import type { LazyRowObserver } from '@/modules/chat-transcript';
-import { useLazyRowLayoutLatch } from '@/modules/chat/transcript/useLazyRowLayoutLatch';
+import { useLazyRowLayoutLatch } from '@/modules/chat/transcript/history';
 
 /**
  * Mounts a transcript row's real content only while it is near the viewport,
