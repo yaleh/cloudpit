@@ -79,7 +79,7 @@ export type { CreatedChatSession } from '@/modules/chat-session';
  * growing a second renderer.
  */
 export { Markdown } from '@/modules/chat/ui/Markdown';
-export { default as MessageCopyControl } from '@/modules/chat/transcript/MessageCopyControl';
+export { default as MessageCopyControl } from '@/modules/chat/transcript/selection/MessageCopyControl';
 /**
  * One transcript row, drawn by the same component the main transcript uses.
  *
@@ -88,4 +88,4 @@ export { default as MessageCopyControl } from '@/modules/chat/transcript/Message
  * criterion that must prove a REAL transcript reaches it has to mount this
  * component rather than a copy that could agree with itself.
  */
-export { default as MessageComponent } from '@/modules/chat/transcript/MessageComponent';
+export { default as MessageComponent } from '@/modules/chat/transcript/rows/MessageComponent';
