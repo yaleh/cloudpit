@@ -19,7 +19,7 @@ profiles:
     # ⛔ 网关/env 的落点是【这里或 launcher】，⛔ 不是 launch.settings.json——按本仓库约定后者只留
     #   Claude Code 键，且把凭据抄进去会造成第二个会漂移的副本。
     launcher: claude-fjdac
-    model: v4.1flash-anthropic       # gateway's real model id; the bare alias v4.1flash is rejected on the SDK query path (worker-driver environment-fatal, 2026-12-17)
+    model: v4.1flash       # 须与 wrapper export 的 DEFAULT_*_MODEL 一致
     bare: false
     auth: token            # claude-fjdac 只提供 ANTHROPIC_AUTH_TOKEN，不置 ANTHROPIC_API_KEY
     # ⛔ 此处刻意【不】声明 env.ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL（2026-09-20 清理）：
