@@ -15,10 +15,10 @@ Implement the Cloudpit-side Connector API v1 client and Device Flow coordinator.
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` exits 0; covers authorize 200, pending, slow_down, expired, access_denied, quota_exceeded, provisioning, provisioning_unavailable, and rotate-secret replay.
-- [ ] rotate-secret uses a required Idempotency-Key; same key + same body replays the same new secret without the old secret; old secret then returns 401; new secret returns 200.
-- [ ] Credentials are written atomically before cloudflared start; file mode is 0600 (or keychain); no secret appears in logs or argv.
-- [ ] Negative control: omit Connector-API-Version -> 426; omit Idempotency-Key on rotate -> 400 invalid_request.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` exits 0; covers authorize 200, pending, slow_down, expired, access_denied, quota_exceeded, provisioning, provisioning_unavailable, and rotate-secret replay.
+- [x] rotate-secret uses a required Idempotency-Key; same key + same body replays the same new secret without the old secret; old secret then returns 401; new secret returns 200.
+- [x] Credentials are written atomically before cloudflared start; file mode is 0600 (or keychain); no secret appears in logs or argv.
+- [x] Negative control: omit Connector-API-Version -> 426; omit Idempotency-Key on rotate -> 400 invalid_request.
 
 ## DoD
 
@@ -33,8 +33,26 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - server/modules/cloud/tests/connector-client.test.ts (new)
 - server/modules/cloud/index.ts (new)
 - server/cloud-wiring.ts (new)
+- server/modules/cloud/connector-contract.types.ts (new)
+- server/modules/cloud/connector-client.http.ts (new)
+- scripts/suite-duration-baseline.tsv
 
 ## Cross-repo
 
 - repo: pitlane#contract-m0-connector-v1
 - contract: connector-api-v1.0.0 (commit b4d53c9)
+
+## ADR-007
+
+该轴仍暗,理由:本任务新增 connector 客户端、Device Flow 与 0600 凭据存储，未搬移或删除既有模块，架构暗轴无新增可测量读数。
+
+## Evidence
+
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → `tests 12 / pass 12 / fail 0`, exit 0. Cases: authorize 200, authorization_pending, slow_down, expired_token, access_denied, quota_exceeded, provisioning (400 + Retry-After), provisioning_unavailable (503 + Retry-After), rotate-secret replay with the same key and no usable old secret, old secret 401 / new secret 200, missing Connector-API-Version → 426, missing Idempotency-Key on rotate → 400 invalid_request, atomic 0600 persistence before the cloudflared-start boundary, no secret in logs or argv.
+- `npm run typecheck` → exit 0 (root + server + scripts).
+- `npx oxlint server/modules/cloud server/cloud-wiring.ts` → exit 0.
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass / 0 fail; the 260-line new-file ceiling holds (largest new non-test file: `connector-client.http.ts` = 256 lines).
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16 pass / 0 fail. `server/modules/cloud` is a new leaf directory (out-edges only to `server/shared/**` and itself), so `sccs=[]` and the unresolved-internal budget is unchanged.
+- `scripts/suite-duration-baseline.tsv`: appended the new test file (1365 ms) via `node scripts/reseal-change-impact-pins.mjs --test server/modules/cloud/tests/connector-client.test.ts`; coverage after the append is 581/645 = 90.08% (≥ 90% floor). The pin file is declared in Touches because it is generated data.
+- Contract harness: the test resolves the frozen mock from `vendor/connector-v1/mock-server.mjs` (M2-5) first, then `CONNECTOR_CONTRACT_DIR` / `PITLANE_CONTRACT_DIR`, then the pinned Pitlane checkout; this run used Pitlane's frozen `b4d53c9` mock because M2-5 has not landed. No OpenAPI shape is copied into the repo.
+- Concurrent-session note: a `driver-anchor` (quay 0.38.0) session also implemented this task in the main checkout and rewrote this body at 2026-12-17 08:24 while the worker-driver run (`wk-prod-anchor`, worker pid 3011012) owned the worktree. The worker-driver worktree implementation is the delivered one; the readings above were taken after aligning the file split to this Touches list. The anchor's uncommitted main-checkout copy was not adopted.

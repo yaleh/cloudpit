@@ -824,3 +824,7 @@
 # deleted task-history feature-settings file; no green ledger round contains it yet). One isolated
 # bare run measured 1760 ms (tsx startup included), so the row keeps a real reading.
 1760	server/modules/llm-gateway/tests/inference-settings.token.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/connector-client.test.ts
+# (gap-m2-1-connector-client, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1365 ms keeps it out of the top-8 slowest probe.
+1365	server/modules/cloud/tests/connector-client.test.ts
