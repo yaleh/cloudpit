@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-shared-regrowth
 title: "architecture-analysis: server/shared is 21 direct .ts files / 15
   entities (98 recursive files, 769 entities, 17,482 lines, fanIn 973) — the
   done server-shared split pinned <=19 dir"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
