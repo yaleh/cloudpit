@@ -30,8 +30,8 @@ Tests green; `npm run typecheck` exits 0; heartbeat payload matches the frozen c
 - server/modules/cloud/cloud-lifecycle.service.ts (new)
 - server/modules/cloud/tests/heartbeat.test.ts (new)
 - server/modules/cloud/tests/cloud-lifecycle.test.ts (new)
-- server/modules/cloud/index.ts
-- server/cloud-wiring.ts
+- server/modules/cloud/index.ts (new)
+- server/cloud-wiring.ts (new)
 
 ## Cross-repo
 
