@@ -2,13 +2,12 @@
  * The agy wire-to-stream seam: the ACP client/connection for a host, the
  * `session/update` router that turns frames into transcript blocks, turn dispatch and the interrupt seam.
  *
- * WHY THIS IS ITS OWN FILE. A turn's identity is two-level (turn, then segment
- * at every tool frame), and every input — chunks, tool frames, mode
- * announcements, commands, cancels — arrives on the same channel. The router and
- * dispatch bodies moved here so the facade keeps only the hooks.
+ * WHY THIS IS ITS OWN FILE. A turn's identity is two-level (turn, then segment at every tool
+ * frame), and every input — chunks, tool frames, mode announcements, commands, cancels — arrives
+ * on the same channel. The router and dispatch bodies moved here so the facade keeps only the hooks.
  *
- * WHAT STAYS BEHIND. Model/mode application is `agy-host-model-mode.ts`;
- * process lifetime, the session maps and the lifecycle hooks are the driver's.
+ * WHAT STAYS BEHIND. Model/mode application is `agy-host-model-mode.ts`; process lifetime, the
+ * session maps and the lifecycle hooks are the driver's.
  */
 import { AgyAcpClient, type AgyAcpSessionResult } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
 import {
@@ -93,7 +92,8 @@ export class AgyHostUpdateRouter {
     if (existing) return existing;
     const client = new AgyAcpClient(this.connectionFor(hostId), this.deps.clientOptions);
     client.onUpdate(({ sessionId, update }) => {
-      const updateKind = typeof update?.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      if (!update) return;
+      const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
       const session = resolveAgyUpdateSession(sessions.values(), sessionId, hostId, updateKind);
       if (!session) return;
       // Commands arrive right after `session/new`, before any turn: keep them.
