@@ -1,7 +1,7 @@
 ---
 id: gap-ac530-docs-check-version-pin-sync
 title: docs:check 版本钉随发布同步：修复 /health 示例 3.1.0 漂移并接入 release-it bump 钩子
-status: todo
+status: ready
 labels:
   - gap
   - docs
