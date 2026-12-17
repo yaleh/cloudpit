@@ -87,6 +87,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/auth',
   'modules/browser-use',
   'modules/cli',
+  // RECORDED CHANGE (2026-12-17, gap-m2-2-cloudflared-manager): the M2
+  // connector tree's cloudflared manager lives in `modules/cloud`. It is a leaf:
+  // its services import only node builtins and each other, and no other
+  // `server/modules/**` directory imports it (the root seam
+  // `server/cloud-wiring.ts` imports it one-way), so the directory graph stays
+  // acyclic. Added here and to cloudpit-goal-exit-gate.baseline.json together,
+  // as the contract requires; `utilsLineCount` is unchanged.
+  'modules/cloud',
   'modules/cockpit',
   // SIXTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the cockpit
