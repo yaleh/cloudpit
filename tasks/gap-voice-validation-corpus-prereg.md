@@ -27,7 +27,7 @@ goal_ac: AC-531
 - [ ] `node experiments/voice-model-validation/select-corpus.mjs --voice-data ~/.cloudpit/voice-data --manifest experiments/voice-model-validation/manifest/voice-corpus.json --data-root /data/home/yale/voice-validation-data` exit 0，manifest 含 ≥40 条样本、每条有 sha256/duration/tags，且不含原始转写文本。
 - [ ] `node --test experiments/voice-model-validation/tests/manifest.test.mjs` exit 0，覆盖 hash 复算、字段完整性、无原始文本、model manifest 外部路径。
 - [ ] `node experiments/voice-model-validation/check-prereg.mjs --prereg experiments/voice-model-validation/PREREG.md --out-root /data/home/yale/voice-validation-data/out` exit 0，断言 PREREG 含样本/臂/指标/门槛，且没有早于 PREREG 的模型输出。
-- [ ] `git ls-files | grep -E '\.(wav|mp3|gguf|safetensors|bin)$'` 为空；`stat -c '%a' /data/home/yale/voice-validation-data` 为 700；`git diff --name-only develop -- server src shared package.json` 为空。
+- [ ] `test -z "$(git ls-files | grep -E '\.(wav|mp3|gguf|safetensors|bin)$')"`；`stat -c '%a' /data/home/yale/voice-validation-data` 为 700；`git diff --name-only develop -- server src shared package.json` 为空。
 - [ ] `git log -1 --format=%ct -- experiments/voice-model-validation/PREREG.md` 早于任何模型输出文件的 mtime（无输出时 check-prereg 明确报告“no model output yet”）。
 
 ## DoD
