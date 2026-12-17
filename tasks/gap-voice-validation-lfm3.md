@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-lfm3
 title: Voice 小模型验证：LFM3-Omni/Audio-2B 本地 harness 与真实语音输出
-status: todo
+status: ready
 labels:
   - gap
   - voice
