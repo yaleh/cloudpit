@@ -1,6 +1,6 @@
 # Voice 小模型验证：统一打分报告
 
-生成时间：2026-12-17T08:38:05.645Z · corpusId `voice-corpus-0c2e455b90e9b149` · N=48 · 臂数 15（evaluated 4 / partial 0 / not-evaluated 6 / missing 5）。
+生成时间：2026-12-17T08:38:26.058Z · corpusId `voice-corpus-0c2e455b90e9b149` · N=48 · 臂数 15（evaluated 4 / partial 0 / not-evaluated 6 / missing 5）。
 
 本报告由 `score.mjs` 从真实模型 JSONL 与冻结参考生成；逐样本读数在前，聚合在后。它不修改生产代码，也不作出 go/no-go 结论。
 
