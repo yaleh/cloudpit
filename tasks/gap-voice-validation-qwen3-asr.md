@@ -53,6 +53,9 @@ goal_ac: AC-531
 - **AC-5**：192 行 `error` 与报告 `notEvaluatedReasons` 均以 `not-evaluated: GPU/runtime unavailable` 开头；`host.gpu=false`、`runtime.available=false`；报告逐臂 `completed=false`、`completedArms=0`，not-evaluated 臂不计入完成数。
 - **DoD**：`out/qwen3-asr.jsonl`（192 行）、`out/qwen3-asr.report.json`（模型 revision/sha256、host、runtime 探测、corpus 48/48 音频 hash 复算、`command` 复跑串）、`out/qwen3-asr.run.log` 均存在；1.7B 与 0.6B 的两臂都以 `not-evaluated` 明确落盘，没有只跑单模型/单臂；生产路径零改动；未提交音频或权重。**实际评估臂数 = 0**，因此本任务只交付可复跑的 harness 与诚实的 not-evaluated 记录，不提供 go/no-go 结论。
 - 实现：`run.mjs`（CLI、权重/音频 hash 校验、双臂、JSONL+报告+日志、vLLM 与 transformers 两条真实路径、fail-closed）、`prompt.mjs`（system turn 放置）、`parse.mjs`（`parse_asr_output`/`NO_SPEECH`/回声）、`infer.py`（transformers CPU NDJSON worker，强制 HF offline）、`run.test.mjs`（合成 fixture，不读真实音频）。
+- **Anti-drift**：`anti-drift-touches-check.js --task gap-voice-validation-qwen3-asr --worktree <worktree> --merge-target develop` → `ANTI-DRIFT OK — 5 actual file(s), all within declared Touches (6 glob(s))`（exit 0）。
+- **Bare-filename scan**：`registry-bare-filename-scan.js --check --root <worktree>` → exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan`。同一读数在 develop 主检出复现（canary 只存在于 quay 交付树，本仓库没有该 carrier），非本任务引入；未伪造 carrier。
+- **worker-driver --verify-run**：`classification=not-evaluated, reason=no-scoped-command-declared, mustFix=[]`；本任务未声明 scoped gate。
 
 ## ADR-007
 该轴仍暗,理由:本任务只新增 experiments/ 下的离线验证 harness 与合成单测，未改 server/src/shared 依赖边，架构暗轴不由本任务观测。
