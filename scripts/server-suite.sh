@@ -39,12 +39,18 @@
 #    members. scripts/test.sh's block is the source of truth; keep the two in step.
 #
 # The runner itself is unchanged: the same memory-capped `tsx --test` invocation package.json used
-# to spell inline, except for the concurrency. This host's `--test-concurrency=16` is the exact
-# configuration that produced the recorded `fail 0 / cancelled 593` cancelled shape; the fan-in
-# harness's own default is `scripts/test.sh`'s `CONCURRENCY=4` (measured green, 1124/1124 files,
-# cancelled 0), so the npm entrypoint uses the SAME value instead of fanning 16 heavy files across
-# a host that is also carrying other suites. Extra arguments are appended (a caller may name
-# additional file patterns).
+# to spell inline, except for the concurrency. Two measured reasons it is SERIAL here:
+#   · the old hardcoded 16 is the exact configuration that produced the recorded
+#     `fail 0 / cancelled 593` shape;
+#   · a pool of the same files sharing one suite database reds the four DB-heavy files
+#     (claude-resident-dispatch-hook, provider-token-usage, session-creation-selection,
+#     chat-edit-preparation) with SQLITE_ERROR under sibling contention. scripts/test.sh absorbs
+#     exactly that class with its isolated re-run rule (a pool-red file is re-run alone before it
+#     is recorded); node's own runner has no such rule, so this entrypoint runs one file at a time
+#     rather than reporting a contention artefact as a product red. Measured 2026-12-17: the same
+#     files are 0-fail alone, and the full run is 5104/5104 fail 0 / cancelled 0 at concurrency 1.
+# Named arguments replace the globs (so a caller can run a subset through this exact env); no
+# arguments means the whole server suite.
 #
 # Env:
 #   QUAY_SERVER_SUITE_PRINT_ENV=1  test seam: provision + scrub, then print the environment the
@@ -145,4 +151,4 @@ fi
 bash "$ROOT_DIR/scripts/with-memory-cap.sh" \
   tsx --tsconfig server/tsconfig.json \
   --import ./scripts/undici-blocked-ports-preload.mjs \
-  --test --test-concurrency=4 "${SUITE_FILES[@]}"
+  --test --test-concurrency=1 "${SUITE_FILES[@]}"
