@@ -33,6 +33,8 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - server/modules/cloud/tests/connector-client.test.ts (new)
 - server/modules/cloud/index.ts (new)
 - server/cloud-wiring.ts (new)
+- server/modules/cloud/connector-contract.types.ts (new)
+- server/modules/cloud/connector-client.http.ts (new)
 
 ## Cross-repo
 
