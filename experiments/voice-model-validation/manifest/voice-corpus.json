@@ -1,0 +1,740 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "voice-corpus-0c2e455b90e9b149",
+  "source": {
+    "kind": "cloudpit-voice-data",
+    "provider": "dashscope-omni-relay",
+    "rawAudio": "outside-repo (VOICE_VALIDATION_DATA_DIR/audio)",
+    "references": "outside-repo (VOICE_VALIDATION_DATA_DIR/references.json)",
+    "note": "hash-only: this manifest never carries transcript text"
+  },
+  "selection": {
+    "candidates": 96,
+    "selected": 48,
+    "excluded": {
+      "nonRelay": 53,
+      "noFinalText": 41,
+      "unreadable": 0
+    },
+    "strata": [
+      {
+        "tag": "quiet-noise",
+        "quota": 2
+      },
+      {
+        "tag": "self-correction",
+        "quota": 5
+      },
+      {
+        "tag": "identifier-dense",
+        "quota": 6
+      },
+      {
+        "tag": "long-dictation",
+        "quota": 10
+      },
+      {
+        "tag": "medium",
+        "quota": 12
+      },
+      {
+        "tag": "code-switch",
+        "quota": 5
+      },
+      {
+        "tag": "short-instruction",
+        "quota": 8
+      }
+    ],
+    "ordering": "rarest-stratum-first; then ts desc, id asc; manifest sorted by ts asc, id asc"
+  },
+  "contexts": [
+    {
+      "tier": "no-context",
+      "file": "contexts/no-context.json"
+    },
+    {
+      "tier": "oracle-hotwords",
+      "file": "contexts/oracle-hotwords.json"
+    },
+    {
+      "tier": "project-index-hotwords",
+      "file": "contexts/project-index-hotwords.json"
+    }
+  ],
+  "modelsManifest": "manifest/models.json",
+  "samples": [
+    {
+      "id": "1030736d-8d30-41e1-b4b4-c55111485876",
+      "audio": "audio/1030736d-8d30-41e1-b4b4-c55111485876.wav",
+      "sha256": "3eb433d3037e9a84ec39cbf1e0e915814cfd46720cc795c435df38d86bfad92e",
+      "bytes": 1914284,
+      "durationSec": 59.82,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1792727053857,
+      "stratum": "self-correction",
+      "tags": [
+        "code-switch",
+        "long-dictation",
+        "self-correction"
+      ]
+    },
+    {
+      "id": "724825fd-57e3-4388-bad3-23352fb2b353",
+      "audio": "audio/724825fd-57e3-4388-bad3-23352fb2b353.wav",
+      "sha256": "d6754f103d9a5242949a2ccf8ca3532f6d5cd49b9ca8bf00000a54e0473be220",
+      "bytes": 1096364,
+      "durationSec": 34.26,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1792810572917,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "02e8fa2d-c2be-40db-8f02-80240d3fd87a",
+      "audio": "audio/02e8fa2d-c2be-40db-8f02-80240d3fd87a.wav",
+      "sha256": "052d10c16802779d29bf427686a9169fe015019401ea9311ab7b43a7abb7e958",
+      "bytes": 985004,
+      "durationSec": 30.78,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1792841136346,
+      "stratum": "quiet-noise",
+      "tags": [
+        "code-switch",
+        "long-dictation",
+        "quiet-noise"
+      ]
+    },
+    {
+      "id": "323b9a44-6585-4ffa-8e0f-bd666ff525a3",
+      "audio": "audio/323b9a44-6585-4ffa-8e0f-bd666ff525a3.wav",
+      "sha256": "694cb7a23d5f9b9290b36addcd8b79510272cd0fe5fb7e3b344ac2e0f87c5e0c",
+      "bytes": 1420204,
+      "durationSec": 44.38,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793020414529,
+      "stratum": "self-correction",
+      "tags": [
+        "long-dictation",
+        "self-correction"
+      ]
+    },
+    {
+      "id": "4c610892-c4fe-4875-ac9a-2f60499bd899",
+      "audio": "audio/4c610892-c4fe-4875-ac9a-2f60499bd899.wav",
+      "sha256": "90ae4ae38cf07c5bc6e1829b1ceff5067e8c1f463ce78e349b99080935d31773",
+      "bytes": 1377964,
+      "durationSec": 43.06,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793175044088,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "a20395a9-0f97-4d0c-ac2a-be534350c67f",
+      "audio": "audio/a20395a9-0f97-4d0c-ac2a-be534350c67f.wav",
+      "sha256": "a917f3e5a7312d1a34a7bf607a42822a0233954950e075677b6b36dc97158971",
+      "bytes": 659884,
+      "durationSec": 20.62,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793242541678,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "medium"
+      ]
+    },
+    {
+      "id": "d95519a1-a956-4dc9-ba72-1708a781c9c4",
+      "audio": "audio/d95519a1-a956-4dc9-ba72-1708a781c9c4.wav",
+      "sha256": "73620bc778ea7c0e96a2aab76e84e3270b85fd53c7db0ce9acd0032bbc57bfdd",
+      "bytes": 166444,
+      "durationSec": 5.2,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793412779931,
+      "stratum": "short-instruction",
+      "tags": [
+        "code-switch",
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "c944ec1f-9c35-4ce0-91a7-b4ae90ca9838",
+      "audio": "audio/c944ec1f-9c35-4ce0-91a7-b4ae90ca9838.wav",
+      "sha256": "a74ac7234188fb7e06aee57d566afba1e185ca9dcbd67d7a2eef41fa941c1749",
+      "bytes": 124204,
+      "durationSec": 3.88,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793417420385,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "c489be83-1fdb-4873-bddc-46436669a709",
+      "audio": "audio/c489be83-1fdb-4873-bddc-46436669a709.wav",
+      "sha256": "577e76de2da70a54698970b54a54c22e604324d3e23ee13131d2c853f3e20e05",
+      "bytes": 145964,
+      "durationSec": 4.56,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793417601706,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "82a59c35-7ef7-4631-a916-e4f02fb78773",
+      "audio": "audio/82a59c35-7ef7-4631-a916-e4f02fb78773.wav",
+      "sha256": "54c9eb7534e718d472abb192968f1d08ec2c12d2c321c68c7d8d308558c31d04",
+      "bytes": 113964,
+      "durationSec": 3.56,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793422469200,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "967cb292-6ed0-4c0e-82f4-69cc6afe80ec",
+      "audio": "audio/967cb292-6ed0-4c0e-82f4-69cc6afe80ec.wav",
+      "sha256": "65dc11f4ab648f45c2bc60808ae6be401b12bb710d3daf1f6a8d8ca0b2855960",
+      "bytes": 1004204,
+      "durationSec": 31.38,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793425026330,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "970202a0-c4c2-4480-a2f4-35abc1cf9189",
+      "audio": "audio/970202a0-c4c2-4480-a2f4-35abc1cf9189.wav",
+      "sha256": "b1871ffde5b80c2d4cd37cf9f1a99b4253cb138b88d08aacdc42806fab4b1ae0",
+      "bytes": 270764,
+      "durationSec": 8.46,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793428406754,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "d3452ff3-8bff-4d70-9a79-3e3c11ad06b2",
+      "audio": "audio/d3452ff3-8bff-4d70-9a79-3e3c11ad06b2.wav",
+      "sha256": "7f980d800882a78d4efd51e43cfaedf2785b9423bf6ab985b2622f5c32842ded",
+      "bytes": 239724,
+      "durationSec": 7.49,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1793444962844,
+      "stratum": "short-instruction",
+      "tags": [
+        "code-switch",
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "072756ad-6339-4332-993c-d8c3493dff3d",
+      "audio": "audio/072756ad-6339-4332-993c-d8c3493dff3d.wav",
+      "sha256": "bcbebf22b9a3bc1f3245325242fb4b8bd59fa5e465c587eca6458f7e428a0373",
+      "bytes": 241964,
+      "durationSec": 7.56,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794025576554,
+      "stratum": "code-switch",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "05405094-41bc-445e-ad87-7025f67be8f0",
+      "audio": "audio/05405094-41bc-445e-ad87-7025f67be8f0.wav",
+      "sha256": "53f9e99cd4eef7fa7c605aefe7582febbe291993d4c7933787d3555900a4f322",
+      "bytes": 400044,
+      "durationSec": 12.5,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794037981597,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "medium"
+      ]
+    },
+    {
+      "id": "34b4b172-485e-48a9-8f8f-6f664b5afa73",
+      "audio": "audio/34b4b172-485e-48a9-8f8f-6f664b5afa73.wav",
+      "sha256": "c907e2453afd75452b9e3135bf050a1113f1f4facab1dd62bcd898d5270873f8",
+      "bytes": 1291564,
+      "durationSec": 40.36,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794042912022,
+      "stratum": "long-dictation",
+      "tags": [
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "fca38c4a-d129-44b6-889a-b1b6d8c25c91",
+      "audio": "audio/fca38c4a-d129-44b6-889a-b1b6d8c25c91.wav",
+      "sha256": "d413fa207eeffc63173980fa460aa292becacf113466b3101c7a97323d2d41b5",
+      "bytes": 90284,
+      "durationSec": 2.82,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794068167197,
+      "stratum": "quiet-noise",
+      "tags": [
+        "quiet-noise",
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "26c00c47-d651-43e5-a796-a5b437aa9e79",
+      "audio": "audio/26c00c47-d651-43e5-a796-a5b437aa9e79.wav",
+      "sha256": "32e3c631f71ae5c3e1019e755f974d58e107b777145b87a7d2ff4fdbdb92c34d",
+      "bytes": 151084,
+      "durationSec": 4.72,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794102999543,
+      "stratum": "code-switch",
+      "tags": [
+        "code-switch",
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "08a9b7d6-3cbb-4dd6-92d5-7c49d7d2c0f6",
+      "audio": "audio/08a9b7d6-3cbb-4dd6-92d5-7c49d7d2c0f6.wav",
+      "sha256": "3f79a22e1f81e303142cdb323acd06141313306cbaa2b29bf966169d71fc67dd",
+      "bytes": 37484,
+      "durationSec": 1.17,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794138880254,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "82c2b87a-b5d0-41f7-9d8a-7162f32fc51a",
+      "audio": "audio/82c2b87a-b5d0-41f7-9d8a-7162f32fc51a.wav",
+      "sha256": "07d3c5a47a22d8e3451448899cfd10c091655ab495f7ea0218ad7e728f446328",
+      "bytes": 62764,
+      "durationSec": 1.96,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1794630638340,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "f39cdaa3-2047-484d-be6d-83ed64297520",
+      "audio": "audio/f39cdaa3-2047-484d-be6d-83ed64297520.wav",
+      "sha256": "b9e88152d195f148af934d92d6603a0819184f83f6fd744e42d725659a1fbfaf",
+      "bytes": 233644,
+      "durationSec": 7.3,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795398821363,
+      "stratum": "code-switch",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "6ce1c033-ccd4-4713-923c-f801ee34e670",
+      "audio": "audio/6ce1c033-ccd4-4713-923c-f801ee34e670.wav",
+      "sha256": "ce7fa2cd16ba4ca0c0629ad3b8db4924685075d2145903930323283e2de4e103",
+      "bytes": 666284,
+      "durationSec": 20.82,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795585779594,
+      "stratum": "code-switch",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "de4c6397-7c3f-4c4e-bf75-568ceed0130c",
+      "audio": "audio/de4c6397-7c3f-4c4e-bf75-568ceed0130c.wav",
+      "sha256": "7f9ff1a7f76ef88e456fbaa586f1a30c155d1771e64397c82b54042568a37fc7",
+      "bytes": 668844,
+      "durationSec": 20.9,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795625106028,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "3606ac2a-b399-49e9-9d52-e6f56988d3c7",
+      "audio": "audio/3606ac2a-b399-49e9-9d52-e6f56988d3c7.wav",
+      "sha256": "064a558e20e7909709a5af523cd6ccc1a998ff056b1302a0607b8386d1fc10f9",
+      "bytes": 53804,
+      "durationSec": 1.68,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795708036209,
+      "stratum": "short-instruction",
+      "tags": [
+        "short-instruction"
+      ]
+    },
+    {
+      "id": "1f7065c7-0428-418b-be8e-63e524641347",
+      "audio": "audio/1f7065c7-0428-418b-be8e-63e524641347.wav",
+      "sha256": "977601f07f4a8f46dc190a7abb0abb3e266fa0ae5f9ff4c1d0440028f6836c14",
+      "bytes": 1872684,
+      "durationSec": 58.52,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795863207309,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "ea5ccd30-7cec-48b7-bc0f-5aebc7e0e1a6",
+      "audio": "audio/ea5ccd30-7cec-48b7-bc0f-5aebc7e0e1a6.wav",
+      "sha256": "6e27f2c95d78ab3926a4148aa7f210c98978ce9600f4ff4787f8e06d963e216c",
+      "bytes": 810284,
+      "durationSec": 25.32,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795863284118,
+      "stratum": "medium",
+      "tags": [
+        "medium"
+      ]
+    },
+    {
+      "id": "504e543c-da32-4aa9-9a57-8d40e141ec5a",
+      "audio": "audio/504e543c-da32-4aa9-9a57-8d40e141ec5a.wav",
+      "sha256": "4e92776a1c11be37e9054e8ed1ccbabf65fa75cf644edde38ba1bad4b3c18388",
+      "bytes": 1852204,
+      "durationSec": 57.88,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795863959779,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "f4219b29-bf32-43cb-bca4-4add28e24727",
+      "audio": "audio/f4219b29-bf32-43cb-bca4-4add28e24727.wav",
+      "sha256": "e87666d6d4b04178809554a4bfd30b42cc8e982f7cce74188c16beaa095d5730",
+      "bytes": 786604,
+      "durationSec": 24.58,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795863973731,
+      "stratum": "medium",
+      "tags": [
+        "medium"
+      ]
+    },
+    {
+      "id": "b8a4e1a3-6423-4595-8936-16acf9a09e1a",
+      "audio": "audio/b8a4e1a3-6423-4595-8936-16acf9a09e1a.wav",
+      "sha256": "8c6d5ca24bd5880e1f09ddc974c1259575129fe2e05d931342e8c7a388b39c51",
+      "bytes": 1779564,
+      "durationSec": 55.61,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795864120375,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "6be80bf3-e4b1-438f-a27e-dabd1376575c",
+      "audio": "audio/6be80bf3-e4b1-438f-a27e-dabd1376575c.wav",
+      "sha256": "4337e1e2c79499f9baf7fe3dd45a56c8e1d7a71f678c2b2d072cfa0f215acafb",
+      "bytes": 1886764,
+      "durationSec": 58.96,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795867882021,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "474ec22e-78e1-46f0-9e53-069f73cce9ae",
+      "audio": "audio/474ec22e-78e1-46f0-9e53-069f73cce9ae.wav",
+      "sha256": "ca39c473d929513cc86df77ecbc51c6a6d50f2552f52b798917c5188f8bcdb59",
+      "bytes": 645804,
+      "durationSec": 20.18,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1795867896389,
+      "stratum": "medium",
+      "tags": [
+        "medium"
+      ]
+    },
+    {
+      "id": "8bee6b7d-b633-4f6e-ab99-9f4066681d3d",
+      "audio": "audio/8bee6b7d-b633-4f6e-ab99-9f4066681d3d.wav",
+      "sha256": "143d2711a9351f97a480b165bf2dedcf9336a3fe32590e45f8ff6e61673fae78",
+      "bytes": 432044,
+      "durationSec": 13.5,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796377850711,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "f2797072-487a-442f-9b3c-f5103cee53ff",
+      "audio": "audio/f2797072-487a-442f-9b3c-f5103cee53ff.wav",
+      "sha256": "709a60be98f9d94f90bae93b2f2704f18b5e4d7d04ae9259010373f85505b417",
+      "bytes": 404204,
+      "durationSec": 12.63,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796406267441,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "c15769e8-13d3-450c-9d8f-bdb1e8616c63",
+      "audio": "audio/c15769e8-13d3-450c-9d8f-bdb1e8616c63.wav",
+      "sha256": "9f25afcf6fb12ac9e223e7c6ff769dcff0b2b58d6863588745d0c907ce8c8e49",
+      "bytes": 1425964,
+      "durationSec": 44.56,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796459640715,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "edca28bd-e9ea-4c06-ba9b-d3972e73091c",
+      "audio": "audio/edca28bd-e9ea-4c06-ba9b-d3972e73091c.wav",
+      "sha256": "c5ab87b32e51bb65e4daaeff976aacdd358ef1cf68c2314ae6b592937f6e3a3d",
+      "bytes": 1034924,
+      "durationSec": 32.34,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796459929559,
+      "stratum": "self-correction",
+      "tags": [
+        "code-switch",
+        "long-dictation",
+        "self-correction"
+      ]
+    },
+    {
+      "id": "ae2b5d7f-594b-47c7-bf7a-30185618cdf7",
+      "audio": "audio/ae2b5d7f-594b-47c7-bf7a-30185618cdf7.wav",
+      "sha256": "1965a3804be887816bc9137a6b9cc506717cc2f767205b9a7451c3a9b26e81db",
+      "bytes": 979884,
+      "durationSec": 30.62,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796460269729,
+      "stratum": "self-correction",
+      "tags": [
+        "code-switch",
+        "medium",
+        "self-correction"
+      ]
+    },
+    {
+      "id": "24681cbc-6406-485a-85b1-2cd2af529c98",
+      "audio": "audio/24681cbc-6406-485a-85b1-2cd2af529c98.wav",
+      "sha256": "f964f2fe83900c3c67e00b954c9770936544cd2e6aea7567d0b157f36340243e",
+      "bytes": 1013804,
+      "durationSec": 31.68,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796460304817,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "7eff30e2-70f6-43f4-9d0b-31221e9a1b73",
+      "audio": "audio/7eff30e2-70f6-43f4-9d0b-31221e9a1b73.wav",
+      "sha256": "7f68f757dcacfef7eb45523e6a90f434f4f188567856f6d02a84493f0483f681",
+      "bytes": 810284,
+      "durationSec": 25.32,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796460328418,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "e1ca9648-6344-4aab-8d98-854c815cbdef",
+      "audio": "audio/e1ca9648-6344-4aab-8d98-854c815cbdef.wav",
+      "sha256": "f63183c130f4566bcb600ddcfcd371d7518bfcedf885e88c491afdb56a37697d",
+      "bytes": 713004,
+      "durationSec": 22.28,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796527559198,
+      "stratum": "self-correction",
+      "tags": [
+        "code-switch",
+        "medium",
+        "self-correction"
+      ]
+    },
+    {
+      "id": "16e7fd26-595a-4545-9034-27b752136551",
+      "audio": "audio/16e7fd26-595a-4545-9034-27b752136551.wav",
+      "sha256": "d67c362f92674a567dc7c89dd30d87b3787646be230d63de65011e66f676d5d4",
+      "bytes": 1246124,
+      "durationSec": 38.94,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796543637139,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "79ed8147-adbe-469c-b82e-f2e32c48d2f4",
+      "audio": "audio/79ed8147-adbe-469c-b82e-f2e32c48d2f4.wav",
+      "sha256": "d982f99b4b03e5d025b894ab788a8ef4d3f2383b485e27a19e90f723318cde56",
+      "bytes": 1206124,
+      "durationSec": 37.69,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1796543673970,
+      "stratum": "medium",
+      "tags": [
+        "medium"
+      ]
+    },
+    {
+      "id": "a6fd6f82-45ee-4c91-9c05-986d2626ca5c",
+      "audio": "audio/a6fd6f82-45ee-4c91-9c05-986d2626ca5c.wav",
+      "sha256": "72f96a8f2fe0c3251413d0f9a75b35b151646a694bdd6ca2ecf3fe21955bb411",
+      "bytes": 163244,
+      "durationSec": 5.1,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797044991825,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "35f82058-eb45-46c9-9923-9f5de88bbf65",
+      "audio": "audio/35f82058-eb45-46c9-9923-9f5de88bbf65.wav",
+      "sha256": "7821607b5b121e45a3921b250702bfe6485a3719ebdbccd43a5c35f519041e28",
+      "bytes": 819244,
+      "durationSec": 25.6,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797051222432,
+      "stratum": "long-dictation",
+      "tags": [
+        "code-switch",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "172d1aff-f35f-4397-853a-c14188d5299e",
+      "audio": "audio/172d1aff-f35f-4397-853a-c14188d5299e.wav",
+      "sha256": "a8e1297917357d46c60dca2ca106e815a2a26f73c2746fd93f3424a5bf0f19af",
+      "bytes": 494764,
+      "durationSec": 15.46,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797051753094,
+      "stratum": "medium",
+      "tags": [
+        "medium"
+      ]
+    },
+    {
+      "id": "17afaeac-71d6-4ec9-ad88-322cc06bae8a",
+      "audio": "audio/17afaeac-71d6-4ec9-ad88-322cc06bae8a.wav",
+      "sha256": "13fde1cf5ff56ca869ab8672366c4145700fc264ea2f20d701bf52c0cc189e29",
+      "bytes": 269484,
+      "durationSec": 8.42,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797054146172,
+      "stratum": "medium",
+      "tags": [
+        "code-switch",
+        "medium"
+      ]
+    },
+    {
+      "id": "1895cb7c-9397-4bcd-977d-0604fe58db26",
+      "audio": "audio/1895cb7c-9397-4bcd-977d-0604fe58db26.wav",
+      "sha256": "02ab4ebd7832f9ef0c65e9a87438455607d6a3445d1dfbc2c9a5a8237931b508",
+      "bytes": 816044,
+      "durationSec": 25.5,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797057270267,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "medium"
+      ]
+    },
+    {
+      "id": "11c4d569-0084-4021-8b54-1c9644a958e3",
+      "audio": "audio/11c4d569-0084-4021-8b54-1c9644a958e3.wav",
+      "sha256": "17edff970cbefc7050784ea801a6890b693b13d1fc11ff254b8e4ffee278a24b",
+      "bytes": 1107244,
+      "durationSec": 34.6,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797321624507,
+      "stratum": "identifier-dense",
+      "tags": [
+        "code-switch",
+        "identifier-dense",
+        "long-dictation"
+      ]
+    },
+    {
+      "id": "ac28f977-8584-4e3e-a2a8-4a3caa3b4c76",
+      "audio": "audio/ac28f977-8584-4e3e-a2a8-4a3caa3b4c76.wav",
+      "sha256": "6ea6ac6fb2a24ce960e1e423e6952a975e02261cd49949497353f41f63a20d41",
+      "bytes": 191404,
+      "durationSec": 5.98,
+      "providerId": "dashscope-omni-relay",
+      "ts": 1797321916507,
+      "stratum": "code-switch",
+      "tags": [
+        "code-switch",
+        "short-instruction"
+      ]
+    }
+  ]
+}

@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createInferenceClient } from '@/modules/llm-gateway/index.js';
-import { outputSafeBatchSize, planContextBatches } from '@/modules/quay/task-history-generation.model.js';
-import { TaskHistoryGenerationService, type TaskHistoryGenerationInput } from '@/modules/quay/task-history-generation.service.js';
-import { TASK_HISTORY_PROFILE_ID, taskHistoryFeatureSettings } from '@/modules/quay/task-history-generation.settings.js';
+import { outputSafeBatchSize, planContextBatches } from '@/modules/quay-history/task-history-generation.model.js';
+import { TaskHistoryGenerationService, type TaskHistoryGenerationInput } from '@/modules/quay-history/task-history-generation.service.js';
+import { TASK_HISTORY_PROFILE_ID, taskHistoryFeatureSettings } from '@/modules/quay-history/task-history-generation.settings.js';
 import { buildBaseline, buildExtractionPrompt, buildFrozenInput, buildSnapshot } from '@shared/task-history/pipeline.js';
 
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;

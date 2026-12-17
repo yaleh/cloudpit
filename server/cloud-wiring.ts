@@ -5,8 +5,9 @@
  * stays intact; this file is the stable root-level import surface for callers
  * outside the module.
  *
- * M2-2 (cloudflared process) and M2-1 (connector client) both landed in the
- * same package, so this seam re-exports both surfaces.
+ * M2-2 (cloudflared process), M2-1 (connector client) and M2-4 (heartbeat +
+ * suspended/revoked lifecycle) all landed in the same package, so this seam
+ * re-exports all three surfaces.
  */
 export {
   CLOUDFLARED_BINARY_PINS,
@@ -53,3 +54,22 @@ export {
   createCloudWiring,
 } from '@/modules/cloud/cloud-wiring.service.js';
 export type { CloudWiring, CloudWiringOptions } from '@/modules/cloud/cloud-wiring.service.js';
+
+export {
+  buildHeartbeatPayload,
+  createHeartbeatService,
+} from '@/modules/cloud/heartbeat.service.js';
+export type {
+  HeartbeatReadings,
+  HeartbeatService,
+  HeartbeatServiceOptions,
+  HeartbeatStatus,
+} from '@/modules/cloud/heartbeat.service.js';
+
+export { createCloudLifecycle } from '@/modules/cloud/cloud-lifecycle.service.js';
+export type {
+  CloudLifecycle,
+  CloudLifecycleOptions,
+  CloudLifecycleStatus,
+  CloudTunnel,
+} from '@/modules/cloud/cloud-lifecycle.service.js';

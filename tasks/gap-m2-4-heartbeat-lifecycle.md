@@ -1,7 +1,7 @@
 ---
 id: gap-m2-4-heartbeat-lifecycle
 title: "M2-4: Heartbeat + suspended/revoked lifecycle"
-status: ready
+status: done
 labels:
   - connector
   - m2
@@ -56,11 +56,3 @@ Implementation commit `319042048` on `task/gap-m2-4-heartbeat-lifecycle` (worktr
 
 - L_G server-import-cycle-budget: cycles=0 files=958 staticEdges=3898 dynamicEdges=8 sccs=[]
 - L_D architecture-lineBudget: total=314310 pinned=314310 newFileLimit=260
-
-## Blocker
-
-**2026-12-17T02:52:49.994Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: the 5 real-home-fixture reds under the isolated suite HOME (see Round 3 evidence above); fixed by the operator-HOME suite scope for this worktree.
-- run_id：wk-prod-anchor
-- session_id：7babe679-5096-4fef-8868-6999d6a619b8

@@ -546,6 +546,13 @@ const MANIFEST_PIN: readonly string[] = [
   // other four. The direction is one-way, so no SCC is added. `directoryManifest` and
   // `nodeCount` rise by five.
   'modules/quay',
+  // 2026-12-17 (gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth):
+  // the task-history-report.* / task-history-generation.* family moved out of `modules/quay`
+  // into its own sibling package. The one-way edges are `modules/quay -> modules/quay-history`
+  // (the routes and settings re-export) and `modules/quay-history -> modules/llm-gateway`; the
+  // new package never imports `modules/quay` back, so no SCC is added and every cycle group is
+  // untouched. `directoryManifest`/`nodeCount` rise 134 -> 135.
+  'modules/quay-history',
   'modules/quay/cli',
   'modules/quay/fleet',
   'modules/quay/read',

@@ -751,10 +751,12 @@
 # measured-set gate change: default (cheap) runs measured 4628 ms and 4527 ms, above the
 # old 3907 ms reading, so the line is re-pinned 3907 -> 4628 ms.
 4628	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
-# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-report.refresh.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay-history/tests/task-history-report.refresh.test.ts
 # (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
-# so the probe keeps a real reading rather than a placeholder.
-1183	server/modules/quay/tests/task-history-report.refresh.test.ts
+# so the probe keeps a real reading rather than a placeholder. Re-keyed from
+# server/modules/quay/tests/ when the file was extracted into modules/quay-history
+# (gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth).
+1183	server/modules/quay-history/tests/task-history-report.refresh.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-profile.test.ts
 # (THSR-006 shared inference profile/registry/precedence/capability criteria, added 2026-12-15): the file's own isolated run measured
 # 987 ms (tsx startup included), so the probe keeps a real reading.
@@ -767,10 +769,12 @@
 # (THSR-006 budget guard criteria, added 2026-12-15): the file's own isolated run measured
 # 1064 ms (tsx startup included), so the probe keeps a real reading.
 1064	server/modules/llm-gateway/tests/inference-budget-guard.test.ts
-# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-generation.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay-history/tests/task-history-generation.test.ts
 # (THSR-006 in-process generation criteria, added 2026-12-15): the file's own isolated run measured
-# 1077 ms (tsx startup included), so the probe keeps a real reading.
-1077	server/modules/quay/tests/task-history-generation.test.ts
+# 1077 ms (tsx startup included), so the probe keeps a real reading. Re-keyed from
+# server/modules/quay/tests/ when the file was extracted into modules/quay-history
+# (gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth).
+1077	server/modules/quay-history/tests/task-history-generation.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-session-artifact-owner.test.ts
 # (gap-provider-session-artifact-owner, added 2026-12-15: a new criterion file; no green ledger round
 # contains it yet). 3500 ms keeps it out of the top-8 slowest probe.
@@ -854,6 +858,14 @@
 # (gap-m2-1-connector-client, added 2026-12-17: a new criterion file; no green ledger round
 # contains it yet). 1365 ms keeps it out of the top-8 slowest probe.
 1365	server/modules/cloud/tests/connector-client.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/heartbeat.test.ts
+# (gap-m2-4-heartbeat-lifecycle, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/heartbeat.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloud-lifecycle.test.ts
+# (gap-m2-4-heartbeat-lifecycle, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/cloud-lifecycle.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-policy.test.ts
 # (gap-m2-3-public-origin, added 2026-12-17: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
