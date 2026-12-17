@@ -19,6 +19,7 @@ Implement the Cloudpit-side Connector API v1 client and Device Flow coordinator.
 - [x] rotate-secret uses a required Idempotency-Key; same key + same body replays the same new secret without the old secret; old secret then returns 401; new secret returns 200.
 - [x] Credentials are written atomically before cloudflared start; file mode is 0600 (or keychain); no secret appears in logs or argv.
 - [x] Negative control: omit Connector-API-Version -> 426; omit Idempotency-Key on rotate -> 400 invalid_request.
+- [x] PITLANE_BASE_URL 未设置时使用 DEFAULT_PITLANE_BASE_URL；设置为 http://127.0.0.1:8787/api/connector 时 client 使用 dev URL；非 localhost 的 HTTP base URL 被拒绝；源码扫描中 hub.cloudpit.dev / api/connector 各只出现一次（默认配置值）；每个请求仍带 Connector-API-Version: 1；publicOrigin/verificationUri 取自控制面响应，connector 不拼接。
 
 ## DoD
 
@@ -36,6 +37,7 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - server/modules/cloud/connector-contract.types.ts (new)
 - server/modules/cloud/connector-client.http.ts (new)
 - scripts/suite-duration-baseline.tsv
+- server/modules/cloud/cloud-wiring.service.ts (new)
 
 ## Cross-repo
 
@@ -56,3 +58,9 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - `scripts/suite-duration-baseline.tsv`: appended the new test file (1365 ms) via `node scripts/reseal-change-impact-pins.mjs --test server/modules/cloud/tests/connector-client.test.ts`; coverage after the append is 581/645 = 90.08% (≥ 90% floor). The pin file is declared in Touches because it is generated data.
 - Contract harness: the test resolves the frozen mock from `vendor/connector-v1/mock-server.mjs` (M2-5) first, then `CONNECTOR_CONTRACT_DIR` / `PITLANE_CONTRACT_DIR`, then the pinned Pitlane checkout; this run used Pitlane's frozen `b4d53c9` mock because M2-5 has not landed. No OpenAPI shape is copied into the repo.
 - Concurrent-session note: a `driver-anchor` (quay 0.38.0) session also implemented this task in the main checkout and rewrote this body at 2026-12-17 08:24 while the worker-driver run (`wk-prod-anchor`, worker pid 3011012) owned the worktree. The worker-driver worktree implementation is the delivered one; the readings above were taken after aligning the file split to this Touches list. The anchor's uncommitted main-checkout copy was not adopted.
+- Red (before implementation): `connector-client.test.ts` failed with `SyntaxError` exit 1 because `DEFAULT_PITLANE_BASE_URL` was not exported.
+- Green: `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → 10/10 pass, exit 0; includes the `PITLANE_BASE_URL is configurable and not hard-coded in source` subtest.
+- `PITLANE_CONTRACT_DIR=/nonexistent npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → 10/10 pass, exit 0 (vendored mock).
+- `npm run typecheck` exit 0; `oxlint server/modules/cloud server/cloud-wiring.ts` exit 0.
+- `architecture-ratchet` + `server-import-cycle-budget` → 25/25 pass, exit 0; new file 71 lines, root file 13 lines.
+- Source scan: `hub.cloudpit.dev` and `api/connector` each appear only once across `server/modules/cloud/*.ts` + `server/cloud-wiring.ts`, both in the default constants in `cloud-wiring.service.ts`.
