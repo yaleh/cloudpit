@@ -1,7 +1,7 @@
 ---
 id: gap-develop-full-suite-cancellation
 title: Develop full suite exits 1 with fail 0 / mass cancellation (cockpit fleet leak)
-status: todo
+status: ready
 labels:
   - gap
   - test-infra
