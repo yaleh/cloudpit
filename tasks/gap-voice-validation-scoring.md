@@ -60,3 +60,11 @@ goal_ac: AC-531
 
 ## ADR-007
 该轴仍暗,理由:本任务只新增 experiments/voice-model-validation 下的离线打分/报告与合成单测，未改 server/src/shared 依赖边，架构暗轴不由本任务观测。
+
+## Blocker
+
+**2026-12-17T08:40:14.601Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T08:40:08.730Z reason="another runner is already in flight (state=running, pid=2946645); re-run after it finishes" — no test was executed by this round
+- run_id：wk-prod-anchor
+- session_id：35875fc2-b78f-4e68-bcc8-158d77cb6e98
