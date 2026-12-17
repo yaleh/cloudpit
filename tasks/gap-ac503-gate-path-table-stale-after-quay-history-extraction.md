@@ -3,7 +3,7 @@ id: gap-ac503-gate-path-table-stale-after-quay-history-extraction
 title: "AC-503 gate path table is stale after the quay-history extraction: `--ac
   AC-503` reports not-evaluated because four hard-coded presentation paths still
   point at server/modules/quay and the old frontend contract"
-status: todo
+status: ready
 labels:
   - gap
   - defect
@@ -33,7 +33,7 @@ missing server/modules/quay/tests/task-history-report.test.ts
 
 **为什么早先的修复没有兜住**：THSR-004（`status: done`，`goal_ac: AC-503`）当年只让门在**当时的**路径上绿；`a1b2490ee` / `a31f8cfc4` 之后没有任何任务重跑 AC-503 判据，也没有任何测试钉住「门的路径表必须解析到真实文件」。`scripts/task-history-report.test.mjs` 的 AC-503 臂（`goal gate AC-503 passes against the committed presentation evidence`）现在也因此变红——它跑同一个门。
 
-<!-- dedup-ref --> **去重读数（立案时实测）**：`grep -rn "^goal_ac: AC-503" tasks/*.md` 只命中 `tasks/THSR-004.md`（`status: done`）；在飞扫描（todo / ready / needs-human 且认领 AC-503）0 命中。按 file-task 的 2a：`done` 只代表「已合并」，对现在仍为假的判据它是「旧修复没兜住」的证据，故新立案而非重复。拆包任务 `gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth`（done）是搬文件的机制；本任务是**门的路径表**机制，二者不同，独立立案。`task-granularity-advice.js` → `peers: []`、`mentions: []`。
+<!-- dedup-ref --> **去重读数（立案时实测）**：`grep -rn "^goal_ac: AC-503" tasks/*.md` 只命中 `tasks/THSR-004.md`（`status: done`）；在飞扫描（todo / ready / needs-human 且认领 **AC-503**）0 命中。按 file-task 的 2a：`done` 只代表「已合并」，对现在仍为假的判据它是「旧修复没兜住」的证据，故新立案而非重复。**并发同机制任务**：`gap-task-history-gate-stale-presentation-paths`（`ready`，`goal_ac: AC-500`）在同一窗口（03:25:15，早于本任务 23 秒）也把同一张路径表列为修复面，但它认领的是 AC-500 聚合判据，且其 DoD 明确「no evidence regeneration」；本任务承载 AC-503 判据并额外重录 `docs/evidence/THSR-004/goal-gate.json`。二者 Touches 重叠于 `scripts/task-history-goal-gate.mjs`，调度器会串行化；若对端先落地，本任务退化为「重跑门 + 重录证据」的验证轮（对端 DoD 明确不做），不重复实现。`task-granularity-advice.js` 立案时 → `peers: []`、`mentions: []`（对端任务在 advice 之后落盘）。
 
 **范围（只做让判据重新为真）**：把四个常量指向搬迁后的真实路径——`server/modules/quay-history/task-history-report.service.ts`、`server/modules/quay-history/task-history-report.routes.ts`、`src/modules/quay/taskHistoryReportModel.ts`、`server/modules/quay-history/tests/task-history-report.test.ts`——重跑门，并把刷新后的 `docs/evidence/THSR-004/goal-gate.json` 一并提交。不改展示实现、不改门判据语义、不放宽 fail-closed。
 
