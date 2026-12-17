@@ -72,7 +72,7 @@
     "src/modules/chat-voice/utils/voice/voiceContextPack.ts": 821,
     "src/modules/chat/ChatInterface.tsx": 1834,
     "src/modules/chat/transcript/ChatMessagesPane.tsx": 857,
-    "src/modules/chat/transcript/rows/MessageComponent.tsx": 910,
+    "src/modules/chat/transcript/rows/MessageComponent.tsx": 908,
     "src/modules/cockpit/cards/CockpitCard.tsx": 983,
     "src/modules/cockpit/derive/cockpitCardController.ts": 1703,
     "src/modules/cockpit/workspace/CockpitPage.tsx": 1900,
@@ -199,7 +199,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 314304,
+    "totalLines": 314302,
     "grandfathered": {
       "server/http-routes-wiring.ts": 409,
       "server/knowledge-facts-wiring.ts": 842,
@@ -632,7 +632,7 @@
       "src/modules/chat/tools/SubagentPanel.tsx": 281,
       "src/modules/chat/tools/ToolRenderer.tsx": 367,
       "src/modules/chat/transcript/ChatMessagesPane.tsx": 857,
-      "src/modules/chat/transcript/rows/MessageComponent.tsx": 910,
+      "src/modules/chat/transcript/rows/MessageComponent.tsx": 908,
       "src/modules/chat/transcript/selection/MessageCopyControl.tsx": 261,
       "src/modules/chat/transcript/ProviderSelectionEmptyState.tsx": 539,
       "src/modules/chat/transcript/ResidentSessionBadge.tsx": 290,
