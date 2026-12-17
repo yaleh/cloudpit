@@ -1,7 +1,7 @@
 ---
 id: gap-turn-tail-assistant-timestamp
 title: transcript 时间戳：每回合 assistant 只在末尾显示一次（进行中不显示、tool_use 也算末尾、导出同步）
-status: ready
+status: done
 labels:
   - transcript
   - ui
