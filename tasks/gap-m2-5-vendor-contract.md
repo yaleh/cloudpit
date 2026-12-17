@@ -1,7 +1,7 @@
 ---
 id: gap-m2-5-vendor-contract
 title: "M2-5a: Vendor frozen Connector API v1 contract + SHA-256 checker"
-status: todo
+status: ready
 labels:
   - connector
   - m2
