@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-go-no-go
 title: Voice 小模型验证：按预注册门槛裁决 go/no-go
-status: ready
+status: done
 labels:
   - gap
   - voice
