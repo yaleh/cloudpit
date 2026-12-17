@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 
 import { authRoutes, authenticateToken, createAuthRequestLogger, validateApiKey } from './modules/auth/index.js';
+import { createRemoteAccessModule } from './cloud-wiring.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
 import projectModuleRoutes from './modules/projects/projects.routes.js';
@@ -166,7 +167,6 @@ app.use('/api/worktrees', authenticateToken, worktreesRoutes);
 // TaskMaster API Routes (protected)
 app.use('/api/taskmaster', authenticateToken, taskmasterRoutes);
 
-
 // Commands API Routes (protected)
 app.use('/api/commands', authenticateToken, commandsRoutes);
 
@@ -237,7 +237,6 @@ app.use('/api/browser-use-mcp', browserUseMcpRoutes);
 
 // Browser API Routes (protected)
 app.use('/api/browser-use', authenticateToken, browserUseRoutes);
-
 
 // Session architecture graph (GOAL-049 / ADR-005). The module imports no sibling
 // feature module, so the composition root binds its two readers here: the
@@ -347,7 +346,8 @@ app.use(
 // API surface: the authenticated caller is the identity the underlying send is made as.
 app.use('/api/liaison', authenticateToken, liaisonModule.router);
 app.use('/api/scheduled-messages', authenticateToken, scheduledMessagesRoutes);
-
+// The remote-access connector's server surface (M2): connect/poll/status/disconnect behind auth.
+app.use('/api/remote-access', authenticateToken, createRemoteAccessModule().router);
 // The activity protocol's REST read port (protected). A late-joining client asks
 // for a session's current activity snapshot here before it starts hearing socket
 // frames; the snapshot shares its boot id and revision with the heartbeat frames

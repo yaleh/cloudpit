@@ -861,3 +861,13 @@
 # (gap-m2-3-public-origin, added 2026-12-17: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/cloud/tests/remote-origin.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access.routes.test.ts
+# (gap-remote-access-server-surface, added 2026-12-17: the four-endpoint route criterion; no green
+# ledger round contains it yet). One isolated bare run measured 2147 ms, so the row keeps a real
+# reading below the top-8 slowest probe.
+2147	server/modules/cloud/tests/remote-access.routes.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-lifecycle.test.ts
+# (gap-remote-access-server-surface, added 2026-12-17: the active/suspended/revoked lifecycle criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1299 ms, so the row keeps a
+# real reading below the top-8 slowest probe.
+1299	server/modules/cloud/tests/remote-access-lifecycle.test.ts

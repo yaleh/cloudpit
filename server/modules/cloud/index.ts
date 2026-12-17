@@ -125,3 +125,19 @@ export type {
   CloudLifecycleStatus,
   CloudTunnel,
 } from './cloud-lifecycle.service.js';
+
+// The M2 server surface: the four `/api/remote-access/*` endpoints, their
+// process-local coordinator, and the enrolled-session factory.
+export { createRemoteAccessModule, createRemoteAccessRouter } from './remote-access.routes.js';
+export { createRemoteAccessService } from './remote-access.service.js';
+export { createConnectorSession } from './remote-access.session.js';
+export type {
+  ConnectorSession,
+  RemoteAccessAuthorization,
+  RemoteAccessLogEvent,
+  RemoteAccessService,
+  RemoteAccessServiceOptions,
+  RemoteAccessSnapshot,
+  RemoteAccessStatus,
+  RemoteAccessTunnel,
+} from './remote-access.types.js';

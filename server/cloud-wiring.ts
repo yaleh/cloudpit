@@ -73,3 +73,14 @@ export type {
   CloudLifecycleStatus,
   CloudTunnel,
 } from '@/modules/cloud/cloud-lifecycle.service.js';
+
+export { createRemoteAccessModule, createRemoteAccessRouter } from '@/modules/cloud/remote-access.routes.js';
+export { createRemoteAccessService } from '@/modules/cloud/remote-access.service.js';
+export type {
+  RemoteAccessAuthorization,
+  RemoteAccessService,
+  RemoteAccessServiceOptions,
+  RemoteAccessSnapshot,
+  RemoteAccessStatus,
+  RemoteAccessTunnel,
+} from '@/modules/cloud/remote-access.types.js';
