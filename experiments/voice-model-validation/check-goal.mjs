@@ -4,8 +4,9 @@
  * the report/adjudication and the production-path boundary. It does not score or write.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 function flag(name, fallback) {
@@ -25,16 +26,48 @@ function readJson(path) {
 function git(argsIn, cwd) {
   return execFileSync('git', argsIn, { cwd, encoding: 'utf8' }).trim();
 }
+function readJsonl(path) {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line, index) => {
+      try { return JSON.parse(line); } catch (error) {
+        fail(`${path}:${index + 1} is not JSON: ${error.message}`);
+      }
+    });
+}
+function frontmatter(path) {
+  const text = readFileSync(path, 'utf8');
+  const match = text.match(/^---\n([\s\S]*?)\n---/);
+  if (!match) fail(`${path} has no frontmatter`);
+  const fields = {};
+  let current = null;
+  for (const line of match[1].split('\n')) {
+    const key = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (key) {
+      current = key[1];
+      fields[current] = key[2];
+      continue;
+    }
+    const item = line.match(/^\s+-\s+(.*)$/);
+    if (item && current) {
+      if (!Array.isArray(fields[current])) fields[current] = [];
+      fields[current].push(item[1].replace(/^["']|["']$/g, ''));
+    }
+  }
+  return fields;
+}
 
 const repoRoot = resolve('.');
 const preregPath = resolve(flag('--prereg', 'experiments/voice-model-validation/PREREG.md'));
 const reportPath = resolve(flag('--report', 'experiments/voice-model-validation/REPORT.md'));
 const dataRoot = flag('--data-root', '/data/home/yale/voice-validation-data');
+const manifestPath = resolve(flag('--manifest', 'experiments/voice-model-validation/manifest/voice-corpus.json'));
 const inputDir = join(dataRoot, 'out-final');
 const scoresPath = join(dataRoot, 'out', 'scores.json');
 const adjudicationPath = join(dirname(reportPath), 'ADJUDICATION.md');
 
-for (const path of [preregPath, reportPath, adjudicationPath, scoresPath]) {
+for (const path of [preregPath, reportPath, adjudicationPath, manifestPath, scoresPath]) {
   if (!existsSync(path)) fail(`missing required file ${path}`);
 }
 ok('PREREG, REPORT, ADJUDICATION and scores.json exist');
@@ -50,6 +83,61 @@ for (const name of outputs) {
   if (!existsSync(path)) fail(`missing final model output ${path}`);
 }
 ok(`all ${outputs.length} final model JSONL files exist`);
+
+const corpus = readJson(manifestPath);
+const sampleIds = new Set((corpus.samples ?? []).map((sample) => sample.id));
+if (sampleIds.size !== 48) fail(`expected 48 manifest samples, got ${sampleIds.size}`);
+for (const sample of corpus.samples) {
+  const audioPath = join(dataRoot, sample.audio);
+  if (!existsSync(audioPath)) fail(`manifest audio is missing: ${audioPath}`);
+  const digest = createHash('sha256').update(readFileSync(audioPath)).digest('hex');
+  if (digest !== sample.sha256) fail(`manifest hash mismatch for ${sample.id}: ${digest} != ${sample.sha256}`);
+}
+ok('48 manifest audio hashes recompute from the external data root');
+
+for (const name of outputs) {
+  const rows = readJsonl(join(inputDir, name));
+  if (rows.length % 48 !== 0) fail(`${name} has ${rows.length} rows, not a multiple of 48`);
+  const seen = new Set();
+  const sampleSeen = new Set();
+  for (const row of rows) {
+    if (!sampleIds.has(row.sampleId)) fail(`${name} has unknown sampleId ${row.sampleId}`);
+    sampleSeen.add(row.sampleId);
+    const rowKey = `${row.modelId ?? row.model}/${row.sampleId}/${row.arm}`;
+    if (seen.has(rowKey)) fail(`${name} duplicates ${rowKey}`);
+    seen.add(rowKey);
+    if (!row.arm) fail(`${name} row ${row.sampleId} has no arm`);
+    if (!row.promptVersion) fail(`${name} row ${row.sampleId}/${row.arm} has no promptVersion`);
+    if (!('latencyMs' in row) || !('peakRss' in row)) fail(`${name} row ${row.sampleId}/${row.arm} lacks latencyMs/peakRss`);
+    if (!row.modelRevision && !row.revision) fail(`${name} row ${row.sampleId}/${row.arm} lacks modelRevision/revision`);
+    if (!('quant' in row) && !Array.isArray(row.weights)) fail(`${name} row ${row.sampleId}/${row.arm} lacks quant/weights`);
+  }
+  for (const id of sampleIds) {
+    if (!sampleSeen.has(id)) fail(`${name} misses sample ${id}`);
+  }
+}
+ok('all model JSONL rows cover the 48 samples and carry revision, promptVersion, arm and latency/memory readings');
+
+const taskDir = join(repoRoot, 'tasks');
+const taskEdges = {
+  'gap-voice-validation-corpus-prereg': [],
+  'gap-voice-validation-lfm3': ['gap-voice-validation-corpus-prereg'],
+  'gap-voice-validation-qwen3-asr': ['gap-voice-validation-corpus-prereg'],
+  'gap-voice-validation-moss': ['gap-voice-validation-corpus-prereg'],
+  'gap-voice-validation-scoring': ['gap-voice-validation-lfm3', 'gap-voice-validation-qwen3-asr', 'gap-voice-validation-moss'],
+  'gap-voice-validation-go-no-go': ['gap-voice-validation-scoring'],
+};
+for (const [id, expectedDeps] of Object.entries(taskEdges)) {
+  const path = join(taskDir, `${id}.md`);
+  if (!existsSync(path)) fail(`missing task file ${path}`);
+  const fields = frontmatter(path);
+  if (fields.status !== 'done') fail(`${id} is ${fields.status}, not done`);
+  const actualDeps = Array.isArray(fields.depends_on) ? fields.depends_on : [];
+  if (actualDeps.slice().sort().join(',') !== expectedDeps.slice().sort().join(',')) {
+    fail(`${id} depends_on ${JSON.stringify(actualDeps)} != ${JSON.stringify(expectedDeps)}`);
+  }
+}
+ok('six tasks are done with the corpus -> models -> scoring -> go/no-go dependency edges');
 
 const preregCommit = Number(git(['log', '-1', '--format=%ct', '--', preregPath], repoRoot));
 if (!Number.isFinite(preregCommit) || preregCommit <= 0) fail('PREREG has no git commit time');
@@ -83,6 +171,11 @@ for (const token of ['go', 'no-go', 'not-evaluated', 'lfm3', 'qwen3-asr', 'moss'
   if (!adjudication.includes(token)) fail(`ADJUDICATION.md is missing '${token}'`);
 }
 ok('REPORT and ADJUDICATION carry every model and verdict vocabulary');
+
+for (const token of ['CER', 'WER', '标识符', '有害', '语义', '回声', 'p50', 'p90', 'CPU 延迟不代表生产']) {
+  if (!report.includes(token)) fail(`REPORT.md is missing the metric/disclaimer '${token}'`);
+}
+ok('REPORT carries per-sample/aggregate metrics and the CPU non-production disclaimer');
 
 const productionDiff = git(['diff', '--name-only', 'develop', '--', 'server', 'src', 'shared', 'package.json'], repoRoot);
 if (productionDiff !== '') fail(`production paths changed:\n${productionDiff}`);
