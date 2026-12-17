@@ -1,9 +1,10 @@
 /**
- * Cloudpit connector module public surface (M2-1).
+ * Cloudpit connector module public surface (M2-1 + M2-4).
  *
  * Consumers: `server/cloud-wiring.ts` and, later, the M2-5 Settings surface.
  * The canonical schema lives in the vendored `vendor/connector-v1/` contract
- * (M2-5); this barrel exports only the local client implementation.
+ * (M2-5); this barrel exports the local client, the credential store, the
+ * heartbeat loop and the suspended/revoked lifecycle.
  */
 export {
   CONNECTOR_API_VERSION,
@@ -44,3 +45,35 @@ export {
   createCloudWiring,
 } from './cloud-wiring.service.js';
 export type { CloudWiring, CloudWiringOptions } from './cloud-wiring.service.js';
+
+export {
+  HEARTBEAT_INITIAL_BACKOFF_SECONDS,
+  HEARTBEAT_JITTER_RATIO,
+  HEARTBEAT_MAX_BACKOFF_SECONDS,
+  HEARTBEAT_MAX_SECONDS,
+  HEARTBEAT_MIN_SECONDS,
+  buildHeartbeatPayload,
+  createHeartbeatService,
+  redactHeartbeatSecrets,
+} from './heartbeat.service.js';
+export type {
+  CloudflaredHeartbeatState,
+  CloudflaredReading,
+  HeartbeatLogEvent,
+  HeartbeatReadings,
+  HeartbeatService,
+  HeartbeatServiceOptions,
+  HeartbeatServiceOutcome,
+  HeartbeatServiceSnapshot,
+  HeartbeatStatus,
+} from './heartbeat.service.js';
+
+export { createCloudLifecycle } from './cloud-lifecycle.service.js';
+export type {
+  CloudLifecycle,
+  CloudLifecycleLogEvent,
+  CloudLifecycleOptions,
+  CloudLifecycleSnapshot,
+  CloudLifecycleStatus,
+  CloudTunnel,
+} from './cloud-lifecycle.service.js';

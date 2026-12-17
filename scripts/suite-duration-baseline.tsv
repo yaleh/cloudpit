@@ -828,3 +828,11 @@
 # (gap-m2-1-connector-client, added 2026-12-17: a new criterion file; no green ledger round
 # contains it yet). 1365 ms keeps it out of the top-8 slowest probe.
 1365	server/modules/cloud/tests/connector-client.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/heartbeat.test.ts
+# (gap-m2-4-heartbeat-lifecycle, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/heartbeat.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloud-lifecycle.test.ts
+# (gap-m2-4-heartbeat-lifecycle, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/cloud-lifecycle.test.ts
