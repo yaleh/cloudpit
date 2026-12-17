@@ -1,0 +1,8 @@
+{
+  "error": "authorization_pending",
+  "errorDescription": "The user has not approved yet.",
+  "requestId": "req_0123456789abcdef",
+  "details": {
+    "interval": 5
+  }
+}

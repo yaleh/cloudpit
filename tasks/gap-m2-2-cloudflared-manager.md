@@ -1,7 +1,7 @@
 ---
 id: gap-m2-2-cloudflared-manager
 title: "M2-2: cloudflared manager + disconnect"
-status: ready
+status: done
 labels:
   - connector
   - m2

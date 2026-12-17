@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -67,6 +67,16 @@ test('importing the notifications barrel does not open the database connection',
   const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'vapid-lazy-connection-'));
   const databasePathBeforeImport = path.join(temporaryDirectory, 'before-import.db');
   const databasePathAfterImport = path.join(temporaryDirectory, 'after-import.db');
+
+  // The probe's second `DATABASE_PATH` must ALREADY exist. `getConnection()` runs the one-time
+  // legacy migration when its target is absent and `<root>/database/auth.db` is present, and that
+  // migration prints `Migrated legacy database …` to stdout — which this criterion would read as
+  // the probe's only line and fail, even though nothing imported a connection early. That legacy
+  // file is an ordinary worktree artifact once any earlier suite run resolved the legacy path, so
+  // the criterion must not depend on its absence. An empty file is a valid empty SQLite database,
+  // and `migrateLegacyDatabase` returns early when the target exists (keeps the assertion below —
+  // that importing the barrel creates NO file — unchanged).
+  writeFileSync(databasePathAfterImport, '');
 
   const probeSource = [
     "process.env.DATABASE_PATH = process.env.PROBE_DATABASE_PATH_BEFORE_IMPORT;",
