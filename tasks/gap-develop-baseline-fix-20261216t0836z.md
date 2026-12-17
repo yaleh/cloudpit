@@ -80,3 +80,12 @@ fan-in 默认以隔离 provider HOME 跑套件（`QUAY_SUITE_HOME_MODE=isolated`
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只改五个测试在隔离 HOME 下的资源可见性判定与一处测试行数预算，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
+
+## Blocker
+
+**2026-12-17T07:37:07.819Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
+fan-in-ff-merge:    M tasks/gap-voice-validation-corpus-prereg.md
+- run_id：wk-prod-anchor
+- session_id：cf86740e-ae8a-4835-b9f2-cfc91c7d9302
