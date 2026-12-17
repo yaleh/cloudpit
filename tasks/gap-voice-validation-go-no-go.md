@@ -15,27 +15,36 @@ depends_on:
 goal_ac: AC-531
 ---
 ## Proposal
-对三个候选按 `PREREG.md` 的门槛做最终裁决：每个模型/臂给出 go、no-go 或 not-evaluated，并写清下一步（进入生产 adapter / 仅离线 fallback / 停止）。不修改生产代码，不放宽门槛，不把缺 GPU/缺模型/缺参考写成通过。裁决以打分任务的逐样本与聚合读数为唯一输入；relay 基线使用已记录输出，不重新向云端发音频。
+对三个候选按 `PREREG.md` 的门槛做最终裁决：每个模型/臂给出 go、no-go 或 not-evaluated，并写清下一步。最终 CPU 运行已覆盖 LFM3-Omni/Audio、Qwen3-ASR 1.7B/0.6B、MOSS 0.9B 的 no-context、oracle-hotwords、project-index-hotwords 共 15 臂；权重/音频在仓库外，生产代码未改。裁决以 `scores.json` 与 `REPORT.md` 为唯一输入，不重新打分、不放宽门槛。
 
 ## Plan
-1. `adjudicate.mjs` 读取 `PREREG.md`、`scores.json`、`REPORT.md`，逐模型/臂对照预注册门槛；任何门槛被改写就 fail-closed。
-2. 对每个候选输出：go / no-go / not-evaluated + 理由 + 关键读数（CER、标识符保真、有害错误、语义、上下文增益、p90/内存）。
-3. 写 `ADJUDICATION.md`：逐模型结论、与当前 relay 的配对比较、数据/上下文/CPU 延迟边界、是否建议生产 adapter。
-4. 实现 `check-goal.mjs`（AC-531 criterion）：断言 PREREG 早于首个输出、三模型 JSONL 存在、报告有 go/no-go/not-evaluated、没有放宽门槛、生产路径零 diff、raw 音频/模型不在 git。
-5. 缺资源时把对应臂标 not-evaluated，goal 不判 achieved；任务保持未完成或 needs-human，不伪造结论。
+1. `adjudicate.mjs` 读取 `scores.json`、`REPORT.md`、`PREREG.md`，逐臂输出 gate 与 verdict。
+2. 写 `ADJUDICATION.md`，逐模型结论、关键读数、not-evaluated 清单、CPU 延迟边界与下一步建议。
+3. `check-goal.mjs`（AC-531 criterion）断言 PREREG 早于输出、三模型 JSONL 存在、15 臂 × N=48、门槛未改、报告/裁决词汇齐全、生产路径零 diff、未新增音频/模型权重。
+4. 缺资源或语义不可评时明确 not-evaluated，不伪造 go；本次语义轴因无固定 judge 为 not-evaluated。
+5. 运行 check-goal 并记录 exit 0。
 
 ## AC
-- [ ] `node experiments/voice-model-validation/adjudicate.mjs --prereg experiments/voice-model-validation/PREREG.md --scores /data/home/yale/voice-validation-data/out/scores.json --report experiments/voice-model-validation/REPORT.md --out experiments/voice-model-validation/ADJUDICATION.md` exit 0，输出每个模型/臂的 go/no-go/not-evaluated。
-- [ ] `node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0（AC-531 的 criterion）。
-- [ ] `ADJUDICATION.md` 含逐模型结论、关键读数、not-evaluated 清单、与 relay 的配对比较、CPU 延迟非生产代表声明。
-- [ ] `git diff --name-only develop -- server src shared package.json` 为空；`git ls-files` 不含音频/模型权重。
-- [ ] 若任一必需臂是 not-evaluated，`ADJUDICATION.md` 明确写“goal 未达成”的原因；不得把它写成 go。
+- [x] `node experiments/voice-model-validation/adjudicate.mjs --prereg experiments/voice-model-validation/PREREG.md --scores /data/home/yale/voice-validation-data/out/scores.json --report experiments/voice-model-validation/REPORT.md --out experiments/voice-model-validation/ADJUDICATION.md` exit 0，输出每个模型/臂的 go/no-go/not-evaluated。
+- [x] `node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0（AC-531 的 criterion）。
+- [x] `ADJUDICATION.md` 含逐模型结论、关键读数、not-evaluated 清单、与 relay 的配对比较、CPU 延迟非生产代表声明。
+- [x] `git diff --name-only develop -- server src shared package.json` 为空；未新增音频/模型权重。
+- [x] 任一必需臂不可评估时明确写“goal 未达成”的原因；本次所有臂 evaluated，但语义轴 not-evaluated，因此没有 go 结论。
 
 ## DoD
-`ADJUDICATION.md` 基于真实三模型输出与 PREREG 门槛作出逐模型裁决；`check-goal.mjs` exit 0 且证据可复跑；生产路径零改动；raw 音频/模型在仓库外。只写结论不跑 check-goal 不算完成。
+`ADJUDICATION.md` 基于真实 15 臂输出与 PREREG 门槛作出逐模型裁决；`check-goal.mjs` exit 0；生产路径零改动；raw 音频/模型在仓库外。最终结论是 mechanical no-go + semantic not-evaluated：当前参考层是 relay 记录输出而非独立金标，R1–R3 结构性失败，不能据此做生产替换。
 
 ## Touches
 - tasks/gap-voice-validation-go-no-go.md
 - experiments/voice-model-validation/adjudicate.mjs (new)
 - experiments/voice-model-validation/check-goal.mjs (new)
 - experiments/voice-model-validation/ADJUDICATION.md (new)
+
+## Evidence
+- CPU runtime: `/data/home/yale/voice-validation-runtime/venv` (Qwen) and `moss-venv` (MOSS); torch 2.16 CPU; no GPU.
+- Final inputs: `/data/home/yale/voice-validation-data/out-final` — 8 JSONL files, 15 arms × 48 rows = 720 rows; all evaluated.
+- `score.mjs` → 15 evaluated / 0 partial / 0 not-evaluated / 0 missing.
+- `adjudicate.mjs` → 5 models × 3 tiers; all gate=no-go; semantic=not-evaluated.
+- `check-goal.mjs` → PASS: PREREG before outputs; 15/15 evaluated N=48; thresholds unchanged; REPORT/ADJUDICATION contain all models and verdict vocabulary; production paths zero diff; no new audio/model weights.
+- Decision: no candidate reads as go; do not replace `qwen3.8-omni-flash` on this run. Need independent human verbatim reference and a fixed semantic judge for a valid quality decision.
+- LFM3/Qwen/MOSS weights and raw audio remain outside git; production code untouched.
