@@ -2,7 +2,7 @@
 id: gap-remote-access-release-gate
 title: Remote Access connector release gate：cut tag + real dev-hub E2E + Pitlane
   AC-007 write-back
-status: needs-human
+status: todo
 labels:
   - connector
   - m2
