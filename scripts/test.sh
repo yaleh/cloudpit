@@ -4,7 +4,7 @@
 # Every stage runs even if an earlier one failed; the exit code is non-zero if any failed.
 # Env: QUAY_TEST_DRY=1 consumes args, validates positional files, then exits 0 without running.
 #      QUAY_TEST_CONCURRENCY_CEILING=<n> server-phase concurrency ceiling (default: adaptive,
-#                                 min(16, effective_cpu × K); see below).
+#                                 min(16, effective_cpu × K, memory-derived budget); see below).
 #      QUAY_TEST_CONCURRENCY_CEILING_K=<k> test seam: override K in the adaptive default
 #                                 (so the checker's fail-closed can be falsified).
 #      QUAY_TEST_FILE_TIMEOUT=<secs> per-process wall-clock bound (default 600).
@@ -226,16 +226,27 @@ CONCURRENCY=4
 # **中位涨 33×**，几乎每个文件都被垫到 ~47s 的地板。判红因此落在「每次不同的文件」上，
 # 而「每次不同」正是机制指纹 —— 不是那些测试各自的缺陷。
 #
-# ⛔ 上限不是固定字面量，而是 effective CPU 的函数。每个 `tsx --test` 进程的 CPU/内存占用
-# 是固定的，有效核越少，同样 N 路并发的排队/抢占/OOM 风险越高 —— 把 128 核档实测的膝点 16
-# 直接搬到 2/4/8 有效核的 cgroup 就是**过订阅**。默认上限 = min(自然上限 16, effective_cpu × K)：
+# ⛔ 上限不是固定字面量，而是 effective CPU **与 effective memory** 的函数。每个 `tsx --test`
+# 进程的 CPU/内存占用是固定的，有效核越少，同样 N 路并发的排队/抢占/OOM 风险越高 —— 把 128 核档
+# 实测的膝点 16 直接搬到 2/4/8 有效核的 cgroup 就是**过订阅**。默认上限 =
+# min(自然上限 16, effective_cpu × K, memory_derived)：
 #   · 16 = 128 核档实测的吞吐膝点（读数与复算命令见 scripts/server-phase-concurrency-check.sh
 #     的 SLOPE_TABLE 与完成记录的坡度表）。N=16 以上加并发只加压力、不换吞吐。
 #   · K 由**分档坡度表实测**推出，不得凭感觉设：server-phase-concurrency-check.sh 逐档验证
 #     公式的推荐值都落在该档实测 0 失败区间内。当前 K=1（每有效核一线程，128 核档被 16 夹住）。
 #   · bash 的 `nproc` **不是** cgroup bandwidth-quota 感知的（实测 CPUQuota=250% 下仍报 128），
 #     所以读 scripts/effective-capacity.sh 的 effective_cpu，而不是 nproc。
+#   · **内存档**同样必须夹：2026-12-17 在 memory.max=8G 的 cgroup 里请求
+#     --test-concurrency=16 时，整轮 `fail 0 / cancelled 593`（进程被一起取消）；同一 cgroup 的
+#     c4 轮 `cancelled 0`。只按 CPU 推上限时 128 核读数会把 cgroup 的内存上限完全忽略。
+#     memory_derived = floor((effective_mem_mb × 75% − reserve) / per-file budget)，下限 1：
+#       · 75% = 与 scripts/with-memory-cap.sh 的 DEFAULT_CAP_FRACTION 同一安全比例，给调用方
+#         shell / 兄弟进程留出 cap 外余量；
+#       · reserve = 2048MB，给 anchor（test.sh + tsx 父进程）与非测试兄弟进程；
+#       · per-file = 1024MB，逐文件 `tsx --test` 进程的保守预算。
+#     8G ⇒ floor((6144 − 2048) / 1024) = 4；≥ 32G 时该档不再低于 16（246G 主机行为不变）。
 #   · 探测不可用 / 读数缺失 / 不可解析 ⇒ fail-open 回 16（本机 128 核档既有默认），不改既有行为。
+#     内存行缺失时只按 CPU 夹，而不是把上限压到 1 —— fail-open 的方向必须是“保持既有行为”。
 #
 # ⛔ 夹取只在【超过上限】时发生：调用方调**低**（例如 4）必须原样生效 —— 既有契约，
 # server/shared/tests/quay-test-script.test.ts 与 gap-suite-hang-watchdog 的 AC 都在断言它。
@@ -244,15 +255,35 @@ CONCURRENCY=4
 CEILING_CAP=16
 CEILING_K="${QUAY_TEST_CONCURRENCY_CEILING_K:-1}"
 case "$CEILING_K" in ''|*[!0-9]*|0) CEILING_K=1 ;; esac
+CEILING_MEMORY_FRACTION_NUM=75
+CEILING_MEMORY_FRACTION_DEN=100
+CEILING_MEMORY_RESERVE_MB=2048
+CEILING_MEMORY_PER_FILE_MB=1024
 
 adaptive_ceiling() {
-  local out cpu scaled
+  local out cpu mem cpu_scaled mem_based scaled
   out="$(bash "$ROOT_DIR/scripts/effective-capacity.sh" 2>/dev/null)" \
     || { printf '%s' "$CEILING_CAP"; return; }
   cpu="$(printf '%s\n' "$out" | sed -n 's/^effective_cpu=\([0-9][0-9]*\)$/\1/p' | head -1)"
   case "$cpu" in ''|*[!0-9]*|0) printf '%s' "$CEILING_CAP"; return ;; esac
-  scaled=$((cpu * CEILING_K))
-  [ "$scaled" -gt "$CEILING_CAP" ] && scaled="$CEILING_CAP"
+  cpu_scaled=$((cpu * CEILING_K))
+  [ "$cpu_scaled" -gt "$CEILING_CAP" ] && cpu_scaled="$CEILING_CAP"
+  [ "$cpu_scaled" -lt 1 ] && cpu_scaled=1
+
+  mem_based="$CEILING_CAP"
+  mem="$(printf '%s\n' "$out" | sed -n 's/^effective_mem_mb=\([0-9][0-9]*\)$/\1/p' | head -1)"
+  case "$mem" in
+    ''|*[!0-9]*|0) : ;; # fail-open: no usable memory reading -> keep the CPU-only ceiling
+    *)
+      mem_based=$(( (mem * CEILING_MEMORY_FRACTION_NUM / CEILING_MEMORY_FRACTION_DEN
+                     - CEILING_MEMORY_RESERVE_MB) / CEILING_MEMORY_PER_FILE_MB ))
+      [ "$mem_based" -lt 1 ] && mem_based=1
+      [ "$mem_based" -gt "$CEILING_CAP" ] && mem_based="$CEILING_CAP"
+      ;;
+  esac
+
+  scaled="$cpu_scaled"
+  [ "$mem_based" -lt "$scaled" ] && scaled="$mem_based"
   [ "$scaled" -lt 1 ] && scaled=1
   printf '%s' "$scaled"
 }
