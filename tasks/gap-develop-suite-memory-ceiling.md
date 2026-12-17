@@ -1,7 +1,7 @@
 ---
 id: gap-develop-suite-memory-ceiling
 title: scripts/test.sh 服务端并发上限按 effective memory 夹取（8G ⇒ 4）
-status: ready
+status: done
 labels:
   - gap
   - test-infra

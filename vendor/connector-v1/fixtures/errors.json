@@ -1,0 +1,105 @@
+{
+  "invalid_request": {
+    "error": "invalid_request",
+    "errorDescription": "The request is missing or malformed.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "unsupported_version": {
+    "error": "unsupported_version",
+    "errorDescription": "Connector-API-Version must be 1.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "supportedVersions": [1] }
+  },
+  "authorization_pending": {
+    "error": "authorization_pending",
+    "errorDescription": "The user has not approved yet.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "interval": 5 }
+  },
+  "slow_down": {
+    "error": "slow_down",
+    "errorDescription": "Polling too fast; increase the interval by 5 seconds.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "retryAfterSeconds": 5 }
+  },
+  "access_denied": {
+    "error": "access_denied",
+    "errorDescription": "The user denied the request.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "expired_token": {
+    "error": "expired_token",
+    "errorDescription": "Device code expired.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "already_used": {
+    "error": "already_used",
+    "errorDescription": "This device code has already been used.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "quota_exceeded": {
+    "error": "quota_exceeded",
+    "errorDescription": "Instance quota reached (3).",
+    "requestId": "req_0123456789abcdef",
+    "details": { "limit": 3, "active": 3 }
+  },
+  "invalid_slug": {
+    "error": "invalid_slug",
+    "errorDescription": "The requested slug is invalid or reserved.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "slug": "Bad Slug" }
+  },
+  "provisioning": {
+    "error": "provisioning",
+    "errorDescription": "The instance is still being provisioned; retry later.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "retryAfterSeconds": 5 }
+  },
+  "unauthorized": {
+    "error": "unauthorized",
+    "errorDescription": "Missing bearer token.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "invalid_secret": {
+    "error": "invalid_secret",
+    "errorDescription": "Invalid instance secret.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "revoked": {
+    "error": "revoked",
+    "errorDescription": "Instance has been revoked.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "not_found": {
+    "error": "not_found",
+    "errorDescription": "The requested resource was not found.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "instance_mismatch": {
+    "error": "instance_mismatch",
+    "errorDescription": "Credential belongs to a different instance.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "rate_limited": {
+    "error": "rate_limited",
+    "errorDescription": "Too many requests.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "retryAfterSeconds": 60 }
+  },
+  "provisioning_unavailable": {
+    "error": "provisioning_unavailable",
+    "errorDescription": "Provisioning dependency is temporarily unavailable.",
+    "requestId": "req_0123456789abcdef",
+    "details": { "retryAfterSeconds": 30 }
+  },
+  "internal_error": {
+    "error": "internal_error",
+    "errorDescription": "Unexpected server error.",
+    "requestId": "req_0123456789abcdef"
+  },
+  "idempotency_conflict": {
+    "error": "idempotency_conflict",
+    "errorDescription": "Idempotency-Key was reused with a different request.",
+    "requestId": "req_0123456789abcdef"
+  }
+}

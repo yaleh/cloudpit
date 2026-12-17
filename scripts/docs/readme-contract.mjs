@@ -53,6 +53,7 @@ export const SETTINGS_SURFACE_LABELS = {
   thisDevice: 'This device',
   git: 'Git',
   api: 'API & Tokens',
+  remoteAccess: 'Remote Access',
   voice: 'Voice',
   tasks: 'Tasks',
   inference: 'Inference',
