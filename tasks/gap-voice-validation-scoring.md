@@ -29,7 +29,7 @@ goal_ac: AC-531
 ## AC
 - [ ] `node --test experiments/voice-model-validation/tests/score.test.mjs` exit 0，覆盖 CER/WER、标识符保真、上下文回声、空输出、缺失臂。
 - [ ] `node experiments/voice-model-validation/score.mjs --manifest experiments/voice-model-validation/manifest/voice-corpus.json --inputs /data/home/yale/voice-validation-data/out --references /data/home/yale/voice-validation-data/references.json --out /data/home/yale/voice-validation-data/out/scores.json` exit 0，每个模型/臂都有逐样本读数或 not-evaluated。
-- [ ] `node experiments/voice-model-validation/report.mjs --scores ... --prereg ... --out experiments/voice-model-validation/REPORT.md` exit 0，报告含逐样本表、聚合、N、p50/p90 与“CPU 延迟非生产代表”声明。
+- [ ] `node experiments/voice-model-validation/report.mjs --scores /data/home/yale/voice-validation-data/out/scores.json --prereg experiments/voice-model-validation/PREREG.md --out experiments/voice-model-validation/REPORT.md` exit 0，报告含逐样本表、聚合、N、p50/p90 与“CPU 延迟非生产代表”声明。
 - [ ] 报告显式写明 context 重建/oracle 的性质；不把 relay 记录输出当逐字金标。
 - [ ] `git diff --name-only develop -- server src shared package.json` 为空。
 
