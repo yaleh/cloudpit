@@ -467,8 +467,19 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * guards/assertions for THIS provider surface, not a copied provider file and
  * not shared-helper duplication; the only-shrinks rule still binds the corpus
  * going forward.
+ * RECORDED CHANGE (2026-12-17, gap-ac483-available-commands-session-new-chunk-race):
+ * re-pinned 107,745 → 107,843 (+98), measured on the merged tree (develop
+ * `f8dcb17d1` merged in). The added lines are `agy-resident-acp.test.ts`'s
+ * deterministic pre-adopt control-frame arms: the single-chunk transport arm
+ * that coalesces `session/new`'s reply with the `available_commands_update`
+ * into one `process.stdout.write`, and the host-scoped unambiguous-fallback arm
+ * (own host only, ambiguous candidates dropped, adopted sessions still matched
+ * exactly). They are new real-behaviour asserts for this provider surface — the
+ * router's adopt-race regression guard — not a copy of another provider file
+ * and not shared-helper duplication; the only-shrinks rule still binds the
+ * corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_745;
+const PROVIDER_TEST_LOC_BUDGET = 107_843;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
