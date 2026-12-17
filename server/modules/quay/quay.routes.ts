@@ -38,9 +38,9 @@ import type {
 import type { QuayUriErrorCode } from './read/quay-uri-resolve.js';
 import {
   createTaskHistoryReportService,
+  registerTaskHistoryReportRoute,
   type TaskHistoryReportService,
-} from './task-history-report.service.js';
-import { registerTaskHistoryReportRoute } from './task-history-report.routes.js';
+} from '../quay-history/index.js';
 import type { SessionMentionsService } from './session-mentions.service.js';
 import type { SessionTaskChainService } from './session-task-chain.service.js';
 import type { createQuayService } from './service/index.js';
