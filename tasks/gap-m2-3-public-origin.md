@@ -1,7 +1,7 @@
 ---
 id: gap-m2-3-public-origin
 title: "M2-3: Remote public origin + security gates"
-status: done
+status: ready
 labels:
   - connector
   - m2
