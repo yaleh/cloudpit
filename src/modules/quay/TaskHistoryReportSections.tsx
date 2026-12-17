@@ -2,8 +2,8 @@ import type {
   TaskHistoryReportEvidenceRef,
   TaskHistoryReportJudgment,
   TaskHistoryReportReading,
-} from '@/modules/quay/taskHistoryReport';
-import { taskEvidenceBoardPath, taskEvidenceQuayUri } from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
+import { taskEvidenceBoardPath, taskEvidenceQuayUri } from '@/modules/quay/taskHistoryReportModel';
 
 /**
  * The report's semantic body, and the ONE evidence control it reuses.

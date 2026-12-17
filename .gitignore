@@ -149,6 +149,9 @@ dev-debug.log
 
 # Task files
 tasks.json
+# The docs demo seed's quay board is a checked-in fixture, not a runtime task dump: without this
+# negation the `tasks.json` rule above silently drops it from every fresh checkout.
+!scripts/fixtures/docs-demo/quay/tasks.json
 
 # ArchGuard refresh staging (server/modules/architecture/refresh-publish.ts). A first-level
 # temporary work-dir beside .archguard/ — its parent must be the project root, because

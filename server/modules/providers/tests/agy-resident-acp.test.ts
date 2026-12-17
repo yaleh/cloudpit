@@ -59,10 +59,10 @@ delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
 const { agyDefaultBuiltinModel } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
 );
 const { AGY_PREDEFINED_MODELS } = await import(
-  '@/modules/providers/list/agy/host/agy-builtin-models.js'
+  '@/modules/providers/list/agy/host/catalog/agy-builtin-models.js'
 );
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
 const {

@@ -257,13 +257,17 @@
     },
     "messages": {
       "showingOf": "显示 {{shown}} / {{total}} 条消息",
+      "loadedOf": "已加载 {{loaded}} / {{total}} 条消息",
       "loadEarlier": "加载更早的消息",
       "loadAll": "加载全部消息",
       "loadingAll": "正在加载全部消息...",
       "allLoaded": "全部消息已加载",
       "perfWarning": "已加载全部消息 - 滚动可能变慢。点击「滚动到底部」恢复性能。",
       "showEarlier": "显示更早的消息",
-      "showAll": "显示所有消息"
+      "showAll": "显示所有消息",
+      "olderPageError": "无法加载更早的消息",
+      "olderPageErrorNoProgress": "无法加载更早的消息 — 历史仍在变化",
+      "retry": "重试"
     }
   },
   "shell": {
@@ -534,5 +538,11 @@
     "alwaysAccept": "总是接受",
     "alwaysReject": "总是拒绝"
   },
-  "messageNotFound": "没有找到这条消息。"
+  "messageNotFound": "没有找到这条消息。",
+  "modelLibrary": {
+    "effortLevels": "推理强度",
+    "effortLevelsHint": "Cloudpit 会发送这些强度等级；上游是否采纳尚未验证。",
+    "effortSummary": "推理强度：{{levels}}",
+    "useClaudeLevels": "使用 Claude 的等级"
+  }
 }

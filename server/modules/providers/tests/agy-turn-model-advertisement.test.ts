@@ -53,7 +53,7 @@ const { AgyAcpConnection } = await import(
   '@/modules/providers/list/agy/acp/agy-acp-connection.js'
 );
 const { AGY_MODEL_NOT_ADVERTISED, normalizeAgyAdvertisedModels } = await import(
-  '@/modules/providers/list/agy/host/agy-turn-model-resolution.js'
+  '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js'
 );
 
 type Frame = Record<string, unknown>;

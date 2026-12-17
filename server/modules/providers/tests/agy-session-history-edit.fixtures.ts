@@ -8,7 +8,7 @@ import {
   CHUNK_BYTES,
   conversationPaths,
   type AgyHistoryEditRoots,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 
 /**
  * Seeded fixtures that reproduce the measured agy 1.5.30 shapes: a

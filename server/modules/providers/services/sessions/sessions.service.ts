@@ -6,7 +6,6 @@ import { projectsDb, sessionProfileBindingDb, sessionsDb } from '@/modules/datab
 import { compileStoredSessionFilter } from '@/modules/projects/index.js';
 import { quayService } from '@/modules/quay/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { resolveProviderSessionId as resolveProviderSessionIdRow } from '@/modules/providers/services/runtime/provider-session-id.js';
 import { sessionHistoryCache } from '@/modules/providers/services/runtime/session-history-cache.service.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
@@ -14,6 +13,7 @@ import type { SessionLifecycleReading } from '@/modules/session-hosts/index.js';
 import { readChatRunRegistryPort, type ChatRunRegistryPort } from '@/shared/ports/chat-run-registry.port.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import { readSessionRunEventWriterPort } from '@/shared/ports/session-run-events.port.js';
+import { isOwnerScopedProvider } from '@/shared/types/provider-owner-scope.js';
 import type {
   FetchHistoryOptions,
   FetchHistoryResult,
@@ -24,6 +24,12 @@ import type {
   SessionLaunchSelection,
 } from '@/shared/types.js';
 import { AppError, classifyEphemeralProjectPath, sliceAroundIndex, sliceTailPage } from '@/shared/utils.js';
+
+import { providerCapabilitiesService } from '../provider-capabilities.service.js';
+import { createSessionExecutionCoordinator } from '../session-execution.coordinator.js';
+
+import { createSessionDisposalCoordinator, type SessionDisposalCommand } from './session-disposal.coordinator.js';
+import { resolveCreateLifecycleMode } from './session-lifecycle-mode.js';
 
 type CreateAppSessionResult = {
   sessionId: string;
@@ -104,6 +110,66 @@ function readChatRunLiveness(): ChatRunRegistryPort<unknown, unknown, RunningSes
 /** Session-addressed "is a run still owed?" — the port's optional read, degraded to false. */
 function isSessionProcessing(sessionId: string): boolean {
   return readChatRunLiveness().isProcessing?.(sessionId) ?? false;
+}
+
+/**
+ * The session execution owner's disposal command, wired to the live owners (the
+ * chat-run port, host manager, session repository and fleet event writer — the
+ * existing seams, not copies of their state). Both entry points call it.
+ */
+const sessionDisposal = createSessionDisposalCoordinator({
+  isProcessing: (sessionId) => isSessionProcessing(sessionId),
+  releaseHost: (sessionId) => sessionHostManager.releaseSessionForDisposal(sessionId),
+  removeTranscript: (filePath) => removeFileIfExists(filePath),
+  supersededTranscripts: (sessionId) => sessionsDb.getSupersededTranscriptPaths(sessionId),
+  setArchived: (sessionId, archived) => sessionsDb.updateSessionIsArchived(sessionId, archived),
+  clearSuperseded: (sessionId) => sessionsDb.clearSupersededProviderSessions(sessionId),
+  deleteRow: (sessionId) => sessionsDb.deleteSessionById(sessionId),
+  publishClosed: (sessionId, reason) => {
+    readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason });
+  },
+});
+
+/**
+ * The session execution policy this facade delegates to: mode changes and
+ * disposals share one ordering/capability/failure contract, and a disposal is
+ * the decision table above rather than a second implementation of it.
+ */
+const sessionExecution = createSessionExecutionCoordinator({
+  resolveLifecycleModes: (provider) => providerCapabilitiesService.resolveLifecycleModes(provider),
+  hasRuntime: (provider) => {
+    try {
+      return Boolean(readProviderRegistryPort().resolveProvider(provider)?.runtime);
+    } catch {
+      return false;
+    }
+  },
+  dispose: (command: SessionDisposalCommand) => sessionDisposal.dispose(command),
+});
+
+/** The row facts the disposal command needs, read from the durable session. */
+function disposalSubject(session: { session_id: string; jsonl_path?: string | null }) {
+  return { sessionId: session.session_id, jsonlPath: session.jsonl_path ?? null };
+}
+
+/** The single-session entry point's public answer for a refused disposal. */
+function disposalRefusalError(sessionId: string, reason: 'running' | 'host-close-failed' | 'row-vanished'): AppError {
+  if (reason === 'running') {
+    return new AppError(`Session "${sessionId}" has a run in flight and cannot be archived or deleted.`, {
+      code: 'SESSION_RUNNING',
+      statusCode: 409,
+    });
+  }
+  if (reason === 'host-close-failed') {
+    return new AppError(`Session "${sessionId}" is still served by a host that failed to close.`, {
+      code: 'SESSION_HOST_CLOSE_FAILED',
+      statusCode: 409,
+    });
+  }
+  return new AppError(`Session "${sessionId}" was not found.`, {
+    code: 'SESSION_NOT_FOUND',
+    statusCode: 404,
+  });
 }
 
 type SessionDetails = {
@@ -347,45 +413,6 @@ function resolveProjectDisplayName(
 }
 
 /**
- * Resolves the lifecycle mode a new session is created with.
- *
- * An explicit selection always wins, but only if the provider's capability
- * matrix really lists it: a mode the provider does not implement (including a
- * typo that reached here as a string) is refused with the same tagged error the
- * dedicated lifecycle switch uses, rather than stored and discovered later by
- * the dispatcher. An omitted selection reads the provider's declared default
- * through the capability service — the ONE place that declaration lives — so no
- * creation entry point carries its own provider-id branch.
- *
- * Consumed by `sessionsService.createAppSession`, and therefore by the HTTP
- * session gateway, the MCP `session_create` adapter and Cockpit alike.
- */
-function resolveCreateLifecycleMode(
-  provider: LLMProvider,
-  requested: HostMode | undefined,
-): HostMode {
-  const declared = providerCapabilitiesService.resolveLifecycleModes(provider);
-  if (requested !== undefined) {
-    if (!declared.includes(requested)) {
-      throw new AppError(
-        `Provider "${provider}" does not implement "${requested}" lifecycle mode.`,
-        { code: 'LIFECYCLE_MODE_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
-    return requested;
-  }
-
-  // A declared default is only honoured when the provider also lists the mode:
-  // the matrix promises both, and a mismatch is a defect in the declaration, not
-  // a reason to create a session in a mode its driver cannot serve.
-  const providerDefault = providerCapabilitiesService.resolveDefaultLifecycleMode(provider);
-  if (declared.includes(providerDefault)) {
-    return providerDefault;
-  }
-  return 'per-run';
-}
-
-/**
  * Application service for provider-backed session message operations.
  *
  * Callers pass a provider id and this service resolves the concrete provider
@@ -405,8 +432,8 @@ export type SessionSelectionFilters = {
 export type BulkSessionSkippedByReason = {
   /** A run is still in flight (the chat-run registry reports processing). */
   running: number;
-  /** A live process host serves the session right now. */
-  liveHost: number;
+  /** A live host was found but its process close rejected; the row is retained. */
+  hostCloseFailed: number;
   /** The id has no session row (already deleted, or never existed). */
   notFound: number;
   /** The row records a different user than the caller. */
@@ -422,15 +449,15 @@ export type BulkSessionActionResult = {
 };
 
 /**
- * The live resources that protect a session from a bulk action, read through
- * the same pair of judgments the action applies.
+ * The live resources a selection reports, read through the same pair of
+ * judgments the disposal coordinator applies.
  *
  * `lifecycle_mode === 'resident'` is a *stored preference*, not a process: a
- * dead resident row (no run, no live host) is NOT protected, which is what lets
- * the Temporary cleanup delete the rows the last restart orphaned. Only a run
- * still owed (`running`) or a host actually serving the session (`live-host`)
- * stands in the way. `running` wins when both apply so the two readings cannot
- * double-count one session.
+ * dead resident row (no run, no live host) is NOT live, which is what lets the
+ * Temporary cleanup delete the rows the last restart orphaned. A run still owed
+ * (`running`) refuses disposal; a host actually serving the session
+ * (`live-host`) is released by it. `running` wins when both apply so the two
+ * readings cannot double-count one session.
  */
 function liveSessionProtection(sessionId: string): 'running' | 'live-host' | null {
   if (isSessionProcessing(sessionId)) return 'running';
@@ -526,12 +553,11 @@ export const sessionsService = {
    * here, server-side, is what makes "select all matching" mean the whole set
    * rather than the 40 rows in the DOM.
    *
-   * `protected` is the live half of the same judgment the bulk action applies:
-   * how many of `count` a bulk action would refuse to touch because a run is in
-   * flight or a live host serves them. The browser renders `N selected · M
-   * protected` from it and disables Delete when nothing is actionable. A dead
-   * resident row is not protected — the stored `resident` mode is a preference,
-   * not a process.
+   * `protected` is the live half of the disposal judgment: how many of `count`
+   * carry a run in flight (refused) or a live host (released by the action).
+   * The browser renders `N selected · M protected` from it and disables Delete
+   * when nothing is actionable. A dead resident row is not protected — the
+   * stored `resident` mode is a preference, not a process.
    */
   createSessionSelection(
     filters: SessionSelectionFilters,
@@ -556,10 +582,12 @@ export const sessionsService = {
    * Archives or deletes many sessions at once.
    *
    * A selection token is the whole-facet form; an explicit id list is the
-   * "these rows" form. A session with a run in flight (`running`) or a live
-   * host serving it (`live-host`) is skipped — a bulk action must not kill a
-   * live conversation. A stored `resident` mode with no process behind it is
-   * NOT a reason to skip: that row is exactly what cleanup is for.
+   * "these rows" form. Each row goes through the same disposal coordinator the
+   * single-session path uses, so the bulk action differs only in selection and
+   * reporting: an owed run is skipped, a live host is released before the row
+   * moves, and a failed close leaves the row in place and is counted. A stored
+   * `resident` mode with no process behind it is NOT a reason to skip: that row
+   * is exactly what cleanup is for.
    */
   async bulkMaintainSessions(
     input: {
@@ -567,7 +595,6 @@ export const sessionsService = {
       sessionIds?: string[];
       action: 'archive' | 'delete';
       deletedFromDisk?: boolean;
-      skipRunning?: boolean;
     },
     dshOwnerUserId?: number,
   ): Promise<BulkSessionActionResult> {
@@ -594,7 +621,7 @@ export const sessionsService = {
     const results: BulkSessionActionResult['results'] = [];
     const skippedByReason: BulkSessionSkippedByReason = {
       running: 0,
-      liveHost: 0,
+      hostCloseFailed: 0,
       notFound: 0,
       notOwner: 0,
     };
@@ -613,38 +640,28 @@ export const sessionsService = {
         results.push({ sessionId, action: 'skipped', reason: 'not-owner' });
         continue;
       }
-      // Live resources, not the stored mode: a resident row with no run and no
-      // host is dead and must be deletable (the Temporary cleanup's whole job).
-      const protection = liveSessionProtection(sessionId);
-      if (protection === 'running' && input.skipRunning !== false) {
+
+      const outcome = await sessionExecution.dispose({
+        subject: disposalSubject(session),
+        action: input.action,
+        deletedFromDisk: input.deletedFromDisk,
+      });
+      if (outcome.disposed) {
+        results.push({ sessionId, action: outcome.action });
+        continue;
+      }
+      if (outcome.reason === 'running') {
         skippedByReason.running += 1;
         results.push({ sessionId, action: 'skipped', reason: 'running' });
         continue;
       }
-      if (protection === 'live-host') {
-        skippedByReason.liveHost += 1;
-        results.push({ sessionId, action: 'skipped', reason: 'live-host' });
+      if (outcome.reason === 'host-close-failed') {
+        skippedByReason.hostCloseFailed += 1;
+        results.push({ sessionId, action: 'skipped', reason: 'host-close-failed' });
         continue;
       }
-
-      if (input.action === 'archive') {
-        sessionsDb.updateSessionIsArchived(sessionId, true);
-        readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason: 'archived' });
-        results.push({ sessionId, action: 'archived' });
-        continue;
-      }
-
-      if (input.deletedFromDisk !== false) {
-        const transcripts = [
-          ...(session.jsonl_path ? [session.jsonl_path] : []),
-          ...sessionsDb.getSupersededTranscriptPaths(sessionId),
-        ];
-        for (const transcript of transcripts) await removeFileIfExists(transcript);
-      }
-      sessionsDb.clearSupersededProviderSessions(sessionId);
-      sessionsDb.deleteSessionById(sessionId);
-      readSessionRunEventWriterPort()?.write({ kind: 'session.closed', session: sessionId, reason: 'deleted' });
-      results.push({ sessionId, action: 'deleted' });
+      skippedByReason.notFound += 1;
+      results.push({ sessionId, action: 'skipped', reason: 'session-not-found' });
     }
 
     const skipped = results.filter((result) => result.action === 'skipped').length;
@@ -728,9 +745,13 @@ export const sessionsService = {
     // the returned session is already in the mode its first turn will run
     // under — there is no per-run-then-switch window for a caller to race.
     const lifecycleMode = resolveCreateLifecycleMode(provider, selection?.lifecycleMode);
-    if (provider === 'dsh' && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
-      throw new AppError('An authenticated owner is required to create a DSH session.', {
-        code: 'DSH_SESSION_OWNER_REQUIRED', statusCode: 401,
+    // The provider declares whether an owner is part of its identity; an
+    // owner-scoped provider refuses a creation that names no authenticated
+    // owner rather than writing a row it can never serve.
+    const ownerScoped = isOwnerScopedProvider(provider);
+    if (ownerScoped && (typeof ownerUserId !== 'number' || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0)) {
+      throw new AppError(`An authenticated owner is required to create a ${provider.toUpperCase()} session.`, {
+        code: `${provider.toUpperCase()}_SESSION_OWNER_REQUIRED`, statusCode: 401,
       });
     }
 
@@ -746,7 +767,7 @@ export const sessionsService = {
     sessionsDb.createAppSession(sessionId, provider, normalizedProjectPath, sessionName, {
       ...selection,
       lifecycleMode,
-    }, provider === 'dsh' ? ownerUserId : null);
+    }, ownerScoped ? ownerUserId : null);
 
     return {
       sessionId,
@@ -1307,6 +1328,10 @@ export const sessionsService = {
    * Soft-delete mirrors the project behavior by toggling `isArchived` so the
    * row disappears from active lists but remains restorable. Force-delete
    * optionally removes the transcript file before deleting the database row.
+   *
+   * The decision itself belongs to the disposal coordinator, the same one the
+   * bulk path calls: an owed run refuses, a live host is released before the
+   * row moves, and a failed close keeps the row so the failure can be reported.
    */
   async deleteOrArchiveSessionById(
     sessionId: string,
@@ -1323,57 +1348,18 @@ export const sessionsService = {
       });
     }
 
-    if (!options.force) {
-      sessionsDb.updateSessionIsArchived(sessionId, true);
-      // The fleet's `session.closed`: archiving is a person saying this conversation is done,
-      // whether or not a resident host happened to be serving it. Fire-and-forget; the adapter
-      // owns the failure path.
-      readSessionRunEventWriterPort()?.write({
-        kind: 'session.closed',
-        session: sessionId,
-        reason: 'archived',
-      });
-      return {
-        sessionId,
-        action: 'archived',
-        deletedFromDisk: false,
-      };
-    }
-
-    let removedFromDisk = false;
-    if (options.deletedFromDisk) {
-      // Every file the conversation has lived in, not just the one the row
-      // points at now: editing a message on a provider that rewinds by
-      // branching moves the session onto a copy and leaves the earlier
-      // transcript behind. Deleting only the current one would leave the
-      // replaced turns on disk, and unreachable through the app.
-      const transcripts = [
-        ...(session.jsonl_path ? [session.jsonl_path] : []),
-        ...sessionsDb.getSupersededTranscriptPaths(sessionId),
-      ];
-      for (const transcript of transcripts) {
-        removedFromDisk = (await removeFileIfExists(transcript)) || removedFromDisk;
-      }
-    }
-
-    sessionsDb.clearSupersededProviderSessions(sessionId);
-    const deleted = sessionsDb.deleteSessionById(sessionId);
-    if (!deleted) {
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    readSessionRunEventWriterPort()?.write({
-      kind: 'session.closed',
-      session: sessionId,
-      reason: 'deleted',
+    const outcome = await sessionExecution.dispose({
+      subject: disposalSubject(session),
+      action: options.force ? 'delete' : 'archive',
+      deletedFromDisk: options.deletedFromDisk,
     });
+    if (!outcome.disposed) {
+      throw disposalRefusalError(sessionId, outcome.reason);
+    }
     return {
       sessionId,
-      action: 'deleted',
-      deletedFromDisk: removedFromDisk,
+      action: outcome.action,
+      deletedFromDisk: outcome.deletedFromDisk,
     };
   },
   /**
@@ -1520,74 +1506,31 @@ export const sessionsService = {
     sessionId: string,
     mode: HostMode,
   ): LifecycleModeSwitchResult {
-    const session = sessionsDb.getSessionById(sessionId);
-    if (!session) {
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    // The matrix that decides is the *session's own* provider's, not the one in
-    // the path. The route family passes `provider` as a label — `active-model`
-    // and `active-effort` write the same way — but a mode is not a label: it
-    // decides whether a process exists at all. Consulting the path's provider
-    // would let a caller name a provider whose matrix does list `resident` and
-    // store that mode on a session running under one that does not, which is
-    // exactly the write this refusal exists to stop.
-    const owner = session.provider as LLMProvider;
-    const declared = providerCapabilitiesService.getProviderCapabilities(owner).lifecycleModes;
-    if (!declared.includes(mode)) {
-      throw new AppError(
-        `Provider "${owner}" does not implement "${mode}" lifecycle mode.`,
-        { code: 'LIFECYCLE_MODE_NOT_SUPPORTED', statusCode: 409 },
-      );
-    }
-
-    const current = sessionsDb.getSessionLifecycleMode(sessionId);
-    if (current === mode) {
-      // A write that would change nothing must not close the host serving the
-      // session: the preference already says what the caller asked for, so the
-      // only effect of continuing would be ending a process for a no-op.
-      return { provider, sessionId, mode, changed: false, closedHostReason: null };
-    }
-
-    const host = sessionHostManager.liveHostForSession(sessionId);
-    if (host?.state === 'busy') {
-      throw new AppError(
-        `Session "${sessionId}" is mid-turn; its lifecycle mode cannot change under it.`,
-        { code: 'LIFECYCLE_MODE_HOST_BUSY', statusCode: 409 },
-      );
-    }
-
-    // The host transition, before the write: a stored preference that moved
-    // while the old process was still alive would describe a session running
-    // under a mode it is not running under. Each target mode has its own close
-    // reason, because the reason is the record of *why* the process ended —
-    // `mode-change` for the resident host the mode itself retired, `superseded`
-    // for the per-run host a resident session's process replaces.
-    let closedHostReason: HostCloseReason | null = null;
-    if (host) {
-      closedHostReason = mode === 'per-run' ? 'mode-change' : 'superseded';
-      sessionHostManager.closeHost(host.hostId, closedHostReason);
-    }
-
-    if (!sessionsDb.setSessionLifecycleMode(sessionId, mode)) {
-      // Unreachable while the row above was found — the write is addressed by
-      // the same id — but a failed write must not be reported as a success.
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    // The stored mode is listed on the session-hosts `sessions[]` row, so the
-    // write is announced even when no host existed to close (the close path
-    // above announces its own change; this one guarantees the post-write
-    // listing is what a reader re-fetches).
-    sessionHostManager.notifyHostsChanged();
-
-    return { provider, sessionId, mode, changed: true, closedHostReason };
+    // The decision table lives in the session execution coordinator: the same
+    // policy start, interrupt and disposal go through. This service supplies
+    // the row reads and the host/session writes it owns; it decides nothing.
+    return sessionExecution.switchMode({
+      provider,
+      sessionId,
+      mode,
+      readSubject: () => {
+        const session = sessionsDb.getSessionById(sessionId);
+        if (!session) return null;
+        return {
+          // The matrix that decides is the *session's own* provider's, not the
+          // one in the path: a mode decides whether a process exists at all, so
+          // a caller must not be able to store a mode on a session running
+          // under a provider that never declared it. The resolver also covers
+          // runtime-registered ids (the debug agent), which have no static row.
+          provider: session.provider,
+          currentMode: sessionsDb.getSessionLifecycleMode(sessionId),
+          host: sessionHostManager.liveHostForSession(sessionId) ?? null,
+        };
+      },
+      closeHost: (hostId, reason) => sessionHostManager.closeHost(hostId, reason),
+      writeMode: () => sessionsDb.setSessionLifecycleMode(sessionId, mode),
+      notifyChanged: () => sessionHostManager.notifyHostsChanged(),
+    });
   },
 };
 

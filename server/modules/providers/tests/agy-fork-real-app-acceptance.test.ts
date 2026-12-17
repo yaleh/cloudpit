@@ -1,7 +1,8 @@
 /**
  * agy branch private-store fork — the REAL-app acceptance run (GOAL-062 AC-507).
  *
- * WHAT THIS PROVES. A real agy 1.5.30, in an isolated HOME and an isolated app
+ * WHAT THIS PROVES. A real agy build from the measured layout set (1.5.30 or
+ * 1.5.31), in an isolated HOME and an isolated app
  * data root on a non-production port, runs a two-turn conversation with the
  * configured gateway profile (`tokyo-alpha`, model `v4.1flash`). The first
  * assistant answer offers the shipped fork control; pressing it opens a NEW app
@@ -66,9 +67,11 @@ const { providerCapabilitiesService } = await import(
 );
 const { providerRegistry } = await import('@/modules/providers/index.js');
 const {
+  SUPPORTED_AGY_VERSIONS,
+  isSupportedAgyVersion,
   conversationPaths,
   resolveAgyHistoryEditRoots,
-} = await import('@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js');
+} = await import('@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js');
 const { sourceIsRunning, storageSha } = await import(
   '@/modules/providers/list/agy/sessions/agy-private-store-fork.js'
 );
@@ -84,7 +87,8 @@ const NOT_EVALUATED_PATH = path.join(REPO_ROOT, 'tmp', 'agy-fork-real-app-accept
 const GATE = process.env.AGY_FORK_ACCEPTANCE === '1';
 /** A criterion run must not rewrite a tracked file; only an explicit refresh does. */
 const WRITE_COMMITTED_EVIDENCE = process.env.AGY_FORK_ACCEPTANCE_WRITE_EVIDENCE === '1';
-const REQUIRED_AGY_VERSION = '1.5.30';
+/** The measured layout set this acceptance is allowed to run against. */
+const MEASURED_SET_LABEL = SUPPORTED_AGY_VERSIONS.join('/');
 const GATEWAY_PROFILE = 'tokyo-alpha';
 const GATEWAY_MODEL = 'v4.1flash';
 const COMPOSER = '[data-slot="prompt-input-textarea"]';
@@ -130,25 +134,26 @@ function readExternalPrerequisite(): {
   ok: boolean;
   reason: string;
   binary: string | null;
+  version: string | null;
   realCliRoot: string;
   secretFile: string;
 } {
   const binary = resolveExecutable('agy');
   const realCliRoot = path.join(os.homedir(), '.gemini', 'antigravity-cli');
   const secretFile = path.join(os.homedir(), '.config', 'cloudpit', 'agy.secrets', `${GATEWAY_PROFILE}.key`);
-  if (!binary) return { ok: false, reason: 'no real `agy` executable on PATH', binary: null, realCliRoot, secretFile };
+  if (!binary) return { ok: false, reason: 'no real `agy` executable on PATH', binary: null, version: null, realCliRoot, secretFile };
   const version = realAgyVersion(binary);
-  if (version === null) return { ok: false, reason: '`agy --version` did not answer', binary, realCliRoot, secretFile };
-  if (version !== REQUIRED_AGY_VERSION) {
-    return { ok: false, reason: `agy ${version} is not the measured ${REQUIRED_AGY_VERSION}`, binary, realCliRoot, secretFile };
+  if (version === null) return { ok: false, reason: '`agy --version` did not answer', binary, version: null, realCliRoot, secretFile };
+  if (!isSupportedAgyVersion(version)) {
+    return { ok: false, reason: `agy ${version} is not in the measured layout set ${MEASURED_SET_LABEL}`, binary, version, realCliRoot, secretFile };
   }
   if (!fs.existsSync(path.join(realCliRoot, 'antigravity-oauth-token'))) {
-    return { ok: false, reason: 'the real agy OAuth token is missing (not signed in)', binary, realCliRoot, secretFile };
+    return { ok: false, reason: 'the real agy OAuth token is missing (not signed in)', binary, version, realCliRoot, secretFile };
   }
   if (!fs.existsSync(secretFile)) {
-    return { ok: false, reason: `the ${GATEWAY_PROFILE} gateway secret is missing`, binary, realCliRoot, secretFile };
+    return { ok: false, reason: `the ${GATEWAY_PROFILE} gateway secret is missing`, binary, version, realCliRoot, secretFile };
   }
-  return { ok: true, reason: `agy ${version}; gateway profile ${GATEWAY_PROFILE}`, binary, realCliRoot, secretFile };
+  return { ok: true, reason: `agy ${version} (measured set ${MEASURED_SET_LABEL}); gateway profile ${GATEWAY_PROFILE}`, binary, version, realCliRoot, secretFile };
 }
 
 const EXTERNAL = readExternalPrerequisite();
@@ -576,7 +581,7 @@ test('(build) the dist freshness decision rebuilds a stale or missing bundle', (
 // ---------------------------------------------------------------------------
 test(
   '(real) fork the first answer, replay only that turn, and continue from it',
-  { skip: GATE ? false : 'not-evaluated: set AGY_FORK_ACCEPTANCE=1 to boot an isolated app and run the real agy 1.5.30 acceptance', timeout: 40 * 60_000 },
+  { skip: GATE ? false : `not-evaluated: set AGY_FORK_ACCEPTANCE=1 to boot an isolated app and run the real agy ${MEASURED_SET_LABEL} acceptance`, timeout: 40 * 60_000 },
   async () => {
     assert.ok(EXTERNAL.binary, 'a real agy executable');
     fs.mkdirSync(SCREENSHOT_ROOT, { recursive: true });
@@ -602,7 +607,7 @@ test(
       runId,
       startedAt: new Date().toISOString(),
       isolated: { stateRoot, port, home: path.join(stateRoot, 'home'), nonProductionPort: true, operatorStoreUnchanged: true },
-      external: { version: REQUIRED_AGY_VERSION, profile: GATEWAY_PROFILE, model: GATEWAY_MODEL, reason: EXTERNAL.reason },
+      external: { version: EXTERNAL.version, profile: GATEWAY_PROFILE, model: GATEWAY_MODEL, reason: EXTERNAL.reason },
       tokens: { alphaToken, betaToken, alphaAck, betaAck },
       screenshots: [] as string[],
     };

@@ -7,7 +7,7 @@ import {
   agyResidentLaunchFacts,
   agyResidentProfileLaunch,
   type AgyResidentProfileResolution,
-} from '@/modules/providers/list/agy/host/agy-resident-launch.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
 import { AppError, readObjectRecord } from '@/shared/utils.js';
 
 /**

@@ -1,19 +1,26 @@
 import os from 'node:os';
 import path from 'node:path';
-import { existsSync, promises as fsPromises } from 'node:fs';
+import { promises as fsPromises } from 'node:fs';
 
 import chokidar, { type FSWatcher } from 'chokidar';
 
-import { getConnection } from '@/modules/database/index.js';
-
 import { DEBUG_AGENT_PROVIDER_ID, getDebugAgentProjectsRoot } from '@/modules/debug-agent/index.js';
 import { createKeyedChangeCoalescer } from '@/modules/providers/services/sessions/journal-change-coalescer.js';
-import { sessionSynchronizerService, synchronizeDshOwnerSessions } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
+import {
+  isProviderArtifactFile,
+  listProviderArtifactWatchRoots,
+  resolveProviderOwnerScope,
+  synchronizeProviderScopeOnAttach,
+} from '@/modules/providers/services/sessions/provider-artifact-strategy.js';
+import type { ProviderArtifactRootFailure } from '@/modules/providers/services/sessions/provider-artifact-strategy.js';
+import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
 import {
   WATCH_DEPTH,
   countTrackedFiles,
 } from '@/modules/providers/services/sessions/sessions-watcher-file-count.js';
 import { writeCrashReportSync } from '@/shared/process-crash-guard.js';
+import { tryReadProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { ProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { readSessionBroadcastPort } from '@/shared/ports/session-broadcast.port.js';
 import type { LLMProvider } from '@/shared/types.js';
 
@@ -36,10 +43,6 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
     rootPath: path.join(os.homedir(), '.codex', 'sessions'),
   },
   {
-    provider: 'opencode',
-    rootPath: path.join(os.homedir(), '.local', 'share', 'opencode'),
-  },
-  {
     // agy writes each conversation's history under
     // `brain/<id>/.system_generated/logs/transcript_full.jsonl`. Watching the
     // brain root notices a new or appended transcript; the synchronizer ignores
@@ -50,8 +53,28 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
 ];
 
 /**
- * The roots actually observed in this process, product roots plus the debug
- * agent's fixture root when the gate is open.
+ * The default failure sink: one line naming the provider whose strategy threw
+ * and the roots that are therefore not observed this pass.
+ *
+ * A strategy failure is a gap in the watcher's observation set, not an error
+ * the boot can reject over (the remaining roots are still watchable), so it is
+ * reported as an error line rather than thrown.
+ */
+function reportProviderArtifactRootFailure(failure: ProviderArtifactRootFailure): void {
+  console.error(
+    `Provider artifact strategy failed for provider "${failure.provider}" — its declared roots are NOT being watched`,
+    { provider: failure.provider, error: failure.error },
+  );
+}
+
+/**
+ * The roots actually observed in this process: the declared transcript roots,
+ * whatever the registered providers' artifact strategies contribute (OpenCode's
+ * shared database, DSH's per-owner journal trees), plus the debug agent's
+ * fixture root when the gate is open.
+ *
+ * OpenCode's root and DSH's owner scopes used to be decided HERE, by provider-id
+ * branches in this service; they now come from each provider's own strategy.
  *
  * ADR-003 decision 3, face 2 — "watcher 没有根". A closed gate yields no path at
  * all, so the fixture root is neither observed nor `mkdir`ed by the watcher, and
@@ -63,31 +86,29 @@ const PROVIDER_WATCH_PATHS: ProviderWatchPath[] = [
  * deliver every event twice, and the debug agent's fixture root is a directory a
  * caller may legitimately have pointed at an existing root.
  *
+ * A provider whose strategy threw is REPORTED here rather than contributing
+ * nothing: its owner roots are genuinely absent from this pass, and an absent
+ * root with no line written is how they used to stop being indexed silently.
+ * `registry` and `report` are injectable so the criterion can drive both the
+ * not-installed and the throwing reading without process-global state.
+ *
  * Exported for the gate criterion (`tests/debug-agent-gate.test.ts`), which
  * reads this set on both sides of the gate.
  */
-export function resolveProviderWatchPaths(): ProviderWatchPath[] {
-  const roots: ProviderWatchPath[] = [...PROVIDER_WATCH_PATHS];
+export function resolveProviderWatchPaths(
+  registry: ProviderRegistryPort | null = tryReadProviderRegistryPort(),
+  report: (failure: ProviderArtifactRootFailure) => void = reportProviderArtifactRootFailure,
+): ProviderWatchPath[] {
+  const { roots: strategyRoots, failures } = listProviderArtifactWatchRoots(registry);
+  for (const failure of failures) {
+    report(failure);
+  }
+
+  const roots: ProviderWatchPath[] = [...PROVIDER_WATCH_PATHS, ...strategyRoots];
 
   const debugAgentRoot = getDebugAgentProjectsRoot();
   if (debugAgentRoot) {
     roots.push({ provider: DEBUG_AGENT_PROVIDER_ID as LLMProvider, rootPath: debugAgentRoot });
-  }
-
-  const accountHome = process.env.HOME ?? os.homedir();
-  try {
-    const users = getConnection().prepare('SELECT id FROM users ORDER BY id').all() as Array<{ id: number }>;
-    for (const { id } of users) {
-      const profilePath = path.join(accountHome, '.config', 'cloudpit', 'dsh', 'users', String(id), 'profile.json');
-      if (!existsSync(profilePath)) continue;
-      roots.push({
-        provider: 'dsh',
-        ownerUserId: id,
-        rootPath: path.join(accountHome, '.local', 'share', 'cloudpit', 'dsh', 'users', String(id), 'sessions'),
-      });
-    }
-  } catch {
-    // Database initialization may not have completed before a read-only caller asks for roots.
   }
 
   const seen = new Set<string>();
@@ -596,14 +617,14 @@ class SessionsWatcher {
   async registerRoot(root: ProviderWatchPath): Promise<void> {
     if (this.watchers.some((watcher) => watcher.rootPath === root.rootPath)) return;
     await fsPromises.mkdir(root.rootPath, { recursive: true });
-    if (root.provider === 'dsh' && root.ownerUserId !== undefined) {
-      await synchronizeDshOwnerSessions(root.ownerUserId);
-    }
+    // A root another flow created after the initial full scan (an owner saving a
+    // profile) is indexed before its watcher starts; the provider decides.
+    await synchronizeProviderScopeOnAttach(root);
     const requestedMode = process.env[WATCHER_MODE_ENV_VAR];
     const probe = isExplicitPollRequest(requestedMode) ? null : await probeNativeWatcher(root.rootPath);
     const trackedFileCount = await countTrackedFiles(
       root.rootPath,
-      (filePath) => isWatcherTargetFile(root.provider, filePath),
+      (filePath) => isProviderArtifactFile(root.provider, filePath),
     );
     const resolution = resolveWatcherMode(requestedMode, probe, trackedFileCount);
     const watcher = await watchProviderRoot({ ...root, resolution, trackedFileCount });
@@ -806,14 +827,11 @@ export function readActiveWatcherModes(): Array<{ rootPath: string; mode: Watche
   return sessionsWatcher.activeModes();
 }
 
-/** Filters watcher events to provider-specific session artifact file types. */
-function isWatcherTargetFile(provider: LLMProvider, filePath: string): boolean {
-  if (provider === 'opencode') {
-    return path.basename(filePath) === 'opencode.db';
-  }
-
-  return filePath.endsWith('.jsonl');
-}
+/*
+ * The artifact filter (`isProviderArtifactFile`) moved beside the strategy seam
+ * in `provider-artifact-strategy.ts`: the watcher asks the provider, and a
+ * provider that states no strategy keeps the shared JSONL default.
+ */
 
 /** One queued watcher event. Only the newest event per path survives a window. */
 type PendingJournalChange = {
@@ -863,7 +881,7 @@ export function handleWatcherFileEvent(
   provider: LLMProvider,
   ownerUserId?: number,
 ): void {
-  if (!isWatcherTargetFile(provider, filePath)) {
+  if (!isProviderArtifactFile(provider, filePath)) {
     return;
   }
 
@@ -886,14 +904,21 @@ export async function initializeSessionsWatcher(options: SessionsWatcherStartOpt
   await sessionsWatcher.start(options);
 }
 
-/** Registers a newly configured owner's DSH journal root in a live watcher. */
+/**
+ * Registers a newly configured owner's DSH journal root in a live watcher.
+ *
+ * The owner id is an explicit authorization decision made by the caller (the
+ * authenticated settings route that just wrote the profile), so the provider's
+ * strategy turns it into a scope; this function does not build a DSH path itself.
+ */
 export async function registerDshOwnerSessionRoot(ownerUserId: number): Promise<void> {
   if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return;
-  const home = process.env.HOME ?? os.homedir();
+  const scope = resolveProviderOwnerScope('dsh', ownerUserId);
+  if (!scope) return;
   await sessionsWatcher.registerRoot({
     provider: 'dsh',
     ownerUserId,
-    rootPath: path.join(home, '.local', 'share', 'cloudpit', 'dsh', 'users', String(ownerUserId), 'sessions'),
+    rootPath: scope.rootPath,
   });
 }
 

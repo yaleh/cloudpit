@@ -29,8 +29,8 @@ import Database from 'better-sqlite3';
 
 import { readAgyConversationSummaries, readAgyConversationSummary } from '@/modules/providers/list/agy/sessions/agy-summaries-db.js';
 import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
-import { createAgySessionHistoryEditService, rewriteProtobufText } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js';
-import { parsePb } from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+import { createAgySessionHistoryEditService, rewriteProtobufText } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js';
+import { parsePb } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 import {
   createHistoryEditFixture,
   hashStorage,
@@ -242,6 +242,13 @@ test('(AC1/AC6) an unsupported agy version refuses before changing a byte', asyn
   const service = createAgySessionHistoryEditService({ roots: fixture.roots, version: () => '1.5.29' });
   assert.throws(
     () => service.applyEdit({ conversationId: fixture.conversationId, anchorStepIndex: fixture.anchorStepIndex, replacementText: fixture.replacementText }),
+    (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_UNSUPPORTED_VERSION',
+  );
+  // A synthetic build outside the measured layout set is refused the same way;
+  // only the explicit measured versions (1.5.30, 1.5.31) are admitted.
+  const synthetic = createAgySessionHistoryEditService({ roots: fixture.roots, version: () => '9.9.9' });
+  assert.throws(
+    () => synthetic.applyEdit({ conversationId: fixture.conversationId, anchorStepIndex: fixture.anchorStepIndex, replacementText: fixture.replacementText }),
     (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_UNSUPPORTED_VERSION',
   );
   assert.deepEqual(hashStorage(fixture.roots), before);

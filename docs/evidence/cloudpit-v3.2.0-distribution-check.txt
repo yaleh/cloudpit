@@ -1,0 +1,45 @@
+Cloudpit v3.2.0 distribution check
+====================================
+
+Command:
+  GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.2.0 --json
+
+Collected at:
+  UTC:   2026-12-16T23:39:32Z
+  Local: 2026-12-17 07:39:32 
+
+Exit code: 0
+
+npm:
+  npm view @yalehwang/cloudpit version -> 3.2.0
+
+GitHub release v3.2.0 assets:
+  - cloudpit-desktop-3.2.0-win-x64.exe
+  - cloudpit-local-server-v3.2.0-win-x64.tar.gz
+  - cloudpit-local-server-v3.2.0-win-x64.tar.gz.sha256
+  - SHASUMS256-windows.txt
+
+Local-server prerelease cloudpit-local-server-v3.2.0 assets:
+  - cloudpit-local-server-v3.2.0-win-x64.tar.gz
+  - cloudpit-local-server-v3.2.0-win-x64.tar.gz.sha256
+
+Provenance:
+  - v3.2.0 tag / npm 3.2.0 publish: c92f42219 (chore(release): v3.2.0)
+  - desktop/local-server assets built from: a31f8cfc4 (fix(quay): disambiguate the task-history report module for case-insensitive filesystems)
+  - the desktop build required a31f8cfc4: Windows cannot resolve both taskHistoryReport.ts and TaskHistoryReport.tsx; the fix is a rename + import update, no behavior change.
+
+Full checker JSON:
+{
+  "source": "release",
+  "version": "3.2.0",
+  "exitCode": 0,
+  "checks": [
+    "old-package",
+    "new-package",
+    "tarball-bin",
+    "repository",
+    "desktop-assets",
+    "ownership"
+  ],
+  "violations": []
+}

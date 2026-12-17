@@ -358,8 +358,22 @@ describe('locale key sets', () => {
   // These two changes were merged on the older-history branch, so the digests
   // below are re-measured against the merged locale files (the union of both
   // key-set changes), not either side's pre-merge reading.
-  const EN_KEY_SET_DIGEST = '4887a54c1ffebc121632cd3e21b3269707124d12aec1e82d9b47b16139118934';
-  const ZH_KEY_SET_DIGEST = 'd61e59f2d6dd83c8e9196ff80ac86135ef8697b1f9f825a566691e9a9bb17b66';
+  // Re-measured again on 2026-12-15 when the Model Library effort-declaration UI
+  // added the `modelLibrary.effortLevels/effortLevelsHint/effortSummary/
+  // useClaudeLevels` block to every locale (task
+  // custom-claude-model-effort-phase2-model-library); the pin still catches any
+  // later accidental add.
+  // Re-measured again on 2026-12-15 when the older-page retry/error state added
+  // the bar's `olderPageError` / `olderPageErrorNoProgress` / `retry` copy to
+  // every locale (task gap-older-page-retry-and-error-state); the pin still
+  // catches any later accidental add.
+  // Re-measured again on 2026-12-15 when the older-history progress reading moved
+  // from the folded drawn-row count to the raw persisted-row count: every locale
+  // added `session.messages.loadedOf` for the bar, while the completed-read notice
+  // keeps the drawn-row `showingOf` copy (task
+  // gap-older-history-progress-raw-row-units). The pin still catches an accidental add.
+  const EN_KEY_SET_DIGEST = '9130a9f2bd3c06d8a9505d0f488a696c224f78243a49735b139c9478ca59631f';
+  const ZH_KEY_SET_DIGEST = 'e1e6241708d85728f81d874e8fefe0fc1bff0a022de25853abc5115e351aaca3';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

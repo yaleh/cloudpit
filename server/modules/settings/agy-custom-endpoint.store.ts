@@ -7,7 +7,7 @@
  * `GOOGLE_GEMINI_BASE_URL`). This store owns the bytes for both: the Cloudpit-owned document
  * is the source of truth, and every save PROJECTS the agy-facing fields into agy's own
  * settings file while preserving whatever else that file carries (model, trustedWorkspaces,
- * …). The launch reader in `providers/list/agy/host/agy-resident-launch.ts` reads the
+ * …). The launch reader in `providers/list/agy/host/resident/agy-resident-launch.ts` reads the
  * Cloudpit-owned document at spawn time and injects the environment pair, so no secret or
  * base URL is ever written into a session row or a command line.
  *

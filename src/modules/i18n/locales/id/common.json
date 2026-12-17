@@ -1229,6 +1229,9 @@
     "viaTasks_other": "melalui {{count}} tugas",
     "mentionedInMessage": "disebut dalam sebuah pesan",
     "mentionedAt": "Disebut {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} tercapai",
+    "awaitingAdjudication": "menunggu keputusan",
+    "noAcLinked": "tidak ada AC tertaut",
     "openQuayPanel": "Buka panel Quay",
     "projectCounts": "Proyek",
     "tasksCountLabel": "Tugas",
@@ -1276,7 +1279,10 @@
     "done": "Selesai · {{count}}",
     "viaTasks": "melalui {{count}} tugas",
     "mentionedInMessage": "disebut dalam pesan",
-    "mentionedAt": "Disebut {{when}}"
+    "mentionedAt": "Disebut {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} tercapai",
+    "awaitingAdjudication": "menunggu keputusan",
+    "noAcLinked": "tidak ada AC tertaut"
   },
   "logDrawer": {
     "title": "Log",

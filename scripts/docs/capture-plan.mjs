@@ -1,0 +1,249 @@
+/**
+ * The reproducible capture plan: one entry per documentation screenshot.
+ *
+ * WHY THIS IS DATA. "Re-running the capture reproduces the same routes, viewports and themes" is
+ * a definition-of-done item, so the page each screenshot shows, the viewport it is drawn at, the
+ * theme it is drawn in and the clicks that get the page into the captured state are named here
+ * rather than repeated in prose. `capture-screenshots.mjs` walks this list.
+ *
+ * MARKERS ARE ASSERTIONS, NOT DECORATION. Every entry names visible text that must be on the page
+ * (and, when the state is not plain text, a selector that must match), so a silently failed
+ * navigation cannot be captured as a blank screenshot.
+ */
+
+import { VIEWPORTS } from './manifest.mjs';
+
+/** The demo sessions the plan navigates to (invented fixture ids, stable across re-seeds). */
+export const DEMO_SESSIONS = {
+  hero: '6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41',
+  api: 'c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63',
+};
+
+/** Opens the settings dialog, one section, and (optionally) one agent sub-category. */
+/** @param {import('playwright').Page} page @param {string} tab @param {string|null} [category] */
+export async function openSettings(page, tab, category = null) {
+  await page.locator('[data-testid="open-settings"]').first().click();
+  await page.locator('[data-settings-tab="agents"]').first().waitFor({ state: 'visible' });
+  if (tab !== 'agents') await page.locator(`[data-settings-tab="${tab}"]`).first().click();
+  if (category) {
+    await page.locator(`[data-settings-category="${category}"]`).first().click();
+  }
+  await page.waitForTimeout(1400);
+}
+
+/** Expands one project row so its sessions are visible. A swallowed early click is retried. */
+/** @param {import('playwright').Page} page @param {string} name */
+export async function expandProject(page, name) {
+  const row = page.locator('[data-testid="sidebar-project-row"]', { hasText: name }).first();
+  await row.waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
+  const newSession = page.getByText('New Session', { exact: true }).first();
+  await row.click();
+  try {
+    await newSession.waitFor({ state: 'visible', timeout: 6000 });
+  } catch {
+    await row.click();
+    await newSession.waitFor({ state: 'visible', timeout: 10000 });
+  }
+  await page.waitForTimeout(900);
+}
+
+/** Opens the New Session state for one project. */
+/** @param {import('playwright').Page} page @param {string} name */
+export async function openNewSession(page, name) {
+  await expandProject(page, name);
+  await page.getByText('New Session', { exact: true }).first().click();
+  await page.waitForTimeout(1600);
+}
+
+/** The stable tab ids, so a label can address the same view on either layout. */
+/** @type {Record<string, string>} */
+const TAB_IDS = {
+  Chat: 'chat',
+  Architecture: 'architecture',
+  Files: 'files',
+  Quay: 'quay',
+  Shell: 'shell',
+  'Source Control': 'git',
+  Tasks: 'tasks',
+  Browser: 'browser',
+};
+
+/**
+ * Switches the workspace's side tab.
+ *
+ * Desktop draws a pill bar of `role="tab"` cells; a phone draws one `Dialog` trigger that
+ * labels the ACTIVE view and lists every view in its dialog. Both carry `data-workspace-tab`,
+ * which is the address this helper uses when the tab role is not on screen.
+ */
+/** @param {import('playwright').Page} page @param {string} name */
+export async function openTab(page, name) {
+  const tab = page.getByRole('tab', { name });
+  if ((await tab.count()) > 0 && (await tab.first().isVisible())) {
+    await tab.first().click();
+  } else {
+    const trigger = page.locator('[aria-haspopup="dialog"][data-workspace-tab]').first();
+    await trigger.waitFor({ state: 'visible', timeout: 8000 });
+    await trigger.click();
+    const id = TAB_IDS[name] ?? name.toLowerCase();
+    await page.locator(`[data-workspace-tab="${id}"]`).last().click();
+  }
+  await page.waitForTimeout(1800);
+}
+
+/** @typedef {{ slug: string, route: string, viewport: 'desktop'|'mobile', theme: 'light'|'dark',
+ *   state: string, visible?: string[], selector?: string, prepare?: (page: import('playwright').Page) => Promise<void>,
+ *   onboarding?: boolean, substitutedFor?: string, reason?: string }} CaptureEntry */
+
+/** The sixteen captures, in gallery order. */
+/** @type {CaptureEntry[]} */
+export const CAPTURE_PLAN = [
+  {
+    slug: 'home-overview',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Landing overview with the three demo projects and the fleet readings',
+    visible: ['Fleet overview', 'northwind-api', 'northwind-console', 'northwind-notes'],
+  },
+  {
+    slug: 'chat-hero',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Demo conversation with tool rows, thinking rows and the composer',
+    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
+  },
+  {
+    slug: 'chat-dark',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'desktop',
+    theme: 'dark',
+    state: 'The same conversation in the dark theme',
+    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
+  },
+  {
+    slug: 'new-session',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'New Session state for northwind-console: provider card, resident switch and composer',
+    visible: ['Choose Your AI Assistant', 'Keep this session running'],
+    prepare: (page) => openNewSession(page, 'northwind-console'),
+  },
+  {
+    slug: 'agents-settings',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Settings dialog, Agents section: the built-in model library',
+    visible: ['Agents', 'BUILT-IN MODELS', 'Default (recommended)'],
+    prepare: (page) => openSettings(page, 'agents', 'models'),
+  },
+  {
+    slug: 'resident-running',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'northwind-api expanded; the resident session row in its real, not-running state',
+    visible: ['Move the legacy handlers onto the shared router'],
+    selector: '[data-resident-state]',
+    prepare: (page) => expandProject(page, 'northwind-api'),
+    substitutedFor: 'a live running resident process',
+    reason:
+      'A running resident needs a provider process and model credential the isolated instance does not have; '
+      + 'the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running).',
+  },
+  {
+    slug: 'cockpit-stage',
+    route: '/cockpit?view=cards',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Cockpit Cards view over the demo fleet, with the fixture card provider switched on',
+    visible: ['Cards', 'Deploy credential'],
+  },
+  {
+    slug: 'quay-panel',
+    route: `/session/${DEMO_SESSIONS.api}`,
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Quay side panel for northwind-api reading the demo board through the quay CLI',
+    visible: ['quay status', 'API-015'],
+    prepare: (page) => openTab(page, 'Quay'),
+  },
+  {
+    slug: 'architecture',
+    route: `/session/${DEMO_SESSIONS.hero}/architecture`,
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Standalone architecture page: the demo file/entity graph around the mentioned Composer entity',
+    visible: ['src/app.ts.App', 'Composer', 'File graph'],
+  },
+  {
+    slug: 'workspace-tabs',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Workspace Files view: the side tab strip and the demo project tree',
+    visible: ['Project Files', 'package.json', 'src'],
+    prepare: (page) => openTab(page, 'Files'),
+  },
+  {
+    slug: 'inference-profiles',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Settings dialog, Inference section: the shared provider and the two fixed profiles',
+    visible: ['INFERENCE', 'REPLY SUGGESTIONS', 'PROVIDER'],
+    prepare: (page) => openSettings(page, 'inference'),
+  },
+  {
+    slug: 'diagnostics',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Settings dialog, Diagnostics section: feature health and recent failures',
+    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures'],
+    prepare: (page) => openSettings(page, 'diagnostics'),
+  },
+  {
+    slug: 'onboarding',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'First-run onboarding wizard (has_completed_onboarding=0 in the isolated database)',
+    visible: ['Git'],
+    onboarding: true,
+  },
+  {
+    slug: 'mobile-chat',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'mobile',
+    theme: 'light',
+    state: 'The demo conversation at 390x844',
+    visible: ['Chat', 'Composer.tsx'],
+  },
+  {
+    slug: 'mobile-tabs',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'mobile',
+    theme: 'light',
+    state: 'The Files view at 390x844, with the scrollable workspace tab strip',
+    visible: ['Project Files', 'package.json'],
+    prepare: (page) => openTab(page, 'Files'),
+  },
+  {
+    slug: 'cockpit-remote',
+    route: '/cockpit/remote',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'The cockpit phone remote: the input half of the same hub',
+    visible: ['Phone remote', 'CONNECTED'],
+  },
+];
+
+/** The viewport object one entry renders at. */
+/** @param {CaptureEntry} entry @returns {{width:number,height:number}} */
+export function viewportOf(entry) {
+  return VIEWPORTS[entry.viewport];
+}

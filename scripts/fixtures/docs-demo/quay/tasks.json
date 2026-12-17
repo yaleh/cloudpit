@@ -1,0 +1,29 @@
+{
+  "schema": "docs-demo-quay/v1",
+  "note": "Invented quay board for the northwind-api demo project: one ready and one needs-human task. Every id, title and body is invented for the documentation screenshots.",
+  "configYaml": "# .quay/config.yml — demo project (invented)\nproviders:\n  native:\n    enabled: true\n    tasks_dir: \"tasks\"\n    env:\n      QUAY_NATIVE_TASKS_DIR: \"tasks\"\nloop:\n  repo_root: \".\"\n  test_command: \"go test ./...\"\n  board: native\n",
+  "tasks": [
+    {
+      "id": "API-014",
+      "title": "Move the health handler onto the shared router",
+      "status": "ready",
+      "labels": [
+        "api",
+        "refactor"
+      ],
+      "goal_ac": "none",
+      "body": "## Proposal\n\n`internal/handler/health.go` still builds its response by hand, which is why it is the last legacy handler. Move it onto the shared router so the error shape matches `projects.go`.\n\n## AC\n\n- [ ] AC1: `go test ./internal/...` exits 0 with the health handler registered on the shared router.\n\n## DoD\n\n- The response body is produced by the shared router, not by the handler.\n\n## Touches\n\n- internal/handler/health.go\n- internal/handler/health_test.go\n"
+    },
+    {
+      "id": "API-015",
+      "title": "Retire the legacy recorder helper in handler tests",
+      "status": "needs-human",
+      "labels": [
+        "api",
+        "tests"
+      ],
+      "goal_ac": "none",
+      "body": "## Proposal\n\nEvery handler test builds an `httptest.ResponseRecorder` by hand. The shared router already exposes a test helper; the remaining call sites are listed below and one of them depends on a response header the helper does not set yet.\n\n## AC\n\n- [ ] AC1: no test file under `internal/handler` constructs a recorder directly.\n\n## DoD\n\n- The shared helper is the only recorder construction in the package.\n\n## Touches\n\n- internal/handler/projects_test.go\n- internal/handler/health_test.go\n\n## Notes\n\n- Needs a human decision: the helper does not set `X-Request-ID`, and one test asserts it.\n"
+    }
+  ]
+}

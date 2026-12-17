@@ -96,17 +96,29 @@ const createActions = (): Actions => ({
   remove: vi.fn(async () => {}),
 } as unknown as Actions);
 
-const renderPanel = (options: ProviderModelsDefinition['OPTIONS'], actions: Actions = createActions()) => ({
-  actions,
-  ...render(
-    <ModelLibraryPanel
-      initialProvider={'claude' as LLMProvider}
-      providerModelCatalog={{ claude: catalogWith(options) }}
-      actions={actions}
-      hideProviderTabs
-    />,
-  ),
-});
+const renderPanel = (
+  options: ProviderModelsDefinition['OPTIONS'],
+  actions: Actions = createActions(),
+  catalog: { provider?: LLMProvider; effortLevels?: string[] } = {},
+) => {
+  const provider = catalog.provider ?? 'claude';
+  return {
+    actions,
+    ...render(
+      <ModelLibraryPanel
+        initialProvider={provider}
+        providerModelCatalog={{
+          [provider]: {
+            ...catalogWith(options),
+            EFFORT_LEVELS: catalog.effortLevels ?? [],
+          },
+        }}
+        actions={actions}
+        hideProviderTabs
+      />,
+    ),
+  };
+};
 
 const duplicateSource = (view: ReturnType<typeof render>, label = SOURCE.label) => (
   fireEvent.click(view.getByLabelText(`Duplicate ${label}`))
@@ -232,4 +244,162 @@ test('an id the catalog already holds is refused before the request leaves the p
     view.getByRole('alert').textContent,
     'A model with the ID builtin-one already exists. Choose another ID.',
   );
+});
+
+// ------------- reasoning effort on a custom model -------------
+
+/** Claude's vocabulary as the server publishes it in the merged catalog. */
+const CLAUDE_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/** A custom model declaring two levels, stored out of provider order on purpose. */
+const EFFORT_SOURCE: ProviderModelOption = {
+  value: 'gw-effort',
+  label: 'Gateway Effort',
+  recordId: 11,
+  isCustom: true,
+  effort: { default: 'high', values: [{ value: 'high' }, { value: 'low' }] },
+};
+
+const effortButtons = (view: ReturnType<typeof render>): HTMLElement[] => (
+  Array.from(view.getByTestId('model-effort-levels').querySelectorAll('[data-effort-level]'))
+);
+
+const selectedEffortLevels = (view: ReturnType<typeof render>): string[] => (
+  effortButtons(view)
+    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .map((button) => button.dataset.effortLevel as string)
+);
+
+test('the effort fieldset renders the provider vocabulary in order, and only when it declares one', () => {
+  const claude = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  assert.equal(claude.getByText('Reasoning levels').textContent, 'Reasoning levels');
+  assert.deepEqual(
+    effortButtons(claude).map((button) => button.dataset.effortLevel),
+    CLAUDE_EFFORT_LEVELS,
+    'the buttons are the catalog order, not the model declaration order',
+  );
+  claude.unmount();
+
+  // Cursor's capability row has no effort vocabulary, so the server sends an
+  // empty EFFORT_LEVELS and the panel must not invent a fieldset or the
+  // Claude-only shortcut.
+  const cursor = renderPanel(
+    [{ value: 'cursor-custom', label: 'Cursor Custom', recordId: 12, isCustom: true }],
+    createActions(),
+    { provider: 'cursor', effortLevels: [] },
+  );
+  assert.equal(cursor.queryByTestId('model-effort-levels'), null);
+  assert.equal(cursor.queryByText('Use Claude levels'), null);
+});
+
+test('a create request carries the selected levels in provider order', async () => {
+  const view = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  fireEvent.change(view.getByLabelText('Model name'), { target: { value: 'Picked Effort' } });
+  fireEvent.change(view.getByLabelText('Model ID'), { target: { value: 'picked-effort' } });
+  // Click out of provider order; the request must still be ordered low, high.
+  fireEvent.click(view.getByRole('button', { name: 'high' }));
+  fireEvent.click(view.getByRole('button', { name: 'low' }));
+
+  await act(async () => {
+    fireEvent.click(view.getByText('Add model'));
+  });
+
+  const [provider, body] = view.actions.create.mock.calls[0] as [LLMProvider, CustomProviderModelInput];
+  assert.equal(provider, 'claude');
+  assert.deepEqual(body, {
+    model: 'Picked Effort',
+    id: 'picked-effort',
+    effort: { values: ['low', 'high'] },
+  });
+});
+
+test('“Use Claude levels” selects every level the catalog declares, and the request carries all five', async () => {
+  const view = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  fireEvent.change(view.getByLabelText('Model name'), { target: { value: 'All Effort' } });
+  fireEvent.change(view.getByLabelText('Model ID'), { target: { value: 'all-effort' } });
+
+  fireEvent.click(view.getByText('Use Claude levels'));
+  assert.deepEqual(selectedEffortLevels(view), CLAUDE_EFFORT_LEVELS);
+
+  await act(async () => {
+    fireEvent.click(view.getByText('Add model'));
+  });
+
+  const body = view.actions.create.mock.calls[0]?.[1] as CustomProviderModelInput;
+  assert.deepEqual(body.effort, { values: CLAUDE_EFFORT_LEVELS });
+});
+
+test('editing keeps the stored default only while it is still selected', async () => {
+  const view = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  fireEvent.click(view.getByLabelText('Edit Gateway Effort'));
+  // The stored declaration pre-selects high and low; the buttons are read in
+  // provider order regardless of the stored order.
+  assert.deepEqual(selectedEffortLevels(view), ['low', 'high']);
+  // Add a level; the stored default ('high') is still selected, so it survives.
+  fireEvent.click(view.getByRole('button', { name: 'xhigh' }));
+
+  await act(async () => {
+    fireEvent.click(view.getByText('Save changes'));
+  });
+
+  const [, source, body] = view.actions.update.mock.calls[0] as [
+    LLMProvider,
+    ProviderModelOption,
+    CustomProviderModelInput,
+  ];
+  assert.equal(source.recordId, 11);
+  assert.deepEqual(body.effort, {
+    values: ['low', 'high', 'xhigh'],
+    default: 'high',
+  });
+});
+
+test('deselecting every level sends null, so the stored declaration is cleared', async () => {
+  const view = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  fireEvent.click(view.getByLabelText('Edit Gateway Effort'));
+  fireEvent.click(view.getByRole('button', { name: 'high' }));
+  fireEvent.click(view.getByRole('button', { name: 'low' }));
+  assert.deepEqual(selectedEffortLevels(view), []);
+
+  await act(async () => {
+    fireEvent.click(view.getByText('Save changes'));
+  });
+
+  const body = view.actions.update.mock.calls[0]?.[2] as CustomProviderModelInput;
+  assert.equal('effort' in body, true, 'the field must be sent explicitly: omitted would keep the stored declaration');
+  assert.equal(body.effort, null);
+});
+
+test('a duplicate pre-selects the source effort and copies it into the create request', async () => {
+  const view = renderPanel([EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  duplicateSource(view, EFFORT_SOURCE.label);
+  assert.deepEqual(selectedEffortLevels(view), ['low', 'high']);
+  fireEvent.change(view.getByLabelText('Model ID'), { target: { value: 'gw-effort-copy' } });
+
+  await act(async () => {
+    fireEvent.click(view.getByText('Create copy'));
+  });
+
+  const [, source, body] = view.actions.duplicate.mock.calls[0] as [
+    LLMProvider,
+    ProviderModelOption,
+    CustomProviderModelInput,
+  ];
+  assert.equal(source.recordId, 11);
+  // The copy carries the pre-selected levels in provider order. A duplicate
+  // sends `{ values }` without `default`: the copy is a fresh entry whose
+  // default is not chosen yet (Phase 2's recorded payload is this shape).
+  assert.deepEqual(body.effort, {
+    values: ['low', 'high'],
+  });
+});
+
+test('a custom model row summarises the levels it declares', () => {
+  const view = renderPanel([SOURCE, EFFORT_SOURCE], createActions(), { effortLevels: CLAUDE_EFFORT_LEVELS });
+  assert.equal(
+    view.getByTestId('model-effort-summary').textContent,
+    'Reasoning: high · low',
+  );
+  // A model that declares no effort renders no summary line.
+  assert.equal(view.queryAllByTestId('model-effort-summary').length, 1);
 });

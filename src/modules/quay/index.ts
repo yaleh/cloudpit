@@ -9,7 +9,7 @@ export {
   taskEvidenceBoardPath,
   taskEvidenceQuayUri,
   unavailableTaskHistoryReportSummary,
-} from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
 export type {
   TaskHistoryReportAnswer,
   TaskHistoryReportDevelopment,
@@ -24,7 +24,7 @@ export type {
   TaskHistoryReportRun,
   TaskHistoryReportSummary,
   TaskHistoryReportUnavailable,
-} from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
 export { useQuayStatus } from '@/modules/quay/hooks/useQuayStatus';
 export type { QuayPanelView } from '@/modules/quay/hooks/useQuayStatus';
 export { isQuayTabVisible, useEnsureQuayTabVisible } from '@/modules/quay/hooks/useQuayTabVisibility';

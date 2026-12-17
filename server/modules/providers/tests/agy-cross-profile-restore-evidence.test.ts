@@ -74,7 +74,7 @@ type ProbeModule = {
 const probe = (await import(pathToFileURL(PROBE).href)) as unknown as ProbeModule;
 
 const { agyResidentProfileLaunch } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
 );
 
 const SECRET = 'sk-evidence-test-secret-000000';

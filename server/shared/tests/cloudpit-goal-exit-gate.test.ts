@@ -87,6 +87,30 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/auth',
   'modules/browser-use',
   'modules/cli',
+  // RECORDED CHANGE (2026-12-17, gap-m2-2-cloudflared-manager): the M2
+  // connector tree's cloudflared manager lives in `modules/cloud`. It is a leaf:
+  // its services import only node builtins and each other, and no other
+  // `server/modules/**` directory imports it (the root seam
+  // `server/cloud-wiring.ts` imports it one-way), so the directory graph stays
+  // acyclic. Added here and to cloudpit-goal-exit-gate.baseline.json together,
+  // as the contract requires; `utilsLineCount` is unchanged.
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-17,
+  // gap-m2-1-connector-client): the Cloudpit Connector API v1 client,
+  // Device Flow coordinator and 0600 credential store land in the new leaf
+  // package `modules/cloud` (the composition root `server/cloud-wiring.ts`
+  // imports its barrel one-way). Its files import only server/shared/** and
+  // node builtins, no directory points back, so the directory graph stays
+  // acyclic (sccs=[], cycleGroups untouched) and utilsLineCount is unchanged
+  // at 116. Added here and to cloudpit-goal-exit-gate.baseline.json together,
+  // exactly as the recorded-change contract requires.
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-m2-3-public-origin): the
+  // remote-access/connector tree (M2) lands in `modules/cloud`. It is a leaf:
+  // its services import only `server/shared/**` and node builtins, and no other
+  // `server/modules/**` directory imports it (the boot entry applies its
+  // posture before the composition root evaluates). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, as the contract requires;
+  // the directory graph stays acyclic and `utilsLineCount` is unchanged.
+  'modules/cloud',
   'modules/cockpit',
   // SIXTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the cockpit
@@ -276,7 +300,26 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // together.
   'modules/providers/list/agy/acp',
   'modules/providers/list/agy/host',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
+  // the agy host god-package split registered `host/{resident,turn,catalog}`. The
+  // direction is one-way (host -> resident/turn/catalog, turn -> resident, resident
+  // -> catalog), so no SCC is added; registered here and in the JSON together.
+  'modules/providers/list/agy/host/catalog',
+  'modules/providers/list/agy/host/resident',
+  'modules/providers/list/agy/host/turn',
   'modules/providers/list/agy/sessions',
+  // THIRTY-THIRD RECORDED CHANGE (2026-12-16,
+  // gap-routine-architecture-analysis-god-package-agy-sessions-history-edit-cluster):
+  // the agy sessions history-edit cluster moved into
+  // `modules/providers/list/agy/sessions/history-edit/`. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires. The direction is one-way (the sessions
+  // package root imports `history-edit/`, which points only at node builtins,
+  // better-sqlite3 and `server/shared/**`, never back at its parent), so the
+  // AC-394 cycle groups are unchanged (`sccs=[]`) and `utilsLineCount` is
+  // untouched.
+  'modules/providers/list/agy/sessions/history-edit',
   'modules/providers/services',
   // SEVENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-providers-services-god-package):

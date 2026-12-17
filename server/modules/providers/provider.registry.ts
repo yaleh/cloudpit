@@ -14,10 +14,14 @@ import { CursorProvider } from '@/modules/providers/list/cursor/cursor.provider.
 import { DshProvider } from '@/modules/providers/list/dsh/provider.js';
 import { OpenCodeProvider } from '@/modules/providers/list/opencode/opencode.provider.js';
 import { agyModelRepairService } from '@/modules/providers/services/agy-model-repair.service.js';
-import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import {
+  buildProviderDescriptor,
+  providerCapabilitiesService,
+} from '@/modules/providers/services/provider-capabilities.service.js';
+import { readProviderHostComposition } from '@/modules/providers/provider-host-composition.js';
 import { installProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type { IProvider, IProviderSettingsSurface } from '@/shared/interfaces.js';
-import type { LLMProvider } from '@/shared/types.js';
+import type { LLMProvider, ProviderDescriptor } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
 // Keyed by `string` rather than by `LLMProvider` because a runtime provider id
@@ -27,7 +31,15 @@ import { AppError } from '@/shared/utils.js';
 // already written against `string`, so nothing at the read side had to change.
 const providers: Record<string, IProvider> = {
   claude: new ClaudeProvider(),
-  codex: new CodexProvider(),
+  // The Codex resident driver's host manager is a COMPOSITION INPUT, supplied at
+  // the composition root (`session-hosts-wiring.ts`) rather than captured from a
+  // session-hosts import while this module evaluates. The resolver keeps driver
+  // construction lazy, so a criterion that never wires a manager still resolves
+  // the provider and reads its `hostDriver` (no manager — on-demand start fails
+  // closed).
+  codex: new CodexProvider({
+    resolveHostManager: () => readProviderHostComposition()?.sessionHostManager ?? null,
+  }),
   cursor: new CursorProvider(),
   opencode: new OpenCodeProvider(),
   // M1 registers the read-only CodeBuddy surface (auth/models/MCP/skills/
@@ -83,6 +95,26 @@ export const providerRegistry = {
     }
 
     return resolvedProvider;
+  },
+
+  /**
+   * The typed execution descriptor of one registered provider, or `undefined`
+   * for an unknown id.
+   *
+   * THE single source the runtime dispatch reads for "does this provider serve
+   * resident execution": the capability row and the driver's shape are paired
+   * here, so a call site never recombines them. Unknown ids answer `undefined`
+   * rather than throwing — the descriptor is a reading, and a caller that
+   * already resolved the provider has its own refusal for a typo.
+   */
+  resolveProviderDescriptor(provider: string): ProviderDescriptor | undefined {
+    const implementation = providers[provider as LLMProvider];
+    return implementation === undefined ? undefined : buildProviderDescriptor(implementation);
+  },
+
+  /** Every registered provider's execution descriptor, in registration order. */
+  listProviderDescriptors(): ProviderDescriptor[] {
+    return Object.values(providers).map((provider) => buildProviderDescriptor(provider));
   },
 
   /**

@@ -847,6 +847,22 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // a bare `min-height` cannot shrink a stretched flex item, which made the first control
   // reading vacuous — the same invocation measured the 36.7s above.)
   'cockpit-phone-narrow.spec.ts': 240_000,
+  // The task-history report criterion (THSR-004/005/008): the pre-existing report legs plus the
+  // THSR-008 Settings → Inference legs — one palette-driven empty document created through the
+  // product, a report-panel deep link that forces its own `profile-unconfigured` refusal, and a
+  // two-editor revision conflict — each paying a real page boot and a Settings mount. The 55 s
+  // single-file default was already close before those three legs and the watchdog ended a green
+  // run at 55006ms mid-case; the sibling cockpit entries' 240_000 is the declared value.
+  'cockpit-task-history-report.spec.ts': 240_000,
+  // The PC column criterion (gap-cockpit-column-key-ownership): the two geometry legs above plus
+  // three keyboard-ownership legs, each opening a fresh browser context on the same armed session
+  // (a long answer makes the transcript scrollable, so a key's native scrolling is measurable).
+  // Five real page boots exceed the 55 s single-file default before the second leg finishes, so
+  // this declares the sibling interaction entries' budget. MEASURED 2026-12-15 on this worktree:
+  // `5 passed (34.2s)` for the whole invocation (config evaluation, both servers' boot and the
+  // five browser launches included) — 240_000 clears that ~7x and keeps a load-slowed fan-in run
+  // from being ended mid-case by the watchdog.
+  'cockpit-column-layout.spec.ts': 240_000,
   // The workspace tab-strip fit criterion: one real page driven across four widths (three
   // fit arm at 1280/1440/1920, then a fresh page at 1024 after plugin manifests are written),
   // plus the boot, the fixture workspace and its armed scenario. The 55 s single-file default
@@ -3914,7 +3930,15 @@ const cockpitSelection = selectedSpecFiles().some((file) => COCKPIT_SPEC_FILES.i
  * boot-static and ships off; only this selection turns it on, and every other cockpit selection
  * keeps the shipped card sources.
  */
-const cockpitFixtureCardsSelection = selectedSpecFiles().includes('cockpit-inline-confirm.spec.ts');
+const cockpitFixtureCardsSelection = [
+  // The in-place confirmation criterion reads the fixture cards' own two-step send and the
+  // `fixture.record` executor, so its server must serve them.
+  'cockpit-inline-confirm.spec.ts',
+  // The PC column's keyboard-ownership criterion navigates a SELECTION: a column with no cards
+  // has nothing for ArrowDown/ArrowUp to move, so it needs the same fixture source. The geometry
+  // legs above are unaffected — the cards sit inside the frame they measure.
+  'cockpit-column-layout.spec.ts',
+].some((file) => selectedSpecFiles().includes(file));
 /**
  * Whether this run needs its own server settings file at all. ONE file carries both blocks:
  * a full-tree run selects the architecture and cockpit specs together, and two separate

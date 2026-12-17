@@ -4,7 +4,7 @@
 # Every stage runs even if an earlier one failed; the exit code is non-zero if any failed.
 # Env: QUAY_TEST_DRY=1 consumes args, validates positional files, then exits 0 without running.
 #      QUAY_TEST_CONCURRENCY_CEILING=<n> server-phase concurrency ceiling (default: adaptive,
-#                                 min(16, effective_cpu × K); see below).
+#                                 min(16, effective_cpu × K, memory-derived budget); see below).
 #      QUAY_TEST_CONCURRENCY_CEILING_K=<k> test seam: override K in the adaptive default
 #                                 (so the checker's fail-closed can be falsified).
 #      QUAY_TEST_FILE_TIMEOUT=<secs> per-process wall-clock bound (default 600).
@@ -56,6 +56,20 @@
 # could not be attributed and no worker could be dispatched. The kind is an ADDITIONAL line, not
 # an extra key=value on `__PERFILE__`/`not ok`: quay's per-file parser matches `__PERFILE__` with an
 # anchored regex, so a trailing field would make it silently drop every row it reads today.
+#
+# Every FAILING file additionally gets a THIRD, structured record right after its `__PERFILE_KIND__`
+# line:  `__PERFILE_FAILURE__ <path> failure=<token>`
+# WHY: quay's fan-in baseline A/B compares a task's red against develop's red to decide whether the
+# task changed an assertion or merely inherited a red. It can read this token directly; without it
+# it re-parses the log text, and when the marker path and the `not ok` path disagree about a
+# prefix/normalisation the SAME assertion is read as two different identities and the round is
+# mis-attributed (measured in this repo: six consecutive fan-in rounds, 2026-12-14).
+# The token is the first-error text `record()` already received, normalised for comparison: its
+# first line, trimmed, a leading `<Something>Error|Exception [CODE]: ` prefix stripped (the
+# exception class is the same for every instance of one defect), and truncated to 300 characters.
+# Only failures get the line, and a token that normalises to the empty string is NOT emitted:
+# absent is distinguishable from empty (hard rule). As with `__PERFILE_KIND__`, this is an
+# ADDITIONAL line, never a trailing field on `__PERFILE__` — see the anchored-regex note above.
 set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,7 +100,19 @@ cd "$ROOT_DIR" || exit 2
 # ⛔ The live server's drop-ins are CORRECT for the server — this isolates only the test runner, it
 # does not change them. A test that exercises a flag sets it itself in-process, so no coverage is
 # lost; a test that needs the live value must set it explicitly like any other input.
+#
+# DATABASE_PATH is the same class of leak with a worse consequence: it selects WHICH SQLite file the
+# suite writes. The live server's drop-in exports it (`/home/yale/.cloudpit/auth.db`), so an
+# un-isolated suite mints REAL sessions/projects rows into the operator's live database. It cannot
+# be fixed per-test after the fact: whatever module first calls `getConnection()` freezes that path
+# into a process-level singleton (server/modules/notifications/vapid-keys.service.ts:7
+# `const db = getConnection();`, reached from `@/modules/providers/index.js`), so a later
+# `process.env.DATABASE_PATH = …` assignment is a no-op. Measured 2026-12-15: the codebuddy
+# acceptance arm's provider HTTP gate minted a live row with `transcript_name = 'Untitled Session'`.
+# Unset it here; a test that wants its own file sets it at the TOP of the file, before its dynamic
+# imports (see server/modules/providers/tests/dsh-real-app-acceptance.test.ts).
 unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE
+unset DATABASE_PATH
 for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
 unset _host_env_name
 
@@ -158,6 +184,36 @@ if [ -n "$SUITE_TMP_ROOT" ]; then
   trap '[ -z "$SUITE_TMP_ROOT" ] || rm -rf "$SUITE_TMP_ROOT"' EXIT
 fi
 
+# ── Playwright's browser registry must survive the suite's isolated provider HOME ─────────────
+# WHY. quay's full-suite-runner runs every child with an ISOLATED provider HOME by default
+# (QUAY_SUITE_HOME_MODE=isolated): HOME and XDG_CACHE_HOME point into <tmp>/quay-run-<id>/home and
+# the runner seeds only credential/config FILES, not the browser cache. Playwright resolves its
+# registry as $PLAYWRIGHT_BROWSERS_PATH, else $HOME/.cache/ms-playwright, so a server test that
+# launches a real Chromium — server/modules/oauth/tests/oauth-consent-page.test.ts leg (l) —
+# fails in `browserType.launch` under the isolated home. That failure ALSO wedges the file: the
+# browser/server handles opened before the throw are never closed, the event loop stays pending,
+# and the runner's silence watchdog records the whole suite as "incomplete" after 240 s (measured
+# 2026-12-16: 642/643 files had already produced a result; the one pending file aborted the round).
+# WHAT. When no PLAYWRIGHT_BROWSERS_PATH is already set, the isolated cache holds no browser
+# build, and the OPERATOR home (read from the passwd entry — the isolated HOME no longer names it)
+# does hold one, point the registry at that cache. This is read-only reuse of the operator's
+# installed browsers; it does not install, copy, or write anything. With no operator cache the
+# previous behaviour is kept (the test's own browser preflight reports the missing build), so
+# this can never manufacture a green.
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -n "${HOME:-}" ] \
+   && [ ! -d "$HOME/.cache/ms-playwright" ] && command -v getent >/dev/null 2>&1; then
+  _suite_pw_operator_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"
+  if [ -n "$_suite_pw_operator_home" ] && [ "$_suite_pw_operator_home" != "$HOME" ] \
+     && [ -d "$_suite_pw_operator_home/.cache/ms-playwright" ]; then
+    PLAYWRIGHT_BROWSERS_PATH="$_suite_pw_operator_home/.cache/ms-playwright"
+    export PLAYWRIGHT_BROWSERS_PATH
+    # stderr only: stdout is the anchored `__PERFILE__` / dry-run contract face.
+    printf 'test.sh: PLAYWRIGHT_BROWSERS_PATH -> %s (suite HOME is isolated; operator browser cache reused)\n' \
+      "$PLAYWRIGHT_BROWSERS_PATH" >&2
+  fi
+  unset _suite_pw_operator_home
+fi
+
 CONCURRENCY=4
 # ── 服务端阶段的并发【上限夹取】(gap-server-phase-concurrency-clamp；
 #    上限按 effective CPU 自适应：gap-test-sh-concurrency-ceiling-adapts-to-effective-cpu) ─────
@@ -170,16 +226,27 @@ CONCURRENCY=4
 # **中位涨 33×**，几乎每个文件都被垫到 ~47s 的地板。判红因此落在「每次不同的文件」上，
 # 而「每次不同」正是机制指纹 —— 不是那些测试各自的缺陷。
 #
-# ⛔ 上限不是固定字面量，而是 effective CPU 的函数。每个 `tsx --test` 进程的 CPU/内存占用
-# 是固定的，有效核越少，同样 N 路并发的排队/抢占/OOM 风险越高 —— 把 128 核档实测的膝点 16
-# 直接搬到 2/4/8 有效核的 cgroup 就是**过订阅**。默认上限 = min(自然上限 16, effective_cpu × K)：
+# ⛔ 上限不是固定字面量，而是 effective CPU **与 effective memory** 的函数。每个 `tsx --test`
+# 进程的 CPU/内存占用是固定的，有效核越少，同样 N 路并发的排队/抢占/OOM 风险越高 —— 把 128 核档
+# 实测的膝点 16 直接搬到 2/4/8 有效核的 cgroup 就是**过订阅**。默认上限 =
+# min(自然上限 16, effective_cpu × K, memory_derived)：
 #   · 16 = 128 核档实测的吞吐膝点（读数与复算命令见 scripts/server-phase-concurrency-check.sh
 #     的 SLOPE_TABLE 与完成记录的坡度表）。N=16 以上加并发只加压力、不换吞吐。
 #   · K 由**分档坡度表实测**推出，不得凭感觉设：server-phase-concurrency-check.sh 逐档验证
 #     公式的推荐值都落在该档实测 0 失败区间内。当前 K=1（每有效核一线程，128 核档被 16 夹住）。
 #   · bash 的 `nproc` **不是** cgroup bandwidth-quota 感知的（实测 CPUQuota=250% 下仍报 128），
 #     所以读 scripts/effective-capacity.sh 的 effective_cpu，而不是 nproc。
+#   · **内存档**同样必须夹：2026-12-17 在 memory.max=8G 的 cgroup 里请求
+#     --test-concurrency=16 时，整轮 `fail 0 / cancelled 593`（进程被一起取消）；同一 cgroup 的
+#     c4 轮 `cancelled 0`。只按 CPU 推上限时 128 核读数会把 cgroup 的内存上限完全忽略。
+#     memory_derived = floor((effective_mem_mb × 75% − reserve) / per-file budget)，下限 1：
+#       · 75% = 与 scripts/with-memory-cap.sh 的 DEFAULT_CAP_FRACTION 同一安全比例，给调用方
+#         shell / 兄弟进程留出 cap 外余量；
+#       · reserve = 2048MB，给 anchor（test.sh + tsx 父进程）与非测试兄弟进程；
+#       · per-file = 1024MB，逐文件 `tsx --test` 进程的保守预算。
+#     8G ⇒ floor((6144 − 2048) / 1024) = 4；≥ 32G 时该档不再低于 16（246G 主机行为不变）。
 #   · 探测不可用 / 读数缺失 / 不可解析 ⇒ fail-open 回 16（本机 128 核档既有默认），不改既有行为。
+#     内存行缺失时只按 CPU 夹，而不是把上限压到 1 —— fail-open 的方向必须是“保持既有行为”。
 #
 # ⛔ 夹取只在【超过上限】时发生：调用方调**低**（例如 4）必须原样生效 —— 既有契约，
 # server/shared/tests/quay-test-script.test.ts 与 gap-suite-hang-watchdog 的 AC 都在断言它。
@@ -188,15 +255,35 @@ CONCURRENCY=4
 CEILING_CAP=16
 CEILING_K="${QUAY_TEST_CONCURRENCY_CEILING_K:-1}"
 case "$CEILING_K" in ''|*[!0-9]*|0) CEILING_K=1 ;; esac
+CEILING_MEMORY_FRACTION_NUM=75
+CEILING_MEMORY_FRACTION_DEN=100
+CEILING_MEMORY_RESERVE_MB=2048
+CEILING_MEMORY_PER_FILE_MB=1024
 
 adaptive_ceiling() {
-  local out cpu scaled
+  local out cpu mem cpu_scaled mem_based scaled
   out="$(bash "$ROOT_DIR/scripts/effective-capacity.sh" 2>/dev/null)" \
     || { printf '%s' "$CEILING_CAP"; return; }
   cpu="$(printf '%s\n' "$out" | sed -n 's/^effective_cpu=\([0-9][0-9]*\)$/\1/p' | head -1)"
   case "$cpu" in ''|*[!0-9]*|0) printf '%s' "$CEILING_CAP"; return ;; esac
-  scaled=$((cpu * CEILING_K))
-  [ "$scaled" -gt "$CEILING_CAP" ] && scaled="$CEILING_CAP"
+  cpu_scaled=$((cpu * CEILING_K))
+  [ "$cpu_scaled" -gt "$CEILING_CAP" ] && cpu_scaled="$CEILING_CAP"
+  [ "$cpu_scaled" -lt 1 ] && cpu_scaled=1
+
+  mem_based="$CEILING_CAP"
+  mem="$(printf '%s\n' "$out" | sed -n 's/^effective_mem_mb=\([0-9][0-9]*\)$/\1/p' | head -1)"
+  case "$mem" in
+    ''|*[!0-9]*|0) : ;; # fail-open: no usable memory reading -> keep the CPU-only ceiling
+    *)
+      mem_based=$(( (mem * CEILING_MEMORY_FRACTION_NUM / CEILING_MEMORY_FRACTION_DEN
+                     - CEILING_MEMORY_RESERVE_MB) / CEILING_MEMORY_PER_FILE_MB ))
+      [ "$mem_based" -lt 1 ] && mem_based=1
+      [ "$mem_based" -gt "$CEILING_CAP" ] && mem_based="$CEILING_CAP"
+      ;;
+  esac
+
+  scaled="$cpu_scaled"
+  [ "$mem_based" -lt "$scaled" ] && scaled="$mem_based"
   [ "$scaled" -lt 1 ] && scaled=1
   printf '%s' "$scaled"
 }
@@ -350,6 +437,34 @@ case "$?" in 1) OPTDEPS_MISSING=1 ;; esac
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; [ -z "$SUITE_TMP_ROOT" ] || rm -rf "$SUITE_TMP_ROOT"' EXIT
+
+# ── suite database isolation: ONE migrated, run-private file ────────────────────────────────────
+# WHY. `unset DATABASE_PATH` above stops the suite writing the operator's LIVE file, but a server
+# file that does not pin a path of its own then resolves the LEGACY install path
+# (`<root>/database/auth.db`, `resolveLegacyDatabasePath`). On a fresh checkout that file does not
+# exist, so `getConnection()` creates it with only `app_config`; any file that reads `sessions`
+# then reds with `SqliteError: no such table: sessions` (measured 2026-12-15: claude-resident-
+# dispatch-hook, provider-token-usage, session-creation-selection, chat-edit-preparation). Worse,
+# once the suite has created that legacy stub, a LATER file that pins a private path triggers
+# `migrateLegacyDatabase` and its "Migrated legacy database" banner, which the notifications-barrel
+# probe reads on stdout and reds (notification-orchestrator.integration).
+# WHAT. Provision one migrated database under this run's private TMP root and export it as the
+# suite's DATABASE_PATH. "Inherit the suite database" now means a migrated, suite-owned file — never
+# the live one and never an empty legacy stub. The schema is applied through the production entry
+# point (`initializeDatabase()`), so the fixture is the real migration result, not a hand-written
+# schema. A test that wants its own file still overrides this at the TOP of its file, before its
+# dynamic imports (same requirement as `unset` above). Fail-open: if provisioning fails, leave
+# DATABASE_PATH unset, i.e. exactly the behaviour before this block.
+SUITE_DATABASE_PATH="$TMP/suite-database/auth.db"
+mkdir -p "$TMP/suite-database"
+if env TSX_TSCONFIG_PATH=server/tsconfig.json DATABASE_PATH="$SUITE_DATABASE_PATH" \
+    node --import tsx -e "import('@/modules/database/index.js').then(async (m) => { await m.initializeDatabase(); m.closeConnection(); }).catch((error) => { console.error('suite database provisioning failed:', error); process.exit(1); })" 1>&2; then
+  DATABASE_PATH="$SUITE_DATABASE_PATH"; export DATABASE_PATH
+  printf 'test.sh: DATABASE_PATH isolated to %s (migrated suite-owned file)\n' "$DATABASE_PATH" >&2
+else
+  printf 'test.sh: suite database provisioning failed; leaving DATABASE_PATH unset (tests resolve the legacy path)\n' >&2
+  unset DATABASE_PATH
+fi
 TOTAL=0; PASS=0; FAIL=0; UNCLASSIFIED=0
 FAILED_LINES=()
 
@@ -849,8 +964,10 @@ trap 'suite_cleanup' EXIT
 # worker-fixable defect from an infrastructure artifact, and quay's policy (ci-red-attribute)
 # makes an infra label an irreversible exemption. So an unknown/absent kind is emitted as
 # kind=unclassified AND makes the run exit non-zero — the field is never silently optional.
+# A failing file also carries the structured failure text (`__PERFILE_FAILURE__ <label>
+# failure=<token>`, see the header and failure_token()); a green file carries neither.
 record() {
-  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}"
+  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}" failure
   [ "$dur" -lt 1 ] && dur=1
   echo "__PERFILE__ duration_ms=$dur $label passed=$ok end_ms=$end"
   TOTAL=$((TOTAL + 1))
@@ -861,6 +978,10 @@ record() {
       *) kind="unclassified"; UNCLASSIFIED=$((UNCLASSIFIED + 1)) ;;
     esac
     echo "__PERFILE_KIND__ file=$label kind=$kind"   # __KIND_RECORD__
+    # Structured failure text for quay's fan-in baseline A/B (see the header). Emitted only for a
+    # failure whose recorded first-error text normalises to something non-empty: absent ≠ empty.
+    failure="$(failure_token "$err")"
+    [ -z "$failure" ] || echo "__PERFILE_FAILURE__ $label failure=$failure"   # __FAILURE_RECORD__
   fi
 }
 
@@ -868,6 +989,24 @@ first_error() {
   local line
   line="$(grep -m1 -E 'Error|error|not ok|✗|FAIL|failed' "$1" 2>/dev/null | head -c 300)"
   echo "${line:-see log}"
+}
+
+# failure_token <text> — normalise recorded first-error text into the one-line token quay's
+# `__PERFILE_FAILURE__` consumer compares (mirrors its normalizeFailureText):
+#   * first line only — a token must be a single line to stay on the marker row;
+#   * leading/trailing whitespace trimmed;
+#   * a leading `<Something>Error|Exception [CODE]: ` prefix stripped (e.g.
+#     `AssertionError [ERR_ASSERTION]: 1 !== 2` -> `1 !== 2`, `TypeError: x` -> `x`,
+#     `Error: STACK_TRACE_ERROR` -> `STACK_TRACE_ERROR`): the class is identical for every
+#     instance of one defect and would make two different assertions compare equal;
+#   * truncated to 300 characters (the same bound first_error()/the vitest reader already use).
+# An input of only whitespace normalises to the empty string, and the caller then emits NOTHING.
+failure_token() {
+  local line="${1%%$'\n'*}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+  line="$(printf '%s' "$line" | sed -E 's/^([A-Za-z_$][A-Za-z0-9_.$]*)?(Error|Exception)( \[[A-Za-z0-9_.$-]+\])?:[[:space:]]*//')"
+  printf '%s' "${line:0:300}"
 }
 
 # __BEGIN_CLASSIFY__

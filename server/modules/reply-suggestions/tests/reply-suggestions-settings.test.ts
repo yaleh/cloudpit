@@ -51,6 +51,39 @@ function read(settingsPath: string | null, homeDir: string): ReplySuggestionsSet
   return createReplySuggestionsSettingsSource({ settingsPath, homeDir }).read();
 }
 
+/**
+ * Writes the shared v2 inference document (and, by default, its token) under `home`.
+ * reply-suggestions no longer reads a gateway from its own file: this is the only source.
+ */
+function writeInferenceDocument(
+  home: string,
+  options: { token?: boolean; protocol?: 'anthropic' | 'openai'; baseUrl?: string; model?: string; timeoutMs?: number } = {},
+): void {
+  const directory = path.join(home, '.config', 'cloudpit');
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  writeFileSync(path.join(directory, 'inference.settings.json'), JSON.stringify({
+    schema: 'inference-settings/v2',
+    provider: { protocol: options.protocol ?? 'openai', baseUrl: options.baseUrl ?? 'http://gateway.invalid' },
+    profiles: {
+      default: {
+        model: options.model ?? 'shared-model',
+        timeoutMs: options.timeoutMs ?? 5000,
+        maxOutputTokens: 2000,
+        temperature: 0.3,
+        budget: { callsPerMinute: 30, callsPerDay: 3000 },
+      },
+      'task-history': {
+        model: 'report-model', timeoutMs: 300000, maxOutputTokens: 8000, temperature: 0.2,
+        batchSize: 4, maxSectionChars: 4000,
+        budget: { callsPerMinute: 20, callsPerDay: 1000, maxOutputTokensPerRun: 250000 },
+      },
+    },
+  }));
+  if (options.token === false) return;
+  const tokenPath = path.join(directory, 'inference.token');
+  writeFileSync(tokenPath, 'sk-shared-token', { mode: 0o600 });
+}
+
 /** The defaults table, spelled once so the omitted-key leg can compare every group. */
 const EXPECTED_DEFAULTS = {
   version: 'example-1',
@@ -144,103 +177,44 @@ test('(d) an invalid known key falls back to its default and names itself; an un
   });
   const settings = read(file, directory);
   assert.equal(settings.generation.temperature, 0.3);
-  assert.equal(settings.upstream.protocol, 'anthropic');
+  assert.equal(settings.upstream.protocol, 'anthropic', 'the shipped default when no provider resolves');
   assert.equal(settings.generation.maxChips, 3);
   assert.equal(settings.generation.expansion, 'off');
   const problems = settings.diagnostics.problems.join('\n');
-  for (const key of ['temperature', 'protocol', 'maxChips', 'expansion']) {
+  for (const key of ['temperature', 'maxChips', 'expansion']) {
     assert.ok(problems.includes(`\`${key}\``), `problems name ${key}: ${problems}`);
   }
+  // The flat gateway fields are IGNORED (v2 has one shared provider): an invalid `protocol`
+  // is neither used nor reported.
+  assert.ok(!problems.includes('`protocol`'), `the ignored gateway field is not validated: ${problems}`);
   assert.ok(!problems.includes('unknownKnob'), 'an unknown key produces no problem');
 });
 
-test('(e1) enabled without baseUrl reads as off and names baseUrl', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-e1-');
-  const keyFile = path.join(directory, 'key.txt');
-  writeFileSync(keyFile, 'sk-test\n', { mode: 0o600 });
-  const file = writeJson(path.join(directory, 'settings.json'), {
-    enabled: true,
-    model: 'test-model',
-    apiKeyFile: keyFile,
-  });
-  const settings = read(file, directory);
-  assert.equal(settings.diagnostics.configuredEnabled, true);
-  assert.equal(settings.enabled, false);
-  assert.ok(settings.diagnostics.problems.join('\n').includes('`baseUrl`'));
+test('(e) enabled without the shared provider/profile reads as off and names the missing item', (t) => {
+  const home = temporaryDirectory(t, 'reply-settings-e-');
+  const file = writeJson(path.join(home, 'settings.json'), { enabled: true });
+  const missing = read(file, home);
+  assert.equal(missing.diagnostics.configuredEnabled, true);
+  assert.equal(missing.enabled, false);
+  assert.ok(
+    missing.diagnostics.problems.some((problem) => problem.includes('no shared inference profile')),
+    missing.diagnostics.problems.join('\n'),
+  );
+
+  // A document without a token is still OFF: the credential is one write-only file.
+  writeInferenceDocument(home, { token: false });
+  const noToken = read(file, home);
+  assert.equal(noToken.enabled, false);
+  assert.ok(noToken.diagnostics.problems.some((problem) => problem.includes('access token')), noToken.diagnostics.problems.join('\n'));
+
+  // With the token the feature is ON and uses the shared profile.
+  writeInferenceDocument(home, { baseUrl: 'http://gateway.invalid', model: 'shared-model', timeoutMs: 9000 });
+  const enabled = read(file, home);
+  assert.equal(enabled.enabled, true);
+  assert.equal(enabled.upstream.baseUrl, 'http://gateway.invalid');
+  assert.equal(enabled.upstream.model, 'shared-model');
+  assert.equal(enabled.upstream.timeoutMs, 9000);
 });
-
-test('(e2) enabled without model reads as off and names model', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-e2-');
-  const keyFile = path.join(directory, 'key.txt');
-  writeFileSync(keyFile, 'sk-test\n', { mode: 0o600 });
-  const file = writeJson(path.join(directory, 'settings.json'), {
-    enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    apiKeyFile: keyFile,
-  });
-  const settings = read(file, directory);
-  assert.equal(settings.enabled, false);
-  assert.ok(settings.diagnostics.problems.join('\n').includes('`model`'));
-});
-
-test('(e3) enabled without a key reads as off and names the key source', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-e3-');
-  const file = writeJson(path.join(directory, 'settings.json'), {
-    enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
-  });
-  const settings = read(file, directory);
-  assert.equal(settings.enabled, false);
-  const problems = settings.diagnostics.problems.join('\n');
-  assert.ok(problems.includes('`apiKeyFile`'), problems);
-});
-
-test('(f) the key-file grammar: bare, NAME=value, export, quotes, apiKeyVar and ~', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-f-');
-
-  const plain = path.join(directory, 'plain.key');
-  writeFileSync(plain, '  sk-plain  \n', { mode: 0o600 });
-  assert.equal(readKeyFor(directory, plain, ''), 'sk-plain');
-
-  const assignment = path.join(directory, 'assignment.key');
-  writeFileSync(assignment, 'FJDAC_API_KEY=sk-assignment\n', { mode: 0o600 });
-  assert.equal(readKeyFor(directory, assignment, ''), 'sk-assignment');
-
-  const exportedDouble = path.join(directory, 'exported-double.key');
-  writeFileSync(exportedDouble, 'export FJDAC_API_KEY="sk-exported-double"\n', { mode: 0o600 });
-  assert.equal(readKeyFor(directory, exportedDouble, ''), 'sk-exported-double');
-
-  const single = path.join(directory, 'single.key');
-  writeFileSync(single, "export FJDAC_API_KEY='sk-single'\n", { mode: 0o600 });
-  assert.equal(readKeyFor(directory, single, ''), 'sk-single');
-
-  const multiple = path.join(directory, 'multiple.key');
-  writeFileSync(multiple, 'OTHER=sk-other\nFJDAC_API_KEY=sk-selected\n', { mode: 0o600 });
-  assert.equal(readKeyFor(directory, multiple, 'FJDAC_API_KEY'), 'sk-selected');
-
-  const home = temporaryDirectory(t, 'reply-settings-f-home-');
-  writeFileSync(path.join(home, 'home.key'), 'sk-home\n', { mode: 0o600 });
-  assert.equal(readKeyFor(home, '~/home.key', ''), 'sk-home');
-});
-
-/** Read a key through a minimal enabled settings file. */
-function readKeyFor(homeDir: string, apiKeyFile: string, apiKeyVar: string): string {
-  const directory = mkdtempSync(path.join(tmpdir(), 'reply-settings-key-'));
-  try {
-    const file = path.join(directory, 'settings.json');
-    writeJson(file, {
-      enabled: true,
-      baseUrl: 'http://gateway.invalid',
-      model: 'test-model',
-      apiKeyFile,
-      apiKeyVar,
-    });
-    return createReplySuggestionsSettingsSource({ settingsPath: file, homeDir }).read().upstream.credential.reveal();
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
 
 test('(g) a changed modification time re-reads; an unchanged one keeps the cached reading', (t) => {
   const directory = temporaryDirectory(t, 'reply-settings-g-');
@@ -265,48 +239,56 @@ test('(g) a changed modification time re-reads; an unchanged one keeps the cache
   assert.equal(source.read().generation.temperature, 1.5, 'an unchanged mtime must not re-read');
 });
 
-test('(h) the key never reaches problems or the public status object', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-h-');
-  const secret = 'sk-super-secret-value';
-  const keyFile = path.join(directory, 'key.txt');
-  writeFileSync(keyFile, `${secret}\n`, { mode: 0o644 }); // also provokes the mode problem
-  const file = writeJson(path.join(directory, 'settings.json'), {
-    enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
-    apiKeyFile: keyFile,
-    temperature: 'hot',
-  });
-  const source = createReplySuggestionsSettingsSource({ settingsPath: file, homeDir: directory });
+test('(h) the token never reaches problems or the public status object', (t) => {
+  const home = temporaryDirectory(t, 'reply-settings-h-');
+  const secret = 'sk-shared-token';
+  writeInferenceDocument(home);
+  const file = writeJson(path.join(home, 'settings.json'), { enabled: true, temperature: 'hot' });
+  const source = createReplySuggestionsSettingsSource({ settingsPath: file, homeDir: home });
   const settings = source.read();
   assert.equal(settings.upstream.credential.reveal(), secret);
   assert.ok(settings.diagnostics.problems.length > 0);
-  assert.ok(!settings.diagnostics.problems.join('\n').includes(secret), 'problems must not echo the key');
+  assert.ok(!settings.diagnostics.problems.join('\n').includes(secret), 'problems must not echo the token');
 
   const service = createReplySuggestionsService({
     readSettings: () => source.read(),
     readLastAssistantMessage: async () => null,
   });
-  assert.ok(!JSON.stringify(service.status()).includes(secret), 'the status object must not carry the key');
+  assert.ok(!JSON.stringify(service.status()).includes(secret), 'the status object must not carry the token');
 });
 
-test('(i) a key file wider than mode 600 is reported but is not fatal', (t) => {
-  const directory = temporaryDirectory(t, 'reply-settings-i-');
-  const keyFile = path.join(directory, 'wide.key');
-  writeFileSync(keyFile, 'sk-wide\n');
-  chmodSync(keyFile, 0o644);
-  const file = writeJson(path.join(directory, 'settings.json'), {
+test('AC2: the shared v2 document is the only gateway source; flat fields are ignored', (t) => {
+  const home = temporaryDirectory(t, 'reply-settings-shared-');
+  const keyFile = path.join(home, 'legacy.key');
+  writeFileSync(keyFile, 'sk-legacy\n', { mode: 0o600 });
+  const replyFile = writeJson(path.join(home, 'reply.json'), {
     enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
+    protocol: 'anthropic',
+    baseUrl: 'http://legacy.invalid',
+    model: 'legacy-model',
     apiKeyFile: keyFile,
   });
-  const settings = read(file, directory);
-  assert.equal(settings.enabled, true, 'the mode problem does not disable the feature');
-  const problems = settings.diagnostics.problems.join('\n');
-  assert.match(problems, /600/);
-  assert.ok(problems.includes(keyFile), problems);
-  assert.ok(!problems.includes('sk-wide'), 'the problem names the file, never the key');
+  writeInferenceDocument(home, { protocol: 'openai', baseUrl: 'http://shared.invalid', model: 'shared-model', timeoutMs: 9000 });
+  const shared = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(shared.enabled, true);
+  assert.equal(shared.upstream.baseUrl, 'http://shared.invalid');
+  assert.equal(shared.upstream.model, 'shared-model');
+  assert.equal(shared.upstream.protocol, 'openai');
+  assert.equal(shared.upstream.timeoutMs, 9000);
+  assert.equal(shared.upstream.credential.reveal(), 'sk-shared-token');
+
+  // A malformed shared document fails closed; it never falls back to the flat fields.
+  writeFileSync(path.join(home, '.config', 'cloudpit', 'inference.settings.json'), '{ not json');
+  const broken = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(broken.enabled, false);
+  assert.equal(broken.upstream.baseUrl, '', 'the legacy baseUrl is not read');
+  assert.ok(broken.diagnostics.problems.length > 0);
+
+  // No document at all is also OFF, with no legacy compatibility path.
+  rmSync(path.join(home, '.config', 'cloudpit', 'inference.settings.json'), { force: true });
+  const none = createReplySuggestionsSettingsSource({ settingsPath: replyFile, homeDir: home, env: {} }).read();
+  assert.equal(none.enabled, false);
+  assert.equal(none.upstream.model, '');
 });
 
 test('the environment names the file when no explicit path is passed', (t) => {
@@ -329,15 +311,9 @@ function readingWithSecret(t: { after(callback: () => void): void }): {
   secret: string;
 } {
   const directory = temporaryDirectory(t, 'reply-settings-credential-');
-  const secret = 'sk-credential-opacity-secret';
-  const keyFile = path.join(directory, 'key.txt');
-  writeFileSync(keyFile, `${secret}\n`, { mode: 0o600 });
-  const file = writeJson(path.join(directory, 'settings.json'), {
-    enabled: true,
-    baseUrl: 'http://gateway.invalid',
-    model: 'test-model',
-    apiKeyFile: keyFile,
-  });
+  const secret = 'sk-shared-token';
+  writeInferenceDocument(directory);
+  const file = writeJson(path.join(directory, 'settings.json'), { enabled: true });
   return { settings: read(file, directory), secret };
 }
 

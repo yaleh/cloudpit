@@ -6,12 +6,10 @@ import {
   providerRegistry,
   registerDshOwnerSessionRoot,
 } from '@/modules/providers/index.js';
+import { createInferenceSettingsRouter } from '@/modules/llm-gateway/index.js';
 import type { IProviderSettingsSurface } from '@/shared/interfaces.js';
-
 const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
-
 import type { createSettingsService } from './settings.service.js';
-
 type AuthenticatedRequest = express.Request & { user?: { id?: number | string } };
 
 function userId(req: express.Request): number {
@@ -149,11 +147,9 @@ export function createSettingsRouter(
     userId(req), Number(req.params.tokenId),
   )));
 
-  // The cockpit's new-conversation launch selection. GET reports the SAVED file values beside
-  // the values THIS boot is using (and whether a restart would change anything); PUT/PATCH edit
-  // only `model`/`effort`. The ETag is the file's content hash, and a write must carry the
-  // version it was based on — `expectedVersion` in the body, or `If-Match` — so a second
-  // editor's stale save is a 409 rather than a silent overwrite.
+  // The cockpit's new-conversation launch selection. GET reports the saved values beside the ones
+  // THIS boot uses; PUT/PATCH edit `model`/`effort` under the file's content hash (a stale save is
+  // a 409, never a silent overwrite).
   router.get('/cockpit/session-start', async (req, res, next) => {
     try {
       const reading = service.getCockpitSessionStart();
@@ -259,5 +255,6 @@ export function createSettingsRouter(
   router.use('/agy/service-profiles', agySettingsRoutes);
   // DSH profile settings are service-instance-wide and share the route group's existing auth.
   router.use('/dsh', dshSettingsRoutes);
+  router.use('/inference', createInferenceSettingsRouter()); // Settings → Inference (THSR-010 v2)
   return router;
 }

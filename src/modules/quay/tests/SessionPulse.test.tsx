@@ -190,8 +190,8 @@ const MENTION_TASKS: QuaySessionMentionTask[] = [
 ];
 
 const MENTION_GOALS: QuaySessionMentionGoal[] = [
-  { goalId: 'GOAL-1', title: 'Active goal', status: 'active', viaTaskCount: 2, mentionedDirectly: false },
-  { goalId: 'GOAL-2', title: 'Achieved goal', status: 'achieved', viaTaskCount: 0, mentionedDirectly: true },
+  { goalId: 'GOAL-1', title: 'Active goal', status: 'active', viaTaskCount: 2, mentionedDirectly: false, criteriaTotal: 2, criteriaAchieved: 1 },
+  { goalId: 'GOAL-2', title: 'Achieved goal', status: 'achieved', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 1 },
 ];
 
 const mentionsReading = (
@@ -579,6 +579,80 @@ test('lanes poll every 30 s without re-rendering the parent, pause when hidden a
   assert.equal(apiMock.quayLanes.mock.calls.length, 5, 'becoming visible catches up immediately');
 });
 
+/* ── 长窗口不轮询 ─────────────────────────────────────────────────────── */
+
+test('a 24h window is the widest polled window: it still reads once per 30 s', async () => {
+  vi.useFakeTimers();
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '24');
+  render(<PulseHarness />);
+  await flush();
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 24]);
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1);
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, '24h is still a live window');
+});
+
+test('7d/30d windows are read on open, switch and re-visible — never on the 30 s timer', async () => {
+  vi.useFakeTimers();
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '168');
+  render(<PulseHarness />);
+  await flush();
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 168], 'opening reads the 7d window once');
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1);
+
+  // Three poll intervals: a history window must not spawn a single one.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(90_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 1, 'no timer is registered for a 7d window');
+
+  // A window switch is a NEW reading and re-runs the effect exactly once.
+  await openPopover();
+  await act(async () => {
+    fireEvent.click(document.querySelector('[data-testid="quay-gantt-window-720"]') as HTMLElement);
+  });
+  await flush();
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, 'selecting 30d reads once');
+  assert.deepEqual(apiMock.quayLanes.mock.calls.at(-1), ['proj-a', 720]);
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(90_000);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 2, 'switching to 30d does not arm a timer');
+
+  // Re-visible is a fresh read for every window, even an unpolled one.
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  assert.equal(apiMock.quayLanes.mock.calls.length, 3, 're-visible triggers exactly one read');
+});
+
+test('the tab and popover windows persist under different keys and never overwrite each other', async () => {
+  // The Quay tab owns `quay-tab-window:<id>`; the title bar popover owns
+  // `quay-pulse-window:<id>`. Changing one must leave the other untouched — they are separate
+  // settings even when they name the same project.
+  window.localStorage.setItem('quay-tab-window:proj-a', '12');
+  window.localStorage.setItem(pulseWindowStorageKey('proj-a'), '6');
+
+  render(<PulseHarness />);
+  await flush();
+  assert.equal(trigger().getAttribute('data-window-hours'), '6', 'the popover reads its OWN key');
+
+  await openPopover();
+  await act(async () => {
+    fireEvent.click(document.querySelector('[data-testid="quay-gantt-window-24"]') as HTMLElement);
+  });
+  await flush();
+
+  assert.equal(window.localStorage.getItem(pulseWindowStorageKey('proj-a')), '24');
+  assert.equal(window.localStorage.getItem('quay-tab-window:proj-a'), '12', 'the tab key is untouched');
+});
+
 test('a slow reply for the previous project cannot overwrite the new project’s view', async () => {
   let resolveSlow: (value: Response) => void = () => {};
   apiMock.quayLanes.mockImplementationOnce(
@@ -768,6 +842,69 @@ test('only a non-achieved goal draws the progress bar', async () => {
   assert.ok(active && achieved);
   assert.ok(active.querySelector('[data-testid="quay-pulse-goal-bar"]'), 'an active goal draws its bar');
   assert.equal(achieved.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, 'an achieved goal draws no bar');
+});
+
+test('the goal bar is the measured criteria ratio, not a status constant', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-HALF', title: 'half its criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 1 },
+    { goalId: 'GOAL-FULL', title: 'all its criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 1 },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const fill = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"] [data-testid="quay-pulse-goal-bar-fill"]`,
+  ) as HTMLElement | null;
+
+  assert.equal(fill('GOAL-HALF')?.style.width, '50%', '1 of 2 criteria is half the bar');
+  assert.equal(fill('GOAL-FULL')?.style.width, '100%', '1 of 1 criteria is the whole bar');
+});
+
+test('a goal with no linked criteria draws no bar and says so, never a 0/50% trough', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-NONE', title: 'no criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 0, criteriaAchieved: 0 },
+    { goalId: 'GOAL-UNREAD', title: 'unreadable criteria', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: null, criteriaAchieved: null },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const row = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"]`,
+  );
+  const none = row('GOAL-NONE');
+  const unread = row('GOAL-UNREAD');
+  assert.ok(none && unread);
+  assert.equal(none.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, '0 criteria means no bar');
+  assert.ok(none.querySelector('[data-testid="quay-pulse-goal-no-ac"]'), 'the row says no AC is linked');
+  assert.match(none.textContent ?? '', /no AC linked/);
+  assert.equal(unread.querySelector('[data-testid="quay-pulse-goal-bar"]'), null, 'unreadable means no bar');
+  assert.equal(unread.querySelector('[data-testid="quay-pulse-goal-no-ac"]'), null, 'unreadable is not "no criteria"');
+});
+
+test('an active goal whose criteria are all achieved reads awaiting adjudication, and still reads active', async () => {
+  apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
+    { goalId: 'GOAL-DONE', title: 'all achieved', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 2 },
+    { goalId: 'GOAL-OPEN', title: 'one open', status: 'active', viaTaskCount: 0, mentionedDirectly: true, criteriaTotal: 2, criteriaAchieved: 1 },
+  ])));
+  render(<PulseHarness />);
+  await flush();
+  await openPopover();
+
+  const row = (goalId: string) => document.querySelector(
+    `[data-testid="quay-pulse-goal-row"][data-goal-id="${goalId}"]`,
+  );
+  const done = row('GOAL-DONE');
+  const open = row('GOAL-OPEN');
+  assert.ok(done && open);
+
+  assert.match(done.textContent ?? '', /AC 2\/2 achieved/);
+  assert.ok(done.querySelector('[data-testid="quay-pulse-goal-awaiting-adjudication"]'), 'all criteria achieved while active');
+  assert.match(done.textContent ?? '', /awaiting adjudication/);
+  assert.match(done.textContent ?? '', /active/, 'the status text still reads active until adjudicated');
+
+  assert.equal(open.querySelector('[data-testid="quay-pulse-goal-awaiting-adjudication"]'), null, 'an open criterion is not awaiting adjudication');
 });
 
 test('in-flight and actionable tasks sort first; done and superseded fold under “Done · N”', async () => {
@@ -1163,8 +1300,8 @@ test('an open listbox keeps Escape for itself; the popover does not steal it', a
 
 test('viaTasks follows the plural category: one task, two tasks', async () => {
   apiMock.quaySessionMentions.mockResolvedValue(jsonResponse(mentionsReading([], [
-    { goalId: 'GOAL-ONE', title: 'One task', status: 'active', viaTaskCount: 1, mentionedDirectly: false },
-    { goalId: 'GOAL-TWO', title: 'Two tasks', status: 'active', viaTaskCount: 2, mentionedDirectly: false },
+    { goalId: 'GOAL-ONE', title: 'One task', status: 'active', viaTaskCount: 1, mentionedDirectly: false, criteriaTotal: 0, criteriaAchieved: 0 },
+    { goalId: 'GOAL-TWO', title: 'Two tasks', status: 'active', viaTaskCount: 2, mentionedDirectly: false, criteriaTotal: 0, criteriaAchieved: 0 },
   ])));
   render(<PulseHarness />);
   await flush();

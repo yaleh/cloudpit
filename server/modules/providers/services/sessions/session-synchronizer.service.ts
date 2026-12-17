@@ -1,11 +1,12 @@
 import path from 'node:path';
-import os from 'node:os';
-import { existsSync } from 'node:fs';
 
-import { getConnection, scanStateDb, sessionsDb } from '@/modules/database/index.js';
+import { scanStateDb, sessionsDb } from '@/modules/database/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { IProvider, IProviderSessionArtifactStrategy } from '@/shared/interfaces.js';
 import type { LLMProvider } from '@/shared/types.js';
 import { pathExists } from '@/shared/utils.js';
+
+import { synchronizeProviderArtifactFile } from './provider-artifact-strategy.js';
 
 type SessionSynchronizeResult = {
   processedByProvider: Record<LLMProvider, number>;
@@ -26,12 +27,33 @@ type SessionSynchronizeResult = {
  * keeps an unmounted or not-yet-created home from being read as "every
  * transcript was deleted" and wiping the whole index.
  */
+/**
+ * The artifact strategies of the installed providers, keyed by provider id.
+ *
+ * A provider that states no strategy indexes one process-global transcript
+ * root, and the shared default applies to it. The map is built per pass rather
+ * than cached so a criterion that installs a fixture registry (or a provider
+ * that registers after the first scan) is read as it is now.
+ */
+function readArtifactStrategies(providers: IProvider[]): Map<string, IProviderSessionArtifactStrategy> {
+  const strategies = new Map<string, IProviderSessionArtifactStrategy>();
+  for (const provider of providers) {
+    if (provider.sessionSynchronizer.artifacts) {
+      strategies.set(provider.id, provider.sessionSynchronizer.artifacts);
+    }
+  }
+  return strategies;
+}
+
 const pruneOrphanedSessions = async (): Promise<number> => {
   const knownDirectoryExists = new Map<string, boolean>();
+  const artifactStrategies = readArtifactStrategies(readProviderRegistryPort().listProviders());
   let pruned = 0;
 
   for (const { session_id: sessionId, jsonl_path: jsonlPath, provider } of sessionsDb.getSessionsWithTranscriptPath()) {
-    if (provider === 'dsh') continue;
+    // The provider's own strategy decides whether a transcript path is enough to
+    // judge a row: an owner-scoped journal or a shared database is not.
+    if (artifactStrategies.get(provider)?.prunesTranscriptPaths === false) continue;
     if (await pathExists(jsonlPath)) {
       continue;
     }
@@ -86,12 +108,35 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
 
   const registeredProviders = readProviderRegistryPort().listProviders();
   const results = await Promise.allSettled(
-    registeredProviders
-      .filter((provider) => provider.id !== 'dsh')
-      .map(async (provider) => ({
-        provider: provider.id,
-        processed: await provider.sessionSynchronizer.synchronize(lastScanAt ?? undefined),
-      }))
+    registeredProviders.map(async (provider) => {
+      const artifacts = provider.sessionSynchronizer.artifacts;
+      if (!artifacts) {
+        return {
+          provider: provider.id,
+          processed: await provider.sessionSynchronizer.synchronize(lastScanAt ?? undefined),
+        };
+      }
+
+      // A provider whose artifacts are scoped (one root per owner, or one shared
+      // database) states that scope list itself. The owner id is folded into the
+      // failure line so a broken owner is nameable without this layer knowing
+      // which providers scope owners at all — and a failing scope does not stop
+      // the remaining owners, matching the per-owner behaviour this replaced.
+      let processed = 0;
+      for (const scope of artifacts.listScopes()) {
+        try {
+          processed += await artifacts.synchronizeScope(scope, lastScanAt ?? undefined);
+        } catch (failure) {
+          const reason = failure instanceof Error ? failure.message : String(failure);
+          failures.push(
+            scope.kind === 'owner'
+              ? `${provider.id} owner ${scope.ownerUserId}: ${reason}`
+              : `${provider.id}: ${reason}`,
+          );
+        }
+      }
+      return { provider: provider.id, processed };
+    })
   );
 
   for (const result of results) {
@@ -113,21 +158,6 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     failures.push(reason);
   }
 
-  // DSH has owner-scoped roots and must not use the process-global DSH_HOME scan.
-  const home = process.env.HOME ?? os.homedir();
-  const initializedDshOwners = (getConnection()
-    .prepare('SELECT id FROM users ORDER BY id')
-    .all() as Array<{ id: number }>).filter(({ id }) => existsSync(
-      path.join(home, '.config', 'cloudpit', 'dsh', 'users', String(id), 'profile.json'),
-    ));
-  for (const { id: ownerUserId } of initializedDshOwners) {
-    try {
-      processedByProvider.dsh += await synchronizeDshOwnerSessions(ownerUserId);
-    } catch (failure) {
-      failures.push(`dsh owner ${ownerUserId}: ${failure instanceof Error ? failure.message : String(failure)}`);
-    }
-  }
-
   // Pruning is skipped after a partial sync: a provider that just failed may
   // not have re-indexed transcripts it would otherwise have re-created.
   const prunedOrphans = failures.length === 0 ? await pruneOrphanedSessions() : 0;
@@ -145,29 +175,6 @@ async function runSessionSynchronization(): Promise<SessionSynchronizeResult> {
     prunedOrphans,
     failures,
   };
-}
-
-/** Full DSH scan for one owner. Each indexer stages the scan before its transactional upsert. */
-export async function synchronizeDshOwnerSessions(ownerUserId: number): Promise<number> {
-  if (!Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) return 0;
-  const { DshTranscriptSessionSynchronizer } = await import(
-    '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
-  );
-  const home = process.env.HOME ?? os.homedir();
-  const synchronizer = new DshTranscriptSessionSynchronizer({
-    ownerUserId,
-    sessionsRoot: path.join(
-      home,
-      '.local',
-      'share',
-      'cloudpit',
-      'dsh',
-      'users',
-      String(ownerUserId),
-      'sessions',
-    ),
-  });
-  return synchronizer.synchronize();
 }
 
 /**
@@ -192,41 +199,24 @@ export const sessionSynchronizerService = {
 
   /**
    * Indexes one provider artifact file without running a full provider rescan.
+   *
+   * The provider's registered artifact strategy decides what the path means and
+   * whether this caller may read it. `ownerUserId` is an authorization claim for
+   * owner-scoped providers; a strategy refuses a missing or foreign owner rather
+   * than falling back to a process-global scan.
    */
   async synchronizeProviderFile(
     provider: LLMProvider,
     filePath: string,
     ownerUserId?: number,
   ): Promise<{ provider: LLMProvider; indexed: boolean; sessionId: string | null }> {
-    let sessionId: string | null;
-    if (provider === 'dsh') {
-      if (ownerUserId === undefined || !Number.isSafeInteger(ownerUserId) || ownerUserId <= 0) {
-        return { provider, indexed: false, sessionId: null };
-      }
-      const { DshTranscriptSessionSynchronizer } = await import(
-        '@/modules/providers/list/dsh/sessions/session-synchronizer.js'
-      );
-      const home = process.env.HOME ?? os.homedir();
-      const synchronizer = new DshTranscriptSessionSynchronizer({
-        ownerUserId,
-        sessionsRoot: path.join(
-          home,
-          '.local',
-          'share',
-          'cloudpit',
-          'dsh',
-          'users',
-          String(ownerUserId),
-          'sessions',
-        ),
-      });
-      sessionId = await sessionsDb.runSessionIndexExclusion(() => synchronizer.synchronizeFile(filePath));
-    } else {
-      const resolvedProvider = readProviderRegistryPort().resolveProvider(provider);
-      sessionId = await sessionsDb.runSessionIndexExclusion(
-        () => resolvedProvider.sessionSynchronizer.synchronizeFile(filePath),
-      );
-    }
+    const resolvedProvider = readProviderRegistryPort().resolveProvider(provider);
+    const artifacts = resolvedProvider.sessionSynchronizer.artifacts;
+    const sessionId = await sessionsDb.runSessionIndexExclusion(() =>
+      artifacts
+        ? synchronizeProviderArtifactFile(artifacts, ownerUserId, filePath)
+        : resolvedProvider.sessionSynchronizer.synchronizeFile(filePath),
+    );
     return {
       provider,
       indexed: Boolean(sessionId),

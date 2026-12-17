@@ -2,6 +2,15 @@ export { sessionSynchronizerService } from './services/sessions/index.js';
 export { providerSkillsService } from './services/skills.service.js';
 export { providerMcpService } from './services/mcp.service.js';
 export { providerRuntimeService, createProviderRuntimeService } from './services/provider-runtime.service.js';
+// The one session execution policy: start, mode change, interruption and
+// disposal share its order/capability/failure contract. Exported so the
+// WebSocket control plane's interrupt verb enters the same policy instead of
+// restating it (cross-module imports go through this barrel).
+export { createSessionExecutionCoordinator } from './services/session-execution.coordinator.js';
+export type {
+  SessionExecutionCapabilities,
+  SessionInterruptResult,
+} from './services/session-execution.coordinator.js';
 // The Codex upstream-provider adapter and its two injection compilers. They are
 // public because the Settings module's AC-467 criterion drives the end-to-end
 // path across a module boundary (where the boundaries lint requires this
@@ -194,6 +203,15 @@ export {
 // Consumed by the websocket module's chat handler and by AC-197's criterion.
 export { readSessionForegroundToolUseId } from './list/claude/runtime/index.js';
 export { providerRegistry } from './provider.registry.js';
+// installProviderHostComposition: the explicit composition-root seam for the
+// host lifecycle dependency a resident provider driver is constructed with.
+// `session-hosts-wiring.ts` (the one file that sees both this module and the
+// session-host manager) installs it, so the driver never captures the
+// process-wide singleton at module load.
+export {
+  installProviderHostComposition,
+  type ProviderHostComposition,
+} from './provider-host-composition.js';
 // providerRoutes: the module's HTTP face. Mounted by `server/index.ts`, and by
 // the lifecycle-mode criterion, which has to drive the real
 // `PUT /:provider/sessions/:sessionId/lifecycle-mode` route (and read its
@@ -422,6 +440,7 @@ export type { CodebuddyModelsSource } from './list/codebuddy/settings/codebuddy-
 export { createCodebuddyModelsSurface } from './list/codebuddy/settings/codebuddy-models.routes.js';
 
 import type { Express, RequestHandler } from 'express';
+
 import providerRoutesForComposition from './provider.routes.js';
 
 /**

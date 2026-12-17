@@ -1,0 +1,12 @@
+{
+  "client": "cloudpit",
+  "clientVersion": "3.1.0",
+  "platform": "linux",
+  "arch": "x64",
+  "instanceName": "yale-laptop",
+  "machineId": "machine-0000000000000001",
+  "metadata": {
+    "hostname": "yale-laptop",
+    "provider": "claude"
+  }
+}

@@ -188,7 +188,7 @@ test('thinking and tool_use blocks carry their own key, and a second message res
   assert.notEqual(secondText?.blockKey, `${MESSAGE_ONE_ID}:0`);
 });
 
-test('the history read path never stamps a blockKey, even with a live block open on the same provider', () => {
+test('the history read path stamps its own block key statelessly, never the live block that is open', () => {
   const writer = recordingWriter();
   // Leave the live path mid-block: `message_start` + `content_block_start` make
   // the tracker's "currently open block" non-empty.
@@ -196,21 +196,27 @@ test('the history read path never stamps a blockKey, even with a live block open
     streamEvent({ type: 'message_start', message: { id: 'msg_live', role: 'assistant', content: [] } }),
     streamEvent({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
   ]);
-  // Positive control: something really is open, so "no key" below is the read
-  // path's doing rather than an empty tracker.
+  // Positive control: something really is open, so the key below is derived
+  // from the history row rather than from an empty tracker.
   assert.equal(countOpenStreamBlocks(writer), 1);
 
-  // The same provider instance, asked for one history `assistant` row.
-  const rows = provider.normalizeMessage(
-    settled('u-history-1', 'msg_history', [{ type: 'text', text: 'read from disk' }]),
-    SESSION_ID,
-  );
+  // The same provider instance, asked for one persisted history row. The row
+  // carries its own API block index, so the key comes from the row alone — the
+  // live block open on the writer cannot leak into it.
+  const rows = provider.normalizeMessage({
+    type: 'assistant',
+    uuid: 'u-history-1',
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    apiBlockIndex: 2,
+    message: { id: 'msg_history', role: 'assistant', content: [{ type: 'text', text: 'read from disk' }] },
+  }, SESSION_ID);
 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].kind, 'text');
   assert.equal(rows[0].content, 'read from disk');
-  assert.equal(rows[0].blockKey, undefined);
-  assert.ok(!('blockKey' in rows[0]));
+  assert.equal(rows[0].blockKey, 'msg_history:2');
+  assert.notEqual(rows[0].blockKey, 'msg_live:0', 'the open live block must not name a history row');
 });
 
 test('interleaved sessions and a subagent never share a block', () => {
@@ -279,4 +285,114 @@ test('the resident call shape — a plain writer object — reaches the same key
   const textRow = writer.frames.find((frame) => frame.kind === 'text');
   assert.equal(delta?.blockKey, `${MESSAGE_ONE_ID}:1`);
   assert.equal(textRow?.blockKey, `${MESSAGE_ONE_ID}:1`);
+});
+
+/** One persisted JSONL row: a single content block plus the API index the stream opened it at. */
+function historyRow(blockIndex: number, content: Frame): Frame {
+  return {
+    type: 'assistant',
+    uuid: `u-history-${blockIndex}`,
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    apiBlockIndex: blockIndex,
+    message: { id: MESSAGE_ONE_ID, role: 'assistant', content: [content] },
+  };
+}
+
+test('the persisted row of a block carries the same key as the live frame it settles', () => {
+  // The live frames for one message, keyed by the stream's own block index.
+  const writer = recordingWriter();
+  drive(writer, threeBlockMessage(MESSAGE_ONE_ID));
+  const liveKeyByKind = new Map(
+    writer.frames
+      .filter((frame) => frame.kind === 'text' || frame.kind === 'thinking' || frame.kind === 'tool_use')
+      .map((frame) => [frame.kind as string, frame.blockKey]),
+  );
+
+  // The same three blocks as the CLI persists them: one content block per JSONL
+  // row, each row carrying the API block index the stream opened it at. The
+  // row's content position is always 0, which is why the index — not the
+  // position — is what the key is built from.
+  const historyRows = [
+    historyRow(0, { type: 'thinking', thinking: 'weighing' }),
+    historyRow(1, { type: 'text', text: 'Hi there' }),
+    historyRow(2, { type: 'tool_use', id: 'toolu_history_1', name: 'Bash', input: { command: 'echo hi' } }),
+  ];
+
+  for (const row of historyRows) {
+    const [normalized] = provider.normalizeMessage(row, SESSION_ID);
+    assert.equal(
+      normalized.blockKey,
+      liveKeyByKind.get(normalized.kind as string),
+      `the ${normalized.kind} history row must carry its live frame's key`,
+    );
+  }
+});
+
+test('two distinct blocks that read the same text carry different keys', () => {
+  // The negative control the merge rests on: same words, different block index.
+  // A text-equality or position-only join would fold them and delete a segment.
+  const first = provider.normalizeMessage(historyRow(0, { type: 'text', text: 'same words' }), SESSION_ID);
+  const second = provider.normalizeMessage(historyRow(1, { type: 'text', text: 'same words' }), SESSION_ID);
+
+  assert.equal(first[0].content, second[0].content);
+  assert.notEqual(first[0].blockKey, second[0].blockKey);
+  assert.equal(first[0].blockKey, `${MESSAGE_ONE_ID}:0`);
+  assert.equal(second[0].blockKey, `${MESSAGE_ONE_ID}:1`);
+});
+
+test('a tool_use row and the tool_result row for the same call share one block key', () => {
+  provider.normalizeMessage({
+    type: 'assistant',
+    uuid: 'u-tool-pair',
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    apiBlockIndex: 1,
+    message: {
+      id: 'msg_tool_pair',
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_paired', name: 'Bash', input: { command: 'echo hi' } }],
+    },
+  }, SESSION_ID);
+
+  const [result] = provider.normalizeMessage({
+    type: 'user',
+    uuid: 'u-tool-pair-result',
+    timestamp: '2026-10-01T00:00:01.000Z',
+    sessionId: SESSION_ID,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_paired', content: 'hi' }] },
+  }, SESSION_ID);
+
+  assert.equal(result.kind, 'tool_result');
+  assert.equal(result.blockKey, 'msg_tool_pair:1', 'the result joins its call by identity, not by text or adjacency');
+
+  // A result with no call on the read invents no key — one call id can never
+  // hand another call's result a block it does not belong to.
+  const [unpaired] = provider.normalizeMessage({
+    type: 'user',
+    uuid: 'u-tool-unpaired-result',
+    timestamp: '2026-10-01T00:00:02.000Z',
+    sessionId: SESSION_ID,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_never_seen', content: '?' }] },
+  }, SESSION_ID);
+  assert.equal(unpaired.blockKey, undefined);
+  assert.ok(!('blockKey' in unpaired));
+});
+
+test('a persisted row with no API block index stays unkeyed rather than guessing from its position', () => {
+  // The pre-`apiBlockIndex` transcript shape (and every live settled record).
+  // Content position is 0 for every row, so deriving the key from it would
+  // collapse all of a message's blocks onto `:0`; the row instead carries no
+  // key and the live path's tracker remains the only source.
+  const [row] = provider.normalizeMessage({
+    type: 'assistant',
+    uuid: 'u-no-index',
+    timestamp: '2026-10-01T00:00:00.000Z',
+    sessionId: SESSION_ID,
+    message: { id: 'msg_no_index', role: 'assistant', content: [{ type: 'text', text: 'no index' }] },
+  }, SESSION_ID);
+
+  assert.equal(row.kind, 'text');
+  assert.equal(row.blockKey, undefined);
+  assert.ok(!('blockKey' in row));
 });

@@ -1,53 +1,32 @@
 import fsSync from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 
-import { isClaudeRequestCaptureRow, stripAnsiSequences } from '@/shared/utils.js';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { compileStoredSessionFilter } from '@/modules/projects/index.js';
+import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import {
-  buildLocalCommandDisplayText,
-  extractTaggedContent,
-  isInternalContent,
-  parseLocalCommandPayload,
-} from '@/modules/providers/list/claude/claude-transcript-format.js';
-import {
-  extractCodexText,
-  isInternalCodexContent,
-  isVisibleCodexUserMessage,
-} from '@/modules/providers/list/codex/sessions/codex-transcript-format.js';
-import {
-  isAgyTranscriptRow,
-  readAgyTranscriptMessage,
-} from '@/modules/providers/list/agy/sessions/agy-transcript-format.js';
+  addProviderSessionMatch,
+  providerSessionKey,
+  providerSessionSummaryText,
+} from '@/shared/provider-conversation-search.js';
+import type {
+  IProviderConversationSearch,
+  ProviderConversationSearchMatch,
+  ProviderConversationSearchResult,
+  ProviderConversationSearchRuntime,
+} from '@/shared/types.js';
 import {
   normalizeComparablePath,
   runRipgrepFilesWithMatches,
 } from '@/modules/providers/services/sessions/session-conversations-search-ripgrep.js';
 
 type AnyRecord = Record<string, any>;
-type SearchableProvider = 'claude' | 'codex' | 'agy';
 
-type SearchSnippetHighlight = {
-  start: number;
-  end: number;
-};
+type SearchSnippetHighlight = { start: number; end: number };
 
-type SessionConversationMatch = {
-  role: string;
-  snippet: string;
-  highlights: SearchSnippetHighlight[];
-  timestamp: string | null;
-  provider: SearchableProvider;
-  messageUuid?: string | null;
-};
+type SessionConversationMatch = ProviderConversationSearchMatch;
 
-type SessionConversationResult = {
-  sessionId: string;
-  provider: SearchableProvider;
-  sessionSummary: string;
-  matches: SessionConversationMatch[];
-};
+type SessionConversationResult = ProviderConversationSearchResult;
 
 type ProjectConversationResult = {
   projectId: string | null;
@@ -141,20 +120,11 @@ type SearchSessionConversationsInput = {
 
 type SessionRepositoryRow = ReturnType<typeof sessionsDb.getAllSessions>[number];
 type SearchableSessionRow = SessionRepositoryRow & {
-  provider: SearchableProvider;
+  provider: string;
   jsonl_path: string;
 };
 
-type SearchRuntime = {
-  matchesQuery: (text: string) => boolean;
-  buildSnippet: (text: string) => { snippet: string; highlights: SearchSnippetHighlight[] };
-  limit: number;
-  totalMatches: number;
-  isAborted: () => boolean;
-  matchedSessionKeys: Set<string>;
-  claudeSessionsByFileKey: Map<string, SearchableSessionRow[]>;
-  claudeFileResultsCache: Map<string, Map<string, SessionConversationResult>>;
-};
+type SearchRuntime = ProviderConversationSearchRuntime;
 
 /**
  * One candidate transcript file and its place in the scan order.
@@ -190,8 +160,6 @@ type ProjectBucket = {
   sessions: SearchableSessionRow[];
 };
 
-const SUPPORTED_PROVIDERS = new Set<SearchableProvider>(['claude', 'codex', 'agy']);
-const MAX_MATCHES_PER_SESSION = 2;
 const RIPGREP_FILE_CHUNK_SIZE = 40;
 const UNKNOWN_PROJECT_KEY = '__unknown_project__';
 
@@ -298,27 +266,9 @@ function isStrictlyAfter(entry: ScanPathEntry, frontier: SessionScanFrontier): b
   return entry.normalizedPath > frontier.path;
 }
 
-function getSessionKey(session: Pick<SessionRepositoryRow, 'provider' | 'session_id'>): string {
-  return `${session.provider}:${session.session_id}`;
-}
-
 function makeProjectKey(projectPath: string | null): string {
   const normalized = typeof projectPath === 'string' ? projectPath.trim() : '';
   return normalized.length > 0 ? normalized : UNKNOWN_PROJECT_KEY;
-}
-
-function toSummaryText(customName: string | null, fallback: string | null | undefined, emptyLabel: string): string {
-  const trimmedCustomName = typeof customName === 'string' ? customName.trim() : '';
-  if (trimmedCustomName) {
-    return trimmedCustomName;
-  }
-
-  const trimmedFallback = typeof fallback === 'string' ? fallback.trim() : '';
-  if (!trimmedFallback) {
-    return emptyLabel;
-  }
-
-  return trimmedFallback.length > 50 ? `${trimmedFallback.slice(0, 50)}...` : trimmedFallback;
 }
 
 /**
@@ -336,7 +286,7 @@ function findSessionTitleResults(
 
   return sessions
     .flatMap((session) => {
-      const sessionTitle = toSummaryText(session.custom_name, session.session_id, session.session_id);
+      const sessionTitle = providerSessionSummaryText(session.custom_name, session.session_id, session.session_id);
       const normalizedTitle = sessionTitle.toLocaleLowerCase().replace(/\s+/g, ' ');
       const matchIndex = normalizedTitle.indexOf(normalizedQuery);
       if (matchIndex === -1) {
@@ -501,115 +451,16 @@ function createWordMatcher(
   return { matchesQuery, buildSnippet };
 }
 
-function extractClaudeText(content: unknown): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-
-  if (!Array.isArray(content)) {
-    return '';
-  }
-
-  return content
-    .filter((part: AnyRecord) => part?.type === 'text' && typeof part?.text === 'string')
-    .map((part: AnyRecord) => String(part.text))
-    .join(' ');
-}
-
-type ClaudeSearchableMessage = {
-  text: string;
-  role: 'user' | 'assistant';
-};
-
-/**
- * Claude mixes visible chat, compact summaries, and local command wrappers into
- * the same transcript stream. Search should operate on the user-visible meaning
- * of those rows rather than the raw wrapper syntax.
- */
-function extractClaudeSearchableMessage(entry: AnyRecord): ClaudeSearchableMessage | null {
-  // Request-capture rows carry a wire `message` but are not the conversation.
-  if (isClaudeRequestCaptureRow(entry) || !entry.message?.content || entry.isApiErrorMessage) {
-    return null;
-  }
-
-  const rawRole = entry.message.role;
-  if (rawRole !== 'user' && rawRole !== 'assistant') {
-    return null;
-  }
-
-  if (typeof entry.message.content === 'string') {
-    const content = String(entry.message.content);
-
-    if (entry.isCompactSummary === true && content.trim()) {
-      return {
-        text: content,
-        role: 'assistant',
-      };
-    }
-
-    const localCommand = parseLocalCommandPayload(content);
-    if (localCommand) {
-      const displayText = buildLocalCommandDisplayText(localCommand);
-      return displayText
-        ? {
-            text: displayText,
-            role: 'user',
-          }
-        : null;
-    }
-
-    const localCommandStdout = extractTaggedContent(content, 'local-command-stdout');
-    if (localCommandStdout !== null) {
-      const stdoutText = stripAnsiSequences(localCommandStdout).trim();
-      return stdoutText
-        ? {
-            text: stdoutText,
-            role: 'assistant',
-          }
-        : null;
-    }
-
-    if (!content || isInternalContent(content)) {
-      return null;
-    }
-
-    return {
-      text: content,
-      role: rawRole,
-    };
-  }
-
-  const text = extractClaudeText(entry.message.content);
-  if (!text) {
-    return null;
-  }
-
-  if (entry.isCompactSummary === true) {
-    return {
-      text,
-      role: 'assistant',
-    };
-  }
-
-  if (isInternalContent(text)) {
-    return null;
-  }
-
-  return {
-    text,
-    role: rawRole,
-  };
-}
 
 function normalizeSearchableSessions(rows: SessionRepositoryRow[]): SearchableSessionRow[] {
   const normalizedRows: SearchableSessionRow[] = [];
   const projectArchiveStateByPath = new Map<string, boolean>();
 
   for (const row of rows) {
-    const provider = row.provider as SearchableProvider;
-    if (!SUPPORTED_PROVIDERS.has(provider)) {
+    if (!isSearchableProvider(row.provider)) {
       continue;
     }
+    const provider = row.provider;
 
     const rawJsonlPath = typeof row.jsonl_path === 'string' ? row.jsonl_path.trim() : '';
     if (!rawJsonlPath) {
@@ -770,388 +621,46 @@ async function scanEntriesWithCap(params: {
   return { matchedPaths, scannedEntries, truncated };
 }
 
-function addSessionMatch(
-  runtime: SearchRuntime,
-  matches: SessionConversationMatch[],
-  match: SessionConversationMatch,
-): void {
-  if (runtime.totalMatches >= runtime.limit || matches.length >= MAX_MATCHES_PER_SESSION) {
-    return;
-  }
-
-  matches.push(match);
-  runtime.totalMatches += 1;
-}
-
-async function parseClaudeSessionMatches(
-  session: SearchableSessionRow,
-  runtime: SearchRuntime,
-): Promise<SessionConversationResult | null> {
-  const fileKey = normalizeComparablePath(session.jsonl_path);
-  if (!fileKey) {
-    return null;
-  }
-
-  if (!runtime.claudeFileResultsCache.has(fileKey)) {
-    const sessionsForFile = runtime.claudeSessionsByFileKey.get(fileKey) || [];
-    const matchedSessionsForFile = sessionsForFile.filter((candidate) =>
-      runtime.matchedSessionKeys.has(getSessionKey(candidate)),
-    );
-
-    const targetSessions = matchedSessionsForFile.length > 0
-      ? matchedSessionsForFile
-      : [session];
-
-    // Transcript lines are tagged with the provider session id (e.g. Claude's own
-    // conversation UUID), which is not necessarily the app-facing `session_id`.
-    // Match and attribute by the provider id, but map results back to the
-    // internal `session_id` the rest of the app uses to identify sessions.
-    const providerToInternalId = new Map<string, string>();
-    const customNameBySessionId = new Map<string, string | null>();
-    for (const candidate of targetSessions) {
-      const providerId = candidate.provider_session_id || candidate.session_id;
-      providerToInternalId.set(providerId, candidate.session_id);
-      customNameBySessionId.set(providerId, candidate.custom_name ?? null);
-    }
-    const targetSessionIds = new Set(providerToInternalId.keys());
-
-    type ClaudeSessionSearchState = {
-      matches: SessionConversationMatch[];
-      pendingSummaries: Map<string, string>;
-      fallbackUserText: string | null;
-      fallbackAssistantText: string | null;
-      resolvedSummary: string | null;
-    };
-
-    const sessionStateById = new Map<string, ClaudeSessionSearchState>();
-    const getSessionState = (sessionId: string): ClaudeSessionSearchState => {
-      if (!sessionStateById.has(sessionId)) {
-        sessionStateById.set(sessionId, {
-          matches: [],
-          pendingSummaries: new Map<string, string>(),
-          fallbackUserText: null,
-          fallbackAssistantText: null,
-          resolvedSummary: null,
-        });
-      }
-      return sessionStateById.get(sessionId) as ClaudeSessionSearchState;
-    };
-
-    let currentSessionId: string | null = null;
-
-    try {
-      const fileStream = fsSync.createReadStream(session.jsonl_path);
-      const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
-
-      for await (const line of rl) {
-        if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
-          break;
-        }
-        if (!line.trim()) {
-          continue;
-        }
-
-        let entry: AnyRecord;
-        try {
-          entry = JSON.parse(line) as AnyRecord;
-        } catch {
-          continue;
-        }
-
-        if (entry.sessionId) {
-          currentSessionId = String(entry.sessionId);
-        }
-        const entrySessionId = entry.sessionId
-          ? String(entry.sessionId)
-          : currentSessionId;
-        if (!entrySessionId || !targetSessionIds.has(entrySessionId)) {
-          continue;
-        }
-
-        const state = getSessionState(entrySessionId);
-
-        if (entry.type === 'summary' && entry.summary) {
-          const summaryValue = String(entry.summary);
-          if (entry.sessionId) {
-            state.resolvedSummary = summaryValue;
-          } else if (entry.leafUuid) {
-            state.pendingSummaries.set(String(entry.leafUuid), summaryValue);
-          }
-        }
-
-        if (!state.resolvedSummary && entry.parentUuid) {
-          const pendingSummary = state.pendingSummaries.get(String(entry.parentUuid));
-          if (pendingSummary) {
-            state.resolvedSummary = pendingSummary;
-          }
-        }
-
-        const searchableMessage = extractClaudeSearchableMessage(entry);
-        if (!searchableMessage) {
-          continue;
-        }
-
-        const { text, role } = searchableMessage;
-
-        /**
-         * Claude compact summaries are the most faithful session-summary source
-         * after a `/compact` because they describe the post-compaction state that
-         * the resumed session actually continues from. Prefer them over generic
-         * fallback user text when present.
-         */
-        if (entry.isCompactSummary === true) {
-          state.resolvedSummary = text;
-        }
-
-        if (role === 'user') {
-          state.fallbackUserText = text;
-        } else {
-          state.fallbackAssistantText = text;
-        }
-
-        if (!runtime.matchesQuery(text)) {
-          continue;
-        }
-
-        const { snippet, highlights } = runtime.buildSnippet(text);
-        addSessionMatch(runtime, state.matches, {
-          role,
-          snippet,
-          highlights,
-          timestamp: entry.timestamp ? String(entry.timestamp) : null,
-          provider: 'claude',
-          messageUuid: entry.uuid ? String(entry.uuid) : null,
-        });
-      }
-    } catch {
-      runtime.claudeFileResultsCache.set(fileKey, new Map());
-      return null;
-    }
-
-    const fileResults = new Map<string, SessionConversationResult>();
-    for (const [sessionId, state] of sessionStateById.entries()) {
-      if (state.matches.length === 0) {
-        continue;
-      }
-
-      const internalSessionId = providerToInternalId.get(sessionId) ?? sessionId;
-      fileResults.set(internalSessionId, {
-        sessionId: internalSessionId,
-        provider: 'claude',
-        sessionSummary: toSummaryText(
-          customNameBySessionId.get(sessionId) ?? null,
-          state.resolvedSummary || state.fallbackUserText || state.fallbackAssistantText,
-          'New Session',
-        ),
-        matches: state.matches,
-      });
-    }
-
-    runtime.claudeFileResultsCache.set(fileKey, fileResults);
-  }
-
-  return runtime.claudeFileResultsCache.get(fileKey)?.get(session.session_id) ?? null;
-}
-
-async function parseCodexSessionMatches(
-  session: SearchableSessionRow,
-  runtime: SearchRuntime,
-): Promise<SessionConversationResult | null> {
-  const matches: SessionConversationMatch[] = [];
-  let latestUserMessageText: string | null = null;
-  const seenMessageFingerprints = new Set<string>();
-
+/**
+ * The conversation-search facet a provider object mounts, or undefined when it
+ * states none.
+ *
+ * Best-effort like the artifact-strategy door: a read-only caller without an
+ * assembled registry still gets the explicit fail-closed answer (no provider
+ * is searchable), never a neighboring provider's parser.
+ */
+export function resolveProviderConversationSearch(
+  provider: string,
+): IProviderConversationSearch | undefined {
   try {
-    const fileStream = fsSync.createReadStream(session.jsonl_path);
-    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
-
-    for await (const line of rl) {
-      if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
-        break;
-      }
-      if (!line.trim()) {
-        continue;
-      }
-
-      let entry: AnyRecord;
-      try {
-        entry = JSON.parse(line) as AnyRecord;
-      } catch {
-        continue;
-      }
-
-      let text: string | null = null;
-      let role: 'user' | 'assistant' | null = null;
-
-      if (entry.type === 'event_msg' && isVisibleCodexUserMessage(entry.payload as AnyRecord)) {
-        text = String(entry.payload.message);
-        role = 'user';
-      } else if (
-        entry.type === 'event_msg'
-        && entry.payload?.type === 'agent_reasoning'
-        && typeof entry.payload?.text === 'string'
-      ) {
-        text = String(entry.payload.text);
-        role = 'assistant';
-      } else if (entry.type === 'response_item' && entry.payload?.type === 'message') {
-        const payload = entry.payload as AnyRecord;
-        if (payload.role === 'user') {
-          text = extractCodexText(payload.content, ' ');
-          role = 'user';
-        } else if (payload.role === 'assistant') {
-          text = extractCodexText(payload.content, ' ');
-          role = 'assistant';
-        }
-      } else if (entry.type === 'response_item' && entry.payload?.type === 'reasoning') {
-        const summaryText = Array.isArray(entry.payload.summary)
-          ? entry.payload.summary
-            .map((item: AnyRecord) => (typeof item?.text === 'string' ? item.text : ''))
-            .filter(Boolean)
-            .join('\n')
-          : '';
-
-        if (summaryText.trim()) {
-          text = summaryText;
-          role = 'assistant';
-        }
-      }
-
-      if (!text || !role) {
-        continue;
-      }
-      if (isInternalCodexContent(text)) {
-        continue;
-      }
-      if (role === 'user') {
-        latestUserMessageText = text;
-      }
-
-      const fingerprint = `${role}:${text.trim().toLowerCase()}`;
-      if (seenMessageFingerprints.has(fingerprint)) {
-        continue;
-      }
-      seenMessageFingerprints.add(fingerprint);
-
-      if (!runtime.matchesQuery(text)) {
-        continue;
-      }
-
-      const { snippet, highlights } = runtime.buildSnippet(text);
-      addSessionMatch(runtime, matches, {
-        role,
-        snippet,
-        highlights,
-        timestamp: entry.timestamp ? String(entry.timestamp) : null,
-        provider: 'codex',
-      });
-    }
+    return readProviderRegistryPort().resolveProvider(provider).conversationSearch;
   } catch {
-    return null;
+    return undefined;
   }
-
-  if (matches.length === 0) {
-    return null;
-  }
-
-  return {
-    sessionId: session.session_id,
-    provider: 'codex',
-    sessionSummary: toSummaryText(session.custom_name, latestUserMessageText, 'Codex Session'),
-    matches,
-  };
 }
 
-async function parseAgySessionMatches(
-  session: SearchableSessionRow,
-  runtime: SearchRuntime,
-): Promise<SessionConversationResult | null> {
-  const matches: SessionConversationMatch[] = [];
-  let latestUserMessageText: string | null = null;
-  const seenMessageFingerprints = new Set<string>();
+/** Whether a session row's provider mounts a native transcript parser. */
+export function isSearchableProvider(provider: string): boolean {
+  return resolveProviderConversationSearch(provider) !== undefined;
+}
 
+/** Every registered provider's search facet, for the scan's pre-index pass. */
+function listProviderConversationSearch(): IProviderConversationSearch[] {
   try {
-    const fileStream = fsSync.createReadStream(session.jsonl_path);
-    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
-
-    for await (const line of rl) {
-      if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
-        break;
-      }
-      if (!line.trim()) {
-        continue;
-      }
-
-      let entry: AnyRecord;
-      try {
-        entry = JSON.parse(line) as AnyRecord;
-      } catch {
-        continue;
-      }
-      if (!isAgyTranscriptRow(entry)) {
-        continue;
-      }
-
-      // The prose reader already excludes tool output (`GENERIC`) and
-      // call-only `PLANNER_RESPONSE` rows, so search sees only what the
-      // conversation said.
-      const prose = readAgyTranscriptMessage(entry);
-      if (!prose) {
-        continue;
-      }
-
-      if (prose.role === 'user') {
-        latestUserMessageText = prose.text;
-      }
-
-      const fingerprint = `${prose.role}:${prose.text.trim().toLowerCase()}`;
-      if (seenMessageFingerprints.has(fingerprint)) {
-        continue;
-      }
-      seenMessageFingerprints.add(fingerprint);
-
-      if (!runtime.matchesQuery(prose.text)) {
-        continue;
-      }
-
-      const { snippet, highlights } = runtime.buildSnippet(prose.text);
-      addSessionMatch(runtime, matches, {
-        role: prose.role,
-        snippet,
-        highlights,
-        timestamp: prose.timestamp,
-        provider: 'agy',
-      });
-    }
+    return readProviderRegistryPort()
+      .listProviders()
+      .flatMap((provider) => (provider.conversationSearch === undefined ? [] : [provider.conversationSearch]));
   } catch {
-    return null;
+    return [];
   }
-
-  if (matches.length === 0) {
-    return null;
-  }
-
-  return {
-    sessionId: session.session_id,
-    provider: 'agy',
-    sessionSummary: toSummaryText(session.custom_name, latestUserMessageText, 'Antigravity Session'),
-    matches,
-  };
 }
 
 async function parseSessionMatches(
   session: SearchableSessionRow,
   runtime: SearchRuntime,
 ): Promise<SessionConversationResult | null> {
-  if (session.provider === 'claude') {
-    return parseClaudeSessionMatches(session, runtime);
-  }
-  if (session.provider === 'codex') {
-    return parseCodexSessionMatches(session, runtime);
-  }
-  if (session.provider === 'agy') {
-    return parseAgySessionMatches(session, runtime);
-  }
-  return null;
+  const capability = resolveProviderConversationSearch(session.provider);
+  return capability === undefined ? null : capability.parse(session, runtime);
 }
 
 /**
@@ -1291,7 +800,7 @@ export async function searchConversations(
     }
 
     for (const session of sessions) {
-      matchedSessionKeys.add(getSessionKey(session));
+      matchedSessionKeys.add(providerSessionKey(session));
     }
   }
 
@@ -1302,6 +811,7 @@ export async function searchConversations(
 
   const runtime: SearchRuntime = {
     ...createWordMatcher(safeQuery, words),
+    normalizeComparablePath,
     limit: safeLimit,
     totalMatches: 0,
     isAborted,
@@ -1310,10 +820,10 @@ export async function searchConversations(
     claudeFileResultsCache: new Map<string, Map<string, SessionConversationResult>>(),
   };
 
+  const capabilities = listProviderConversationSearch();
   for (const [fileKey, sessions] of sessionsByPathKey.entries()) {
-    const claudeSessions = sessions.filter((session) => session.provider === 'claude');
-    if (claudeSessions.length > 0) {
-      runtime.claudeSessionsByFileKey.set(fileKey, claudeSessions);
+    for (const capability of capabilities) {
+      capability.indexSessionsForFile?.(capability.provider, fileKey, sessions, runtime);
     }
   }
 
@@ -1333,7 +843,7 @@ export async function searchConversations(
       if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
         break;
       }
-      if (!matchedSessionKeys.has(getSessionKey(session))) {
+      if (!matchedSessionKeys.has(providerSessionKey(session))) {
         continue;
       }
 

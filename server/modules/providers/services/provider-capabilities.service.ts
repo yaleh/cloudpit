@@ -1,144 +1,17 @@
+import type { IProvider } from '@/shared/interfaces.js';
 import type {
   HostMode,
   LLMProvider,
-  ResidentFeatures,
+  ProviderCapabilities,
+  ProviderDescriptor,
+  ProviderResidentTurnEntry,
   RuntimeProviderCapabilities,
 } from '@/shared/types.js';
 
 import {
   AGY_DEFAULT_PERMISSION_MODE,
   AGY_PERMISSION_MODES,
-} from '@/modules/providers/list/agy/host/agy-permission-modes.js';
-
-/**
- * The resident-feature matrix, extended with the control-plane verbs this
- * module is the single source of truth for.
- *
- * `stopTask` is stated as an extension of the shared `ResidentFeatures` shape
- * rather than by moving the shape itself: it is a verb AC-196's control handler
- * reads and nothing in the frontend's contract does, so the shared vocabulary
- * stays the frontend's. `backgroundTasks` is the counter-example — it was
- * promoted into `ResidentFeatures` itself (AC-197) because it describes the
- * resident process rather than one control verb's private seam, and the matrix
- * still is the single place its value is stated.
- */
-type ResidentFeatureMatrix = ResidentFeatures & {
-  /**
-   * Whether a resident process can stop one named background task without
-   * ending its turn or its process.
-   *
-   * Default `false` and set `true` only where a driver was measured to hold the
-   * verb — the same "unmeasured means unsupported" discipline
-   * `authoritativeLeases` still follows. A `false` here is what the stop-task
-   * control plane answers `unsupported` for, before it reaches any driver.
-   */
-  stopTask?: boolean;
-};
-
-/**
- * Static, backend-owned description of what one provider integration supports.
- *
- * The frontend renders its composer UI (permission mode picker, image upload,
- * abort button, ...) purely from this shape, which is what keeps the frontend
- * free of per-provider conditionals. New provider features should be exposed
- * here instead of branching on the provider id in React components.
- */
-type ProviderCapabilities = {
-  provider: LLMProvider;
-  /** Permission modes the provider runtime understands, in cycle order. */
-  permissionModes: string[];
-  defaultPermissionMode: string;
-  /**
-   * The mode a resident process is pinned to, when the driver pins one.
-   *
-   * A resident process may outlive the page, so a driver that runs unattended
-   * must state the trusted mode it holds the process on. Absent means the
-   * resident runtime keeps the stored mode (or its own default), so a launch
-   * must not invent one. Expressed as a capability rather than a provider-id
-   * branch: every consumer (launch assembly, the legacy `default` repair) reads
-   * this one fact.
-   */
-  residentPermissionMode?: string;
-  /** Whether image attachments can be included in a chat.send. */
-  supportsImages: boolean;
-  /** Whether general file attachments can be included in a chat.send. */
-  supportsFiles: boolean;
-  /** Whether an in-flight run can be cancelled via chat.abort. */
-  supportsAbort: boolean;
-  /** Whether interactive tool permission prompts can reach the UI. */
-  supportsPermissionRequests: boolean;
-  /** Whether the token-usage endpoint has data for this provider. */
-  supportsTokenUsage: boolean;
-  /** Whether the provider runtime can accept model-level reasoning effort. */
-  supportsEffort: boolean;
-  /**
-   * Whether an already-sent message can be replaced, which requires the
-   * provider to re-run a conversation truncated at a chosen point.
-   */
-  supportsMessageEditing: boolean;
-  /**
-   * Whether a session's transcript can be branched into an independent one.
-   */
-  supportsSessionForking: boolean;
-  /**
-   * Whether the model library may persist custom model rows for this provider.
-   *
-   * Custom rows are merged over the provider's own catalog and become picker
-   * options. A provider whose runtime can only select the models its own
-   * catalog advertises must answer `false`: a persisted row it cannot select
-   * would be a picker entry that fails the turn it is chosen for. The model
-   * service reads this instead of branching on a provider id.
-   */
-  supportsCustomModels: boolean;
-  /**
-   * Host lifecycle modes the provider's driver implements.
-   *
-   * `per-run` is universal: every provider here is driven by the session-host
-   * manager's default per-run wrapper, which opens one process per turn and
-   * never needs a driver at all. A mode beyond that is a statement about the
-   * provider's own `IProviderHostDriver`, and it is written here only when the
-   * driver the provider mounts really serves that mode — `claude` declares
-   * `resident` because its host driver owns the process across turns, and the
-   * dispatch in `provider-runtime.service` reads this list before it routes a
-   * turn anywhere but the default wrapper.
-   *
-   * A provider not in the `LLMProvider` union states its own list through
-   * `declareRuntimeProviderCapabilities` instead of being added to this table,
-   * so this record stays a complete description of the union.
-   */
-  lifecycleModes: HostMode[];
-  /**
-   * The lifecycle mode a NEW session of this provider is created with when the
-   * caller names none.
-   *
-   * Deliberately separate from {@link lifecycleModes}: supporting a mode is not
-   * the same as defaulting to it. Both facts are stated here, in the one matrix
-   * every entry point (the web session gateway, the MCP `session_create` tool,
-   * Live Voice's allocation) reads, so no frontend or tool carries its own
-   * provider-id branch for "what should a new session be".
-   *
-   * A provider not in the `LLMProvider` union states its own default through
-   * `RuntimeProviderCapabilities.defaultLifecycleMode`; absent there reads as
-   * `per-run`, which keeps every provider that never declared one unchanged.
-   */
-  defaultLifecycleMode: HostMode;
-  /**
-   * Whether one process may serve several sessions at once. False for every
-   * provider in the union: the default wrapper opens one process per turn and
-   * never reuses a host, so a second binding is refused rather than multiplexed.
-   */
-  multiplexedHost: boolean;
-  /**
-   * What this provider's resident process can do, when it has one.
-   *
-   * Absent for every provider whose `lifecycleModes` is `['per-run']`: there is
-   * no process to describe, and an entry here would be a claim about a driver
-   * that does not exist. Present exactly when `lifecycleModes` includes
-   * `resident` — see `ResidentFeatures` for why an unmeasured field reads
-   * `false` rather than the expected value.
-   */
-  residentFeatures?: ResidentFeatureMatrix;
-};
+} from '@/modules/providers/list/agy/host/turn/agy-permission-modes.js';
 
 /**
  * The capability matrix mirrors what each runtime actually implements today:
@@ -160,6 +33,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: true,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
     // `resumeSessionAt` re-runs a conversation truncated at a message, and
     // `forkSession` copies a transcript prefix into a new session file.
     supportsMessageEditing: true,
@@ -246,6 +120,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: false,
     supportsEffort: false,
+    effortLevels: [],
     supportsMessageEditing: false,
     supportsSessionForking: false,
     supportsCustomModels: true,
@@ -266,6 +141,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
     // Not from the Codex SDK, which only starts and resumes threads: both ride
     // the same CLI's `app-server` protocol, whose `thread/fork` copies a
     // thread up to a chosen turn. Editing is that fork plus a new prompt,
@@ -342,6 +218,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsPermissionRequests: false,
     supportsTokenUsage: true,
     supportsEffort: true,
+    effortLevels: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'thinking'],
     supportsMessageEditing: false,
     supportsSessionForking: false,
     supportsCustomModels: true,
@@ -351,44 +228,35 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
   },
   codebuddy: {
     // M1 mounted the read facets; M2 mounted the resident ACP host driver (one
-    // `codebuddy --acp` process per app session, held across turns). M4 flips
-    // this row's lifecycle: the driver really serves `resident`, and the
-    // per-run runtime facet refuses (there is no measured per-run path whose
-    // exit code can be trusted — unauthenticated `-p` exits 0).
+    // `codebuddy --acp` process per app session). M4 flips the lifecycle: the driver
+    // serves `resident` and the per-run facet refuses (unauthenticated `-p` exits 0,
+    // so no trustworthy per-run path).
     provider: 'codebuddy',
     permissionModes: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions', 'fullAccess'],
     // The resident posture every other resident driver pins (Claude/Codex/agy):
-    // a `codebuddy --acp` process may outlive the page, and nobody would be
-    // there to answer an approval. The composer resolves its first mode from
-    // this value, so a resident turn carries `bypassPermissions` explicitly
-    // while a user who picks "Always Ask" still sends `default` and is obeyed.
+    // a `codebuddy --acp` process may outlive the page and nobody answers an approval.
+    // A user who picks "Always Ask" still sends `default` and is obeyed.
     defaultPermissionMode: 'bypassPermissions',
     // The resident driver pins `CODEBUDDY_RESIDENT_PERMISSION_MODE`
     // (`bypassPermissions`) when a turn states no mode of its own, so a
     // restored session's row records that posture as `inherited`.
     residentPermissionMode: 'bypassPermissions',
-    // Measured three ways (proposal §6): initialize promptCapabilities.image,
-    // 17/17 model _meta.supportsImages, and a real image turn.
+    // Measured three ways (proposal §6): initialize image, 17/17 model _meta, real image turn.
     supportsImages: true,
-    // Measured 2026-12-11 on real CodeBuddy 2.190.0: a `session/prompt`
-    // `resource` block carrying a local text file reached the model (it replied
-    // with a nonce present only inside the block), and a `resource_link` was
-    // delivered as well. The driver now builds those blocks from `files`
-    // (`codebuddy-turn-attachments.ts`); images stay the separate measured path.
+    // Measured 2026-12-11 on real 2.190.0: a local text-file `resource` block reached
+    // the model (nonce) and a `resource_link` was delivered; images stay a separate path.
     supportsFiles: true,
     supportsAbort: true,
     supportsPermissionRequests: true,
     // The transcript carries model-usage/context-usage rows; the usage facet is
     // a later milestone, so this is the protocol fact, not a mounted reader.
     supportsTokenUsage: true,
-    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0). `session/new`
-    // advertises `thought_level` (high/enabled) and `set_config_option`
-    // round-trips it, but an A/B over identical prompts found no reproducible
-    // reasoning-token delta: deepseek-v4.1-flash high 429/459/400 vs enabled
-    // 488/545/449/403; minimax-m4 high 21/37 vs enabled 24/38. The setting is
-    // accepted, the spend it is supposed to change is not. Stay false until a
-    // reading shows the effect.
+    // EVALUATED, NOT SUPPORTED (2026-12-11, real 2.190.0): `set_config_option`
+    // round-trips `thought_level`, but an A/B found no reproducible reasoning-token
+    // delta (deepseek-v4.1-flash high 429/459/400 vs enabled 488/545/449/403).
+    // Accepted, spend unchanged; stay false until a reading shows the effect.
     supportsEffort: false,
+    effortLevels: [],
     // Edit-and-resend is real: `CodebuddySessionsProvider.resolveEditAnchor`
     // addresses the user row, and `rewindSession` asks the measured stream-json
     // control plane for `{ subtype:"rewind", scope:"Conversation" }
@@ -504,6 +372,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `reasoning_effort` is a measured select in `configOptions`; M2 applies it
     // through `session/set_config_option`.
     supportsEffort: true,
+    effortLevels: ['off', 'low', 'high', 'max'],
     // EVALUATED, NOT SUPPORTED (2026-12-12, real @deepseek-ai/dsh@0.2.2-rc.5).
     // `initialize` advertises sessionCapabilities {close,list,resume} only;
     // `session/load` and `session/fork` both answer -32601 Method not found.
@@ -596,6 +465,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // `/token-usage` route and the history page both consume.
     supportsTokenUsage: true,
     supportsEffort: false,
+    effortLevels: [],
     // ANY PROMPT IS EDITABLE (Phase 2, 2026-12-13). An app anchor
     // (`agy-user-<stepIndex>`) maps to the turn whose prompt it replaces, and
     // `rewindSession` rewrites agy's private store through the sole writer and
@@ -611,10 +481,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     // ride this edit path.
     supportsMessageEditing: true,
     // The provider mounts the private-store branch facet and the REAL acceptance
-    // (AC-507) proved the whole path on agy 1.5.30: a copied store cut at the
-    // anchor turn loads and answers from the retained prefix only, the source
-    // is byte-identical, and no ACP `session/fork` is sent. The user-visible
-    // fork action is therefore offered.
+    // (AC-507) proved the whole path on agy 1.5.30, re-measured on 1.5.31
+    // (2026-12-15): a copied store cut at the anchor turn loads and answers from
+    // the retained prefix only, the source is byte-identical, and no ACP
+    // `session/fork` is sent. The user-visible fork action is therefore offered.
     supportsSessionForking: true,
     // ACP session/new advertises built-in models only; session/set_model
     // refuses every custom id. The library must not offer what the runtime
@@ -721,12 +591,36 @@ function copyRuntimeCapabilities(
 }
 
 /**
+ * The static capability row of one provider id.
+ *
+ * TWO overloads, because the table is total over `LLMProvider` and silent for
+ * everything else. A union id is guaranteed a row (`PROVIDER_CAPABILITIES` is a
+ * `Record<LLMProvider, …>`), so reading one stays total at the type level. A
+ * provider id outside the union — the runtime-registered debug agent, a plugin
+ * host — has no static row at all, and the honest answer is `undefined` rather
+ * than a `ProviderCapabilities` the store cannot produce.
+ *
+ * Absence, not a thrown `AppError`, is deliberate. The callers that can be
+ * handed a non-union id (`cockpit-session-start.executor.ts`, the MCP session
+ * tools, the resident stop/background controls) already read this with optional
+ * chaining and treat "no row" as "no declared capability". Throwing would turn
+ * a debug-agent cockpit start into a 500 — the exact failure this read is being
+ * fixed to remove — and would force every tolerant caller to enumerate which
+ * ids are safe. The runtime registry is the separate, declared source for those
+ * providers' lifecycle facts (`resolveLifecycleModes` reads it); this function
+ * never invents one.
+ */
+function readStaticProviderCapabilities(provider: LLMProvider): ProviderCapabilities;
+function readStaticProviderCapabilities(provider: string): ProviderCapabilities | undefined;
+function readStaticProviderCapabilities(provider: string): ProviderCapabilities | undefined {
+  return (PROVIDER_CAPABILITIES as Record<string, ProviderCapabilities | undefined>)[provider];
+}
+
+/**
  * Application service exposing the provider capability matrix.
  */
 export const providerCapabilitiesService = {
-  getProviderCapabilities(provider: LLMProvider): ProviderCapabilities {
-    return PROVIDER_CAPABILITIES[provider];
-  },
+  getProviderCapabilities: readStaticProviderCapabilities,
 
   /**
    * The lifecycle mode a new session of `provider` is created with when the
@@ -782,3 +676,30 @@ export const providerCapabilitiesService = {
     return runtimeProviderCapabilities.get(provider);
   },
 };
+
+/**
+ * Composes one provider's typed execution descriptor.
+ *
+ * The THREE facts the dispatch used to recombine at every call site — the
+ * provider's declared lifecycle modes, the driver's shape and the provider id —
+ * are resolved here, once, into one record. A provider that declares `resident`
+ * but mounts no `run`-capable driver is described as having no resident entry,
+ * and one whose driver carries `run` without declaring `resident` is described
+ * the same way: the descriptor can only say "resident" when both agree, which
+ * is the consistency the registration-time test pins.
+ *
+ * A provider outside the union (the debug agent) has no union row; its lifecycle
+ * facts come from the runtime declaration it made while constructing itself.
+ */
+export function buildProviderDescriptor(provider: IProvider): ProviderDescriptor {
+  const capabilities = (PROVIDER_CAPABILITIES as Record<string, ProviderCapabilities | undefined>)[provider.id];
+  const lifecycleModes = capabilities?.lifecycleModes
+    ?? runtimeProviderCapabilities.get(provider.id)?.lifecycleModes
+    ?? [];
+  const driver = provider.hostDriver as Partial<ProviderResidentTurnEntry> | undefined;
+  const residentEntry = lifecycleModes.includes('resident') && typeof driver?.run === 'function'
+    ? (driver as ProviderResidentTurnEntry)
+    : null;
+
+  return { provider, capabilities, lifecycleModes, residentEntry };
+}

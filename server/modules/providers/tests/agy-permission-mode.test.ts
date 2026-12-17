@@ -44,7 +44,7 @@ delete process.env.VITE_IS_PLATFORM;
 
 const { AgyHostDriver } = await import('@/modules/providers/list/agy/host/agy-host-driver.provider.js');
 const { agyResidentLaunchFacts } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
 );
 const { readAgyAcpCurrentMode } = await import(
   '@/modules/providers/list/agy/acp/agy-acp-normalize.js'

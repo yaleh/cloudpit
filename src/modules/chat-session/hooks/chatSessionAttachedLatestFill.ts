@@ -10,6 +10,7 @@
  */
 import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore';
+import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
 
 /**
@@ -43,8 +44,11 @@ export type AttachedLatestFillArgs = {
   isViewportClaimed: () => boolean;
   /** A page read asked for by another path is already on its way. */
   isPageLoadInFlight: () => boolean;
+  /** Captures data-generation permission independently from viewport ownership. */
+  captureDataAuthorization: () => TranscriptViewportAuthorization | undefined;
+  isDataAuthorizationCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   /** Owns the fresh-open placement window while the bounded older fill runs. */
-  setFirstOpenFillActive: (active: boolean) => void;
+  setFirstOpenFillActive: (active: boolean, sessionId: string) => void;
   setHasMoreMessages: (value: boolean) => void;
   setTotalMessages: (value: number) => void;
   messagesOffsetRef: MutableRef<number>;
@@ -68,6 +72,8 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
     isActiveRef,
     isViewportClaimed,
     isPageLoadInFlight,
+    captureDataAuthorization,
+    isDataAuthorizationCurrent,
     setFirstOpenFillActive,
     setHasMoreMessages,
     setTotalMessages,
@@ -82,14 +88,16 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
     // page; reaching `startIndex === 0` is the real history beginning.
     if (!slot || !slot.hasMore || slot.startIndex === 0) return false;
 
+    const authorization = captureDataAuthorization();
     const result = await sessionStore.fetchMore(sessionId, {
       limit: OLDER_MESSAGES_PAGE_SIZE,
       canRequest: () => (
         isActiveRef.current
         && activeSessionIdRef.current === sessionId
-        && !isViewportClaimed()
+        && (!authorization || isDataAuthorizationCurrent(authorization))
       ),
     });
+    if (authorization && !isDataAuthorizationCurrent(authorization)) return false;
     setHasMoreMessages(result.slot.hasMore);
     setTotalMessages(result.slot.total);
     messagesOffsetRef.current = result.slot.offset;
@@ -100,14 +108,14 @@ export function createAttachedLatestFill(args: AttachedLatestFillArgs) {
 
   return (sessionId: string, isStillCurrent: () => boolean): void => {
     startAttachedLatestFill(
-      { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, setFirstOpenFillActive, readOlderPage, pinToBottom },
+      { sessionStore, activeSessionIdRef, scrollContainerRef, isViewportClaimed, isPageLoadInFlight, captureDataAuthorization, isDataAuthorizationCurrent, setFirstOpenFillActive, readOlderPage, pinToBottom },
       sessionId,
       isStillCurrent,
     );
   };
 }
 
-export type AttachedLatestFillRunArgs = Pick<AttachedLatestFillArgs, 'sessionStore' | 'activeSessionIdRef' | 'scrollContainerRef' | 'isViewportClaimed' | 'isPageLoadInFlight' | 'setFirstOpenFillActive' | 'pinToBottom'> & { readOlderPage: (sessionId: string) => Promise<boolean> };
+export type AttachedLatestFillRunArgs = Pick<AttachedLatestFillArgs, 'sessionStore' | 'activeSessionIdRef' | 'scrollContainerRef' | 'isViewportClaimed' | 'isPageLoadInFlight' | 'captureDataAuthorization' | 'isDataAuthorizationCurrent' | 'setFirstOpenFillActive' | 'pinToBottom'> & { readOlderPage: (sessionId: string) => Promise<boolean> };
 
 /**
  * Reads older pages until a fresh attached-latest first screen overflows, the
@@ -127,14 +135,14 @@ export function startAttachedLatestFill(
   const container = scrollContainerRef.current;
   if (!container) return;
 
-  setFirstOpenFillActive(true);
+  setFirstOpenFillActive(true, sessionId);
   let finished = false;
   let pagesRead = 0;
   let pinPending = false;
   const finish = () => {
     if (finished) return;
     finished = true;
-    setFirstOpenFillActive(false);
+    setFirstOpenFillActive(false, sessionId);
   };
   let settledGeometry = '';
   let stableFrames = 0;

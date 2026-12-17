@@ -4,7 +4,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 
 import { sessionsDb } from '@/modules/database/index.js';
-import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
+import type { IProviderSessionArtifactStrategy, IProviderSessionSynchronizer } from '@/shared/interfaces.js';
 import {
   getOpenCodeDatabasePath,
   normalizeProviderTimestamp,
@@ -38,6 +38,27 @@ type OpenCodeChildSessionRow = {
 export class OpenCodeSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly provider = 'opencode' as const;
   private childSessionsReconciled = false;
+
+  /**
+   * The provider-owned artifact decisions the shared watcher and synchronizer
+   * read instead of branching on this provider's id.
+   *
+   * OpenCode is the outlier the shared default cannot describe: its artifacts
+   * are one shared SQLite database, not a tree of JSONL transcripts, so the
+   * observed root is the database's directory and the only watched file is
+   * `opencode.db`. Rows carry no transcript path (deleting the shared database
+   * would drop every OpenCode session at once), so the shared prune is told not
+   * to judge them.
+   */
+  readonly artifacts: IProviderSessionArtifactStrategy = {
+    // OpenCode's store is process-global; an owner id is not an authorization.
+    ownerScope: 'none',
+    prunesTranscriptPaths: false,
+    listScopes: () => [{ kind: 'process', rootPath: path.dirname(getOpenCodeDatabasePath()) }],
+    isArtifactFile: (filePath) => path.basename(filePath) === 'opencode.db',
+    synchronizeScope: (_scope, since) => this.synchronize(since),
+    synchronizeArtifactFile: (_scope, filePath) => this.synchronizeFile(filePath),
+  };
 
   /**
    * Scans OpenCode's shared opencode.db and upserts active sessions into DB.

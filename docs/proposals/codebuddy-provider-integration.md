@@ -442,13 +442,19 @@ resident 路径不行（§2.2：`session/new` 忽略客户端 `sessionId`）。
 即 CLI **不校验** effort 值，所以 “接受” 不能证明 “生效”。
 
 ACP 侧不是一个全局 `thought_level`，而是**每模型自己的 `effortOptions`**（§2.2）：17 个模型共 5 种词表，
-从 `[high]`（三个 `hy4*`）到 `[low,medium,high,xhigh,max]`。而 configOptions 里的
-`thought_level` 只有 `['high','enabled']`，且当前值 `enabled` **不在它自己的 options 里**——这是产品侧的一个
-不一致读数，不能当契约。
+从 `[high]`（三个 `hy4*`）到 `[low,medium,high,xhigh,max]`。configOptions 里的 `thought_level` 对外只广告
+`['high','enabled']`，当前值 `enabled` **在 options 里**。但 2.191.1 的实测（2026-12-15）发现：ACP
+`session/set_config_option {configId:"thought_level"}` 实际接受 per-model 值 `low/medium/high/xhigh/max` 并把它们
+回显为 `currentValue`；非法值 `bogus` 被 `-32603` 拒绝，错误明细逐字给出完整白名单
+`minimal, low, medium, high, xhigh, max | enabled | disabled`。也就是说 **对外广告的两值 options 低估了实际可接受的词表**，
+但“接受并回显”仍然不是“生效”。
 
-结论不变但理由更强：两侧词表既不等价（CLI 六值 vs 每模型子集 vs `thought_level` 两值），
-也没有任何可观测的生效信号，因此 §6 记 `supportsEffort: false`。**不能用 `effortOptions` 的存在去证明
-`supportsEffort:true`**：那只是目录元数据，和 `set_model` 回显同样是“声明”而非“生效”。
+严格 A/B（真实 2.191.1、隔离 HOME、独立会话、同一道推理题、无工具调用）仍然没有读出可复现的
+reasoning-token 差异：`deepseek-v4.1-flash` 7 样本/arm，low median 225 / high 283 / max 270，
+paired high>low 只有 3/5；`minimax-m4` 8 样本/arm，low median 217.5 / max 277，paired max>low 7/8
+但分布重叠（low 150–266、max 220–350），仍有 1 个反向样本。因此 §6 仍记 `supportsEffort: false`。
+**不能用 `effortOptions` 的存在或 `thought_level` 的回显去证明 `supportsEffort:true`**：那只是目录元数据和协议接受，
+和 `set_model` 回显同样是“声明”而非“生效”。
 
 ---
 
@@ -527,7 +533,7 @@ KIWI”）就会写出 `word_kiwi.md` 并产生对应的 `file-history-snapshot`
 | `supportsAbort` | **true** | `session/cancel` 通知形态 → `stopReason:"cancelled"`（`probe12` T2b） | measured |
 | `supportsPermissionRequests` | **true** | 三选项请求 + allow/reject 都跑通（`probe11/12`） | measured |
 | `supportsTokenUsage` | **true** | `usage_update{used,size}` + 转写 `model-usage`/`context-usage` | measured |
-| `supportsEffort` | **false**（仍保守） | CLI 六值 + 非法值 `bogus` 全 `exit=0`（不校验）；ACP 侧是**每模型 `effortOptions`** 5 种词表（§2.2/§3.4），而 `thought_level` 的 options `['high','enabled']` 连当前值 `enabled` 都不在自己的 options 里。无任何生效信号 | measured（不校验且不等价）/ not-evaluated（真实效果） |
+| `supportsEffort` | **false**（仍保守） | CLI 六值 + 非法值 `bogus` 全 `exit=0`（不校验）；ACP 2.191.1 的 `session/set_config_option{configId:"thought_level"}` 实际接受 `low/medium/high/xhigh/max` 并回显（广告 options 只有 `['high','enabled']`；`bogus` 的 -32603 明细给出完整白名单 `minimal, low, medium, high, xhigh, max | enabled | disabled`）。严格 A/B 仍无可复现 reasoning-token 差异：deepseek-v4.1-flash 7/arm low median 225 / high 283 / max 270，paired high>low 3/5；minimax-m4 8/arm low median 217.5 / max 277，paired 7/8 但分布重叠。接受/回显 ≠ 生效 | measured（接受且回显）/ not-evaluated（真实效果） |
 | `supportsMessageEditing` | **false** | 无读数 | not-evaluated |
 | `supportsSessionForking` | **false** | ACP：`session/fork` → `-32601 Method not found`（`probe11.log`）。CLI 側有 `-r <old> --fork-session --session-id <new>` 且实测可用（§3.1），但**不适用于 resident 主路径**，不得据此置 true | measured |
 | `supportsCustomModels` | **false** | 目录是 agent 自己的 17 项，且每模型 `_meta` 绑定了 `maxInputTokens`/`effortOptions`/`credits`，不是可插拔端点；`set_model` 会**回显任意 id**（`no-such-model-xyz` 也照回），故 “回显” 不能作为接受证据 | measured |

@@ -1148,6 +1148,9 @@
     "viaTasks_other": "tramite {{count}} attività",
     "mentionedInMessage": "menzionata in un messaggio",
     "mentionedAt": "Menzionata {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} raggiunti",
+    "awaitingAdjudication": "in attesa di decisione",
+    "noAcLinked": "nessun AC collegato",
     "openQuayPanel": "Apri il pannello Quay",
     "projectCounts": "Progetto",
     "tasksCountLabel": "Attività",
@@ -1195,7 +1198,10 @@
     "done": "Completate · {{count}}",
     "viaTasks": "tramite {{count}} attività",
     "mentionedInMessage": "menzionata in un messaggio",
-    "mentionedAt": "Menzionata {{when}}"
+    "mentionedAt": "Menzionata {{when}}",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} raggiunti",
+    "awaitingAdjudication": "in attesa di decisione",
+    "noAcLinked": "nessun AC collegato"
   },
   "logDrawer": {
     "title": "Log",

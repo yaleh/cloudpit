@@ -134,6 +134,8 @@ export interface IProvider {
   readonly sessionAddress?: IProviderSessionAddress;
   /** Provider-owned models panel (e.g. its own models.json); absent mounts no such route. */
   readonly settings?: IProviderSettingsSurface;
+  readonly launchMetadata?: import('./provider-contract.js').IProviderLaunchMetadata;
+  readonly conversationSearch?: import('./provider-contract.js').IProviderConversationSearch;
 }
 
 // ---------------------------
@@ -757,14 +759,7 @@ export interface IProviderSessions {
 
 // ---------------------------
 //----------------- PROVIDER SESSION SYNCHRONIZER INTERFACE ------------
-/**
- * Session indexing contract for one provider.
- *
- * Implementations scan provider-specific session artifacts on disk and upsert
- * normalized session metadata into the database. The service layer uses this
- * interface for both full rescans and single-file incremental sync triggered
- * by filesystem watcher events.
- */
+/** Session indexing contract for one provider; see `session-artifact-strategy.ts`. */
 export interface IProviderSessionSynchronizer {
   /**
    * Scans provider session artifacts and upserts discovered sessions into DB.
@@ -775,7 +770,12 @@ export interface IProviderSessionSynchronizer {
    * Parses and upserts one provider artifact file without running a full scan.
    */
   synchronizeFile(filePath: string): Promise<string | null>;
+
+  /** Provider-owned artifact decisions; absent keeps the shared JSONL default. */
+  readonly artifacts?: import('./session-artifact-strategy.js').IProviderSessionArtifactStrategy;
 }
+
+export type { IProviderSessionArtifactStrategy, ProviderOwnerArtifactScope, ProviderProcessArtifactScope, ProviderSessionArtifactScope } from './session-artifact-strategy.js';
 
 // ---------------------------
 //----------------- COCKPIT CARD PROVIDER INTERFACES ------------

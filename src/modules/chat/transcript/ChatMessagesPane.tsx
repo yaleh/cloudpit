@@ -27,9 +27,11 @@ import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelec
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
 import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
+import { rowMessageCount } from '@/modules/chat/transcript/rowMessageCount';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
 import { ActivityIndicator } from '@/modules/chat-support';
 
+const messageKey = (message: ChatMessage): string => getIntrinsicMessageKey(message) ?? 'message-generated'; // the one row identity: blockKey leads
 /**
  * How many of the newest rows mount with real content on the first commit,
  * before the lazy-row observer has had a chance to report what is actually
@@ -46,15 +48,6 @@ const INITIAL_MOUNTED_TAIL_ROWS = 30;
  * the same shape, and the same value, as the rail's own content rebuild.
  */
 const PLACEHOLDER_ESTIMATE_DEBOUNCE_MS = 120;
-
-/** How many messages a transcript row stands for, from its own `data-transcript-row-messages`. */
-function rowMessageCount(row: HTMLElement): number {
-  const declared = Number.parseInt(
-    row.querySelector<HTMLElement>('[data-transcript-row-messages]')?.dataset.transcriptRowMessages ?? '1',
-    10,
-  );
-  return Number.isFinite(declared) && declared > 0 ? declared : 1;
-}
 
 /**
  * The transcript's running average pixels per message, for sizing the
@@ -227,6 +220,7 @@ type ChatMessagesPaneProps = {
   hasMoreMessages: boolean;
   totalMessages: number;
   sessionMessagesCount: number;
+  loadedMessagesCount?: number;
   visibleMessages: ChatMessage[];
   /**
    * Loads one older page through the session layer's guarded dispatcher — the
@@ -241,6 +235,9 @@ type ChatMessagesPaneProps = {
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
   loadAllJustFinished: boolean;
+  /** Last older-page failure (the bar shows the reason + Retry) and its replay. */
+  olderPageError?: 'failed' | 'zero-progress' | null;
+  onRetryOlderPage?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -314,6 +311,7 @@ function ChatMessagesPane({
   hasMoreMessages,
   totalMessages,
   sessionMessagesCount,
+  loadedMessagesCount,
   visibleMessages,
   onLoadOlderPage,
   onShowEarlierMessages,
@@ -322,6 +320,8 @@ function ChatMessagesPane({
   allMessagesLoaded,
   isLoadingAllMessages,
   loadAllJustFinished,
+  olderPageError,
+  onRetryOlderPage,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
@@ -362,8 +362,7 @@ function ChatMessagesPane({
       if (!latestReplyItems || latestReplyItems.message !== message || !activeSessionId) {
         return undefined;
       }
-      const messageId =
-        message.transcriptRowId ?? message.id ?? message.blockKey ?? String(message.timestamp);
+      const messageId = messageAnchorId(message) ?? messageKey(message); // address, not render key
       const cached = cache.get(messageId);
       if (cached) {
         return cached;
@@ -460,11 +459,7 @@ function ChatMessagesPane({
     });
   }, []);
 
-  /**
-   * The older-history reading for this render: one selector over the store's
-   * pagination flags and the two counts (held rows, drawn rows). The bar is the
-   * only surface that renders it, and it renders it once.
-   */
+  /** One selector over raw held, folded held and drawn rows; the bar renders it once. */
   const olderHistory = useMemo(
     () => selectOlderHistory({
       isLoadingMoreMessages,
@@ -473,14 +468,18 @@ function ChatMessagesPane({
       allMessagesLoaded,
       heldMessageCount: sessionMessagesCount,
       drawnMessageCount: visibleMessages.length,
+      loadedMessageCount: loadedMessagesCount,
       totalMessages,
+      olderPageError,
     }),
     [
       allMessagesLoaded,
       hasMoreMessages,
       isLoadingAllMessages,
       isLoadingMoreMessages,
+      olderPageError,
       sessionMessagesCount,
+      loadedMessagesCount,
       totalMessages,
       visibleMessages.length,
     ],
@@ -521,7 +520,7 @@ function ChatMessagesPane({
     const keys = new WeakMap<ChatMessage, string>();
     const occurrences = new Map<string, number>();
     const assign = (message: ChatMessage) => {
-      const intrinsicKey = getIntrinsicMessageKey(message) ?? 'message-generated';
+      const intrinsicKey = messageKey(message);
       const seen = occurrences.get(intrinsicKey) ?? 0;
       occurrences.set(intrinsicKey, seen + 1);
       keys.set(message, seen === 0 ? intrinsicKey : `${intrinsicKey}__${seen}`);
@@ -538,7 +537,7 @@ function ChatMessagesPane({
 
   const getMessageKey = useCallback(
     (message: ChatMessage) =>
-      messageKeyMap.get(message) ?? getIntrinsicMessageKey(message) ?? 'message-generated',
+      messageKeyMap.get(message) ?? messageKey(message),
     [messageKeyMap],
   );
 
@@ -690,6 +689,7 @@ function ChatMessagesPane({
               loadAllJustFinished={loadAllJustFinished}
               onLoadOlderPage={onLoadOlderPage}
               onLoadAllMessages={loadAllMessages}
+              onRetry={onRetryOlderPage}
               onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
               onShowAll={onShowAllMessages ?? noopShowEarlier}
             />
@@ -716,6 +716,8 @@ function ChatMessagesPane({
                     lazyRows={lazyRows}
                     timestamp={anchorTimestamp}
                     anchorId={item.messages[0] ? messageAnchorId(item.messages[0]) : null}
+                    anchorMembers={item.messages.map((message) => message.transcriptViewportId).filter((id): id is string => Boolean(id))}
+                    viewportId={item.messages[0]?.transcriptViewportId}
                     initiallyNearViewport={initiallyNearViewport}
                     estimatedHeightPerMessage={pxPerMessage}
                     // A collapsed segment draws one compact header, so its
@@ -767,6 +769,7 @@ function ChatMessagesPane({
                     key={getMessageKey(item)}
                     lazyRows={lazyRows}
                     timestamp={item.timestamp}
+                    viewportId={item.transcriptViewportId}
                     initiallyNearViewport={initiallyNearViewport}
                   >
                     <PendingResidentMessage
@@ -783,6 +786,7 @@ function ChatMessagesPane({
                   lazyRows={lazyRows}
                   timestamp={item.timestamp}
                   anchorId={messageAnchorId(item)}
+                  viewportId={item.transcriptViewportId}
                   initiallyNearViewport={initiallyNearViewport}
                   estimatedHeightPerMessage={pxPerMessage}
                 >

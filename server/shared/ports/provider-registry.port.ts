@@ -27,19 +27,30 @@
  * therefore adds no edge in either direction.
  */
 import type { IProvider } from '@/shared/interfaces.js';
+import type { ProviderDescriptor } from '@/shared/types.js';
 
 /**
- * The two registry verbs a provider service needs.
+ * The registry verbs a provider service needs.
  *
  * `resolveProvider` throws the registry's own `UNSUPPORTED_PROVIDER` `AppError`
  * for an unknown id; the port forwards that behaviour unchanged rather than
- * restating it. A consumer that needs registry state beyond these two verbs
- * should extend this contract deliberately — the narrow surface is what keeps
- * the dependency one-way.
+ * restating it. `resolveProviderDescriptor` is the typed execution descriptor
+ * (declared lifecycle modes + the resident turn entry the mounted driver
+ * serves), which the runtime dispatch reads instead of recombining the
+ * capability table with a driver-shape check. A consumer that needs registry
+ * state beyond these verbs should extend this contract deliberately — the
+ * narrow surface is what keeps the dependency one-way.
  */
 export type ProviderRegistryPort = {
   listProviders(): IProvider[];
   resolveProvider(provider: string): IProvider;
+  /**
+   * The typed execution descriptor for one registered id, when the install
+   * carries it. Optional so the many focused criteria that install only the two
+   * resolution verbs keep compiling; an absent reading is composed from the
+   * provider object the caller already resolved.
+   */
+  resolveProviderDescriptor?(provider: string): ProviderDescriptor | undefined;
 };
 
 /**
@@ -66,18 +77,36 @@ export function installProviderRegistryPort(port: ProviderRegistryPort): void {
 }
 
 /**
+ * The installed registry, or `null` when composition has not installed one.
+ *
+ * The read-only "which roots does this process observe" question is answerable
+ * before composition: the watcher's declared process roots do not come from the
+ * registry. This is the DISCRIMINABLE not-installed state — a caller that must
+ * tell "no registry was ever assembled" apart from "a provider's strategy
+ * failed" reads here, instead of catching both through one `catch`.
+ */
+export function tryReadProviderRegistryPort(): ProviderRegistryPort | null {
+  return installedProviderRegistry;
+}
+
+/**
  * Reads the installed provider registry.
  *
  * Throws rather than returning null: every caller is a method on a provider
  * service, and a missing registry there is a composition bug — answering with an
  * empty provider list would turn it into a silent "no providers" runtime
  * behaviour. The error names the installation point so the fix is obvious.
+ *
+ * A caller for which absence is legitimate (the watcher's root set) uses
+ * `tryReadProviderRegistryPort` rather than catching this error: a `catch`
+ * around this read also swallows a failure raised AFTER installation.
  */
 export function readProviderRegistryPort(): ProviderRegistryPort {
-  if (installedProviderRegistry === null) {
+  const registry = tryReadProviderRegistryPort();
+  if (registry === null) {
     throw new Error(
       'The provider registry port is not installed; call installProviderRegistryPort(providerRegistry) at the composition root.',
     );
   }
-  return installedProviderRegistry;
+  return registry;
 }

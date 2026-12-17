@@ -47,7 +47,7 @@ delete process.env.VITE_IS_PLATFORM;
 
 const { closeConnection, initializeDatabase, sessionsDb } = await import('@/modules/database/index.js');
 const { createAgySessionHistoryEditService } = await import(
-  '@/modules/providers/list/agy/sessions/agy-session-history-edit.service.js'
+  '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.service.js'
 );
 const { AgySessionsProvider } = await import(
   '@/modules/providers/list/agy/sessions/agy-sessions.provider.js'
@@ -55,10 +55,10 @@ const { AgySessionsProvider } = await import(
 const { AgyAcpConnection } = await import('@/modules/providers/list/agy/acp/agy-acp-connection.js');
 const { AgyAcpClient } = await import('@/modules/providers/list/agy/acp/agy-acp-client.js');
 const { ensureAgyProviderSession, applyAgyTurnSettings } = await import(
-  '@/modules/providers/list/agy/host/agy-host-model-mode.js'
+  '@/modules/providers/list/agy/host/turn/agy-host-model-mode.js'
 );
 const { createAgyResidentSession } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-state.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-state.js'
 );
 
 const SESSION_ID = 'conv-direct-edit-send';
@@ -265,7 +265,7 @@ test('an unsupported build refuses before any byte changes', async () => {
     assert.equal(await provider.resolveEditAnchor(fixture.conversationId, 'agy-user-5'), null);
     await assert.rejects(
       () => provider.rewindSession(fixture.conversationId, 'agy-user-5', 'NEW-MARKER-DELTA'),
-      /only 1\.5\.30 is supported/,
+      /agy 1\.5\.29 is not a measured storage layout; measured: 1\.5\.30, 1\.5\.31/,
     );
     assert.deepEqual(hashStorage(fixture.roots), before, 'the refusal is byte-for-byte a no-op');
   }, '1.5.29');

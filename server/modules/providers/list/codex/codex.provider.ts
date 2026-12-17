@@ -12,11 +12,12 @@ import {
   CodexHostDriver,
   codexRuntime,
 } from '@/modules/providers/list/codex/host/index.js';
+import type { CodexResidentHostPort } from '@/modules/providers/list/codex/host/index.js';
+import { CodexConversationSearchProvider } from '@/modules/providers/list/codex/codex-conversation-search.provider.js';
 import { CodexProviderModels } from '@/modules/providers/list/codex/codex-models.provider.js';
 import { CodexMcpProvider } from '@/modules/providers/list/codex/codex-mcp.provider.js';
 import { CodexShellProvider } from '@/modules/providers/list/codex/codex-shell.provider.js';
 import { CodexSkillsProvider } from '@/modules/providers/list/codex/codex-skills.provider.js';
-import { sessionHostManager } from '@/modules/session-hosts/index.js';
 import { readMcpGatewayClientTarget } from '@/shared/ports/mcp-gateway-client.port.js';
 import type {
   IProviderAuth,
@@ -86,6 +87,21 @@ export function createCodexSessionAddressStrategy(
   };
 }
 
+/**
+ * The composition inputs the Codex provider is constructed with.
+ *
+ * `resolveHostManager` is the session-host manager the resident driver registers
+ * hosts in, resolved at driver-construction time from the composition root
+ * (`session-hosts-wiring.ts`). It is a resolver rather than the manager itself
+ * so the driver is built when the provider is first used — after the root has
+ * installed the composition — instead of while this module is still evaluating.
+ * A process that never installs one gets `null`, and the driver's on-demand
+ * start fails closed with a readable refusal.
+ */
+export type CodexProviderComposition = {
+  readonly resolveHostManager: () => CodexResidentHostPort | null;
+};
+
 export class CodexProvider extends AbstractProvider {
   readonly runtime: IProviderRuntime = codexRuntime;
   readonly models: IProviderModels = new CodexProviderModels();
@@ -97,49 +113,62 @@ export class CodexProvider extends AbstractProvider {
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodexSessionSynchronizer();
   readonly shell: IProviderShell = new CodexShellProvider();
   readonly tokenUsage: IProviderTokenUsage = new CodexTokenUsageProvider();
+  /** Native transcript parsing, expressed by this provider rather than a shared table. */
+  readonly conversationSearch = new CodexConversationSearchProvider();
+
+  readonly #composition: CodexProviderComposition;
+  #residentHostDriver: CodexHostDriver | null = null;
+  #sessionAddress: IProviderSessionAddress | null = null;
+
+  constructor(composition: CodexProviderComposition) {
+    super('codex');
+    this.#composition = composition;
+  }
 
   /**
    * Process ownership: the resident host driver.
    *
-   * Mounted with the process-wide session-host manager so an on-demand start
-   * (`provider-runtime.service.startResidentSession`, reached by the host route
-   * and the restore pass) opens a host this manager tracks. Codex declares
-   * `resident` in `provider-capabilities.service.ts` (`lifecycleModes:
-   * ['per-run', 'resident']`, default `resident`), so the dispatch routes a turn
-   * here; the driver is mounted and reachable for that path.
+   * Built on first use with the session-host manager the composition root
+   * supplied, so an on-demand start (`provider-runtime.service.startResidentSession`,
+   * reached by the host route and the restore pass) opens a host this manager
+   * tracks. Codex declares `resident` in `provider-capabilities.service.ts`
+   * (`lifecycleModes: ['per-run', 'resident']`, default `resident`), so the
+   * dispatch routes a turn here; the driver is mounted and reachable for that
+   * path.
    */
-  readonly residentHostDriver: CodexHostDriver = new CodexHostDriver({
-    host: sessionHostManager,
-    /**
-     * The connection factory is the injection point for this server's `/mcp`
-     * gateway. It runs when a host is opened (long after `server/index.ts` read the
-     * settings file and installed the port), so the target is resolved per spawn
-     * rather than captured at module load — the provider singletons are built
-     * before that reading exists.
-     *
-     * The port fails closed: an uninstalled reader (a focused criterion, a process
-     * without a composition root) yields `null` and the launch goes through
-     * untouched.
-     */
-    createConnection: (launch) =>
-      new CodexAppServerConnection({
-        launch: codexMcpGatewayLaunch(launch, readMcpGatewayClientTarget()),
-      }),
-  });
+  get residentHostDriver(): CodexHostDriver {
+    return (this.#residentHostDriver ??= new CodexHostDriver({
+      host: this.#composition.resolveHostManager() ?? undefined,
+      /**
+       * The connection factory is the injection point for this server's `/mcp`
+       * gateway. It runs when a host is opened (long after `server/index.ts` read
+       * the settings file and installed the port), so the target is resolved per
+       * spawn rather than captured at module load — the provider singletons are
+       * built before that reading exists.
+       *
+       * The port fails closed: an uninstalled reader (a focused criterion, a
+       * process without a composition root) yields `null` and the launch goes
+       * through untouched.
+       */
+      createConnection: (launch) =>
+        new CodexAppServerConnection({
+          launch: codexMcpGatewayLaunch(launch, readMcpGatewayClientTarget()),
+        }),
+    }));
+  }
 
   /** The same instance under the facet every provider mounts; see the Claude mount. */
-  readonly hostDriver: IProviderHostDriver = this.residentHostDriver;
+  get hostDriver(): IProviderHostDriver {
+    return this.residentHostDriver;
+  }
 
   /**
    * The address facet: the hosted thread id, readable only while the driver
    * owns a live queue-capable connection for it.
    */
-  readonly sessionAddress: IProviderSessionAddress;
-
-  constructor() {
-    super('codex');
-    this.sessionAddress = createCodexSessionAddressStrategy({
+  get sessionAddress(): IProviderSessionAddress {
+    return (this.#sessionAddress ??= createCodexSessionAddressStrategy({
       isThreadDeliverable: (threadId) => this.residentHostDriver.isThreadDeliverable(threadId),
-    });
+    }));
   }
 }

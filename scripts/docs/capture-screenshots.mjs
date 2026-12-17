@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+/**
+ * Captures the sixteen documentation screenshots from a running isolated instance.
+ *
+ * WHY PLAYWRIGHT DIRECTLY. The task's plan says "MCP browser"; this worker's tool surface has no
+ * Playwright MCP server, and a headless Chromium driven by the repo's own `playwright` dependency
+ * makes the same reads and takes the same pixels without a second protocol in the loop. Every
+ * read the MCP path would record (route, theme, viewport, visible markers) is recorded here.
+ *
+ * WHAT IT WRITES. `docs/screenshots/<slug>.png` and `docs/screenshots/manifest.json`. The
+ * manifest is merged by slug, so `--only` can re-shoot one page without discarding the rest.
+ *
+ * USAGE
+ *   node scripts/docs/capture-screenshots.mjs --base-url http://127.0.0.1:<port> \
+ *     --state-dir <abs> --source-sha <40-hex> [--only slug,slug] [--json]
+ *
+ * EXIT CODES: 0 captured; 1 a page failed a marker/forbidden/dimension check; 2 usage/login.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+import { CAPTURE_PLAN, viewportOf } from './capture-plan.mjs';
+import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText } from './manifest.mjs';
+import { readPngHeader } from './images.mjs';
+import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** @param {string[]} argv @returns {Record<string, any>} */
+function parseArgs(argv) {
+  /** @type {Record<string, any>} */
+  const options = { baseUrl: null, stateDir: null, sourceSha: null, only: null, out: SCREENSHOT_DIR, manifest: MANIFEST_FILE, json: false, keepAcceptance: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--base-url') options.baseUrl = argv[(index += 1)] ?? null;
+    else if (arg === '--state-dir') options.stateDir = argv[(index += 1)] ?? null;
+    else if (arg === '--source-sha') options.sourceSha = argv[(index += 1)] ?? null;
+    else if (arg === '--only') options.only = (argv[(index += 1)] ?? '').split(',').map((slug) => slug.trim()).filter(Boolean);
+    else if (arg === '--out') options.out = argv[(index += 1)] ?? options.out;
+    else if (arg === '--manifest') options.manifest = argv[(index += 1)] ?? options.manifest;
+    else if (arg === '--json') options.json = true;
+    else if (arg === '--keep-acceptance') options.keepAcceptance = true;
+    else throw new Error(`unknown argument: ${arg}`);
+  }
+  if (!options.baseUrl || !/^http:\/\/127\.0\.0\.1:\d+$/.test(options.baseUrl)) throw new Error('--base-url must be a 127.0.0.1 URL');
+  if (!options.stateDir || !path.isAbsolute(options.stateDir)) throw new Error('--state-dir must be an absolute path');
+  if (!/^[0-9a-f]{40}$/.test(options.sourceSha ?? '')) throw new Error('--source-sha must be a 40-character lowercase git SHA');
+  return options;
+}
+
+/** Logs in with the isolated instance's credentials and returns the bearer token. */
+/** @param {string} baseUrl @param {string} stateDir */
+async function login(baseUrl, stateDir) {
+  const credentials = JSON.parse(fs.readFileSync(path.join(stateDir, 'credentials.json'), 'utf8'));
+  const response = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: credentials.username, password: credentials.password }),
+  });
+  const body = /** @type {any} */ (await response.json().catch(() => ({})));
+  if (!response.ok || typeof body.token !== 'string') throw new Error(`login failed: HTTP ${response.status}`);
+  return body.token;
+}
+
+/** Removes the acceptance instance's own fixture project so exactly the three demo projects remain. */
+/** @param {string} baseUrl @param {string} token */
+async function pruneAcceptanceProject(baseUrl, token) {
+  const response = await fetch(`${baseUrl}/api/projects`, { headers: { authorization: `Bearer ${token}` } });
+  const body = /** @type {any} */ (await response.json().catch(() => []));
+  /** @type {any[]} */
+  const projects = Array.isArray(body) ? body : body.projects ?? [];
+  const fixture = projects.find((project) => String(project.fullPath ?? project.path ?? '').endsWith('/acceptance-fixture-project'));
+  if (!fixture) return null;
+  const deleted = await fetch(`${baseUrl}/api/projects/${fixture.projectId}?force=true`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!deleted.ok) throw new Error(`could not prune the acceptance project: HTTP ${deleted.status}`);
+  return fixture.projectId;
+}
+
+/** @param {import('playwright').Browser} browser @param {any} entry @param {string} baseUrl @param {string} sourceSha @param {Record<string, any>} options */
+async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
+  const viewport = viewportOf(entry);
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 1,
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    reducedMotion: 'reduce',
+    colorScheme: entry.theme,
+    isMobile: entry.viewport === 'mobile',
+    hasTouch: entry.viewport === 'mobile',
+  });
+  const token = /** @type {string} */ (options.token);
+  /** @param {any[]} session */
+  const seedCredentials = (session) => {
+    const [storedToken, theme] = session;
+    localStorage.setItem('auth-token', storedToken);
+    localStorage.setItem('device-settings', JSON.stringify({ theme }));
+  };
+  await context.addInitScript(seedCredentials, [token, entry.theme]);
+
+  if (entry.onboarding) setOnboardingPending(options.stateDir, true);
+  const page = await context.newPage();
+  /** @type {string[]} */
+  const problems = [];
+  try {
+    await page.goto(`${baseUrl}${entry.route}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2600);
+    // A phone opens with the project drawer over the page; the capture is of the page.
+    if (entry.viewport === 'mobile') {
+      const close = page.getByRole('button', { name: 'Close sidebar' });
+      if ((await close.count()) > 0) {
+        await close.first().click();
+        await page.waitForTimeout(600);
+      }
+    }
+    if (entry.prepare) await entry.prepare(page);
+    // The first marker doubles as the readiness wait: a lazy session list or an asynchronous
+    // graph request must land before the page is read, or a blank state would be captured.
+    if (entry.visible?.[0]) {
+      await page.getByText(entry.visible[0], { exact: false }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+    }
+    await page.waitForTimeout(900);
+
+    const text = await page.locator('body').innerText();
+    for (const marker of entry.visible ?? []) {
+      if (!text.includes(marker)) problems.push(`marker missing: ${marker}`);
+    }
+    if (entry.selector && (await page.locator(entry.selector).count()) === 0) problems.push(`selector missing: ${entry.selector}`);
+    const hits = scanForbiddenText(text);
+    if (hits.length > 0) problems.push(...hits.map((hit) => `forbidden:${hit.pattern}:${hit.match}`));
+
+    const file = path.posix.join(options.out.replaceAll('\\', '/'), `${entry.slug}.png`);
+    const outputPath = path.join(options.root, file);
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    await page.screenshot({ path: outputPath, animations: 'disabled', caret: 'hide' });
+    const header = readPngHeader(fs.readFileSync(outputPath));
+    if (!header || header.width !== viewport.width || header.height !== viewport.height) {
+      problems.push(`png-size: ${header ? `${header.width}x${header.height}` : 'unreadable'} != ${viewport.width}x${viewport.height}`);
+    }
+    const readings = await page.evaluate(() => {
+      const win = /** @type {any} */ (globalThis);
+      const doc = win.document;
+      return {
+        route: `${win.location.pathname}${win.location.search}`,
+        url: win.location.origin,
+        theme: doc.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        viewport: { width: win.innerWidth, height: win.innerHeight },
+        title: doc.title,
+      };
+    });
+    if (readings.theme !== entry.theme) problems.push(`reading-theme: ${readings.theme} != ${entry.theme}`);
+    if (readings.viewport.width !== viewport.width || readings.viewport.height !== viewport.height) {
+      problems.push(`reading-viewport: ${readings.viewport.width}x${readings.viewport.height}`);
+    }
+    /** @type {any} */
+    const record = {
+      slug: entry.slug,
+      file,
+      route: entry.route,
+      state: entry.state,
+      viewport: { ...viewport },
+      theme: entry.theme,
+      seed: 'docs-demo/v1',
+      sourceSha,
+      capturedAt: new Date().toISOString(),
+      readings: { ...readings, visible: entry.visible ?? [] },
+      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits },
+      sha256: fs.existsSync(outputPath) ? sha256File(outputPath) : null,
+    };
+    if (entry.substitutedFor) {
+      record.substitutedFor = entry.substitutedFor;
+      record.reason = entry.reason;
+    }
+    if (problems.length > 0) return { record: null, problems, slug: entry.slug };
+    return { record, problems, slug: entry.slug };
+  } finally {
+    await context.close();
+    if (entry.onboarding) setOnboardingPending(options.stateDir, false);
+  }
+}
+
+async function main() {
+  /** @type {Record<string, any>} */
+  const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
+  options.token = await login(options.baseUrl, options.stateDir);
+  // The resident marker can only be written once the server has created the isolated database.
+  const databasePath = path.join(options.stateDir, 'cloudpit', 'auth.db');
+  if (fs.existsSync(databasePath)) setResidentLifecycle(databasePath, RESIDENT_SESSION);
+  if (!options.keepAcceptance) options.prunedAcceptanceProject = await pruneAcceptanceProject(options.baseUrl, options.token);
+
+  const existing = readManifest(options.root, options.manifest);
+  const bySlug = new Map(readManifestEntries(existing).map((/** @type {any} */ entry) => [entry.slug, entry]));
+  const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
+  if (options.only && wanted.length !== options.only.length) {
+    throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
+  }
+
+  /** @type {string[]} */
+  const problems = [];
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const entry of wanted) {
+      const result = await captureEntry(browser, entry, options.baseUrl, options.sourceSha, options);
+      if (result.record) bySlug.set(entry.slug, result.record);
+      problems.push(...result.problems.map((problem) => `${entry.slug}: ${problem}`));
+      const status = result.problems.length === 0 ? 'ok' : 'FAILED';
+      process.stderr.write(`[capture] ${entry.slug}: ${status}${result.problems.length ? ` (${result.problems.join('; ')})` : ''}\n`);
+    }
+  } finally {
+    await browser.close();
+  }
+
+  if (problems.length > 0) {
+    process.stderr.write(`capture-screenshots: ${problems.length} problem(s); manifest not written\n`);
+    process.exit(1);
+  }
+  const screenshots = CAPTURE_PLAN.map((entry) => bySlug.get(entry.slug)).filter(Boolean);
+  const manifest = buildManifest({
+    entries: screenshots,
+    sourceSha: options.sourceSha,
+    sourceUrl: options.baseUrl,
+    generatedAt: new Date().toISOString(),
+  });
+  const manifestPath = path.join(options.root, options.manifest);
+  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const summary = { ok: true, captured: screenshots.length, manifest: options.manifest, prunedAcceptanceProject: options.prunedAcceptanceProject ?? null };
+  process.stdout.write(options.json ? `${JSON.stringify(summary)}\n` : `${JSON.stringify(summary, null, 2)}\n`);
+}
+
+main().catch((error) => {
+  process.stderr.write(`capture-screenshots: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.exit(2);
+});

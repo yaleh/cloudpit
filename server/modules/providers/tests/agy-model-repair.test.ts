@@ -24,7 +24,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import type { IProviderHostDriverSink } from '@/shared/interfaces.js';
-import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
+import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js';
 import type {
   HostLease,
   ProcessHost,

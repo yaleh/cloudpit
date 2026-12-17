@@ -88,6 +88,7 @@ function createResizableContainer(scrollHeight: number, clientHeight: number) {
     set: (next: number) => {
       top = next;
       writes.push(next);
+      (globalThis as unknown as { __scrollWriteStack?: string }).__scrollWriteStack = new Error().stack;
     },
   });
 
@@ -167,6 +168,21 @@ function runFrames() {
   for (const frame of frames) {
     frame(0);
   }
+}
+
+function addSemanticAnchor(element: HTMLElement, identity: string, initialTop: number) {
+  let contentTop = initialTop + ((element as HTMLDivElement).scrollTop || 0);
+  const wrapper = document.createElement('div');
+  wrapper.dataset.transcriptViewportId = identity;
+  wrapper.getBoundingClientRect = () => {
+    const top = contentTop - ((element as HTMLDivElement).scrollTop || 0);
+    return { top, bottom: top + 40, height: 40 } as DOMRect;
+  };
+  element.append(wrapper);
+  return {
+    element: wrapper,
+    prepend: (delta: number) => { contentTop += delta; },
+  };
 }
 
 function attachContentRef(
@@ -294,7 +310,7 @@ describe('deferred scroll-to-bottom', () => {
     );
   });
 
-  it('still sticks to the bottom when the user has not scrolled away', async () => {
+  it('does not implicitly move to bottom when a new row arrives', async () => {
     const messages = new Map<string, NormalizedMessage[]>([
       [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
     ]);
@@ -320,7 +336,7 @@ describe('deferred scroll-to-bottom', () => {
       vi.advanceTimersByTime(200);
     });
 
-    expect(container.writes).toContain(container.scrollHeight);
+    expect(container.writes).toEqual([]);
   });
 
   /**
@@ -334,7 +350,7 @@ describe('deferred scroll-to-bottom', () => {
    * window a small gesture is asserting itself in. The offset the app itself
    * placed last is what survives the gap.
    */
-  it('refuses a deferred placement once the pane has moved up, before any report says so', async () => {
+  it('does not restore an implicit bottom placement before or after a pending scroll report', async () => {
     const messages = new Map<string, NormalizedMessage[]>([
       [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
     ]);
@@ -347,34 +363,27 @@ describe('deferred scroll-to-bottom', () => {
     const container = createContainer(5000, 500);
     (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
 
-    // The app puts the pane on the bottom and takes note of where that landed.
-    act(() => {
-      result.current.scrollToBottom();
-    });
-    assert.deepEqual(
-      container.writes,
-      [container.scrollHeight],
-      'premise: the placement lands on the bottom',
-    );
-
-    // And it still fires while the pane is where it was left — the guard is not
-    // a blanket refusal, which is what a send on an untouched pane relies on.
+    // Establish the last app-placed position, then clear its write trace. The
+    // deferred helper may repeat only while the user has not moved away.
+    container.element.scrollTop = 4000;
     container.writes.length = 0;
     act(() => {
       result.current.scrollToBottom();
     });
-    assert.deepEqual(
-      container.writes,
-      [container.scrollHeight],
-      'an untouched pane is still placed on the bottom',
-    );
+    assert.deepEqual(container.writes, [4500], 'the initial placement establishes the baseline');
+
+    container.writes.length = 0;
+    act(() => {
+      result.current.scrollToBottom();
+    });
+    assert.deepEqual(container.writes, [], 'repeating a settled placement is a no-op');
 
     // Now the pane moves up — as a key's default action does — and no `scroll`
     // has been delivered for it yet, so the mirrored intent still reads
     // "following" over a viewport that is no longer where the app put it. The
     // fixture has one counter for both, so the window opens after the movement:
     // in the browser this is the pane's own, and no JS write at all.
-    container.element.scrollTop = container.scrollHeight - 30;
+    container.element.scrollTop = container.scrollHeight - container.element.clientHeight - 30;
     assert.equal(
       result.current.isUserScrolledUp,
       false,
@@ -402,7 +411,7 @@ describe('deferred scroll-to-bottom', () => {
    * took — and the next send's placement was refused over a viewport that was
    * still at the bottom, leaving the new row and the whole reply below the fold.
    */
-  it('still pins when a settle clamped the pane to a new bottom', async () => {
+  it('does not interpret a browser clamp as an explicit latest request', async () => {
     const messages = new Map<string, NormalizedMessage[]>([
       [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
     ]);
@@ -430,11 +439,7 @@ describe('deferred scroll-to-bottom', () => {
       result.current.scrollToBottom();
     });
 
-    assert.deepEqual(
-      container.writes,
-      [container.scrollHeight],
-      `a viewport the browser clamped to the bottom must still pin; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [], 'a clamp is layout, not a request to take the latest anchor');
   });
 });
 
@@ -463,6 +468,7 @@ describe('content-growth follow', () => {
     const { result, rerender } = await renderChatSessionState({ session, store });
 
     const container = createResizableContainer(scrollHeight, clientHeight);
+    const anchor = addSemanticAnchor(container.element, 'reading-anchor', 0);
     const content = document.createElement('div');
     // The order React really commits in, which is the one the wiring has to
     // survive: the content column is the pane's child, so its ref callback runs
@@ -542,11 +548,11 @@ describe('content-growth follow', () => {
       });
     };
 
-    return { result, rerender, store, messages, container, observer, session, commitGrownRow };
+    return { result, rerender, store, messages, container, observer, session, anchor, commitGrownRow };
   }
 
-  it('stays pinned when the last row grows without a new one arriving', async () => {
-    const { container, observer } = await mountFollow();
+  it('keeps the semantic reading anchor fixed when the last row grows in place', async () => {
+    const { container, observer, anchor } = await mountFollow();
 
     // No store flush and no new row: the row already on screen is simply taller,
     // which is invisible to every row-count-driven scroll writer.
@@ -558,15 +564,12 @@ describe('content-growth follow', () => {
       runFrames();
     });
 
-    assert.deepEqual(
-      container.writes,
-      [container.bottom],
-      `a pinned viewport must land back on the bottom; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [], 'growth below the anchor must not move to bottom');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
   });
 
-  it('follows a whole row past the box its first layout used', async () => {
-    const { container, observer, commitGrownRow } = await mountFollow();
+  it('keeps the semantic anchor through a new row and its later measured height', async () => {
+    const { container, observer, anchor, commitGrownRow } = await mountFollow();
 
     // A whole row arrives, and its first layout is not its own height: a message
     // the pane has not drawn yet is laid out at the intrinsic-size box the
@@ -579,11 +582,8 @@ describe('content-growth follow', () => {
     act(() => {
       runFrames();
     });
-    assert.strictEqual(
-      container.writes[container.writes.length - 1],
-      container.bottom,
-      `the commit has to place the viewport on the bottom the row's own box leaves; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [], 'a new row is not an implicit latest command');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
 
     // The browser then lays the row out for real, with no new row to announce it:
     // the row is already in the list, so the only thing that reports the growth is
@@ -598,12 +598,8 @@ describe('content-growth follow', () => {
       runFrames();
     });
 
-    assert.strictEqual(
-      container.scrollTop,
-      container.bottom,
-      `a whole row's real height is growth the follow has to answer; the pane sat `
-      + `${container.bottom - container.scrollTop}px above the bottom (writes ${JSON.stringify(container.writes)})`,
-    );
+    assert.deepEqual(container.writes, [], 'late row measurement must not replace the semantic anchor');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
   });
 
   it('leaves the viewport where a gesture put it', async () => {
@@ -645,13 +641,14 @@ describe('content-growth follow', () => {
     }
   });
 
-  it('follows growth after the browser nudges the viewport a few pixels on its own', async () => {
-    const { container, observer } = await mountFollow();
+  it('corrects a browser anchoring nudge back to the semantic coordinate', async () => {
+    const { container, observer, anchor } = await mountFollow();
 
     // The browser's own scroll anchoring (no input in front of it) moves the
     // offset a few pixels below the recorded bottom. That drift is not the user
     // leaving, and the growth that follows must still be pinned.
-    container.scrollTo(container.bottom - 4);
+    const baselineBottom = container.bottom;
+    container.scrollTo(baselineBottom - 4);
     container.writes.length = 0;
 
     container.grow(400);
@@ -662,25 +659,27 @@ describe('content-growth follow', () => {
       runFrames();
     });
 
-    assert.deepEqual(
-      container.writes,
-      [container.bottom],
-      `a viewport the browser nudged must still be followed; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [baselineBottom], 'one semantic correction should undo the 4px browser nudge');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
   });
 
-  it('does not re-pin over a gesture that lands before the write', async () => {
+  it('does not re-pin over a trusted gesture that lands before the correction frame', async () => {
     const { container, observer } = await mountFollow();
+    document.body.appendChild(container.element);
 
     container.grow(400);
     act(() => {
       observer.emit();
     });
 
-    // The frame between the resize and the write is exactly the window a gesture
-    // can land in, and taking the viewport back there has to win.
+    // The frame between the resize and the correction is exactly the window a
+    // trusted wheel can land in, and taking the viewport back there has to win.
+    act(() => {
+      container.element.dispatchEvent(new WheelEvent('wheel', { deltaY: -30, bubbles: true }));
+    });
     container.scrollTo(container.scrollTop - 30);
     act(() => {
+      container.element.dispatchEvent(new Event('scroll'));
       runFrames();
     });
 
@@ -689,6 +688,7 @@ describe('content-growth follow', () => {
       [],
       `a scroll-up inside the deferred window must survive; got ${JSON.stringify(container.writes)}`,
     );
+    container.element.remove();
   });
 
   /** The shape of the browser's own scroll: the offset moves, nothing was touched. */
@@ -697,7 +697,7 @@ describe('content-growth follow', () => {
   };
 
   it('does not read a scroll with no input behind it as leaving the bottom', async () => {
-    const { result, container, observer } = await mountFollow();
+    const { result, container, observer, anchor } = await mountFollow();
     // The listeners that attribute a scroll are on the window, so the pane has to
     // be a node the event can reach them through.
     document.body.appendChild(container.element);
@@ -715,6 +715,7 @@ describe('content-growth follow', () => {
       // still by moving the offset up by the same amount — the offset decreases,
       // exactly as it does under a wheel-up, with nobody touching the page.
       container.shrink(300);
+      anchor.prepend(-300);
       container.scrollTo(container.bottom);
       act(() => {
         observer.emit();
@@ -728,8 +729,8 @@ describe('content-growth follow', () => {
       });
       intentReadings.push(result.current.isUserScrolledUp);
 
-      // The row that then grows in place must still be followed: the viewport
-      // never left the bottom, so there is no gap for the growth to open.
+      // Growth below the visible anchor is not a reason to change the reading
+      // position, even though no real input preceded either layout change.
       container.writes.length = 0;
       container.grow(480);
       act(() => {
@@ -745,11 +746,8 @@ describe('content-growth follow', () => {
         [false, false],
         'a scroll the page received no input for must never raise the scroll-to-bottom state',
       );
-      assert.deepEqual(
-        container.writes,
-        [container.bottom],
-        `the growth after the browser's own scroll must still be followed; got ${JSON.stringify(container.writes)}`,
-      );
+      assert.deepEqual(container.writes, [], 'same-coordinate browser anchoring needs no JS bottom follow');
+      assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
     } finally {
       container.element.remove();
     }
@@ -916,18 +914,15 @@ describe('content-growth follow', () => {
    * the pin and land on the bottom. Without this, "no writes" would be equally
    * true of a follow that had simply stopped working.
    */
-  it('pins the same growth when no scroll key was pressed', async () => {
-    const { container, commitGrownRow } = await mountFollow();
+  it('keeps the same anchor when a new row arrives without scroll input', async () => {
+    const { container, anchor, commitGrownRow } = await mountFollow();
 
     container.grow(400);
     container.writes.length = 0;
     commitGrownRow();
 
-    assert.deepEqual(
-      container.writes,
-      [container.bottom],
-      `the commit above has to reach the pin, or the case it controls proves nothing; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [], 'a newly committed row cannot silently replace the active anchor');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
   });
 
   /**
@@ -969,8 +964,8 @@ describe('content-growth follow', () => {
    * already there, and judging "is the viewport at the bottom?" against it would
    * answer no for exactly the case this exists for.
    */
-  it('re-pins a pane that gets shorter under a viewport that was at the bottom', async () => {
-    const { container, observer } = await mountFollow();
+  it('preserves the semantic anchor when the pane gets shorter', async () => {
+    const { container, observer, anchor } = await mountFollow();
 
     // The content keeps the box it had; only the container moves.
     container.shrinkPane(300);
@@ -981,11 +976,8 @@ describe('content-growth follow', () => {
       runFrames();
     });
 
-    assert.deepEqual(
-      container.writes,
-      [container.bottom],
-      `a pinned viewport must land back on the bottom of a pane that got shorter; got ${JSON.stringify(container.writes)}`,
-    );
+    assert.deepEqual(container.writes, [], 'resizing a pane must not request the latest anchor');
+    assert.equal(anchor.element.getBoundingClientRect().top - container.element.getBoundingClientRect().top, 0);
   });
 
   it('leaves a pane that gets shorter alone while the user is away from the bottom', async () => {
@@ -1058,6 +1050,7 @@ describe('content-growth follow', () => {
     // The pane the criterion names: exactly as tall as its content, so there is no
     // offset to move and nothing for a wheel to report.
     const container = createResizableContainer(5776, 5776);
+    const semanticAnchor = addSemanticAnchor(container.element, 'row-0', 0);
     (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
 
     const content = document.createElement('div');
@@ -1145,6 +1138,7 @@ describe('content-growth follow', () => {
       // whose store never grew would be waiting for an effect that never re-runs.
       const pending = result.current.handleScroll();
       container.grow(PREPENDED_PX);
+      semanticAnchor.prepend(PREPENDED_PX);
       messages.set(SESSION_A, [
         buildMessage(2, '2025-12-31T23:59:59.000Z'),
         ...messages.get(SESSION_A)!,
@@ -1194,7 +1188,7 @@ describe('content-growth follow', () => {
       assert.deepEqual(
         container.writes,
         [],
-        `growth in place under a transcript the wheel took over must not move it; got ${JSON.stringify(container.writes)}`,
+        `growth in place under a transcript the wheel took over must not move it; got ${JSON.stringify(container.writes)} stack=${(globalThis as unknown as { __scrollWriteStack?: string }).__scrollWriteStack}`,
       );
 
       // ...and the shape a real arrival takes: a new row in the store. A new row
@@ -1371,7 +1365,7 @@ describe('content-growth follow', () => {
     document.body.appendChild(container.element);
     try {
       // The pane reports the offset the app's next placement targets.
-      container.scrollTo(container.element.scrollHeight);
+      container.scrollTo(container.bottom);
       act(() => {
         dispatchScroll(container.element);
       });
@@ -1679,7 +1673,7 @@ describe('first open geometry settle', () => {
     });
 
     act(() => {
-      result.current.armRestore({ height: 5000, top: 1200, anchor: null, anchorOffset: null });
+      result.current.armRestore({ semanticAnchor: null, capturedInputSequence: 0 });
     });
     act(() => {
       runFrames();
@@ -1692,8 +1686,9 @@ describe('first open geometry settle', () => {
     );
   });
 
-  it('restores a hydrated session\'s reading position on re-entry instead of the bottom', () => {
+  it('preserves a hydrated session semantic anchor on re-entry instead of restoring a stale raw offset', () => {
     const container = createResizableContainer(5000, 500);
+    addSemanticAnchor(container.element, 'row-0', 100);
     document.body.appendChild(container.element);
     try {
       const { rerender } = renderFirstOpen(container, {
@@ -1726,8 +1721,8 @@ describe('first open geometry settle', () => {
 
       assert.deepEqual(
         container.writes,
-        [1400],
-        `re-entry must restore the reading offset, not place the bottom; wrote ${JSON.stringify(container.writes)}`,
+        [],
+        `re-entry must leave the already-stable semantic anchor at its coordinate; wrote ${JSON.stringify(container.writes)}`,
       );
     } finally {
       container.element.remove();
@@ -1845,6 +1840,7 @@ describe('transcript scroll controller ownership', () => {
   it('applies a captured reading position through its own single write channel', async () => {
     const { result, rerender } = renderController([{ id: 'row-0' }]);
     const container = createResizableContainer(5000, 500);
+    const anchor = addSemanticAnchor(container.element, 'row-0', 0);
     result.current.containerRef.current = container.element;
 
     // Let the session-open settle finish so its frames cannot be read as the
@@ -1860,10 +1856,10 @@ describe('transcript scroll controller ownership', () => {
     assert.ok(captured, 'the pane has to yield a reading position');
     result.current.armRestore(captured);
 
-    // The older page adds 400px above the reader. The restore has to keep the
-    // reading position, which means moving down by exactly that delta: the pane
-    // sat at 5000 − 500 = 4500 and the content is now 5400 tall.
+    // The older page adds 400px above the reader. Its semantic row moves down
+    // by the same amount until the restore keeps its pane-relative coordinate.
     container.grow(400);
+    anchor.prepend(400);
     act(() => {
       rerender({ transcript: [{ id: 'row-0' }, { id: 'older-row' }] });
     });
@@ -1874,6 +1870,7 @@ describe('transcript scroll controller ownership', () => {
   it('applies an armed restore on the next commit even when the transcript length did not change', () => {
     const { result, rerender } = renderController([{ id: 'row-0' }]);
     const container = createResizableContainer(5000, 500);
+    const anchor = addSemanticAnchor(container.element, 'row-0', 0);
     result.current.containerRef.current = container.element;
 
     // Let the session-open settle finish, then start from a quiet pane.
@@ -1893,13 +1890,28 @@ describe('transcript scroll controller ownership', () => {
     // to be applied: it cannot wait for a length change that already happened.
     result.current.armRestore(captured);
     container.grow(400);
+    anchor.prepend(400);
     rerender({ transcript: [{ id: 'row-0' }] });
 
     assert.deepEqual(
       container.writes,
-      [captured.top + 400],
+      [4900],
       `the restore must apply on the commit that follows the read; wrote ${JSON.stringify(container.writes)}`,
     );
+  });
+
+  it('lets an explicit bottom command replace the semantic anchor with the tail', () => {
+    const { result } = renderController([{ id: 'row-0' }]);
+    const container = createContainer(5000, 500);
+    result.current.containerRef.current = container.element;
+    container.element.scrollTop = 3000;
+    container.writes.length = 0;
+
+    act(() => {
+      result.current.placeAtBottom();
+    });
+
+    expect(container.writes).toEqual([4500]);
   });
 
   it('places a jump target through the single writer and settles the detach itself', async () => {
@@ -1907,7 +1919,7 @@ describe('transcript scroll controller ownership', () => {
     const container = createContainer(5000, 500);
     const target = document.createElement('div');
     target.setAttribute('data-message-anchor-id', 'anchor-1');
-    target.getBoundingClientRect = () => ({ top: 1000 } as DOMRect);
+    target.getBoundingClientRect = () => ({ top: -1000 } as DOMRect);
     container.element.appendChild(target);
     result.current.containerRef.current = container.element;
     container.writes.length = 0;
@@ -1920,10 +1932,9 @@ describe('transcript scroll controller ownership', () => {
       runFrames();
     });
 
-    // Centred on the target, clamped to the pane's own bottom: (4500 + 1000) -
-    // (500 - 0) / 2 = 5250 → clamped to 4500. The write is the controller's, and
-    // the jump settles the intent as detached.
-    expect(container.writes).toEqual([4500]);
+    // The target is above the visible window, so centring it moves the pane
+    // away from the initial bottom. The jump settles the intent as detached.
+    expect(container.writes).toEqual([3250]);
     expect(result.current.isUserScrolledUp).toBe(true);
     expect(result.current.isReaderDetached()).toBe(true);
     expect(target.classList.contains('search-highlight-flash')).toBe(true);
@@ -2396,7 +2407,7 @@ describe('viewport ownership boundary', () => {
     const session = readModule('../../chat-session/hooks/chatSessionController.ts');
 
     expect(controller).not.toMatch(/useSessionStore|sessionStore|loadWindowAround|fetchMore/);
-    expect(controller).toMatch(/container\.scrollTop = next;/);
+    expect(controller).toMatch(/container\.scrollTop = requested;/);
     expect(session).toMatch(/sessionStore\.fetchMore/);
     expect(session).not.toMatch(/\.scrollTop\s*=/);
   });

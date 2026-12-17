@@ -74,6 +74,8 @@ const EXPECTED_CAPABILITIES = {
   supportsPermissionRequests: true,
   supportsTokenUsage: true,
   supportsEffort: false,
+  // Empty exactly because `supportsEffort` is false: custom-model effort is refused.
+  effortLevels: [],
   // The edit path is mounted (anchor + rewind + on-disk truncation); the
   // capability was false until that file rewrite was proven.
   supportsMessageEditing: true,

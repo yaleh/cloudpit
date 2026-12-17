@@ -51,7 +51,10 @@ const { AgyAcpConnection } = await import(
   '@/modules/providers/list/agy/acp/agy-acp-connection.js'
 );
 const { agyResidentProfileLaunch } = await import(
-  '@/modules/providers/list/agy/host/agy-resident-launch.js'
+  '@/modules/providers/list/agy/host/resident/agy-resident-launch.js'
+);
+const { AgyLaunchMetadataProvider } = await import(
+  '@/modules/providers/list/agy/agy-launch-metadata.provider.js'
 );
 const { closeConnection, initializeDatabase, sessionProfileBindingDb, sessionsDb } = await import(
   '@/modules/database/index.js'
@@ -524,6 +527,9 @@ test('(e) the restore launch bag carries the profile the SESSION ROW recorded', 
     const fakeProvider = {
       id: 'agy',
       hostDriver: fakeDriver,
+      // After the single-surface move the restore seam reads the provider-owned
+      // facet, so the stand-in must mount the real strategy the agy provider does.
+      launchMetadata: new AgyLaunchMetadataProvider(),
       models: { getSupportedModels: async () => ({ OPTIONS: [], DEFAULT: '' }) },
       sessions: { normalizeMessage: () => [] },
       auth: { getStatus: async () => ({ installed: true }) },

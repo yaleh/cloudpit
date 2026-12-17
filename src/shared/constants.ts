@@ -1,6 +1,5 @@
 import {
-  Bell,
-  Bot,
+  Bell, Bot, BrainCircuit,
   GitBranch,
   Info,
   KeyRound,
@@ -110,6 +109,7 @@ export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
   { id: 'git', label: 'Git', keywords: 'git github commits', icon: GitBranch },
   { id: 'api', label: 'API Tokens', keywords: 'api tokens auth keys', icon: KeyRound },
   { id: 'tasks', label: 'Tasks', keywords: 'tasks taskmaster', icon: ListChecks },
+  { id: 'inference', label: 'Inference', keywords: 'inference llm profiles gateway model api key', icon: BrainCircuit },
   { id: 'browser', label: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay },
   { id: 'notifications', label: 'Notifications', keywords: 'notifications alerts push', icon: Bell },
   { id: 'plugins', label: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug },
@@ -727,17 +727,6 @@ export const QUAY_DEFAULT_STATE_TEXT_CLASS = 'text-gray-400';
 
 /** The state key used when an interval has neither an in-flight phase nor a terminal state. */
 export const QUAY_UNKNOWN_STATE = 'unknown';
-
-/**
- * Coarse goal completion percentage for the Stage goals progress bar. `quay goal list --json`
- * carries no completion ratio, so the bar is a status-derived visual aid only — the status
- * text next to it is authoritative.
- */
-export const QUAY_GOAL_STATUS_PERCENT: Record<string, number> = {
-  achieved: 100,
-  superseded: 100,
-  active: 50,
-};
 
 /**
  * Visible label, colour class and SPOKEN colour per in-flight phase, covering every phase quay

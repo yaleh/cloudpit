@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, GitBranch, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
+import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
@@ -26,8 +26,11 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'thisDevice', labelKey: 'mainTabs.thisDevice', defaultLabel: 'This device', icon: Laptop },
   { id: 'git', labelKey: 'mainTabs.git', icon: GitBranch },
   { id: 'api', labelKey: 'mainTabs.apiTokens', icon: Key },
+  { id: 'remoteAccess', labelKey: 'mainTabs.remoteAccess', defaultLabel: 'Remote Access', icon: Globe },
   { id: 'voice', labelKey: 'mainTabs.voice', icon: Mic },
   { id: 'tasks', labelKey: 'mainTabs.tasks', icon: ListChecks },
+  // The shared inference document: the profiles every LLM-backed feature reads.
+  { id: 'inference', labelKey: 'mainTabs.inference', defaultLabel: 'Inference', icon: BrainCircuit },
   { id: 'cockpit', labelKey: 'mainTabs.cockpit', icon: Rocket },
   { id: 'browser', labelKey: 'mainTabs.browser', icon: MonitorPlay },
   { id: 'plugins', labelKey: 'mainTabs.plugins', icon: Puzzle },

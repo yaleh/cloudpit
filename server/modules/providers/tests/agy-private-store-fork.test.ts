@@ -27,7 +27,7 @@ import type { AgyAcpConnection } from '@/modules/providers/list/agy/acp/agy-acp-
 import {
   conversationPaths,
   type Paths,
-} from '@/modules/providers/list/agy/sessions/agy-session-history-edit.formats.js';
+} from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.formats.js';
 import { readAgySessionTranscript } from '@/modules/providers/list/agy/sessions/agy-transcript-reader.js';
 import {
   createAgyPrivateStoreForkService,
@@ -208,6 +208,10 @@ test('(AC6) version, running and missing-source gates refuse before allocating o
 
   const wrongVersion = createAgyPrivateStoreForkService({ roots: fixture.roots, version: () => '1.5.29' });
   await assert.rejects(() => wrongVersion.forkToNewConversation({ sourceConversationId: fixture.conversationId, anchorStepIndex: 0, targetConversationId: 'nope' }), (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_UNSUPPORTED_VERSION');
+
+  // A synthetic build outside the measured layout set is refused the same way.
+  const syntheticVersion = createAgyPrivateStoreForkService({ roots: fixture.roots, version: () => '9.9.9' });
+  await assert.rejects(() => syntheticVersion.forkToNewConversation({ sourceConversationId: fixture.conversationId, anchorStepIndex: 0, targetConversationId: 'nope' }), (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_UNSUPPORTED_VERSION');
 
   const running = createAgyPrivateStoreForkService({ roots: fixture.roots, version: () => '1.5.30', isSourceRunning: () => true });
   await assert.rejects(() => running.forkToNewConversation({ sourceConversationId: fixture.conversationId, anchorStepIndex: 0, targetConversationId: 'nope' }), (error: { code?: string }) => error.code === 'RUN_IN_PROGRESS');

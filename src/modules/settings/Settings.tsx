@@ -14,7 +14,7 @@ import GitSettingsTab from '@/modules/settings/tabs/git-settings/GitSettingsTab'
 import BrowserUseSettingsTab from '@/modules/settings/tabs/browser-use-settings/BrowserUseSettingsTab';
 import NotificationsSettingsTab from '@/modules/settings/tabs/NotificationsSettingsTab';
 import TasksSettingsTab from '@/modules/settings/tabs/tasks-settings/TasksSettingsTab';
-import CockpitSessionStartSettingsTab from '@/modules/settings/tabs/CockpitSessionStartSettingsTab';
+import CockpitSessionStartSettingsTab from '@/modules/settings/tabs/CockpitSessionStartSettingsTab'; import InferenceSettingsTab from '@/modules/settings/tabs/InferenceSettingsTab'; import RemoteAccessSettingsTab from '@/modules/settings/tabs/RemoteAccessSettingsTab';
 import { PluginSettingsTab } from '@/modules/plugins';
 import AboutTab from '@/modules/settings/tabs/AboutTab';
 import DiagnosticsSettingsTab from '@/modules/settings/tabs/DiagnosticsSettingsTab';
@@ -27,8 +27,9 @@ type SettingsProps = {
   onClose: () => void;
   projects?: AgentSettingsProject[];
   initialTab?: string;
+  /** The project whose board opened Settings, so the task-history block can name its override. */
+  projectId?: string | null;
 };
-
 type DesktopNotificationsState = {
   enabled: boolean;
   supported: boolean;
@@ -36,7 +37,6 @@ type DesktopNotificationsState = {
   targetCount?: number;
   lastError?: string | null;
 };
-
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
@@ -231,7 +231,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
               {activeTab === 'thisDevice' && <ThisDeviceSettingsTab />}
 
-              {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'agents' && (
+              {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'remoteAccess' && <RemoteAccessSettingsTab />}              {activeTab === 'agents' && (
                 <AgentsSettingsTab
                   providerAuthStatus={providerAuthStatus}
                   onProviderLogin={openLoginForProvider}
@@ -247,7 +247,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
               {activeTab === 'tasks' && <TasksSettingsTab />}
 
-              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}
+              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab />}
 
               {activeTab === 'browser' && <BrowserUseSettingsTab />}
 

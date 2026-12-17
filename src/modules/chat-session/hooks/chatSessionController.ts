@@ -49,6 +49,7 @@ import {
   INITIAL_DRAWN_MESSAGES,
 } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import { createChatSessionScroll, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionScrollController';
+import type { OlderPageHold } from '@/modules/chat-session/hooks/chatSessionScrollController';
 import { createChatSessionLifecycle } from '@/modules/chat-session/hooks/chatSessionLifecycleController';
 import { createChatSessionJump } from '@/modules/chat-session/hooks/chatSessionJumpController';
 
@@ -98,7 +99,8 @@ function chatSessionBody(
   } = inputs;
   const [currentSessionId, setCurrentSessionId] = hooks.useState<string | null>(selectedSession?.id || null);
   const [isLoadingSessionMessages, setIsLoadingSessionMessages] = hooks.useState(false);
-  const [isFirstOpenFillActive, setFirstOpenFillActive] = hooks.useState(false);
+  const [isFirstOpenFillActive, setIsFirstOpenFillActiveState] = hooks.useState(false);
+  const firstOpenFillSessionRef = hooks.useRef<string | null>(null);
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = hooks.useState(false);
   const [hasMoreMessages, setHasMoreMessages] = hooks.useState(false);
   const [totalMessages, setTotalMessages] = hooks.useState(0);
@@ -111,12 +113,17 @@ function chatSessionBody(
   const isLoadingNewerRef = hooks.useRef(false);
   const allMessagesLoadedRef = hooks.useRef(false);
   /**
-   * The scroll position an older-page fetch was armed at, or null when none is in flight or
-   * pending. Held as the position rather than a bare flag so the release can be "the anchor
-   * restore moved the viewport back down past where the fetch started" — a flag released on a
-   * fixed threshold would stall on a pane whose prepended page is shorter than the prefetch band.
+   * The position an older-page fetch was armed at and the trusted-input sequence that armed it,
+   * or null when none is in flight or pending.
+   *
+   * The position is kept rather than a bare flag so the release can be "the anchor restore moved
+   * the viewport back down past where the fetch started" — a flag released on a fixed threshold
+   * would stall on a pane whose prepended page is shorter than the prefetch band. The position
+   * alone is not enough at the top: a reader who stays there has nowhere below the arming position
+   * to move to, so the hold also follows the gesture — a newer trusted input is a new gesture and
+   * releases it (see `dispatchOlderPage`).
    */
-  const topLoadLockRef = hooks.useRef<number | null>(null);
+  const topLoadLockRef = hooks.useRef<OlderPageHold | null>(null);
   const messagesOffsetRef = hooks.useRef(0);
   const lastLoadedSessionKeyRef = hooks.useRef<string | null>(null);
   /**
@@ -185,6 +192,10 @@ function chatSessionBody(
     windowController.setIsLoadingAllMessages(false);
     windowController.setLoadAllJustFinished(false);
     topLoadLockRef.current = null;
+    // An explicit press queued behind an in-flight older page belongs to the
+    // transcript that was on screen; the New Session reset drops it with the
+    // rest of the pagination state.
+    pagination.cancelQueuedOlderIntent();
     // The viewport claim, the pending restore and the first settle are the
     // controller's; a New Session click drops them exactly like a session change.
     resetViewport();
@@ -338,6 +349,7 @@ function chatSessionBody(
     setIsUserScrolledUp,
     isJumpActive,
     isReaderDetached,
+    readInputSequence,
     placeAtBottom,
     scrollToBottom,
     captureReadingPosition,
@@ -346,7 +358,25 @@ function chatSessionBody(
     cancelJump,
     placeJump,
     resetViewport,
+    beginOperation,
+    isOperationDataCurrent,
+    isOperationViewportCurrent,
+    beginSessionOpen,
+    finishSessionOpen,
   } = scrollController;
+
+  const setFirstOpenFillActive = hooks.useCallback((active: boolean, sessionId: string) => {
+    if (active) {
+      firstOpenFillSessionRef.current = sessionId;
+      beginSessionOpen();
+      setIsFirstOpenFillActiveState(true);
+      return;
+    }
+    if (firstOpenFillSessionRef.current !== sessionId) return;
+    firstOpenFillSessionRef.current = null;
+    setIsFirstOpenFillActiveState(false);
+    finishSessionOpen();
+  }, [beginSessionOpen, finishSessionOpen]);
 
   const windowController = createChatSessionWindow({
     hooks,
@@ -363,6 +393,9 @@ function chatSessionBody(
     messagesOffsetRef,
     scrollContainerRef,
     captureReadingPosition,
+    beginOperation,
+    isOperationDataCurrent,
+    isOperationViewportCurrent,
     armRestore,
     placeAtBottom,
     setHasMoreMessages,
@@ -383,7 +416,7 @@ function chatSessionBody(
   } = windowController;
 
   const loadOlderMessages = hooks.useCallback(
-    async (container: HTMLDivElement) => {
+    async (container: HTMLDivElement, source: 'proximity' | 'intent' | 'control' = 'control') => {
       if (!isActive) return false;
       // A drag owns the viewport: the reader is moving through the conversation,
       // and a page read armed by where its clamp landed would restore the offset
@@ -403,16 +436,27 @@ function chatSessionBody(
         if (heldSlot.startIndex === 0) return false;
         isLoadingMoreRef.current = true;
         setIsLoadingMoreMessages(true);
-        const windowRestore = captureReadingPosition(container);
+        const windowRestore = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
         try {
-          await sessionStore.loadBefore(selectedSession.id, { limit: OLDER_MESSAGES_PAGE_SIZE });
+          const read = await sessionStore.loadBefore(selectedSession.id, {
+            limit: OLDER_MESSAGES_PAGE_SIZE,
+            canRequest: () => isActiveRef.current
+              && activeSessionIdRef.current === selectedSession.id
+              && (!windowRestore?.operationAuthorization
+                || isOperationDataCurrent(windowRestore.operationAuthorization)),
+          });
+          if (
+            windowRestore?.operationAuthorization
+            && !isOperationDataCurrent(windowRestore.operationAuthorization)
+          ) return false;
+          if (read?.aborted || read?.failure) return false;
           const after = sessionStore.getSessionSlot(selectedSession.id);
           if (after) {
             setHasMoreMessages(after.hasMore);
             setTotalMessages(after.total);
             messagesOffsetRef.current = after.offset;
           }
-          armRestore(windowRestore);
+          if (source === 'control') armRestore(windowRestore);
           setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
           return true;
         } finally {
@@ -426,7 +470,9 @@ function chatSessionBody(
 
       isLoadingMoreRef.current = true;
       setIsLoadingMoreMessages(true);
-      const scrollRestoreState = captureReadingPosition(container);
+      const scrollRestoreState = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
+      const viewportAuthorization = scrollRestoreState?.operationAuthorization
+        ?? beginOperation('prefetch');
 
       try {
         const result = await sessionStore.fetchMore(selectedSession.id, {
@@ -434,8 +480,11 @@ function chatSessionBody(
           canRequest: () => (
             isActiveRef.current
             && activeSessionIdRef.current === selectedSession.id
+            && isOperationDataCurrent(viewportAuthorization)
           ),
         });
+        if (!isOperationDataCurrent(viewportAuthorization)) return false;
+        if (result?.aborted || result?.failure) return false;
         const { slot, prependedCount } = result;
         setHasMoreMessages(slot.hasMore);
         setTotalMessages(slot.total);
@@ -452,7 +501,7 @@ function chatSessionBody(
           return false;
         }
 
-        armRestore(scrollRestoreState);
+        if (source === 'control') armRestore(scrollRestoreState);
         setDrawnMessageCount((prev) => prev + OLDER_MESSAGES_PAGE_SIZE);
         if (!slot.hasMore) {
           allMessagesLoadedRef.current = true;
@@ -464,7 +513,7 @@ function chatSessionBody(
         setIsLoadingMoreMessages(false);
       }
     },
-    [armRestore, captureReadingPosition, hasMoreMessages, isActive, isLoadingMoreMessages, isJumpActive, selectedProject, selectedSession, sessionStore],
+    [armRestore, beginOperation, captureReadingPosition, hasMoreMessages, isActive, isLoadingMoreMessages, isJumpActive, isOperationDataCurrent, selectedProject, selectedSession, sessionStore],
   );
 
   const pagination = createChatSessionScroll({
@@ -480,8 +529,12 @@ function chatSessionBody(
     isLoadingMoreRef,
     isLoadingNewerRef,
     topLoadLockRef,
+    readInputSequence,
     messagesOffsetRef,
     scrollContainerRef,
+    captureReadingPosition,
+    beginOperation,
+    isOperationDataCurrent,
     sessionScrollHandlerRef,
     requestOlderPageRef,
     setHasMoreMessages,
@@ -490,6 +543,11 @@ function chatSessionBody(
     loadOlderMessages,
   });
   const { loadOlderPage, fillShortWindow } = pagination;
+
+  const retryOlderPage = hooks.useCallback(() => {
+    if (sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') === 'all') void loadAllMessages();
+    else loadOlderPage();
+  }, [loadAllMessages, loadOlderPage, selectedSession, sessionStore]);
 
   const lifecycle = createChatSessionLifecycle({
     hooks,
@@ -505,6 +563,8 @@ function chatSessionBody(
     statusCheckSentAtRef,
     lastSeqRef,
     sessionStore,
+    captureDataAuthorization: () => captureReadingPosition(null, null)?.operationAuthorization,
+    isDataAuthorizationCurrent: isOperationDataCurrent,
     isJumpActive,
     processingSessionsRef,
     isActiveRef,
@@ -514,7 +574,7 @@ function chatSessionBody(
     inFlightFirstPageKeyRef,
     allMessagesLoadedRef,
     loadAllFinishedTimerRef: windowController.loadAllFinishedTimerRef,
-    fillAttachedLatestWindow: createAttachedLatestFill({ sessionStore, activeSessionIdRef, scrollContainerRef, isActiveRef, isViewportClaimed: () => isReaderDetached() || isJumpActive(), isPageLoadInFlight: () => isLoadingMoreRef.current, setFirstOpenFillActive, setHasMoreMessages, setTotalMessages, messagesOffsetRef, setDrawnMessageCount: windowController.setDrawnMessageCount, pinToBottom: placeAtBottom }),
+    fillAttachedLatestWindow: createAttachedLatestFill({ sessionStore, activeSessionIdRef, scrollContainerRef, isActiveRef, isViewportClaimed: () => isReaderDetached() || isJumpActive(), isPageLoadInFlight: () => isLoadingMoreRef.current, captureDataAuthorization: () => captureReadingPosition(null, null)?.operationAuthorization, isDataAuthorizationCurrent: isOperationDataCurrent, setFirstOpenFillActive, setHasMoreMessages, setTotalMessages, messagesOffsetRef, setDrawnMessageCount: windowController.setDrawnMessageCount, pinToBottom: placeAtBottom }),
     setCurrentSessionId,
     setIsLoadingSessionMessages,
     setHasMoreMessages,
@@ -581,6 +641,7 @@ function chatSessionBody(
     messagesOffsetRef,
     setDrawnMessageCount: windowController.setDrawnMessageCount,
     beginJump,
+    isOperationDataCurrent,
     cancelJump,
     placeJump,
     fillShortWindow,
@@ -625,7 +686,7 @@ function chatSessionBody(
     isLoadingSessionMessages,
     isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
+    totalMessages, loadedMessageCount: activeSessionId ? sessionStore.getSessionSlot(activeSessionId)?.serverMessages?.length ?? 0 : 0,
     isUserScrolledUp,
     setIsUserScrolledUp,
     liveFrame, setLiveFrame,
@@ -639,6 +700,8 @@ function chatSessionBody(
     allMessagesLoaded,
     isLoadingAllMessages,
     loadAllJustFinished,
+    olderPageError: sessionStore.getOlderPageFailure?.(selectedSession?.id ?? '') ?? null,
+    retryOlderPage,
     createDiff,
     scrollContainerRef,
     scrollContentRef,

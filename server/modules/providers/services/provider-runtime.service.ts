@@ -1,15 +1,20 @@
 import { sessionsDb } from '@/modules/database/index.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
-import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
+import {
+  buildProviderDescriptor,
+  providerCapabilitiesService,
+} from '@/modules/providers/services/provider-capabilities.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import {
   defaultResidentLaunchOptions,
-  recordedServiceProfileId,
+  residentTurnOptions,
 } from '@/modules/providers/services/resident-launch-options.service.js';
 import { resolveProviderSessionId } from '@/modules/providers/services/runtime/provider-session-id.js';
+import { createSessionExecutionCoordinator } from '@/modules/providers/services/session-execution.coordinator.js';
 import { sessionHostManager as processWideSessionHostManager } from '@/modules/session-hosts/index.js';
 import type { SessionHostManager } from '@/modules/session-hosts/index.js';
 import type { IProvider } from '@/shared/interfaces.js';
+import { isOwnerScopedProvider } from '@/shared/types/provider-owner-scope.js';
 import type {
   AnyRecord,
   ApprovalDecisionRecord,
@@ -25,12 +30,13 @@ import type {
   MissingApprovalReason,
   ProcessHost,
   ProviderPermissionDecision,
+  ProviderDescriptor,
+  ProviderResidentTurnEntry,
   ProviderRunFunction,
   ProviderRuntimeContext,
   ProviderRuntimeWriter,
 } from '@/shared/types.js';
 export type { ControlStopTaskOutcome };
-
 
 /**
  * The refusal a resident driver recorded when it declined to launch a process.
@@ -128,6 +134,17 @@ type PerRunStopTaskRuntime = {
 type ProviderRuntimeServiceDependencies = {
   listProviders(): IProvider[];
   resolveProvider(provider: string): IProvider;
+  /**
+   * The typed execution descriptor for an already-resolved provider.
+   *
+   * Execution composition (declared lifecycle modes + the resident turn entry
+   * the mounted driver serves) is resolved through ONE record instead of the
+   * dispatch recombining a provider name, the capability table and a
+   * driver-shape check. Production reads the registry's registration-time
+   * descriptor; a criterion that injects its own provider object gets one
+   * composed from that object's own shape.
+   */
+  resolveProviderDescriptor(provider: IProvider): ProviderDescriptor;
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
   resolveResumeModel(
     provider: LLMProvider,
@@ -240,6 +257,7 @@ const BACKGROUND_TASK_CALL_TIMEOUT_ENV = 'CLAUDE_BACKGROUND_TASK_CALL_TIMEOUT_MS
 const defaultDependencies: ProviderRuntimeServiceDependencies = {
   listProviders: () => readProviderRegistryPort().listProviders(),
   resolveProvider: (provider) => readProviderRegistryPort().resolveProvider(provider),
+  resolveProviderDescriptor: (provider) => readRegisteredProviderDescriptor(provider),
   resolveProviderSessionId: (sessionId) => resolveProviderSessionId(sessionId),
   resolveResumeModel: (provider, sessionId, requestedModel) =>
     providerModelsService.resolveResumeModel(provider, sessionId, requestedModel),
@@ -532,60 +550,43 @@ async function boundBackgroundTaskCall(
 }
 
 /**
- * Resolves the resident turn entry for one run, or null when the run is not
- * resident.
+ * Resolves one provider's descriptor from the registry's registration.
  *
- * Three facts have to agree, and each is owned by a different layer, which is
- * the point of checking them separately:
- *
- *  1. **The session's own preference** — what the user asked for, read from the
- *     session row. A session that has never been set reads `per-run`.
- *  2. **The provider's declaration** — `lifecycleModes` in the capability
- *     matrix, which is what keeps a stored preference from turning into a
- *     promise the provider never made (a resident preference on a session whose
- *     provider only runs per-turn processes would otherwise route a turn into a
- *     driver that cannot serve it).
- *  3. **The driver's own shape** — the entry above must really be there. A
- *     provider whose capabilities and driver disagree is a bug, and the safe
- *     reading of a bug is the behavior every session had before resident mode
- *     existed: the turn runs per-run.
- *
- * A probe that throws answers "not resident" for the same reason — the mode is a
- * detail of *how* a turn runs, and it must not be able to stop a turn from
- * running at all.
+ * The registry's descriptor is the single source of execution composition. A
+ * criterion that injects its OWN provider object (a fake runtime over a
+ * scripted driver) is not the registered instance, so the registry's row would
+ * describe a different object; in that case the descriptor is composed from the
+ * injected provider's own shape. The fallback is also what a focused criterion
+ * that never imported the registry sees — the port then throws and there is
+ * nothing to disagree with.
  */
-function residentEntryFor(provider: IProvider, appSessionId: string | null): ResidentTurnEntry | null {
-  if (!appSessionId) {
-    return null;
-  }
-
-  // The declaration is read from two stores because a provider states its
-  // lifecycle modes in one of two places, depending on whether it is in the
-  // `LLMProvider` union: a union provider's row lives in the static table, and a
-  // provider outside the union — one whose id cannot be validated against the
-  // union and therefore must not be added to it — states its modes through
-  // `declareRuntimeProviderCapabilities`. Both are read here, because the
-  // question this function asks is "did this provider declare `resident`", not
-  // "which table did it use"; reading only the first would make every non-union
-  // provider's declaration unreachable, which is the one place its declaration
-  // could have been read.
+function readRegisteredProviderDescriptor(provider: IProvider): ProviderDescriptor {
   try {
-    const modes = providerCapabilitiesService.getProviderCapabilities(provider.id)?.lifecycleModes
-      ?? providerCapabilitiesService.getRuntimeProviderCapabilities(provider.id)?.lifecycleModes
-      ?? [];
-    if (!modes.includes('resident')) {
-      return null;
+    const registered = readProviderRegistryPort().resolveProviderDescriptor?.(provider.id);
+    if (registered?.provider === provider) {
+      return registered;
     }
   } catch {
-    return null;
+    // The port is not installed (a focused criterion); compose below.
   }
+  return buildProviderDescriptor(provider);
+}
 
-  const driver = provider.hostDriver as unknown as Partial<ResidentTurnEntry> | undefined;
-  if (!driver || typeof driver.run !== 'function') {
-    return null;
-  }
-
-  return driver as ResidentTurnEntry;
+/**
+ * Reads the resident turn entry out of a provider's typed descriptor.
+ *
+ * The descriptor already encodes the two code-owned facts — the declared
+ * lifecycle modes and the mounted driver's shape — so this is a pure read. A
+ * missing entry means the run takes the per-run path; the session's stored mode
+ * is checked by `resolveResidentEntry` on top of it.
+ */
+function residentEntryFor(
+  descriptor: ProviderDescriptor,
+  appSessionId: string | null,
+): ResidentTurnEntry | null {
+  return appSessionId && descriptor.residentEntry
+    ? (descriptor.residentEntry as ProviderResidentTurnEntry as ResidentTurnEntry)
+    : null;
 }
 
 /**
@@ -600,6 +601,13 @@ export function createProviderRuntimeService(
 ) {
   const dependencies = { ...defaultDependencies, ...dependencyOverrides };
 
+  // One execution policy; this service keeps the resident/per-run choice.
+  const sessionExecution = createSessionExecutionCoordinator({
+    resolveLifecycleModes: (providerName) =>
+      dependencies.resolveProviderDescriptor(dependencies.resolveProvider(providerName as LLMProvider)).lifecycleModes,
+    hasRuntime: (providerName) =>
+      Boolean(dependencies.resolveProvider(providerName as LLMProvider).runtime),
+  });
   const createRuntimeContext = (
     provider: IProvider,
   ): ProviderRuntimeContext => ({
@@ -638,7 +646,7 @@ export function createProviderRuntimeService(
     provider: IProvider,
     appSessionId: string | null,
   ): ResidentTurnEntry | null => {
-    const entry = residentEntryFor(provider, appSessionId);
+    const entry = residentEntryFor(dependencies.resolveProviderDescriptor(provider), appSessionId);
     if (!entry || !appSessionId) {
       return null;
     }
@@ -687,41 +695,33 @@ export function createProviderRuntimeService(
     const provider = dependencies.resolveProvider(providerName);
     const appSessionId = resolveAppSessionId(options);
     const context = createRuntimeContext(provider);
-    const resident = resolveResidentEntry(provider, appSessionId);
+    const resident = appSessionId ? resolveResidentEntry(provider, appSessionId) : null;
 
-    if (resident && appSessionId) {
-      // Resident dispatch: the provider's own driver owns the process across
-      // turns, so the per-run wrapper is bypassed entirely — it would open a
-      // process for this turn and close it at the turn's end, which is the
-      // behavior resident mode exists to replace. The driver brings its process
-      // up on the first turn and writes later turns into the process it is
-      // already holding; `options` therefore reaches it as the *first* turn's
-      // launch options when the session is cold, and as a later turn's options
-      // (attachments, command) when it is not.
-      const modelProviderId = typeof options.model === 'string'
-        ? dependencies.resolveModelProviderId(providerName, options.model)
-        : null;
-      // A cold agy turn starts its resident host from THESE options, so the
-      // persisted profile must ride along here too — otherwise a gateway-bound
-      // session's first turn would be launched on the official route.
-      const serviceProfileId = recordedServiceProfileId(providerName, appSessionId);
-      const residentOptions: AnyRecord = {
-        ...options,
-        ...(modelProviderId ? { modelProviderId } : {}),
-        ...(serviceProfileId ? { serviceProfileId } : {}),
-      };
-      return resident.run(appSessionId, { command, options: residentOptions }, writer, context);
-    }
-
-    // Every other dispatched turn becomes a per-run host. The manager only
-    // observes — it wraps the writer so it can see the terminal frame and hands
-    // the runtime's own promise straight back — so the runtimes below stay
-    // byte-identical and this stays the single dispatch entry point.
-    return dependencies.sessionHostManager.trackPerRunTurn({
+    // Every dispatched turn enters the one execution policy. The manager only
+    // observes per-run turns, wrapping the writer.
+    const trackPerRun = () => dependencies.sessionHostManager.trackPerRunTurn({
       provider: providerName,
       appSessionId,
       writer,
-      start: (observingWriter) => provider.runtime.run(command, options, observingWriter, context),
+      start: (observingWriter: ProviderRuntimeWriter) =>
+        provider.runtime.run(command, options, observingWriter, context),
+    });
+    if (!resident || !appSessionId) {
+      return sessionExecution.start({ provider: providerName, mode: 'per-run', trackPerRun });
+    }
+
+    // Resident dispatch bypasses the per-run wrapper: the driver owns the process.
+    const residentOptions = residentTurnOptions(
+      providerName,
+      appSessionId,
+      options,
+      (modelId) => dependencies.resolveModelProviderId(providerName, modelId),
+    );
+    return sessionExecution.start({
+      provider: providerName,
+      mode: 'resident',
+      startResident: () => resident.run(appSessionId, { command, options: residentOptions }, writer, context),
+      trackPerRun,
     });
   };
 
@@ -1153,8 +1153,8 @@ export function createProviderRuntimeService(
       }
 
       const ownerId = sessionsDb.getSessionById(sessionId)?.user_id;
-      const scopeKey = providerName === 'dsh' && typeof ownerId === 'number'
-        ? `dsh-user:${ownerId}`
+      const scopeKey = isOwnerScopedProvider(providerName) && typeof ownerId === 'number'
+        ? `${providerName}-user:${ownerId}`
         : undefined;
       return start.call(driver, sessionId, {
         ...(scopeKey === undefined ? {} : { scopeKey }),

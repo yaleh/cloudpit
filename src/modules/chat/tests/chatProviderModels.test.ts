@@ -214,6 +214,49 @@ test('choosing a model persists it under that provider’s key only', async () =
   assert.equal(localStorage.getItem('claude-model'), null);
 });
 
+test('a custom model’s declared effort values drive the composer, and a model without them offers none', async () => {
+  localStorage.setItem('claude-model', 'effort-model');
+  apiMocks.models.mockImplementation(async (provider: string) => okJson({
+    success: true,
+    data: provider === 'claude' ? {
+      models: {
+        OPTIONS: [
+          {
+            value: 'effort-model',
+            label: 'Effort Model',
+            isCustom: true,
+            effort: { default: 'high', values: [{ value: 'low' }, { value: 'high' }] },
+          },
+          { value: 'plain-model', label: 'Plain Model', isCustom: true },
+        ],
+        DEFAULT: 'plain-model',
+        EFFORT_LEVELS: ['low', 'medium', 'high', 'xhigh', 'max'],
+      },
+    } : null,
+  }));
+
+  const { result } = await renderProviderState();
+
+  await waitFor(() => {
+    assert.equal(result.current.currentProviderModel, 'effort-model');
+  });
+  // The composer reads the SELECTED model's own declaration, not the
+  // provider-wide vocabulary: a custom model narrows the menu to what it
+  // actually accepts.
+  assert.deepEqual(
+    result.current.currentProviderEffortOptions,
+    [{ value: 'low' }, { value: 'high' }],
+  );
+
+  // Switching to a model that declares nothing empties the menu rather than
+  // falling back to the provider's built-in levels.
+  act(() => {
+    result.current.setStoredProviderModel('claude', 'plain-model');
+  });
+  assert.equal(result.current.currentProviderModel, 'plain-model');
+  assert.deepEqual(result.current.currentProviderEffortOptions, []);
+});
+
 test('agy catalog hydration preserves a selected service-profile binding', async () => {
   localStorage.setItem('agy-model', 'v4.1flash');
   localStorage.setItem('agy-model-provider', 'deepseek-v41flash');

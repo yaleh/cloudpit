@@ -464,6 +464,9 @@ export default function SessionPulsePopover({
     viaTasks: (count) => t('quayPulse.viaTasks', { count }),
     mentionedInMessage: t('quayPulse.mentionedInMessage'),
     mentionedAt: (when) => t('quayPulse.mentionedAt', { when }),
+    criteriaAchieved: (achieved, total) => t('quayPulse.criteriaAchieved', { achieved, total }),
+    awaitingAdjudication: t('quayPulse.awaitingAdjudication'),
+    noAcLinked: t('quayPulse.noAcLinked'),
   };
 
   const renderListBody = () => {
@@ -559,6 +562,7 @@ export default function SessionPulsePopover({
           onWindowChange={onWindowChange}
           refreshing={refreshing}
           unavailableReason={ganttUnavailable}
+          isMobile={isMobile}
         />
       </div>
 

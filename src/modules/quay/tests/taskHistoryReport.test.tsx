@@ -8,7 +8,7 @@ import TaskHistoryReport from '@/modules/quay/TaskHistoryReport';
 import type {
   TaskHistoryReportReading,
   TaskHistoryReportSummary,
-} from '@/modules/quay/taskHistoryReport';
+} from '@/modules/quay/taskHistoryReportModel';
 
 /**
  * The cockpit project view's report surface (THSR-004).
@@ -303,6 +303,28 @@ test('the primary button reads Generate report with no report and Regenerate whe
   assert.equal(present.getByTestId('task-history-generate').textContent, 'Regenerate');
 });
 
+test('a failed first run is shown as no report yet, not as a report-store read failure', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer({
+    ok: false,
+    state: 'error',
+    projectId: PROJECT_ID,
+    reason: 'no-successful-run:upstream-shape',
+    readErrors: [],
+  }));
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(
+    generationAnswer(generation('failed', { code: 'upstream-shape', message: 'invalid extraction response' })),
+  );
+  const { getByTestId } = render(<TaskHistoryReport projectId={PROJECT_ID} fleetProjectId={FLEET_PROJECT_ID} />);
+  await waitFor(() => assert.ok(getByTestId('task-history-unavailable')));
+
+  const panel = getByTestId('cockpit-task-history-report');
+  assert.equal(panel.getAttribute('data-report-state'), 'none');
+  const text = getByTestId('task-history-unavailable').textContent ?? '';
+  assert.match(text, /No successful report yet/);
+  assert.match(text, /upstream-shape/);
+  assert.doesNotMatch(text, /Read failed|Report store unavailable/);
+});
+
 test('click starts one job, disables the button while running, then reloads on success', async () => {
   apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
   apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
@@ -352,6 +374,47 @@ test('a failed job names its code/message and keeps the last successful report',
   assert.ok(getByTestId('task-history-semantic'), 'the preserved report stays drawn');
   assert.equal(getByTestId('task-history-generate').textContent, 'Regenerate');
   assert.equal((getByTestId('task-history-generate') as HTMLButtonElement).disabled, false);
+});
+
+test('an unconfigured shared profile is an actionable failure, not a raw settings file name', async () => {
+  apiMock.quayTaskHistoryReport.mockResolvedValue(answer(reading()));
+  apiMock.quayTaskHistoryReportRefresh.mockResolvedValue(answer({
+    ok: true, runId: 'run-unconfigured', status: 'running', startedAt: NOW,
+  }, 202));
+  apiMock.quayTaskHistoryReportGeneration.mockReset();
+  apiMock.quayTaskHistoryReportGeneration.mockResolvedValue(
+    generationAnswer(generation('failed', {
+      code: 'profile-unconfigured',
+      message: 'no shared inference profile is configured for this feature',
+    })),
+  );
+  const onOpenInferenceSettings = vi.fn();
+  const { getByTestId } = render(
+    <TaskHistoryReport
+      projectId={PROJECT_ID}
+      fleetProjectId={FLEET_PROJECT_ID}
+      onOpenInferenceSettings={onOpenInferenceSettings}
+    />,
+  );
+  await waitFor(() => assert.ok(getByTestId('task-history-generated-at')));
+
+  fireEvent.click(getByTestId('task-history-generate'));
+  await waitFor(() => assert.ok(getByTestId('task-history-generation-failure')));
+  const failure = getByTestId('task-history-generation-failure').textContent ?? '';
+  assert.match(failure, /profile-unconfigured/);
+  const guidance = getByTestId('task-history-generation-guidance').textContent ?? '';
+  assert.match(guidance, /not configured/i);
+  assert.match(guidance, /in Settings/);
+  assert.equal(/profiles\.task-history|raw JSON|entry to the inference settings/i.test(guidance), false, 'no raw JSON instruction');
+  assert.equal(/\.json|\/home\/|settings file/i.test(failure), false, 'the panel never names the settings file');
+
+  // The deep link both asks for the task-history card and opens Settings → Inference.
+  const setup = getByTestId('task-history-setup-inference');
+  assert.match(setup.textContent ?? '', /Set up inference in Settings/);
+  fireEvent.click(setup);
+  assert.deepEqual(onOpenInferenceSettings.mock.calls.length, 1);
+  assert.equal(window.sessionStorage.getItem('cloudpit.inference.focus-profile'), 'task-history');
+  assert.ok(getByTestId('task-history-semantic'), 'the preserved report stays drawn');
 });
 
 test('a second trigger while a job is in flight is refused and leaves the running state visible', async () => {

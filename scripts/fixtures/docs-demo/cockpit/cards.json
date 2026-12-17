@@ -1,0 +1,87 @@
+{
+  "schema": "docs-demo-cockpit-cards/v1",
+  "note": "Two cards in the server's CockpitCard shape, for the cockpit screenshot. The isolated acceptance instance rewrites SERVER_SETTINGS_PATH at boot, so `cockpit.fixtureCards` cannot be switched on there; docs/operations/docs-demo-state.md records that gap and the two ways to close it.",
+  "cards": [
+    {
+      "id": "demo-card-deploy",
+      "provider": "docs-demo",
+      "revision": 3,
+      "kind": "need",
+      "group": "needs-you",
+      "rank": 0,
+      "state": "open",
+      "waitingSince": "2026-12-15T09:42:00.000Z",
+      "surfacedAt": "2026-12-15T09:42:00.000Z",
+      "subject": {
+        "uri": "quay://northwind-api/task/API-014",
+        "project": "northwind-api",
+        "taskId": "API-014",
+        "title": "Move the health handler onto the shared router"
+      },
+      "facts": [
+        { "text": "staging is on v0.8.3 and healthy", "mechanical": true, "ref": "deploy/staging.sh" },
+        { "text": "API-014 is ready and unclaimed", "mechanical": true, "ref": "tasks/API-014.md" }
+      ],
+      "ask": "Should the next release candidate go out on top of v0.8.3, or should API-014 land first?",
+      "options": [
+        {
+          "id": "deploy-now",
+          "label": "Deploy the candidate now",
+          "does": "Starts the staging deploy for the current tag.",
+          "suggested": true,
+          "source": "fleet",
+          "action": { "executor": "session.start", "params": { "project": "northwind-api", "prompt": "Deploy the current release candidate to staging." } },
+          "why": "The last deploy was healthy and no task is blocked on this decision."
+        },
+        {
+          "id": "land-api-014",
+          "label": "Land API-014 first",
+          "does": "Leaves the deploy for after the health handler migration.",
+          "suggested": false,
+          "source": "fleet",
+          "action": { "executor": "session.start", "params": { "project": "northwind-api", "prompt": "Finish API-014 before the next staging deploy." } }
+        }
+      ]
+    },
+    {
+      "id": "demo-card-stuck",
+      "provider": "docs-demo",
+      "revision": 1,
+      "kind": "stuck",
+      "group": "needs-you",
+      "rank": 1,
+      "state": "open",
+      "waitingSince": "2026-12-15T10:15:00.000Z",
+      "surfacedAt": "2026-12-15T10:15:00.000Z",
+      "subject": {
+        "uri": "quay://northwind-api/task/API-015",
+        "project": "northwind-api",
+        "taskId": "API-015",
+        "title": "Retire the legacy recorder helper in handler tests"
+      },
+      "facts": [
+        { "text": "the shared test helper does not set X-Request-ID", "mechanical": true, "ref": "internal/handler/health_test.go" },
+        { "text": "one test asserts the header", "mechanical": true, "ref": "internal/handler/health_test.go:44" }
+      ],
+      "ask": "API-015 cannot finish until someone decides whether the shared test helper should set X-Request-ID.",
+      "options": [
+        {
+          "id": "extend-helper",
+          "label": "Extend the shared helper",
+          "does": "Adds X-Request-ID to the shared test helper and keeps the assertion.",
+          "suggested": true,
+          "source": "fleet",
+          "action": { "executor": "session.start", "params": { "project": "northwind-api", "prompt": "Extend the shared handler test helper to set X-Request-ID, then finish API-015." } }
+        },
+        {
+          "id": "drop-assertion",
+          "label": "Drop the assertion",
+          "does": "Removes the header assertion and keeps the helper unchanged.",
+          "suggested": false,
+          "source": "fleet",
+          "action": { "executor": "session.start", "params": { "project": "northwind-api", "prompt": "Remove the X-Request-ID assertion from the handler test and finish API-015." } }
+        }
+      ]
+    }
+  ]
+}

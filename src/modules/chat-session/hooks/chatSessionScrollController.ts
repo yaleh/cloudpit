@@ -16,7 +16,13 @@
  *   handleSessionScroll -> newer-page offer + proximity prefetch
  *   loadOlderPage -> dispatchOlderPage('control')
  */
-import { OLDER_MESSAGES_PAGE_SIZE, planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import {
+  createOlderPageDispatcher,
+  type OlderPageHold,
+} from '@/modules/chat-session/scroll/olderPageDispatcher';
+import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import type { TranscriptViewportAnchor, TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import { INITIAL_DRAWN_MESSAGES } from '@/modules/chat-session/hooks/chatSessionWindowController';
 import { SHORT_WINDOW_FILL_MAX_PAGES, startShortWindowFill } from '@/modules/chat-session/hooks/chatSessionShortWindowFill';
 import { ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill } from '@/modules/chat-session/hooks/chatSessionAttachedLatestFill';
@@ -25,6 +31,7 @@ import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import type { Project, ProjectSession } from '@/shared/types';
 
 export { SHORT_WINDOW_FILL_MAX_PAGES, ATTACHED_LATEST_FILL_MAX_PAGES, createAttachedLatestFill };
+export type { OlderPageHold };
 
 export type ChatSessionScrollArgs = {
   hooks: ReactFreeHooks;
@@ -38,9 +45,14 @@ export type ChatSessionScrollArgs = {
   allMessagesLoadedRef: MutableRef<boolean>;
   isLoadingMoreRef: MutableRef<boolean>;
   isLoadingNewerRef: MutableRef<boolean>;
-  topLoadLockRef: MutableRef<number | null>;
+  topLoadLockRef: MutableRef<OlderPageHold | null>;
+  /** The viewport owner's monotone trusted-input sequence. */
+  readInputSequence: () => number;
   messagesOffsetRef: MutableRef<number>;
   scrollContainerRef: MutableRef<HTMLDivElement | null>;
+  captureReadingPosition: (container?: HTMLDivElement | null, operationKind?: 'restore' | 'explicit-page' | 'load-all' | null) => ScrollRestoreState | null;
+  beginOperation: (kind: 'prefetch' | 'explicit-page' | 'jump' | 'load-all' | 'bottom', anchor?: TranscriptViewportAnchor | null) => TranscriptViewportAuthorization;
+  isOperationDataCurrent: (authorization: TranscriptViewportAuthorization) => boolean;
   sessionScrollHandlerRef: MutableRef<(
     container: HTMLDivElement,
     gestureRequestedOlderPage?: boolean,
@@ -50,13 +62,19 @@ export type ChatSessionScrollArgs = {
   setHasMoreMessages: (value: boolean) => void;
   setTotalMessages: (value: number) => void;
   setDrawnMessageCount: (action: number | ((previous: number) => number)) => void;
-  loadOlderMessages: (container: HTMLDivElement) => Promise<boolean>;
+  loadOlderMessages: (container: HTMLDivElement, source?: 'proximity' | 'intent' | 'control') => Promise<boolean>;
 };
 
 export type ChatSessionScroll = {
   loadOlderPage: () => void;
   /** Extends a short detached jump window until it fills the pane or reaches the tail. */
   fillShortWindow: (sessionId: string, isStillCurrent: () => boolean) => void;
+  /**
+   * Drops a queued explicit press without issuing it — the session switch and
+   * new-session reset path call this; the drain also cancels it when the press
+   * no longer belongs to the current session/data generation.
+   */
+  cancelQueuedOlderIntent: () => void;
 };
 
 export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessionScroll {
@@ -73,8 +91,12 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     isLoadingMoreRef,
     isLoadingNewerRef,
     topLoadLockRef,
+    readInputSequence,
     messagesOffsetRef,
     scrollContainerRef,
+    captureReadingPosition,
+    beginOperation,
+    isOperationDataCurrent,
     sessionScrollHandlerRef,
     requestOlderPageRef,
     setHasMoreMessages,
@@ -86,10 +108,17 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   /** The one newer-page read both entries share; its in-flight guard is the page guard. */
   const readNewerPage = hooks.useCallback(async (sessionId: string): Promise<boolean> => {
     if (isLoadingNewerRef.current) return false;
+    const viewportAuthorization = captureReadingPosition(null, null)?.operationAuthorization
+      ?? beginOperation('prefetch', null);
 
     isLoadingNewerRef.current = true;
     try {
-      await sessionStore.loadAfter(sessionId, { limit: OLDER_MESSAGES_PAGE_SIZE });
+      await sessionStore.loadAfter(sessionId, {
+        limit: OLDER_MESSAGES_PAGE_SIZE,
+        canRequest: () => activeSessionIdRef.current === sessionId
+          && isOperationDataCurrent(viewportAuthorization),
+      });
+      if (!isOperationDataCurrent(viewportAuthorization)) return false;
       const after = sessionStore.getSessionSlot(sessionId);
       if (after) {
         setHasMoreMessages(after.hasMore);
@@ -103,7 +132,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     } finally {
       isLoadingNewerRef.current = false;
     }
-  }, [sessionStore]);
+  }, [activeSessionIdRef, beginOperation, captureReadingPosition, isOperationDataCurrent, sessionStore]);
 
   /**
    * Extends the held window toward its tail while the reader is detached and
@@ -136,63 +165,25 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   }, [readNewerPage, sessionStore, scrollContainerRef]);
 
   /**
-   * The one older-page dispatcher every entry shares: the proximity prefetch a
-   * pane scroll makes, direction intent read at a wheel/touch/key/scrollbar, and
-   * the explicit Load Earlier control.
-   *
-   * The in-flight guard is checked here for all three, so a direct gesture
-   * arriving while a page is on its way never issues a second one. The armed
-   * position (`topLoadLockRef`) is the other half: it holds a repeat gesture for
-   * the same arrival until the prepend's anchor restore has moved the viewport
-   * back below where the page was requested. The explicit control skips that
-   * armed hold — one press means one page — but still respects in-flight.
+   * The one older-page dispatcher every entry shares — proximity prefetch,
+   * direction intent and the explicit control — with its one-slot queue for a
+   * press that lands while a page is in flight.
    */
-  const dispatchOlderPage = hooks.useCallback(async (
-    container: HTMLDivElement,
-    source: 'proximity' | 'intent' | 'control',
-    gestureRequestedOlderPage = false,
-    programmatic = false,
-  ): Promise<boolean> => {
-    if (!isActive || isJumpActive()) return false;
-    if (isLoadingMoreRef.current || isLoadingMoreMessages) return false;
-
-    const armedAt = topLoadLockRef.current;
-    if (source === 'proximity') {
-      // The prefetch arms a couple of screens above the top edge, so a steady scroll up has
-      // the next page in hand before the viewport reaches the loaded rows — the absolute
-      // `scrollTop < 100` it replaces only asked once the blank above the rows was already
-      // on screen. The armed position holds a second request for the same arrival and is
-      // released by the anchor restore the completed prepend lands with.
-      const prefetchPlan = planOlderPagePrefetch({
-        scrollTop: container.scrollTop,
-        clientHeight: container.clientHeight,
-        armedAtScrollTop: armedAt,
-      });
-      if (prefetchPlan === 'release') {
-        topLoadLockRef.current = null;
-        return false;
-      }
-      // The app's own placement may release a held arrival, never start a read.
-      if (programmatic) return false;
-      if (prefetchPlan === 'hold') return false;
-      // The gesture that caused this report already asked for one page. As it
-      // keeps moving the pane after that page lands, its reports would otherwise
-      // re-trigger here once the armed position is released — one reach for old
-      // rows must not become a page per frame of its own momentum.
-      if (gestureRequestedOlderPage) return false;
-    } else if (source === 'intent' && armedAt !== null) {
-      // Same arrival, still owed its restore: the gesture is not a new page.
-      return false;
-    }
-
-    // Captured before the read: the anchor restore runs after the fetch lands,
-    // so reading it afterwards could record the restored position as the armed
-    // one and hold the next arrival forever.
-    const requestedAt = container.scrollTop;
-    const didLoad = await loadOlderMessages(container);
-    if (didLoad) topLoadLockRef.current = requestedAt;
-    return didLoad;
-  }, [isActive, isJumpActive, isLoadingMoreMessages, loadOlderMessages]);
+  const { dispatchOlderPage, cancelQueuedOlderIntent } = createOlderPageDispatcher({
+    hooks,
+    isActive,
+    isJumpActive,
+    isLoadingMoreMessages,
+    sessionStore,
+    activeSessionIdRef,
+    allMessagesLoadedRef,
+    isLoadingMoreRef,
+    topLoadLockRef,
+    readInputSequence,
+    captureReadingPosition,
+    isOperationDataCurrent,
+    loadOlderMessages,
+  });
 
   /**
    * The session half of a pane scroll: pagination, the load-all prompt and the
@@ -246,11 +237,14 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
   }, [dispatchOlderPage, scrollContainerRef]);
 
   // Reset pagination state on session change. The viewport's own claim, restore
-  // and baseline reset alongside it, inside the controller.
+  // and baseline reset alongside it, inside the controller. A queued explicit
+  // press belongs to the session that was on screen; it must not follow the
+  // reader into the next one.
   hooks.useEffect(() => {
     setDrawnMessageCount(INITIAL_DRAWN_MESSAGES);
     topLoadLockRef.current = null;
+    cancelQueuedOlderIntent();
   }, [selectedProject?.projectId, selectedSession?.id]);
 
-  return { loadOlderPage, fillShortWindow };
+  return { loadOlderPage, fillShortWindow, cancelQueuedOlderIntent };
 }

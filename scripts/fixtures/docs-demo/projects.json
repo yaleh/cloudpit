@@ -1,0 +1,94 @@
+{
+  "schema": "docs-demo-projects/v1",
+  "note": "Demo data for the GOAL-065 documentation screenshots. Every name, path and message here is invented for the demo; it is never read from a live instance.",
+  "projects": [
+    {
+      "slug": "acceptance-fixture-project",
+      "kind": "typescript-frontend",
+      "displayName": "northwind-console",
+      "quayConfig": false,
+      "architectureFixture": true,
+      "sessions": [
+        {
+          "sessionId": "6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+          "template": "frontend-build",
+          "name": "Fix composer focus loss"
+        },
+        {
+          "sessionId": "0b9d4e58-8f21-4c67-b3a2-55e1c9d2f708",
+          "template": "frontend-refactor",
+          "name": "Split the session store"
+        }
+      ]
+    },
+    {
+      "slug": "northwind-api",
+      "kind": "go-service",
+      "displayName": "northwind-api",
+      "quayConfig": true,
+      "architectureFixture": false,
+      "sessions": [
+        {
+          "sessionId": "c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+          "template": "api-migration",
+          "name": "Migrate handlers to the shared router"
+        },
+        {
+          "sessionId": "9d2c5b14-3a7e-4b90-8c65-1f4a2e7b8d02",
+          "template": "api-deploy",
+          "name": "Roll out the staging deploy"
+        }
+      ]
+    },
+    {
+      "slug": "northwind-notes",
+      "kind": "markdown-notes",
+      "displayName": "northwind-notes",
+      "quayConfig": false,
+      "architectureFixture": false,
+      "sessions": [
+        {
+          "sessionId": "2e7f8a31-5c4d-4e19-b7a3-9d0c6b5a4e28",
+          "template": "notes-review",
+          "name": "Review the 0.9 release notes"
+        },
+        {
+          "sessionId": "7a4b9c20-1e6d-4f38-8b52-6c9e0d3a1f74",
+          "template": "notes-import",
+          "name": "Import the November meeting notes"
+        }
+      ]
+    }
+  ],
+  "resident": {
+    "sessionId": "c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+    "project": "northwind-api",
+    "lifecycleMode": "resident",
+    "running": true,
+    "note": "A resident session marker. The isolated acceptance instance cannot start a provider process for it, so the running resident is documented as a gap in docs/operations/docs-demo-state.md rather than claimed as a live reading."
+  },
+  "cockpit": {
+    "cards": [
+      {
+        "id": "demo-card-1",
+        "kind": "need",
+        "group": "needs-you",
+        "rank": 0,
+        "state": "open",
+        "title": "Staging deploy is waiting for a version decision",
+        "summary": "v0.8.3 is deployed and healthy; the next release candidate is ready to go.",
+        "project": "northwind-api"
+      },
+      {
+        "id": "demo-card-2",
+        "kind": "stuck",
+        "group": "needs-you",
+        "rank": 1,
+        "state": "open",
+        "title": "Migration handler test is blocked",
+        "summary": "The projects handler test still builds the legacy recorder by hand.",
+        "project": "northwind-api"
+      }
+    ]
+  }
+}

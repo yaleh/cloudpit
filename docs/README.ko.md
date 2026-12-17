@@ -1,242 +1,256 @@
 <!-- cloudpit-translation-banner -->
-> **This translation follows the upstream README. Cloudpit install: `npx @yalehwang/cloudpit`; see [README.md](../README.md) for the current Cloudpit-specific docs.**
+> **영어 [README](../README.md)의 번역입니다.** `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6` · `source-date: 2026-12-16` · 설치: `npx @yalehwang/cloudpit`.
 
 <div align="center">
- <img src="../public/logo.svg" alt="Cloudpit" width="64" height="64">
- <h1>Cloudpit (일명 Claude Code UI)</h1>
- <p><a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>, <a href="https://developers.openai.com/codex">Codex</a>, 용 데스크톱 및 모바일 UI입니다.<br>로컬 또는 원격에서 실행하여 어디서나 활성 프로젝트와 세션을 확인하세요.</p>
+  <h1>Cloudpit</h1>
+  <p><b>일곱 개의 AI 코딩 에이전트를 위한 셀프 호스팅 웹 인터페이스.</b><br>
+  에이전트가 동작하는 머신에서 실행하고, 프로젝트와 세션, 에이전트 구성을 데스크톱 브라우저나
+  휴대폰에서 사용하세요.</p>
+  <p>
+    <a href="https://github.com/yaleh/cloudpit/releases">릴리스</a> ·
+    <a href="https://github.com/yaleh/cloudpit/issues">이슈</a> ·
+    <a href="./README.md">문서</a> ·
+    <a href="../CONTRIBUTING.md">기여하기</a>
+  </p>
+  <p><sub><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <b>한국어</b> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></sub></p>
 </div>
+
+## 히어로 스크린샷
 
 <p align="center">
- <a href="https://cloudcli.ai/docs">문서</a> · <a href="https://github.com/yaleh/cloudpit/issues">버그 신고</a> · <a href="../CONTRIBUTING.md">기여 안내</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./screenshots/chat-dark.png">
+    <img src="./screenshots/chat-hero.png" alt="사고 행과 도구 행, 컴포저가 있는 Cloudpit 대화" width="1200">
+  </picture>
 </p>
 
-<div align="right"><i><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.de.md">Deutsch</a> · <b>한국어</b> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></i></div>
+<p align="center">
+  <img src="./screenshots/mobile-chat.png" alt="같은 대화를 휴대폰에서 본 모습" width="260">
+</p>
 
----
+이 페이지와 각 가이드의 모든 이미지는 실행 중인 격리 데모 인스턴스에서 가져온 것입니다. 각
+스크린샷의 촬영 경로와 테마를 포함한 전체 목록은
+[스크린샷 갤러리](./user/screenshots.md)에 있습니다.
 
-## 스크린샷
+## Cloudpit을 선택하는 이유
 
-<div align="center">
+Cloudpit은 이미 사용 중인 코딩 에이전트 위에 하나의 웹 UI를 얹습니다. 머신에 이미 있는 프로젝트와
+대화를 발견하고, 에이전트 자체의 설정과 자격 증명을 그대로 사용하며, 터미널이 주지 않는 부분을
+더합니다.
 
-<table>
-<tr>
-<td align="center">
-<h3>데스크톱 보기</h3>
-<img src="../public/screenshots/desktop-main.png" alt="데스크톱 인터페이스" width="400">
-<br>
-<em>프로젝트 개요와 채팅을 보여주는 메인 인터페이스</em>
-</td>
-<td align="center">
-<h3>모바일 경험</h3>
-<img src="../public/screenshots/mobile-chat.png" alt="모바일 인터페이스" width="250">
-<br>
-<em>터치 내비게이션이 포함된 반응형 모바일 디자인</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI 선택</h3>
-<img src="../public/screenshots/cli-selection.png" alt="CLI 선택" width="400">
-<br>
-<em>Claude Code, Cursor CLI 및 Codex 중 선택</em>
-</td>
-</tr>
-</table>
-
-</div>
-
-## 기능
-
-- **반응형 디자인** - 데스크톱, 태블릿, 모바일을 아우르는 매끄러운 경험으로 어디서든 Agents를 사용할 수 있습니다
-- **대화형 채팅 인터페이스** - 내장된 채팅 UI를 통해 에이전트와 자연스럽게 소통
-- **통합 셸 터미널** - 셸 기능을 통해 Agents CLI에 직접 접근
-- **파일 탐색기** - 구문 강조 및 실시간 편집을 갖춘 인터랙티브 파일 트리
-- **Git 탐색기** - 변경 사항 보기, 스테이징 및 커밋. 브랜치 전환 기능 포함
-- **세션 관리** - 대화를 재개하고, 여러 세션을 관리하며 기록을 추적
-- **플러그인 시스템** - 커스텀 탭, 백엔드 서비스, 통합을 추가하여 CloudCLI 확장. [직접 빌드 →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)
-- **TaskMaster AI 통합** *(선택사항)* - AI 중심의 작업 계획, PRD 파싱, 워크플로 자동화를 통한 고급 프로젝트 관리
-- **모델 호환성** - Claude, GPT 모델 계열에서 작동 (`GET /api/providers/:provider/models` API에서 전체 지원 모델 확인)
+- **일곱 에이전트, 하나의 워크스페이스.** Claude Code, Codex, Cursor, OpenCode, CodeBuddy,
+  DeepSeek, Antigravity가 같은 세션 목록, 모델 선택기, 트랜스크립트를 공유합니다.
+- **상주 세션.** 메시지마다 시작 비용을 치르는 대신 턴 사이에 에이전트 프로세스를 살려 둡니다.
+  상태 표시줄, 유휴 상한, 프로세스에 닿는 입력을 갖춥니다.
+- **채팅 너머의 뷰.** 파일과 소스 제어, 브라우저 세션, 작업 보드, 아키텍처 그래프, 진단이 같은
+  세션의 탭입니다.
+- **어디서나 사용.** 레이아웃이 휴대폰에 맞춰지고, 서버는 자체 리버스 프록시와 TLS 뒤에 둘 수
+  있습니다.
+- **처음부터 셀프 호스팅.** 프로젝트 파일, 에이전트 자격 증명, 트랜스크립트는 에이전트가 이미
+  두는 곳에 남습니다. Cloudpit은 그것을 소유하지 않고 인덱싱합니다.
 
 ## 빠른 시작
 
-### CloudCLI Cloud (추천)
-
-가장 빠르게 시작하는 방법 — 로컬 설정 없이도 가능합니다. 웹, 모바일 앱, API 또는 선호하는 IDE에서 이용할 수 있는 완전 관리형 컨테이너화된 개발 환경을 제공합니다.
-
-**[CloudCLI Cloud 시작하기](https://cloudcli.ai)**
-
-### 셀프 호스트 (오픈 소스)
-
-#### npm
-
-**npx**로 즉시 CloudCLI UI를 실행하세요 (Node.js v22+ 필요):
+**Node.js 22 이상**과, 설치되어 로그인된 코딩 에이전트 CLI가 최소 하나 필요합니다.
 
 ```bash
 npx @yalehwang/cloudpit
 ```
 
-**정기적으로 사용한다면 전역 설치:**
+또는 전역으로 설치해 두고 계속 사용하세요.
 
 ```bash
 npm install -g @yalehwang/cloudpit
-cloudcli
+cloudpit
 ```
 
-`http://localhost:3001`을 열면 기존 세션이 자동으로 발견됩니다.
+`http://localhost:3001`을 엽니다. 첫 실행 시 유일한 계정을 만들고, 이어서 Git 신원과 선택적
+에이전트 로그인을 위한 짧은 온보딩 마법사를 실행합니다. 기존 프로젝트와 세션은 자동으로
+발견됩니다. 가져올 것은 없습니다.
 
-자세한 구성 옵션, PM2, 원격 서버 설정 등은 **[문서 →](https://cloudcli.ai/docs)**를 참고하세요.
+이 저장소에서는 두 가지 선택적 패키징 경로가 제공됩니다. 실험적인 Docker 샌드박스 러너
+(`npx @yalehwang/cloudpit sandbox ~/my-project`, [docker/](../docker/) 참고)와
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases)의 Windows 데스크톱 트레이 앱입니다.
 
-#### Docker Sandboxes (실험적)
+지속적으로 설치하려면 [배포](./admin/deployment.md),
+[구성](./reference/configuration.md),
+[데이터와 백업](./admin/data-and-backup.md)을 따르세요.
 
-하이퍼바이저 수준 격리로 에이전트를 샌드박스에서 실행합니다. 기본 에이전트는 Claude Code입니다. [`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/)가 필요합니다.
+## 지원하는 에이전트
 
+Cloudpit은 일곱 개의 프로바이더 런타임을 함께 제공합니다. 세션은 그것을 시작한 에이전트에
+속하며, 각 에이전트의 CLI는 자체 자격 증명, 구성, 트랜스크립트 디렉터리를 유지합니다.
+
+| 에이전트 | 런타임 ID | 수명 주기 | 비고 |
+| --- | --- | --- | --- |
+| Claude | `claude` | 실행별 또는 상주 | Claude Code CLI. 기본 에이전트 |
+| Codex | `codex` | 실행별 또는 상주 | OpenAI Codex CLI |
+| Cursor | `cursor` | 실행별만 | Cursor CLI |
+| OpenCode | `opencode` | 실행별만 | OpenCode CLI |
+| CodeBuddy | `codebuddy` | 상주만 | 읽기 전용 화면과 상주 ACP 호스트 |
+| DeepSeek | `dsh` | 상주만 | 공유 DSH 호스트 하나 |
+| Antigravity | `agy` | 상주만 | Antigravity CLI 카탈로그 |
+
+추론 수준, 권한 모드, 모델 카탈로그, 에이전트별 로그인 흐름은 다릅니다. 전체 기능 매트릭스는
+[프로바이더와 모델 가이드](./user/providers-and-models.md)에, 안정적인 사본은
+[프로바이더 레퍼런스](./reference/providers.md)에 있습니다.
+
+## 기능 둘러보기
+
+| 영역 | 제공되는 것 | 가이드 |
+| --- | --- | --- |
+| 채팅과 컴포저 | 사고 행과 도구 행이 있는 스트리밍 트랜스크립트, 첨부, 답장 제안, 권한을 인지하는 컴포저 | [채팅과 컴포저](./user/chat-and-composer.md) |
+| 상주 세션 | 세션마다 하나의 장수명 에이전트 프로세스, 상태 표시줄과 유휴 상한 포함 | [상주 세션](./user/resident-sessions.md) |
+| 음성 | 구성 가능한 인식기를 통한 받아쓰기, 실시간 캡처 경로 포함 | [음성](./user/voice.md) |
+| 파일과 소스 제어 | 프로젝트 트리, 코드 편집기, Git 상태, 브랜치, 기록, 워크트리 | [워크스페이스 탭](./user/workspace-tabs.md) |
+| 브라우저 | 라이브 뷰와 제어가 있는 에이전트 주도 브라우저 세션 | [워크스페이스 탭](./user/workspace-tabs.md) |
+| 작업 | 선택적 TaskMaster 통합 | [워크스페이스 탭](./user/workspace-tabs.md) |
+| 플러그인 | 서드파티 탭, 백엔드 서비스, 통합 | [설정과 진단](./user/settings-and-diagnostics.md) |
+| 추론 | 코딩 세션이 아닌 LLM 기반 기능을 위한 공유 엔드포인트 하나와 고정 프로필 둘 | [프로바이더와 모델](./user/providers-and-models.md) |
+| Cockpit | 실행 중인 작업을 보는 플릿 수준의 주의 뷰 | [Cockpit](./user/cockpit.md) |
+| Quay | 프로젝트의 작업 보드와 작업이 거치는 상태 | [Quay](./user/quay.md) |
+| 아키텍처 | 세션의 파일과 엔터티 그래프 | [아키텍처](./user/architecture.md) |
+| 진단 | 기능 상태, 로그, 최근 실패 | [설정과 진단](./user/settings-and-diagnostics.md) |
+
+## 워크스페이스 화면
+
+세션 안에서 탭 스트립은 다음 뷰를 보여 줍니다.
+
+| 화면 | 보여 주는 것 | 나타나는 조건 |
+| --- | --- | --- |
+| 채팅 | 대화. 항상 맨 앞 | 항상 |
+| Quay | 프로젝트의 작업 보드 | 프로젝트에 `.quay/config.yml`이 있음 |
+| 아키텍처 | 파일과 엔터티 그래프 | 프로젝트에 ArchGuard 분석 인덱스가 있음 |
+| 파일 | 프로젝트 트리와 코드 편집기 | 항상 |
+| 소스 제어 | Git 상태, 브랜치, 기록, 워크트리 | 항상 |
+| 브라우저 | 에이전트가 연 브라우저 세션 | 설정에서 브라우저가 활성화됨 |
+| 작업 | TaskMaster 작업 | 설정에서 TaskMaster가 활성화됨 |
+| 셸 | 프로젝트 디렉터리의 터미널 | 항상. 상주 세션에서는 비활성화 |
+| 플러그인 탭 | 활성화된 각 플러그인의 자체 뷰 | 플러그인이 설치되고 활성화됨 |
+
+설정에는 14개 섹션이 있습니다. 에이전트, 모양, 이 기기, Git, API 및 토큰, 음성, 작업, 추론,
+Cockpit, 브라우저, 플러그인, 알림, About, 진단입니다.
+[설정과 진단](./user/settings-and-diagnostics.md)이 각각을 다룹니다.
+
+## 구성 및 데이터
+
+서버는 `SERVER_PORT`(기본 `3001`), `HOST`(기본 `0.0.0.0`. 로컬에 두려면 `127.0.0.1` 설정),
+`DATABASE_PATH`, `CLOUDPIT_HOME`, 그리고 프로바이더별 홈 디렉터리를 읽습니다.
+[구성 레퍼런스](./reference/configuration.md)에 전체 목록, 기본값, 우선순위 규칙이 있습니다.
+
+지속 상태는 `~/.cloudpit` 아래에, 설정되어 있으면 `$CLOUDPIT_HOME` 아래에 있습니다. `auth.db`는
+계정, 프로젝트와 세션 인덱스, 설정, OAuth 토큰, 관찰 상태를 첨부 파일과 음성 데이터 곁에
+보관합니다. 서버 정책은 `~/.config/cloudpit/server.settings.json`이라는 별도 파일입니다.
+
+프로젝트 파일과 에이전트 트랜스크립트는 Cloudpit이 소유하는 것이 **아닙니다**. 그것들은
+에이전트 자체 디렉터리에 남고, 세션 인덱스는 그것을 가리킬 뿐입니다. 전체 레이아웃과 백업할
+대상, 복원 방식은 [데이터와 백업](./admin/data-and-backup.md)을 참고하세요.
+
+## 보안
+
+Cloudpit은 **단일 사용자, 셀프 호스팅** 애플리케이션입니다. 첫 등록이 유일한 계정을 만들고,
+이후의 모든 요청은 그 계정의 토큰에 범위가 정해집니다.
+
+- **바인딩과 인증.** 기본 `HOST=0.0.0.0`이므로 네트워크의 휴대폰이 연결할 수 있습니다.
+  필요 없다면 `HOST=127.0.0.1`을 설정하고, 포트를 노출하기 전에 TLS를 갖춘 리버스 프록시를
+  앞에 두세요. [인증과 접근](./admin/auth-and-access.md)과
+  [배포](./admin/deployment.md)를 참고하세요.
+- **에이전트 자격 증명은 에이전트에 남습니다.** 로그인은 각 프로바이더 자체 자격 증명 저장소에
+  기록되며, Cloudpit은 계정을 대리하지 않습니다. Cloudpit 자체의 API 키와 개인 액세스 토큰은
+  **설정 → API 및 토큰**에 있습니다.
+- **상주 세션은 서버의 신뢰 경계를 공유합니다.** 상주 에이전트 프로세스는 서버의 운영 체제
+  사용자로 실행됩니다. 신뢰하는 프로젝트와 머신에서만 상주 모드를 활성화하세요.
+- **데이터 루트를 비공개로 유지하세요.** `auth.db`에는 계정, API 키, OAuth 토큰이 들어 있습니다.
+  다른 자격 증명 저장소처럼 백업하고 접근을 제한하세요.
+
+상태 레이아웃은 [데이터와 백업](./admin/data-and-backup.md)을, 강화된 설치는
+[배포](./admin/deployment.md)를 참고하세요.
+
+## 개발
+
+```bash
+npm install
+npm run dev        # :3001 서버와 Vite 개발 서버
+npm run build      # 클라이언트 번들 및 서버 빌드
+npm test           # 서버 및 스크립트 테스트 스위트
+npm run typecheck  # 루트, 서버, 스크립트 TypeScript 프로젝트
 ```
-npx @yalehwang/cloudpit@latest sandbox ~/my-project
-```
 
-Claude Code, Codex를 지원합니다. 자세한 내용은 [샌드박스 문서](../docker/)를 참고하세요.
+서버와 스크립트는 TypeScript(또는 `scripts/` 아래의 엄격하게 검사되는 JavaScript)이며 React/Vite
+클라이언트를 갖춥니다. 개발 작업은 `tasks/`, `goals/`, `adr/` 아래의 작업, 목표, 결정 기록으로
+추적됩니다. [CONTRIBUTING.md](../CONTRIBUTING.md)로 시작한 다음
+[문서 인덱스](./README.md)와
+[채팅 런타임 아키텍처](./architecture/README.md)를 보세요.
 
----
+문서 검사는 순수 Node 스크립트입니다. 예를 들어
+`node scripts/docs-check.mjs --scope readme`와
+`node scripts/docs-check.mjs --scope screenshots`입니다.
 
-## 어느 옵션이 적합한가요?
+## 릴리스
 
-CloudCLI UI는 CloudCLI Cloud를 구동하는 오픈 소스 UI 계층입니다. 로컬 머신에서 직접 셀프 호스트하거나, CloudCLI Cloud(완전 관리형 클라우드 환경, 팀 기능, 심화 통합 제공)를 사용할 수 있습니다.
+릴리스는 `.github/workflows/`의 수동으로 트리거되는 두 워크플로로 `develop`에서 잘립니다.
 
-| | CloudCLI UI (셀프 호스트) | CloudCLI Cloud |
-|---|---|---|
-| **적합한 대상** | 로컬 에이전트 세션을 위한 전체 UI가 필요한 개발자 | 어디서든 접근 가능한 클라우드에서 에이전트를 운영하고자 하는 팀 및 개발자 |
-| **접근 방법** | `[yourip]:port`를 통해 브라우저 접속 | 브라우저, IDE, REST API, n8n |
-| **설정** | `npx @yalehwang/cloudpit` | 설정 불필요 |
-| **기기 유지 필요 여부** | 예 (머신 켜둬야 함) | 아니오 |
-| **모바일 접근** | 네트워크 내 브라우저 | 모든 기기 (네이티브 앱 예정) |
-| **세션 접근** | `~/.claude`에서 자동 발견 | 클라우드 환경 내 세션 |
-| **지원 에이전트** | Claude Code, Cursor CLI, Codex | Claude Code, Cursor CLI, Codex |
-| **파일 탐색기 및 Git** | UI에 통합됨 | UI에 통합됨 |
-| **MCP 구성** | UI에서 관리, 로컬 `~/.claude` 설정과 동기화됨 | UI에서 관리 |
-| **IDE 접근** | 로컬 IDE | 클라우드 환경에 연결된 모든 IDE |
-| **REST API** | 예 | 예 |
-| **n8n 노드** | 아니오 | 예 |
-| **팀 공유** | 아니오 | 예 |
-| **플랫폼 비용** | 무료, 오픈 소스 | 월 €7부터 |
+1. **Release** — release-it으로 버전을 올리고, [CHANGELOG.md](../CHANGELOG.md)를 갱신하고,
+   `vX.Y.Z`를 태그하고, GitHub 릴리스를 만들고, `@yalehwang/cloudpit`을 npm에 공개합니다.
+2. **Desktop Release** — 해당 태그의 Windows 트레이 앱과 로컬 서버 런타임을 빌드해 릴리스에
+   첨부합니다.
 
-> 둘 다 자체 AI 구독(Claude, Cursor 등)을 그대로 사용합니다 — CloudCLI는 환경만 제공합니다.
+릴리스 기록은 [CHANGELOG.md](../CHANGELOG.md)와
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases)에 있습니다.
 
----
-
-## 보안 및 도구 구성
-
-**🔒 중요 공지**: 모든 Claude Code 도구는 **기본적으로 비활성화**되어 있습니다. 이는 잠재적인 유해 작업이 자동 실행되는 것을 방지하기 위한 조치입니다.
-
-### 도구 활성화
-
-1. **도구 설정 열기** - 사이드바의 톱니바퀴 아이콘 클릭
-2. **선택적으로 활성화** - 필요한 도구만 켜기
-3. **설정 적용** - 선호도는 로컬에 저장됨
-
-<div align="center">
-
-![도구 설정 모달](../public/screenshots/tools-modal.png)
-*도구 설정 인터페이스 - 필요한 것만 켜세요*
-
-</div>
-
-**권장 방법**: 기본 도구를 먼저 켜고 필요할 때 추가하세요. 언제든지 조정 가능합니다.
-
----
-
-## 플러그인
-
-CloudCLI는 커스텀 탭과 선택적 Node.js 백엔드가 포함된 플러그인 시스템을 제공합니다. Settings > Plugins에서 Git 저장소에서 플러그인을 설치하거나 직접 빌드할 수 있습니다.
-
-### 이용 가능한 플러그인
-
-| 플러그인 | 설명 |
-|---|---|
-| **[Project Stats](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** | 현재 프로젝트의 파일 수, 코드 줄 수, 파일 유형 분포, 가장 큰 파일, 최근 수정 파일을 표시 |
-| **[Web Terminal](https://github.com/cloudcli-ai/cloudcli-plugin-terminal)** | 다중 탭을 지원하는 전체 xterm.js 터미널 |
-| **[Claude Watch](https://github.com/satsuki19980613/cloudcli-claude-watch)** | 장시간 실행 중인 Claude Code 세션의 중단 상태를 감시하고 프로세스 제어를 제공 |
-| **[CloudCLI Scheduler](https://github.com/grostim/cloudcli-cron)** | 워크스페이스 범위 예약 프롬프트를 만들고 Codex, Claude Code 같은 로컬 CLI로 실행 |
-| **[PRISM CloudCLI](https://github.com/jakeefr/cloudcli-plugin-prism)** | CloudCLI 안에서 Claude Code 세션 인텔리전스와 토큰 소모 가시성을 제공 |
-| **[Sessions](https://github.com/strykereye2/cloudcli-plugin-session-manager)** | 활성 Claude Code 세션을 보고, 관리하고, 종료 |
-| **[Token Cost Calculator](https://github.com/NightmareAway/cloudcli-plugin-token-cost-calculator)** | 모델 가격과 토큰 사용량으로 API 비용을 계산하고 모델 가격 프리셋을 지원 |
-| **[Task Queue](https://github.com/TadMSTR/cloudcli-plugin-task-queue)** | 에이전트 작업을 보고, 필터링하고, 실행하는 작업 큐 대시보드 |
-| **[GitHub Issues Board](https://github.com/szmidtpiotr/claude-github-issue)** | GitHub Issues용 Kanban 보드. TaskMaster 양방향 동기화와 /github-task CLI 스킬 자동 설치 지원 |
-
-### 직접 만들기
-
-**[Plugin Starter Template →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** — 이 저장소를 포크하여 플러그인 구축. 프런트엔드 렌더링, 실시간 컨텍스트 업데이트, RPC 통신 예제 포함.
-
-**[플러그인 문서 →](https://cloudcli.ai/docs/plugin-overview)** — 플러그인 API, 매니페스트 포맷, 보안 모델 등을 설명.
-
----
-
-## FAQ
+## 자주 묻는 질문
 
 <details>
-<summary>Claude Code Remote Control과 어떻게 다른가요?</summary>
+<summary>AI 구독도 따로 필요합니까?</summary>
 
-Claude Code Remote Control은 이미 로컬 터미널에서 실행 중인 세션으로 메시지를 전송합니다. 이 경우 기계가 켜져 있어야 하고 터미널을 열어 둬야 하며, 네트워크 연결 없이 약 10분 후 타임아웃됩니다.
-
-CloudCLI UI와 CloudCLI Cloud는 Claude Code를 확장하며 별도로 존재하지 않습니다 — MCP 서버, 권한, 설정, 세션은 Claude Code에서 그대로 사용됩니다.
-
-- **모든 세션을 다룬다** — CloudCLI UI는 `~/.claude` 폴더에서 모든 세션을 자동 발견합니다. Remote Control은 단일 활성 세션만 노출합니다.
-- **설정은 그대로** — CloudCLI UI에서 변경한 MCP, 도구 권한, 프로젝트 설정은 Claude Code에 즉시 반영됩니다.
-- **지원 에이전트가 더 많음** — Claude Code, Cursor CLI, Codex 지원.
-- **전체 UI 제공** — 단일 채팅 창이 아닌 파일 탐색기, Git 통합, MCP 관리 및 셸 터미널 포함.
-- **CloudCLI Cloud는 클라우드에서 실행** — 노트북을 닫아도 에이전트가 실행됩니다. 터미널을 계속 확인할 필요 없음.
+예. Cloudpit은 인터페이스이고 모델이 아닙니다. Claude, Codex, Cursor, OpenCode, CodeBuddy,
+DeepSeek, Antigravity 중 하나의 에이전트 계정이나 API 액세스를 직접 준비하세요.
 
 </details>
 
 <details>
-<summary>AI 구독을 별도로 결제해야 하나요?</summary>
+<summary>휴대폰에서 사용할 수 있습니까?</summary>
 
-네. CloudCLI는 환경만 제공합니다. Claude, Cursor, Codex 구독 비용은 별도로 부과됩니다. CloudCLI Cloud는 관리형 환경을 월 €7부터 제공합니다.
-
-</details>
-
-<details>
-<summary>CloudCLI UI를 휴대폰에서 사용할 수 있나요?</summary>
-
-네. 셀프 호스트인 경우 기계에서 서버를 실행하고 네트워크의 아무 브라우저에서 `[yourip]:port`를 열면 됩니다. CloudCLI Cloud는 어떤 기기에서도 열 수 있으며, 네이티브 앱도 준비 중입니다.
+예. 서버를 자신의 머신에서 실행하고 휴대폰에서 `http://<내 IP>:3001`을 엽니다. 레이아웃은
+간결한 헤더, 하단 뷰 선택기, 휴대폰 크기 컴포저로 바뀝니다.
 
 </details>
 
 <details>
-<summary>UI에서 변경하면 로컬 Claude Code 설정에 영향을 주나요?</summary>
+<summary>Cloudpit은 대화의 자체 사본을 보관합니까?</summary>
 
-네, 셀프 호스트에서는 그렇습니다. CloudCLI UI는 Claude Code가 사용하는 동일한 `~/.claude` 설정을 읽고 씁니다. UI에서 추가한 MCP 서버가 Claude Code에 즉시 나타납니다.
+사본이 아니라 인덱스를 보관합니다. 프로젝트와 세션은 에이전트 자체 디렉터리에서 발견되며,
+Cloudpit 데이터베이스를 삭제해도 그 트랜스크립트는 삭제되지 않습니다.
 
 </details>
 
+<details>
+<summary>UI에서 바꾼 것이 에이전트 설정에 영향을 줍니까?</summary>
+
+예. UI에서 변경한 MCP 서버, 권한, 프로바이더 설정은 에이전트가 네이티브로 읽는 같은 구성에
+기록되며, 그 반대도 마찬가지입니다.
+
+</details>
+
+<details>
+<summary>버그는 어디에 보고합니까?</summary>
+
+[github.com/yaleh/cloudpit/issues](https://github.com/yaleh/cloudpit/issues)에 이슈를
+열어 주세요. 릴리스 버전, 관련 프로바이더, 서버 로그의 해당 줄을 포함하세요.
+
+</details>
+
+## 업스트림과의 관계
+
+Cloudpit은 [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui)의 포크이며
+[`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit)로 npm에
+공개되었습니다. 포크는 `v1.37.3`에서 업스트림과 갈라졌고, 그 이후 자체 프로바이더, 세션
+런타임, 워크스페이스 화면을 키워 왔습니다. 분기 이후의 업스트림 작업은 자동으로 병합되지
+않으며, `@cloudcli-ai` npm 스코프와 그로부터 빌드된 Docker 이미지는 업스트림의 것이지 이
+저장소의 것이 아닙니다. 포크 고유의 기록은 [CHANGELOG.md](../CHANGELOG.md)와
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases)에 있습니다.
+
 ---
 
-## 커뮤니티 및 지원
-
-- **[문서](https://cloudcli.ai/docs)** — 설치, 구성, 기능, 문제 해결 안내
-- **[GitHub Issues](https://github.com/yaleh/cloudpit/issues)** — 버그 보고 및 기능 요청
-- **[기여 안내](../CONTRIBUTING.md)** — 프로젝트 참여 방법
-
-## 라이선스
-
-GNU General Public License v3.0 - 자세한 내용은 [LICENSE](../LICENSE) 파일 참조.
-
-이 프로젝트는 GPL v3 라이선스 하에 오픈 소스로 공개되어 있으며 자유롭게 사용, 수정, 배포할 수 있습니다.
-
-## 감사의 말
-
-### 사용 기술
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropic 공식 CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursor 공식 CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - 사용자 인터페이스 라이브러리
-- **[Vite](https://vitejs.dev/)** - 빠른 빌드 도구 및 개발 서버
-- **[Tailwind CSS](https://tailwindcss.com/)** - 유틸리티 우선 CSS 프레임워크
-- **[CodeMirror](https://codemirror.net/)** - 고급 코드 에디터
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(선택사항)* - AI 기반 프로젝트 관리 및 작업 계획
-
----
-
-<div align="center">
- <strong>Claude Code, Cursor, Codex 커뮤니티를 위해 정성껏 제작되었습니다.</strong>
-</div>
+GNU Affero General Public License v3.0 이상(AGPL-3.0-or-later) — 제7조의 추가 조건을 포함한
+전문은 [LICENSE](../LICENSE)를 참고하세요.

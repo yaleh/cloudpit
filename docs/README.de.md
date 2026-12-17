@@ -1,250 +1,272 @@
 <!-- cloudpit-translation-banner -->
-> **This translation follows the upstream README. Cloudpit install: `npx @yalehwang/cloudpit`; see [README.md](../README.md) for the current Cloudpit-specific docs.**
+> **Übersetzung der englischen [README](../README.md).** `source-commit: 9d70b0b4878fa2b48e5097cdfcd17cf1b3e940e6` · `source-date: 2026-12-16` · Installation: `npx @yalehwang/cloudpit`.
 
 <div align="center">
- <img src="../public/logo.svg" alt="Cloudpit" width="64" height="64">
- <h1>Cloudpit (auch bekannt als Claude Code UI)</h1>
- <p>Eine Desktop- und Mobile-Oberfläche für <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a> und <a href="https://developers.openai.com/codex">Codex</a>.<br>Lokal oder remote nutzbar – verwalte deine aktiven Projekte und Sitzungen von überall.</p>
+  <h1>Cloudpit</h1>
+  <p><b>Eine selbst gehostete Weboberfläche für sieben KI-Coding-Agents.</b><br>
+  Betreibe sie auf der Maschine, auf der deine Agents arbeiten, und nutze deine Projekte, Sitzungen
+  und die Agent-Konfiguration von einem Desktop-Browser oder einem Telefon aus.</p>
+  <p>
+    <a href="https://github.com/yaleh/cloudpit/releases">Releases</a> ·
+    <a href="https://github.com/yaleh/cloudpit/issues">Issues</a> ·
+    <a href="./README.md">Dokumentation</a> ·
+    <a href="../CONTRIBUTING.md">Mitwirken</a>
+  </p>
+  <p><sub><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <b>Deutsch</b> · <a href="./README.ko.md">한국어</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></sub></p>
 </div>
+
+## Screenshot der Startseite
 
 <p align="center">
- <a href="https://cloudcli.ai/docs">Dokumentation</a> · <a href="https://github.com/yaleh/cloudpit/issues">Fehler melden</a> · <a href="../CONTRIBUTING.md">Mitwirken</a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./screenshots/chat-dark.png">
+    <img src="./screenshots/chat-hero.png" alt="Eine Cloudpit-Unterhaltung mit Denkzeilen, Werkzeugzeilen und dem Composer" width="1200">
+  </picture>
 </p>
 
-<div align="right"><i><a href="../README.md">English</a> · <a href="./README.ru.md">Русский</a> · <b>Deutsch</b> · <a href="./README.ko.md">한국어</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.tr.md">Türkçe</a></i></div>
+<p align="center">
+  <img src="./screenshots/mobile-chat.png" alt="Dieselbe Unterhaltung auf einem Telefon" width="260">
+</p>
 
----
+Jedes Bild auf dieser Seite und in den Anleitungen stammt von einer laufenden isolierten Demo-Instanz.
+Die vollständige Auswahl, mit der Route und dem Theme jedes Screenshots, steht in der
+[Screenshot-Galerie](./user/screenshots.md).
 
-## Screenshots
+## Warum Cloudpit
 
-<div align="center">
+Cloudpit legt eine Weboberfläche über die Coding-Agents, die du bereits nutzt. Es entdeckt die
+Projekte und Unterhaltungen, die schon auf der Maschine liegen, behält die Einstellungen und
+Zugangsdaten der Agents bei und ergänzt das, was dir ein Terminal nicht gibt:
 
-<table>
-<tr>
-<td align="center">
-<h3>Desktop-Ansicht</h3>
-<img src="../public/screenshots/desktop-main.png" alt="Desktop-Oberfläche" width="400">
-<br>
-<em>Hauptoberfläche mit Projektübersicht und Chat</em>
-</td>
-<td align="center">
-<h3>Mobile-Erfahrung</h3>
-<img src="../public/screenshots/mobile-chat.png" alt="Mobile-Oberfläche" width="250">
-<br>
-<em>Responsives mobiles Design mit Touch-Navigation</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI-Auswahl</h3>
-<img src="../public/screenshots/cli-selection.png" alt="CLI-Auswahl" width="400">
-<br>
-<em>Wähle zwischen Claude Code, Cursor CLI und Codex</em>
-</td>
-</tr>
-</table>
-
-
-
-</div>
-
-## Funktionen
-
-- **Responsives Design** – Funktioniert nahtlos auf Desktop, Tablet und Mobilgerät, sodass du Agents auch vom Smartphone aus nutzen kannst
-- **Interaktives Chat-Interface** – Eingebaute Chat-Oberfläche für die reibungslose Kommunikation mit den Agents
-- **Integriertes Shell-Terminal** – Direkter Zugriff auf die Agents CLI über die eingebaute Shell-Funktionalität
-- **Datei-Explorer** – Interaktiver Dateibaum mit Syntaxhervorhebung und Live-Bearbeitung
-- **Git-Explorer** – Änderungen anzeigen, stagen und committen. Branches wechseln ebenfalls möglich
-- **Sitzungsverwaltung** – Gespräche fortsetzen, mehrere Sitzungen verwalten und Verlauf nachverfolgen
-- **Plugin-System** – CloudCLI mit eigenen Plugins erweitern – neue Tabs, Backend-Dienste und Integrationen hinzufügen. [Eigenes Plugin erstellen →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)
-- **TaskMaster AI Integration** *(Optional)* – Erweitertes Projektmanagement mit KI-gestützter Aufgabenplanung, PRD-Parsing und Workflow-Automatisierung
-- **Modell-Kompatibilität** – Funktioniert mit den Claude- und GPT-Modellfamilien (vollständige Liste unterstützter Modelle zur Laufzeit über `GET /api/providers/:provider/models`)
-
+- **Sieben Agents, ein Arbeitsbereich.** Claude Code, Codex, Cursor, OpenCode, CodeBuddy, DeepSeek
+  und Antigravity teilen sich dieselbe Sitzungsliste, denselben Modellwähler und dasselbe
+  Transkript.
+- **Residente Sitzungen.** Halte einen Agent-Prozess zwischen den Zügen am Leben, statt bei jeder
+  Nachricht den Start zu bezahlen – mit Statusleiste, Leerlauf-Obergrenze und einer Eingabe, die den
+  Prozess tatsächlich erreicht.
+- **Ansichten jenseits des Chats.** Dateien und Quellcodeverwaltung, Browser-Sitzungen,
+  Aufgabenbretter, ein Architektur-Graph und Diagnose sind Tabs in derselben Sitzung.
+- **Von überall nutzbar.** Das Layout passt sich an ein Telefon an, und der Server kann hinter deinem
+  eigenen Reverse-Proxy und TLS sitzen.
+- **Von Grund auf selbst gehostet.** Projektdateien, Agent-Zugangsdaten und Transkripte bleiben dort,
+  wo die Agents sie ohnehin ablegen; Cloudpit indexiert sie, statt sie zu besitzen.
 
 ## Schnellstart
 
-### CloudCLI Cloud (Empfohlen)
-
-Der schnellste Einstieg – keine lokale Einrichtung erforderlich. Erhalte eine vollständig verwaltete, containerisierte Entwicklungsumgebung, die über Web, Mobile App, API oder deine bevorzugte IDE erreichbar ist.
-
-**[Mit CloudCLI Cloud starten](https://cloudcli.ai)**
-
-
-### Self-Hosted (Open Source)
-
-#### npm
-
-CloudCLI UI sofort mit **npx** ausprobieren (erfordert **Node.js** v22+):
+Erfordert **Node.js 22 oder neuer** sowie mindestens eine installierte und angemeldete
+Coding-Agent-CLI.
 
 ```bash
 npx @yalehwang/cloudpit
 ```
 
-Oder **global** installieren für regelmäßige Nutzung:
+Oder global installieren und dauerhaft vorhalten:
 
 ```bash
 npm install -g @yalehwang/cloudpit
-cloudcli
+cloudpit
 ```
 
-Öffne `http://localhost:3001` – alle vorhandenen Sitzungen werden automatisch erkannt.
+Öffne `http://localhost:3001`. Der erste Start legt das einzige Konto an und führt dann einen kurzen
+Einrichtungsassistenten für deine Git-Identität und optionale Agent-Anmeldungen aus. Vorhandene
+Projekte und Sitzungen werden automatisch erkannt – es gibt nichts zu importieren.
 
-Die **[Dokumentation →](https://cloudcli.ai/docs)** enthält weitere Konfigurationsoptionen, PM2, Remote-Server-Einrichtung und mehr.
+Zwei optionale Paketierungswege kommen aus diesem Repository: der experimentelle
+Docker-Sandbox-Runner (`npx @yalehwang/cloudpit sandbox ~/my-project`, siehe [docker/](../docker/))
+und die Windows-Desktop-Tray-App von [GitHub Releases](https://github.com/yaleh/cloudpit/releases).
 
-#### Docker Sandboxes (Experimentell)
+Für eine dauerhafte Installation folge [Deployment](./admin/deployment.md),
+[Konfiguration](./reference/configuration.md) und
+[Daten und Backup](./admin/data-and-backup.md).
 
-Agents in isolierten Sandboxes mit Hypervisor-Isolation ausführen. Standardmäßig wird Claude Code gestartet. Erfordert die [`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/).
+## Unterstützte Agents
 
+Cloudpit liefert sieben Provider-Runtimes. Eine Sitzung gehört dem Agent, der sie gestartet hat, und
+die CLI jedes Agents behält ihre eigenen Zugangsdaten, Konfiguration und ihr eigenes
+Transkript-Verzeichnis.
+
+| Agent | Runtime-ID | Lebenszyklus | Hinweise |
+| --- | --- | --- | --- |
+| Claude | `claude` | pro Lauf oder resident | Claude Code CLI; der Standard-Agent |
+| Codex | `codex` | pro Lauf oder resident | OpenAI Codex CLI |
+| Cursor | `cursor` | nur pro Lauf | Cursor CLI |
+| OpenCode | `opencode` | nur pro Lauf | OpenCode CLI |
+| CodeBuddy | `codebuddy` | nur resident | schreibgeschützte Oberfläche plus ein residenter ACP-Host |
+| DeepSeek | `dsh` | nur resident | ein gemeinsamer DSH-Host |
+| Antigravity | `agy` | nur resident | Antigravity-CLI-Katalog |
+
+Reasoning-Stufen, Berechtigungsmodi, Modellkataloge und der Anmeldeablauf pro Agent unterscheiden
+sich; der [Leitfaden zu Providern und Modellen](./user/providers-and-models.md) enthält die
+vollständige Fähigkeitsmatrix, und die [Provider-Referenz](./reference/providers.md) hält die
+stabile Fassung.
+
+## Funktionsübersicht
+
+| Bereich | Was du bekommst | Anleitung |
+| --- | --- | --- |
+| Chat und Composer | Streaming-Transkripte mit Denk- und Werkzeugzeilen, Anhänge, Antwortvorschläge und ein berechtigungsbewusster Composer | [Chat und Composer](./user/chat-and-composer.md) |
+| Residente Sitzungen | Ein langlebiger Agent-Prozess pro Sitzung, mit Statusleiste und Leerlauf-Obergrenze | [Residente Sitzungen](./user/resident-sessions.md) |
+| Stimme | Diktat über einen konfigurierbaren Erkennungsdienst, einschließlich des Echtzeit-Aufzeichnungswegs | [Stimme](./user/voice.md) |
+| Dateien und Quellcodeverwaltung | Projektbaum, Code-Editor, Git-Status, Branches, Historie und Worktrees | [Arbeitsbereich-Tabs](./user/workspace-tabs.md) |
+| Browser | Agent-gesteuerte Browser-Sitzungen mit Live-Ansicht und Steuerung | [Arbeitsbereich-Tabs](./user/workspace-tabs.md) |
+| Aufgaben | Die optionale TaskMaster-Integration | [Arbeitsbereich-Tabs](./user/workspace-tabs.md) |
+| Plugins | Tabs, Backend-Dienste und Integrationen von Drittanbietern | [Einstellungen und Diagnose](./user/settings-and-diagnostics.md) |
+| Inferenz | Ein gemeinsamer Endpunkt und zwei feste Profile für die LLM-gestützten Funktionen, die keine Coding-Sitzungen sind | [Provider und Modelle](./user/providers-and-models.md) |
+| Cockpit | Die flottenweite Aufmerksamkeitsansicht für laufende Arbeit | [Cockpit](./user/cockpit.md) |
+| Quay | Das Aufgabenbrett eines Projekts und die Zustände, die Arbeit durchläuft | [Quay](./user/quay.md) |
+| Architektur | Ein Datei- und Entitätsgraph für die Sitzung | [Architektur](./user/architecture.md) |
+| Diagnose | Funktionszustand, Protokolle und aktuelle Fehler | [Einstellungen und Diagnose](./user/settings-and-diagnostics.md) |
+
+## Arbeitsbereich-Oberflächen
+
+Innerhalb einer Sitzung zeigt die Tableiste diese Ansichten:
+
+| Oberfläche | Was sie zeigt | Erscheint, wenn |
+| --- | --- | --- |
+| Chat | Die Unterhaltung; immer zuerst | Immer |
+| Quay | Das Aufgabenbrett des Projekts | Das Projekt besitzt `.quay/config.yml` |
+| Architektur | Den Datei- und Entitätsgraphen | Das Projekt besitzt einen ArchGuard-Analyseindex |
+| Dateien | Den Projektbaum und den Code-Editor | Immer |
+| Quellcodeverwaltung | Git-Status, Branches, Historie und Worktrees | Immer |
+| Browser | Von Agents geöffnete Browser-Sitzungen | Browser ist in den Einstellungen aktiviert |
+| Aufgaben | TaskMaster-Aufgaben | TaskMaster ist in den Einstellungen aktiviert |
+| Shell | Ein Terminal im Projektverzeichnis | Immer; für residente Sitzungen deaktiviert |
+| Plugin-Tabs | Die eigene Ansicht jedes aktivierten Plugins | Das Plugin ist installiert und aktiviert |
+
+Die Einstellungen haben 14 Bereiche: Agents, Erscheinungsbild, Dieses Gerät, Git, API & Token,
+Stimme, Aufgaben, Inferenz, Cockpit, Browser, Plugins, Benachrichtigungen, Über und Diagnose.
+[Einstellungen und Diagnose](./user/settings-and-diagnostics.md) behandelt jeden einzelnen.
+
+## Konfiguration & Daten
+
+Der Server liest `SERVER_PORT` (Standard `3001`), `HOST` (Standard `0.0.0.0`; setze
+`127.0.0.1`, um lokal zu bleiben), `DATABASE_PATH`, `CLOUDPIT_HOME` und die providerspezifischen
+Home-Verzeichnisse. Die [Konfigurationsreferenz](./reference/configuration.md) listet die
+vollständige Menge, ihre Standardwerte und die Vorrangregeln auf.
+
+Dauerhafter Zustand liegt unter `~/.cloudpit`, oder unter `$CLOUDPIT_HOME`, wenn gesetzt. `auth.db`
+enthält das Konto, den Projekt- und Sitzungsindex, Einstellungen, OAuth-Token und den
+Beobachtungszustand – neben Anhängen und Sprachdaten. Die Server-Richtlinie ist eine eigene Datei
+unter `~/.config/cloudpit/server.settings.json`.
+
+Projektdateien und Agent-Transkripte gehören **nicht** Cloudpit: Sie bleiben in den eigenen
+Verzeichnissen der Agents, und der Sitzungsindex verweist nur auf sie. Siehe
+[Daten und Backup](./admin/data-and-backup.md) für das vollständige Layout, was zu sichern ist und
+wie eine Wiederherstellung abläuft.
+
+## Sicherheit
+
+Cloudpit ist eine **einbenutzerfähige, selbst gehostete** Anwendung. Die erste Registrierung legt
+das einzige Konto an; jede spätere Anfrage ist an das Token dieses Kontos gebunden.
+
+- **Binden und authentifizieren.** `HOST=0.0.0.0` ist der Standard, damit ein Telefon in deinem
+  Netzwerk sich verbinden kann. Setze `HOST=127.0.0.1`, wenn du das nicht brauchst, und stelle
+  einen Reverse-Proxy mit TLS davor, bevor du den Port freigibst. Siehe
+  [Authentifizierung und Zugriff](./admin/auth-and-access.md) und
+  [Deployment](./admin/deployment.md).
+- **Agent-Zugangsdaten bleiben bei den Agents.** Anmeldungen werden im eigenen Credential-Store
+  jedes Providers gespeichert; Cloudpit vermittelt das Konto nicht. Die eigenen API-Schlüssel und
+  persönlichen Zugangstoken von Cloudpit liegen in **Einstellungen → API & Token**.
+- **Residente Sitzungen teilen die Vertrauensgrenze des Servers.** Ein residenter Agent-Prozess
+  läuft als Betriebssystembenutzer des Servers. Aktiviere den residenten Modus nur für Projekte und
+  Maschinen, denen du vertraust.
+- **Halte das Datenverzeichnis privat.** `auth.db` enthält das Konto, API-Schlüssel und
+  OAuth-Token; sichere es und beschränke den Zugriff wie jeden anderen Credential-Store.
+
+Siehe [Daten und Backup](./admin/data-and-backup.md) für das Zustandslayout und
+[Deployment](./admin/deployment.md) für eine gehärtete Installation.
+
+## Entwicklung
+
+```bash
+npm install
+npm run dev        # Server auf :3001 plus den Vite-Dev-Server
+npm run build      # Client-Bundle und Server-Build
+npm test           # Server- und Skript-Testsuiten
+npm run typecheck  # TypeScript-Projekte für Root, Server und Skripte
 ```
-npx @yalehwang/cloudpit@latest sandbox ~/my-project
-```
 
-Unterstützt Claude Code und Codex. Weitere Details in der [Sandbox-Dokumentation](../docker/).
+Der Server und die Skripte sind TypeScript (oder streng geprüftes JavaScript unter `scripts/`) mit
+einem React/Vite-Client. Entwicklungsarbeit wird als Aufgaben-, Ziel- und Entscheidungsdatensätze
+unter `tasks/`, `goals/` und `adr/` geführt. Beginne mit [CONTRIBUTING.md](../CONTRIBUTING.md),
+dann dem [Dokumentationsindex](./README.md) und der
+[Chat-Runtime-Architektur](./architecture/README.md).
 
----
+Dokumentationsprüfungen sind einfache Node-Skripte, zum Beispiel
+`node scripts/docs-check.mjs --scope readme` und
+`node scripts/docs-check.mjs --scope screenshots`.
 
-## Welche Option passt zu dir?
+## Veröffentlichung
 
-CloudCLI UI ist die Open-Source-UI-Schicht, die CloudCLI Cloud antreibt. Du kannst es auf deinem eigenen Rechner selbst hosten oder CloudCLI Cloud nutzen, das darauf aufbaut und eine vollständig verwaltete Cloud-Umgebung, Team-Funktionen und tiefere Integrationen bietet.
+Releases werden aus `develop` von zwei manuell ausgelösten Workflows unter `.github/workflows/`
+geschnitten:
 
-| | CloudCLI UI (Self-hosted) | CloudCLI Cloud |
-|---|---|---|
-| **Am besten für** | Entwickler:innen, die eine vollständige UI für lokale Agent-Sitzungen auf ihrem eigenen Rechner möchten | Teams und Entwickler:innen, die Agents in der Cloud betreiben möchten, überall erreichbar |
-| **Zugriff** | Browser via `[deineIP]:port` | Browser, jede IDE, REST API, n8n |
-| **Einrichtung** | `npx @yalehwang/cloudpit` | Keine Einrichtung erforderlich |
-| **Rechner muss laufen** | Ja | Nein |
-| **Mobiler Zugriff** | Jeder Browser im Netzwerk | Jedes Gerät, native App in Entwicklung |
-| **Verfügbare Sitzungen** | Alle Sitzungen automatisch aus `~/.claude` erkannt | Alle Sitzungen in deiner Cloud-Umgebung |
-| **Unterstützte Agents** | Claude Code, Cursor CLI, Codex | Claude Code, Cursor CLI, Codex |
-| **Datei-Explorer und Git** | Ja, direkt in der UI | Ja, direkt in der UI |
-| **MCP-Konfiguration** | Über UI verwaltet, synchronisiert mit lokalem `~/.claude` | Über UI verwaltet |
-| **IDE-Zugriff** | Deine lokale IDE | Jede IDE, die mit deiner Cloud-Umgebung verbunden ist |
-| **REST API** | Ja | Ja |
-| **n8n-Node** | Nein | Ja |
-| **Team-Sharing** | Nein | Ja |
-| **Plattformkosten** | Kostenlos, Open Source | Ab €7/Monat |
+1. **Release** — erhöht die Version mit release-it, aktualisiert [CHANGELOG.md](../CHANGELOG.md),
+   setzt das Tag `vX.Y.Z`, erstellt das GitHub-Release und veröffentlicht
+   `@yalehwang/cloudpit` auf npm.
+2. **Desktop Release** — baut die Windows-Tray-App und die lokale Server-Runtime für dieses Tag und
+   hängt sie an das Release an.
 
-> Beide Optionen verwenden deine eigenen KI-Abonnements (Claude, Cursor usw.) – CloudCLI stellt die Umgebung bereit, nicht die KI.
+Die Release-Historie lebt in [CHANGELOG.md](../CHANGELOG.md) und auf
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases).
 
----
-
-## Sicherheit & Tool-Konfiguration
-
-**🔒 Wichtiger Hinweis**: Alle Claude Code Tools sind **standardmäßig deaktiviert**. Dies verhindert, dass potenziell schädliche Operationen automatisch ausgeführt werden.
-
-### Tools aktivieren
-
-Um den vollen Funktionsumfang von Claude Code zu nutzen, müssen Tools manuell aktiviert werden:
-
-1. **Tool-Einstellungen öffnen** – Klicke auf das Zahnrad-Symbol in der Seitenleiste
-2. **Selektiv aktivieren** – Nur die benötigten Tools einschalten
-3. **Einstellungen übernehmen** – Deine Einstellungen werden lokal gespeichert
-
-<div align="center">
-
-![Tool-Einstellungen Modal](../public/screenshots/tools-modal.png)
-*Tool-Einstellungen – nur aktivieren, was benötigt wird*
-
-</div>
-
-**Empfohlene Vorgehensweise**: Mit grundlegenden Tools starten und bei Bedarf weitere hinzufügen. Die Einstellungen können jederzeit angepasst werden.
-
----
-
-## Plugins
-
-CloudCLI verfügt über ein Plugin-System, mit dem benutzerdefinierte Tabs mit eigener Frontend-UI und optionalem Node.js-Backend hinzugefügt werden können. Plugins können direkt in **Einstellungen > Plugins** aus Git-Repos installiert oder selbst entwickelt werden.
-
-### Verfügbare Plugins
-
-| Plugin | Beschreibung |
-|---|---|
-| **[Project Stats](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** | Zeigt Dateianzahl, Codezeilen, Dateityp-Aufschlüsselung, größte Dateien und zuletzt geänderte Dateien des aktuellen Projekts |
-| **[Web Terminal](https://github.com/cloudcli-ai/cloudcli-plugin-terminal)** | Vollwertiges xterm.js-Terminal mit Multi-Tab-Unterstützung |
-| **[Claude Watch](https://github.com/satsuki19980613/cloudcli-claude-watch)** | Überwacht lange laufende Claude-Code-Sitzungen auf Hänger und stellt Prozesssteuerungen bereit |
-| **[CloudCLI Scheduler](https://github.com/grostim/cloudcli-cron)** | Erstellt arbeitsbereichsbezogene geplante Prompts und führt sie über eine lokale CLI wie Codex oder Claude Code aus |
-| **[PRISM CloudCLI](https://github.com/jakeefr/cloudcli-plugin-prism)** | Sitzungsintelligenz für Claude Code in CloudCLI, inklusive Sichtbarkeit des Token-Verbrauchs |
-| **[Sessions](https://github.com/strykereye2/cloudcli-plugin-session-manager)** | Aktive Claude-Code-Sitzungen anzeigen, verwalten und beenden |
-| **[Token Cost Calculator](https://github.com/NightmareAway/cloudcli-plugin-token-cost-calculator)** | API-Kosten anhand von Modellpreisen und Token-Nutzung berechnen, mit Unterstützung für Preisvorlagen |
-| **[Task Queue](https://github.com/TadMSTR/cloudcli-plugin-task-queue)** | Task-Queue-Dashboard zum Anzeigen, Filtern und Starten von Agent-Aufgaben |
-| **[GitHub Issues Board](https://github.com/szmidtpiotr/claude-github-issue)** | Kanban-Board für GitHub Issues mit bidirektionaler TaskMaster-Synchronisierung und automatischer Installation des /github-task CLI-Skills |
-
-### Eigenes Plugin erstellen
-
-**[Plugin-Starter-Vorlage →](https://github.com/cloudcli-ai/cloudcli-plugin-starter)** – Forke dieses Repository, um ein eigenes Plugin zu erstellen. Es enthält ein funktionierendes Beispiel mit Frontend-Rendering, Live-Kontext-Updates und RPC-Kommunikation zu einem Backend-Server.
-
-**[Plugin-Dokumentation →](https://cloudcli.ai/docs/plugin-overview)** – Vollständige Anleitung zur Plugin-API, zum Manifest-Format, zum Sicherheitsmodell und mehr.
-
----
-## FAQ
+## Häufig gestellte Fragen
 
 <details>
-<summary>Wie unterscheidet sich das von Claude Code Remote Control?</summary>
+<summary>Brauche ich zusätzlich ein KI-Abonnement?</summary>
 
-Claude Code Remote Control ermöglicht es, Nachrichten an eine bereits im lokalen Terminal laufende Sitzung zu senden. Der Rechner muss eingeschaltet bleiben, das Terminal muss offen bleiben, und Sitzungen laufen nach etwa 10 Minuten ohne Netzwerkverbindung ab.
-
-CloudCLI UI und CloudCLI Cloud erweitern Claude Code, anstatt neben ihm zu laufen – MCP-Server, Berechtigungen, Einstellungen und Sitzungen sind exakt dieselben, die Claude Code nativ verwendet. Nichts wird dupliziert oder separat verwaltet.
-
-Das bedeutet in der Praxis:
-
-- **Alle Sitzungen, nicht nur eine** – CloudCLI UI erkennt automatisch jede Sitzung aus dem `~/.claude`-Ordner. Remote Control stellt nur die einzelne aktive Sitzung bereit, um sie in der Claude Mobile App verfügbar zu machen.
-- **Deine Einstellungen sind deine Einstellungen** – MCP-Server, Tool-Berechtigungen und Projektkonfiguration, die in CloudCLI UI geändert werden, werden direkt in die Claude Code-Konfiguration geschrieben und treten sofort in Kraft – und umgekehrt.
-- **Funktioniert mit mehr Agents** – Claude Code, Cursor CLI und Codex, nicht nur Claude Code.
-- **Vollständige UI, nicht nur ein Chat-Fenster** – Datei-Explorer, Git-Integration, MCP-Verwaltung und ein Shell-Terminal sind alle eingebaut.
-- **CloudCLI Cloud läuft in der Cloud** – Laptop zuklappen, der Agent läuft weiter. Kein Terminal zu überwachen, kein Rechner, der laufen muss.
+Ja. Cloudpit ist die Oberfläche, nicht das Modell. Du bringst dein eigenes Agent-Konto oder deinen
+API-Zugang für Claude, Codex, Cursor, OpenCode, CodeBuddy, DeepSeek oder Antigravity mit.
 
 </details>
 
 <details>
-<summary>Muss ich ein KI-Abonnement separat bezahlen?</summary>
+<summary>Kann ich es auf meinem Telefon nutzen?</summary>
 
-Ja. CloudCLI stellt die Umgebung bereit, nicht die KI. Du bringst dein eigenes Claude-, Cursor- oder Codex-Abonnement mit. CloudCLI Cloud beginnt bei €7/Monat für die gehostete Umgebung zusätzlich dazu.
-
-</details>
-
-<details>
-<summary>Kann ich CloudCLI UI auf meinem Smartphone nutzen?</summary>
-
-Ja. Bei Self-Hosted: Server auf dem eigenen Rechner starten und `[deineIP]:port` in einem beliebigen Browser im Netzwerk öffnen. Bei CloudCLI Cloud: Von jedem Gerät aus öffnen – kein VPN, keine Portweiterleitung, keine Einrichtung. Eine native App ist ebenfalls in Entwicklung.
+Ja. Betreibe den Server auf deiner Maschine und öffne `http://<deine-ip>:3001` vom Telefon aus. Das
+Layout wechselt zu einer kompakten Kopfzeile, einer unteren Ansichtsauswahl und einem
+telefongroßen Composer.
 
 </details>
 
 <details>
-<summary>Wirken sich Änderungen in der UI auf mein lokales Claude Code-Setup aus?</summary>
+<summary>Behält Cloudpit eine eigene Kopie meiner Unterhaltungen?</summary>
 
-Ja, bei Self-Hosted. CloudCLI UI liest aus und schreibt in dieselbe `~/.claude`-Konfiguration, die Claude Code nativ verwendet. MCP-Server, die über die UI hinzugefügt werden, erscheinen sofort in Claude Code und umgekehrt.
+Es behält einen Index, nicht ein zweites Transkript. Projekte und Sitzungen werden aus den eigenen
+Verzeichnissen der Agents entdeckt; das Löschen der Cloudpit-Datenbank löscht diese Transkripte
+nicht.
 
 </details>
 
+<details>
+<summary>Wirken sich Änderungen in der UI auf mein Agent-Setup aus?</summary>
+
+Ja. MCP-Server, Berechtigungen und Provider-Einstellungen, die du in der UI änderst, werden in
+dieselbe Konfiguration geschrieben, die die Agents nativ lesen – und umgekehrt.
+
+</details>
+
+<details>
+<summary>Wo melde ich einen Fehler?</summary>
+
+Eröffne ein Issue unter [github.com/yaleh/cloudpit/issues](https://github.com/yaleh/cloudpit/issues).
+Gib die Release-Version, den beteiligten Provider und die relevanten Zeilen aus dem Server-Protokoll
+an.
+
+</details>
+
+## Verhältnis zu Upstream
+
+Cloudpit ist ein Fork von [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui), auf
+npm als [`@yalehwang/cloudpit`](https://www.npmjs.com/package/@yalehwang/cloudpit) veröffentlicht.
+Der Fork hat sich bei `v1.37.3` von Upstream abgespalten und seitdem eigene Provider, eigene
+Sitzungs-Runtime und eigene Arbeitsbereich-Oberflächen entwickelt. Upstream-Arbeit nach der
+Abspaltung wird nicht automatisch zusammengeführt, und der npm-Scope `@cloudcli-ai` sowie die daraus
+gebauten Docker-Images gehören Upstream, nicht diesem Repository. Forkspezifische Historie lebt in
+[CHANGELOG.md](../CHANGELOG.md) und auf
+[GitHub Releases](https://github.com/yaleh/cloudpit/releases).
+
 ---
 
-## Community & Support
-
-- **[Dokumentation](https://cloudcli.ai/docs)** — Installation, Konfiguration, Funktionen und Fehlerbehebung
-- **[GitHub Issues](https://github.com/yaleh/cloudpit/issues)** — Fehlerberichte und Feature-Anfragen
-- **[Beitragsrichtlinien](../CONTRIBUTING.md)** — So kannst du zum Projekt beitragen
-
-## Lizenz
-
-GNU General Public License v3.0 – siehe [LICENSE](../LICENSE)-Datei für Details.
-
-Dieses Projekt ist Open Source und kann unter der GPL v3-Lizenz kostenlos genutzt, modifiziert und verteilt werden.
-
-## Danksagungen
-
-### Erstellt mit
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropics offizielle CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursors offizielle CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - UI-Bibliothek
-- **[Vite](https://vitejs.dev/)** - Schnelles Build-Tool und Dev-Server
-- **[Tailwind CSS](https://tailwindcss.com/)** - Utility-first CSS-Framework
-- **[CodeMirror](https://codemirror.net/)** - Erweiterter Code-Editor
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(Optional)* - KI-gestütztes Projektmanagement und Aufgabenplanung
-
-
----
-
-<div align="center">
- <strong>Mit Sorgfalt für die Claude Code-, Cursor- und Codex-Community erstellt.</strong>
-</div>
+GNU Affero General Public License v3.0 oder später (AGPL-3.0-or-later) — siehe [LICENSE](../LICENSE)
+für den vollständigen Text einschließlich der zusätzlichen Bedingungen nach Abschnitt 7.

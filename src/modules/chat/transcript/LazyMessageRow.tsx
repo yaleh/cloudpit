@@ -3,14 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { ChatMessage } from '@/shared/types';
 import type { LazyRowObserver } from '@/modules/chat-transcript';
-import {
-  PENDING_LAYOUT_MAX_FRAMES,
-  atSkippedIntrinsicFallback,
-  cancelScheduledFrame,
-  intrinsicFallbacksPx,
-  scheduleFrame,
-  subtreeLayoutIsReady,
-} from '@/modules/chat/transcript/lazyRowIntrinsicGeometry';
+import { useLazyRowLayoutLatch } from '@/modules/chat/transcript/useLazyRowLayoutLatch';
 
 /**
  * Mounts a transcript row's real content only while it is near the viewport,
@@ -48,8 +41,12 @@ type LazyMessageRowProps = {
   lazyRows: LazyRowObserver | null;
   /** Mirrors the row's `data-message-timestamp`, present even while unmounted. */
   timestamp: ChatMessage['timestamp'] | undefined;
-  /** The row's transcript anchor id, published on the persistent wrapper for jumps. */
+  /** The server-addressable row id used by explicit jumps. */
   anchorId?: string | null;
+  /** Unique projected-row viewport identity, distinct from the server jump id. */
+  viewportId?: string | null;
+  /** Semantic member IDs represented by a collapsed work-segment header. */
+  anchorMembers?: readonly string[];
   /** Tail rows render on first commit; older rows start as placeholders. */
   initiallyNearViewport: boolean;
   /** Running average px per message (0 when nothing is measurable yet). */
@@ -63,6 +60,8 @@ export default function LazyMessageRow({
   lazyRows,
   timestamp,
   anchorId,
+  viewportId,
+  anchorMembers,
   initiallyNearViewport,
   estimatedHeightPerMessage = 0,
   messageCount = 1,
@@ -120,78 +119,16 @@ export default function LazyMessageRow({
 
   const isMounted = lazyRows === null || isNearViewport;
 
-  useEffect(() => {
-    // The no-observer fallback is always mounted and keeps its pre-existing reading.
-    if (!isMounted || layoutConfirmed || lazyRows === null) return undefined;
-    const container = elementRef.current;
-    if (!container) return undefined;
-
-    let cancelled = false;
-    let frameHandle: number | null = null;
-    let frames = 0;
-    let resizeObserver: ResizeObserver | null = null;
-
-    const confirm = (height: number) => {
-      layoutConfirmedRef.current = true;
-      setLayoutConfirmed(true);
-      if (height > 0) {
-        measuredHeightRef.current = height;
-        setMeasuredHeight(height);
-        setCapturedHeightIsConfirmed(true);
-      }
-    };
-
-    const attempt = () => {
-      if (cancelled || layoutConfirmedRef.current) return;
-      const element = elementRef.current;
-      if (!element) return;
-      const child = element.firstElementChild as HTMLElement | null;
-      if (!child) {
-        confirm(0);
-        return;
-      }
-      const known = measuredHeightRef.current;
-      const childHeight = child.offsetHeight;
-      // The child, not the held wrapper, is read. A never-measured row has no
-      // trusted height, so a box exactly at its own declared fallback is skipped.
-      // The fallback can belong to a descendant (a work segment's header), so the
-      // whole subtree is consulted.
-      const layoutReady = subtreeLayoutIsReady(child);
-      const atSkippedFallback = !layoutReady
-        && atSkippedIntrinsicFallback(intrinsicFallbacksPx(child), childHeight, known);
-      // A visible subtree's height is real even when it is shorter than the
-      // last known one: a collapsed work segment is genuinely one compact
-      // header, and holding its former expanded height leaves a blank block.
-      // The known-height floor only guards a subtree whose visibility is unknown.
-      const ready = childHeight > 0
-        && !atSkippedFallback
-        && (layoutReady || known === null || childHeight >= known - 1);
-      if (ready) {
-        confirm(childHeight);
-        return;
-      }
-      frames += 1;
-      if (frames <= PENDING_LAYOUT_MAX_FRAMES) {
-        frameHandle = scheduleFrame(attempt);
-      }
-    };
-
-    // A settle is a size change, so the observer re-arms the check after the budget.
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        if (!cancelled && !layoutConfirmedRef.current) attempt();
-      });
-      const child = container.firstElementChild;
-      if (child) resizeObserver.observe(child);
-    }
-
-    frameHandle = scheduleFrame(attempt);
-    return () => {
-      cancelled = true;
-      if (frameHandle !== null) cancelScheduledFrame(frameHandle);
-      resizeObserver?.disconnect();
-    };
-  }, [isMounted, layoutConfirmed, lazyRows]);
+  useLazyRowLayoutLatch({
+    elementRef,
+    isMounted,
+    lazyRows,
+    measuredHeightRef,
+    layoutConfirmedRef,
+    setMeasuredHeight,
+    setLayoutConfirmed,
+    setCapturedHeightIsConfirmed,
+  });
 
   // The placeholder is latched at the first render that has an estimate: a
   // running average that moved later would resize content above a viewport the
@@ -225,6 +162,8 @@ export default function LazyMessageRow({
       ref={elementRef}
       data-message-timestamp={timestamp || undefined}
       data-message-anchor-id={anchorId || undefined}
+      data-transcript-viewport-id={viewportId || undefined}
+      data-transcript-anchor-members={anchorMembers && anchorMembers.length > 0 ? JSON.stringify(anchorMembers) : undefined}
       data-row-measured={measurementIsTrusted ? 'true' : undefined}
       data-row-layout-state={layoutState}
       style={isMounted

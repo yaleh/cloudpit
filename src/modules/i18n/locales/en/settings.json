@@ -227,6 +227,7 @@
     "plugins": "Plugins",
     "about": "About",
     "cockpit": "Cockpit",
+    "inference": "Inference",
     "diagnostics": "Diagnostics"
   },
   "notifications": {
@@ -1234,5 +1235,61 @@
     "reload": "Reload",
     "conflict": "Another editor changed the service profiles first. Reload to see the saved file, then save again.",
     "saveError": "Could not save the service profiles: {{message}}"
+  },
+  "inference": {
+    "title": "Inference",
+    "description": "One provider and two fixed profiles — reply suggestions and the task-history report — shared by every LLM-backed feature.",
+    "loading": "Reading the inference settings…",
+    "loadFailed": "Could not read the inference settings",
+    "retry": "Retry",
+    "status": {
+      "configured": "Configured",
+      "unconfigured": "Not configured",
+      "conflict": "Changed elsewhere",
+      "loading": "Loading"
+    },
+    "unsaved": "Unsaved changes",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "Could not save the inference settings",
+    "conflict": "The inference settings changed since this page read them. The latest reading has been reloaded; review it and save again.",
+    "fieldInvalid": "Enter a valid value.",
+    "modelLabel": "Model",
+    "timeoutLabel": "Timeout (ms)",
+    "maxOutputTokensLabel": "Max output tokens",
+    "temperatureLabel": "Temperature",
+    "callsPerMinuteLabel": "Calls per minute",
+    "callsPerDayLabel": "Calls per day",
+    "maxOutputTokensPerRunLabel": "Max output tokens per run",
+    "provider": {
+      "title": "Provider",
+      "description": "The single endpoint every completion goes through, and its write-only access token.",
+      "protocolLabel": "Protocol",
+      "protocolAnthropic": "Anthropic Messages",
+      "protocolOpenai": "OpenAI-compatible",
+      "baseUrlLabel": "Base URL",
+      "tokenLabel": "New access token (write-only)",
+      "tokenHint": "A blank field keeps the stored token. The token is never shown again.",
+      "tokenSaved": "Token saved",
+      "tokenMissing": "No token",
+      "replace": "Replace",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "testHint": "Test connection uses the saved provider settings.",
+      "test": "Test connection",
+      "testing": "Testing…",
+      "testOk": "Connection works: {{model}} answered in {{latency}}ms.",
+      "testFailed": "Connection failed ({{code}}): {{message}}"
+    },
+    "replySuggestions": {
+      "title": "Reply suggestions",
+      "description": "The default profile: model, decoding limits and call budget reply suggestions uses."
+    },
+    "taskHistory": {
+      "title": "Task history report",
+      "description": "The task-history profile: model, decoding limits, the report's batch plan and its call/run budget.",
+      "batchSizeLabel": "Batch size",
+      "maxSectionCharsLabel": "Max section characters"
+    }
   }
 }

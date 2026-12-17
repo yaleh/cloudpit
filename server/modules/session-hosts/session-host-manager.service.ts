@@ -819,30 +819,18 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
   }
 
   /**
-   * Closes a host and answers with the driver's own settling.
+   * Closes a host and awaits the same driver promise `shutdown()` collects.
    *
-   * `closeHost` deliberately does not await the driver — a driver that takes its
-   * time must not be able to stall the state machine — but one caller genuinely
-   * needs the wait: `bindSession`'s supersede path, which may not start the
-   * replacement process until the old one's driver has acknowledged the close.
-   * The promise awaited is the same one `shutdown()` collects, so "closed" means
-   * the same thing on both paths.
-   *
-   * A host that was already closed has no pending close, and awaiting a resolved
-   * promise is the right answer there: nothing is outstanding.
+   * `closeHost` never awaits the driver (it must not stall the state machine);
+   * `bindSession`'s supersede path is the caller that needs the wait before the
+   * replacement process starts. A host already closed has nothing outstanding.
    */
   async function closeHostAndWait(hostId: string, reason: HostCloseReason): Promise<void> {
     closeHost(hostId, reason);
     await (pendingCloseByHost.get(hostId) ?? Promise.resolve()).catch(() => undefined);
   }
 
-  /**
-   * Reports that the process is gone, without asking the driver to kill it.
-   *
-   * The sink's `exited` and a driver that threw while starting both land here.
-   * Calling `closeHost` on the driver would be asking it to terminate something
-   * that is already gone.
-   */
+  /** Reports that the process is gone, without asking the driver to kill it. */
   function reportExited(hostId: string, detail: HostCloseDetail): void {
     driverByHostId.delete(hostId);
     closeHost(hostId, 'exited', detail);
@@ -1144,33 +1132,27 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
   }
 
   /**
-   * Detaches one session and closes the host only when it was the last one.
+   * Detaches one session; closes the host only when it was the last binding.
    *
-   * The driver is told about the detach even when it is the final binding — the
-   * detach and the process kill are different acts, and a driver that has to
-   * release a conversation before its process dies is entitled to hear about it
-   * — and then the manager decides the host's fate from what is left:
-   *
-   *  - Bindings remain: the host stays open, and the remaining bindings are
-   *    deliberately *not* re-derived. Nothing about them changed, so recomputing
-   *    their state could only introduce a difference; leaving them byte-identical
-   *    is the invariant a multiplexed process depends on.
-   *  - Nothing remains: the host is closed under the *caller's* reason, so a host
-   *    let go because the user closed a tab records `user` rather than a generic
-   *    release. The close is awaited, which makes the return value a statement
-   *    about a settled process.
-   *
-   * Idempotent: a second detach for the same session finds no binding (the
-   * single-writer index was cleared with the first) and touches no driver, so
-   * "closed exactly once" is reachable as a reading rather than assumed.
-   * Returns whether a live binding was found and detached.
+   * The driver hears about the detach even when it is final, then the manager
+   * decides the host's fate: remaining bindings leave the host open and
+   * byte-identical (the multiplexed-process invariant); none left closes it
+   * under the caller's reason and awaits the process. Idempotent, and answers
+   * whether a live binding was found.
    */
   async function unbindSession(appSessionId: string, reason: HostCloseReason): Promise<boolean> {
+    return (await detachBinding(appSessionId, reason)).found;
+  }
+
+  /** The shared detach, keeping a rejecting detach/close as `closeError` instead of swallowing it. */
+  async function detachBinding(
+    appSessionId: string,
+    reason: HostCloseReason,
+  ): Promise<{ found: boolean; closeError: unknown | null }> {
     const hostId = hostIdByAppSession.get(appSessionId);
     const host = hostId ? hosts.get(hostId) : undefined;
-    const binding = host?.bindings.get(appSessionId);
-    if (!host || !binding) {
-      return false;
+    if (!host || !host.bindings.has(appSessionId)) {
+      return { found: false, closeError: null };
     }
 
     const driver = driverByHostId.get(host.hostId);
@@ -1184,14 +1166,28 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
     }
 
     if (host.bindings.size > 0) {
-      // The host survived the detach, so nothing goes through `closeHost`: the
-      // listing changed here (a binding left it) and is announced here.
       notifyHostsChanged();
-      return true;
+      return { found: true, closeError: null };
     }
 
-    await closeHostAndWait(host.hostId, reason);
-    return true;
+    closeHost(host.hostId, reason);
+    try {
+      await pendingCloseByHost.get(host.hostId);
+      return { found: true, closeError: null };
+    } catch (closeError) {
+      return { found: true, closeError };
+    }
+  }
+
+  /** Releases whatever host serves a session being archived or deleted, for the disposal coordinator. */
+  async function releaseSessionForDisposal(
+    appSessionId: string,
+  ): Promise<{ found: boolean; closeError: unknown | null }> {
+    try {
+      return await detachBinding(appSessionId, 'user');
+    } catch (closeError) {
+      return { found: true, closeError };
+    }
   }
 
   /**
@@ -1716,6 +1712,7 @@ export function createSessionHostManager(options: SessionHostManagerOptions = {}
     openHost,
     bindSession,
     unbindSession,
+    releaseSessionForDisposal,
     trackPerRunTurn,
     addLease,
     removeLease,

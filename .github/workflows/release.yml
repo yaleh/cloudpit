@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       increment:
-        description: "Version bump: patch, minor, major, or explicit (e.g. 3.1.0 for the v3.1.0 release)"
+        description: "Version bump: patch, minor, major, or explicit (e.g. 3.2.0 for the v3.2.0 release)"
         required: true
-        default: "3.1.0"
+        default: "3.2.0"
         type: string
       release_name:
-        description: 'Custom release name (optional, defaults to "Cloudpit v<version>"; the v3.1.0 release is named "Cloudpit v3.1.0")'
+        description: 'Custom release name (optional, defaults to "Cloudpit v<version>"; the v3.2.0 release is named "Cloudpit v3.2.0")'
         required: false
         type: string
 
@@ -89,3 +89,26 @@ jobs:
           RELEASE_INCREMENT: ${{ inputs.increment }}
           RELEASE_NAME: ${{ inputs.release_name }}
           GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
+
+      # GitHub's default branch is `main`, and README images use relative paths, so a `main`
+      # that never advances keeps the GitHub landing page on the fork-point README and shows no
+      # `docs/screenshots/`. Fast-forward `main` to the tag release-it just cut: no merge
+      # commit, no force. When `main` has commits outside the tag the run fails loudly and the
+      # checkout is left for a human to reconcile.
+      - name: Fast-forward main to the release tag
+        run: |
+          set -euo pipefail
+          # release-it tags `v<version>` after bumping package.json (see .release-it.json).
+          TAG="v$(node -p "require('./package.json').version")"
+          git rev-parse --verify "$TAG"
+          # `yaleh` is the fork release remote; `origin` is upstream siteboon/claudecodeui.
+          git fetch yaleh main
+          git checkout -B main yaleh/main
+          # Non-zero here means main carries commits the tag does not contain. Refuse to merge or
+          # force-push: a human must reconcile main, then re-run this job.
+          if ! git merge --ff-only "$TAG"; then
+            echo "::error::main cannot be fast-forwarded to $TAG; refusing to merge or force-push. Reconcile main by hand and re-run the release job."
+            exit 1
+          fi
+          git push yaleh main
+          echo "main is now $(git rev-parse --short HEAD) (== $TAG)"

@@ -846,19 +846,6 @@ const openAppSession = async (page: Page, projectPath: string) => {
   return sessionId;
 };
 
-/** Wheels up over the pane until the transcript has prepended an older page. */
-const wheelUntilPrepended = async (page: Page, originalFirst: string, previousRows: number) => {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    await page.mouse.wheel(0, -WHEEL_STEP_PX);
-    await waitForSettledPane(page);
-    const fixture = await readFixture(page);
-    if (fixture.rows > previousRows && fixture.firstStamp !== originalFirst) {
-      return fixture;
-    }
-  }
-  throw new Error('the wheel over the pane never made the transcript prepend an older page');
-};
-
 /** Which side of the wheel an older-page read was made on — the gesture is what separates the two causes. */
 type OlderPageReadPhase = 'before-wheel' | 'after-wheel';
 
@@ -873,6 +860,7 @@ type OlderPageRead = {
 type OlderPageReadLedger = {
   phase: OlderPageReadPhase;
   reads: OlderPageRead[];
+  pause?: { responseReady: () => void; waitForRelease: Promise<void> };
 };
 
 /**
@@ -922,6 +910,10 @@ const installOlderPageReadLedger = async (
       status: response.status(),
       messages: Array.isArray(body?.data?.messages) ? body.data.messages.length : 0,
     });
+    if (ledger.phase === 'after-wheel' && ledger.pause) {
+      ledger.pause.responseReady();
+      await ledger.pause.waitForRelease;
+    }
     await route.fulfill({ response });
   };
   await page.route(AC110_OLDER_PAGE_ROUTE, handler);
@@ -936,6 +928,50 @@ const readRowOffset = (page: Page, stamp: string) =>
       .find((node) => node.getAttribute('data-message-timestamp') === target);
     return row ? row.getBoundingClientRect().top - pane.getBoundingClientRect().top : null;
   }, stamp);
+
+type SemanticAnchorReading = { kind: 'message' | 'work-segment-header'; identity: string; offset: number };
+
+const readTopSemanticAnchor = (page: Page) =>
+  page.evaluate((): SemanticAnchorReading | null => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const paneRect = pane.getBoundingClientRect();
+    const row = Array.from(pane.querySelectorAll<HTMLElement>(
+      '[data-transcript-viewport-id], [data-transcript-anchor-members]',
+    )).map((element) => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.bottom >= paneRect.top)
+      .sort((left, right) => left.rect.top - right.rect.top)[0];
+    if (!row) return null;
+    const memberList = row.element.dataset.transcriptAnchorMembers;
+    if (memberList) {
+      try {
+        const members: unknown = JSON.parse(memberList);
+        if (Array.isArray(members) && typeof members[0] === 'string') {
+          return { kind: 'work-segment-header', identity: members[0], offset: row.rect.top - paneRect.top };
+        }
+      } catch {
+        return null;
+      }
+    }
+    const identity = row.element.dataset.transcriptViewportId;
+    return identity ? { kind: 'message', identity, offset: row.rect.top - paneRect.top } : null;
+  });
+
+const readSemanticAnchorOffset = (page: Page, anchor: SemanticAnchorReading) =>
+  page.evaluate((target) => {
+    const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+    const row = Array.from(pane.querySelectorAll<HTMLElement>(
+      '[data-transcript-viewport-id], [data-transcript-anchor-members]',
+    )).find((element) => {
+      if (target.kind === 'message') return element.dataset.transcriptViewportId === target.identity;
+      try {
+        const members: unknown = JSON.parse(element.dataset.transcriptAnchorMembers ?? '');
+        return Array.isArray(members) && members.includes(target.identity);
+      } catch {
+        return false;
+      }
+    });
+    return row ? row.getBoundingClientRect().top - pane.getBoundingClientRect().top : null;
+  }, anchor);
 
 type AnchorSample = { offset: number | null; scrollTop: number; gap: number };
 
@@ -3248,7 +3284,15 @@ test.describe('transcript follow in a real browser', () => {
     // older page itself, which would consume the very state this case measures. The route keeps that read
     // failing until the wheel is about to ask for the page, so the fixture arrives on the fill's real degrade
     // path instead of the case having the fill switched off.
-    const olderPageReads: OlderPageReadLedger = { phase: 'before-wheel', reads: [] };
+    let markResponseReady!: () => void;
+    const responseReady = new Promise<void>((resolve) => { markResponseReady = resolve; });
+    let releaseResponse!: () => void;
+    const waitForRelease = new Promise<void>((resolve) => { releaseResponse = resolve; });
+    const olderPageReads: OlderPageReadLedger = {
+      phase: 'before-wheel',
+      reads: [],
+      pause: { responseReady: markResponseReady, waitForRelease },
+    };
     const serveOlderPages = await installOlderPageReadLedger(page, olderPageReads);
     await page.goto('/');
     // The second navigation of this spec, and the one the startup guard never covered — see
@@ -3294,13 +3338,26 @@ test.describe('transcript follow in a real browser', () => {
     expect(fixture.olderHistory, 'the first page must not be the whole transcript').toBe('page');
     const originalFirst = fixture.firstStamp;
     expect(originalFirst, 'the first row must carry a timestamp to be found again by').not.toBeNull();
-
     // ── the prepend, from a real gesture over the pane and from nothing else ──
     await clearInstruments(page);
     // From here the endpoint answers as the real server does: this read is the wheel's, and it must arrive as
     // rows. The fill's own read happened above and was refused; nothing else asks before the gesture.
     olderPageReads.phase = 'after-wheel';
-    const prepended = await wheelUntilPrepended(page, originalFirst!, fixture.rows);
+    await pointAtPane(page);
+    await page.mouse.wheel(0, -WHEEL_STEP_PX);
+    await Promise.race([
+      responseReady,
+      page.waitForTimeout(15_000).then(() => { throw new Error('the wheel did not issue the older-page request'); }),
+    ]);
+    await waitForSettledPane(page);
+    const anchorBeforeResponse = await readTopSemanticAnchor(page);
+    expect(anchorBeforeResponse, 'the user gesture must leave a resolvable semantic anchor').not.toBeNull();
+    releaseResponse();
+    await expect.poll(async () => (await readFixture(page)).rows, {
+      message: 'the held older-page response must reach the transcript',
+      timeout: 30_000,
+    }).toBeGreaterThan(fixture.rows);
+    const prepended = await readFixture(page);
     expect(
       prepended.rows,
       `the older page has to arrive as rows (${fixture.rows} → ${prepended.rows})`,
@@ -3353,10 +3410,18 @@ test.describe('transcript follow in a real browser', () => {
     // test starts from.
     const restored = await waitForSettledPane(page);
     const offset0 = await readRowOffset(page, originalFirst!);
+    const anchorOffsetAfterPrepend = await readSemanticAnchorOffset(page, anchorBeforeResponse!);
+    const anchorStyles = await page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+      const content = document.querySelector('[data-transcript-content]') as HTMLElement;
+      return { overflowAnchor: pane.style.overflowAnchor, compensation: content.style.getPropertyValue('--transcript-anchor-scroll-range'), extra: content.dataset.transcriptAnchorExtraPaddingBottom };
+    });
+    expect(anchorOffsetAfterPrepend, 'the same semantic viewport anchor must survive the prepend').not.toBeNull();
     expect(
-      offset0,
-      'the original first row has to be on screen for the window below to measure its place',
-    ).not.toBeNull();
+      Math.abs(anchorOffsetAfterPrepend! - anchorBeforeResponse!.offset),
+      'prepend must keep the user-selected semantic anchor at its request-time pane coordinate',
+    ).toBeLessThanOrEqual(AC110_DRIFT_PX);
+    expect(offset0, 'the initial page boundary row has to remain available for the later growth check').not.toBeNull();
     const before = await readGeometry(page);
     await clearInstruments(page);
 
@@ -3401,6 +3466,15 @@ test.describe('transcript follow in a real browser', () => {
       scrollHeightBefore: Math.round(fixture.scrollHeight),
       scrollHeightAfterPrepend: Math.round(prepended.scrollHeight),
       paneClientHeight: Math.round(fixture.clientHeight),
+      semanticAnchor: {
+        kind: anchorBeforeResponse!.kind,
+        identity: anchorBeforeResponse!.identity,
+        offsetBeforeResponsePx: Math.round(anchorBeforeResponse!.offset),
+        offsetAfterPrependPx: Math.round(anchorOffsetAfterPrepend!),
+        residualPx: Math.round(Math.abs(anchorOffsetAfterPrepend! - anchorBeforeResponse!.offset) * 100) / 100,
+      },
+      overflowAnchorDuringOwnership: anchorStyles.overflowAnchor,
+      compensationScrollRangePx: anchorStyles.extra,
       // The positions the restore wrote (once each), not one entry per frame: a restore holds its row by
       // re-writing the same offset on consecutive frames, and that repetition follows the frame clock, not the
       // behaviour. The set is what the criterion compares across runs.
@@ -3829,7 +3903,13 @@ test.describe('transcript follow in a real browser', () => {
     // settling is inside that span too — it no longer re-keys the row, so it no longer opens a
     // gap the span would have to exclude.
     expect(
-      unpinned.map(({ index, t, gap, top, grew }) => ({ index, t, gap, top, grew })),
+      unpinned.map(({ sample, index }) => ({
+        index,
+        t: sample.t,
+        gap: Math.round(sample.gap),
+        top: Math.round(sample.scrollTop),
+        grew: growth[index] === true,
+      })),
       `the pane must be at the bottom at every frame of the reply (${samples.length} frames sampled, ${unpinned.length} off it)`,
     ).toEqual([]);
     // The same reading as its two halves. Kept because they fail differently and a red run
@@ -5679,6 +5759,150 @@ test.describe('transcript follow in a real browser', () => {
       writes: ledger.writes.map(({ requested, applied, scrollHeight, clientHeight, t, stack }) => ({ requested, applied, scrollHeight, clientHeight, t, stack })),
       scrolls: ledger.scrolls,
     })}`);
+  });
+
+  /**
+   * Native-first: an ordinary scroll in a fully-loaded transcript costs no
+   * application write.
+   *
+   * The live reproduction this criterion was filed from (session
+   * `2b19a650-a90a-4240-9b86-f4795a83acc9`, `Load all` + `Show all`, bar
+   * `exhausted 183/183`) wrote the pane's `scrollTop` eleven times over thirty
+   * seconds of ordinary scrolling — every write a `ResizeObserver` correction
+   * for a lazy row above the viewport re-measuring — with
+   * `pane.style.overflow-anchor === 'none'` throughout. The seeded session here
+   * is the reproducible stand-in: the same assertions, on a transcript the run
+   * seeds itself, so the case does not depend on a client that no longer exists.
+   *
+   * The three readings are the criterion's: zero `scrollTop` writes through the
+   * pane's own setter while the reader scrolls with a wheel and the scroll keys;
+   * the pane keeping its native anchoring (`overflow-anchor !== 'none'`); and no
+   * `/messages` read behind the gesture. The anchor row's offset is re-read
+   * across a real row re-measurement above the viewport — the browser's pan is
+   * the only thing allowed to move the pane.
+   */
+  test('native-first: an ordinary scroll and an ordinary row re-measurement cost no application write', async () => {
+    // A fresh document, so the offsets and the write counter are this case's own.
+    await openSessionAtRoute(page, SESSION_ID);
+    await waitForSettledPane(page);
+    await pointAtPane(page);
+    await page.locator(PANE).focus();
+
+    // Load all + Show all — the live reproduction's setup — so the ordinary
+    // scroll below runs over a fully drawn transcript and the bar reads its
+    // terminal state. This read is the fixture's, not the gesture's, so the
+    // `/messages` ledger below is installed afterwards.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const state = await page.locator('[data-older-history]').getAttribute('data-older-history').catch(() => null);
+      if (state === 'exhausted') break;
+      const action = page.locator('[data-older-history] button').nth(1);
+      if (!(await action.isVisible().catch(() => false))) break;
+      await action.click();
+      await page.waitForTimeout(300);
+    }
+    await waitForSettledPane(page);
+    await pointAtPane(page);
+    await page.locator(PANE).focus();
+
+    const messagesRequests: string[] = [];
+    const recordRequest = (request: { url: () => string }) => {
+      if (request.url().includes('/messages')) messagesRequests.push(request.url());
+    };
+    page.on('request', recordRequest);
+
+    try {
+      // Installed after the first-open settle, so the app's own initial
+      // placement is not counted as the ordinary scroll this case measures.
+      await installAc109PaneWriteCounter(page);
+
+      // Scroll into the middle of the fully drawn transcript — several screens
+      // below the top, with rows above the viewport — then keep reading with
+      // the scroll keys. Every ordinary input the criterion names.
+      await wheelUntil(
+        page,
+        WHEEL_STEP_PX,
+        (geometry) => geometry.scrollTop > 2000 && geometry.gap > AWAY_PX,
+      );
+      await page.keyboard.press('PageDown');
+      await page.keyboard.press('ArrowDown');
+      const settled = await waitForSettledPane(page);
+
+      const writes = await readAc109PaneWrites(page);
+      const overflowAnchor = await page.evaluate(
+        () => (document.querySelector('.chat-messages-pane') as HTMLElement).style.overflowAnchor,
+      );
+      const bar = await page.evaluate(() => {
+        const element = document.querySelector('[data-older-history]') as HTMLElement | null;
+        return element
+          ? {
+            state: element.dataset.olderHistory ?? null,
+            shown: element.dataset.olderHistoryShown ?? null,
+            total: element.dataset.olderHistoryTotal ?? null,
+          }
+          : null;
+      });
+
+      // The anchor row the reader is looking at, then a real re-measurement
+      // above it — the exact shape the live reproduction wrote over.
+      const anchor = await readTopSemanticAnchor(page);
+      const anchorOffsetBefore = anchor?.offset ?? null;
+      const shrink = await shrinkRowsAboveViewport(page, SHRINK_PX);
+      const settledAfterResize = await waitForSettledPane(page);
+      const anchorOffsetAfter = anchor ? await readSemanticAnchorOffset(page, anchor) : null;
+      const writesAfterResize = await readAc109PaneWrites(page);
+      expect(shrink.lost, 'the resize half of the case must really re-measure a row above the viewport').toBeGreaterThan(0);
+
+      const evidence = {
+        liveSessionReference: '2b19a650-a90a-4240-9b86-f4795a83acc9',
+        seededSession: SESSION_ID,
+        bar,
+        settled,
+        settledAfterResize,
+        writes,
+        writesAfterResize: writesAfterResize.slice(writes.length),
+        shrink,
+        overflowAnchor,
+        anchorOffsetBefore,
+        anchorOffsetAfter,
+        messagesRequests,
+      };
+      const evidenceDir = path.resolve('docs/evidence/transcript-native-scroll');
+      fs.mkdirSync(evidenceDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(evidenceDir, 'follow-session-native-scroll.json'),
+        `${JSON.stringify(evidence, null, 2)}\n`,
+        'utf8',
+      );
+      await page.screenshot({ path: path.join(evidenceDir, 'follow-session-native-scroll.png') });
+      console.log(`[native-scroll] ${JSON.stringify(evidence)}`);
+
+      expect(
+        writes,
+        `ordinary scrolling must cost no application write; got ${JSON.stringify(writes.map((write) => write.value))}`,
+      ).toHaveLength(0);
+      expect(
+        writesAfterResize.length,
+        `an ordinary row re-measurement must cost no application write; got ${JSON.stringify(writesAfterResize.slice(writes.length).map((write) => write.value))}`,
+      ).toBe(writes.length);
+      expect(
+        overflowAnchor,
+        'an ordinary scroll must keep the pane on browser-native anchoring',
+      ).not.toBe('none');
+      expect(
+        messagesRequests,
+        'an ordinary scroll must not read history behind the gesture',
+      ).toHaveLength(0);
+      expect(
+        anchorOffsetAfter,
+        `the browser's own anchoring must keep the anchor row at its coordinate; before ${anchorOffsetBefore}, after ${anchorOffsetAfter}`,
+      ).not.toBeNull();
+      expect(
+        Math.abs((anchorOffsetAfter ?? 0) - (anchorOffsetBefore ?? 0)),
+        'the app must not move the anchor row while a row above it re-measures',
+      ).toBeLessThanOrEqual(1);
+    } finally {
+      page.off('request', recordRequest);
+    }
   });
 });
 

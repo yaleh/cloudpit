@@ -37,6 +37,7 @@ const CONSTANT_PATH = path.join(
   'list',
   'agy',
   'host',
+  'catalog',
   'agy-builtin-models.ts',
 );
 
@@ -90,7 +91,7 @@ function readJsonl(filePath: string): Array<Record<string, unknown>> {
 }
 
 const { AGY_PREDEFINED_MODELS } = await import(
-  '@/modules/providers/list/agy/host/agy-builtin-models.js'
+  '@/modules/providers/list/agy/host/catalog/agy-builtin-models.js'
 );
 const FALLBACKS_PATH = path.join(REPO_ROOT, 'src', 'modules', 'chat-session', 'hooks', 'providerFallbacks.ts');
 

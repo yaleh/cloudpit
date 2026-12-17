@@ -427,21 +427,53 @@ const appears = async (locator: Locator, timeoutMs: number): Promise<boolean> =>
   );
 
 /** How long the landing of the *first* navigation is given on its own, before the guard starts replaying. */
-const STARTUP_PROBE_MS = 8_000;
+const STARTUP_PROBE_MS = 5_000;
 /** How long each bounded replay's landing is given. Shorter than the first: a replay is a re-ask, not a cold boot. */
 const STARTUP_RELOAD_PROBE_MS = 3_000;
-/** How long one navigation's single rpc to its server is given, before the guard treats it as a failed landing. */
-const NAVIGATION_PROBE_MS = 8_000;
+/**
+ * How long one navigation's single rpc to its server is given — the first hop and every replay hop alike.
+ *
+ * Tightened from 8s because this bound is what the deadline has to fit *around*: a first hop allowed to spend
+ * 8s of the old 14s deadline left 6s for its landing probe — which is bounded at 8s — so a slow first hop could
+ * spend the entire deadline before the replay the guard exists to make ever began (measured: the failing AC-178
+ * run handed its `page.reload` a 631ms residual). The warm-up above has already committed this run's pre-bundle
+ * over plain HTTP before any page exists, so a healthy first document is served from that cache in a couple of
+ * seconds. 5s clears a healthy hop with room to spare, and is short enough that a document which is not coming is
+ * abandoned while there is still budget to re-ask for it.
+ */
+const NAVIGATION_PROBE_MS = 5_000;
 
 /**
- * How long the startup probe may spend proving a navigation landed, replays included.
+ * The sum the startup probe may spend proving a navigation landed, replays included.
  *
  * A deadline rather than a replay count, because it is the *sum* that has to stay inside the criterion's
- * own wall clock: the bounded-failure reading asks that a probe which cannot succeed ends the whole run in
- * under 30s, and that run pays the config evaluation, both servers' boot and the browser launch before the
- * probe's first attempt even starts. Counting replays leaves that head-room to chance; a deadline spends it.
+ * own wall clock: the bounded-failure reading asks that a probe which cannot succeed ends the whole run
+ * inside its budget, and that run pays the config evaluation, both servers' boot and the browser launch before
+ * the probe's first attempt even starts. Counting replays leaves that head-room to chance; a deadline spends it.
+ *
+ * The deadline is the one bound the replay budget is spent out of, so it has to clear the *worst case* — a first
+ * hop that spends its entire bound and whose landing probe does too — with a full replay hop and its landing probe
+ * still left over. Spelled out, because this sum is the whole of why the guard can replay at all:
+ *
+ *   first hop        NAVIGATION_PROBE_MS      = 5_000
+ * + first landing    STARTUP_PROBE_MS         = 5_000
+ * + replay hop       NAVIGATION_PROBE_MS      = 5_000
+ * + replay landing   STARTUP_RELOAD_PROBE_MS  = 3_000
+ *   ──────────────────────────────────────────────────
+ *   worst case                                = 18_000  ≤  STARTUP_PROBE_DEADLINE_MS = 20_000
+ *
+ * so even the slowest first hop leaves a complete replay inside the deadline. That is the gap this task closes:
+ * at the old deadline (14_000) an 8s first hop plus an 8s landing probe spent the deadline before the throw, the
+ * 631ms residual the failing run measured was all `attempt 2` ever received, and `page.reload` was dead code —
+ * the guard died in the startup form on an otherwise-green tree whenever a transient browser network flap
+ * (`net::ERR_NETWORK_CHANGED`), a Vite mid-run `full-reload`, or an auth cold boot (`Loading authentication
+ * state…`) made the first landing miss.
+ *
+ * The value is derived from *this* spec's overhead, not copied. It creates its account over the API and pays only
+ * the boot, the launch and the warm-up. 20s keeps a bounded-failure run inside the family's ceiling (the 55s
+ * single-spec watchdog and the config's own 60s kill) and is the smallest round value above the 18s worst case.
  */
-const STARTUP_PROBE_DEADLINE_MS = 14_000;
+const STARTUP_PROBE_DEADLINE_MS = 20_000;
 
 /**
  * What the startup pages said, kept for one purpose: a startup red has to *explain* a document that was
@@ -522,20 +554,35 @@ const navigateBounded = async (
   const budgetMs = () => Math.max(1, deadline - Date.now());
   let navigationFailure: string | null = null;
   for (let attempt = 1; ; attempt += 1) {
+    // Which hop this is, named before it is taken: the first-load `goto` or a replay `reload`. Both are logged
+    // below, so a run's own output records every navigation attempt it made — hop 1, then each `page.reload` by
+    // number — rather than only the attempt that happened to land. A replay claimed by reading the constants is
+    // not the same as a replay observed in the log, and this is the log the criterion is read from.
+    const isFirstHop = attempt === 1 && kind === 'first-load';
+    const hopKind = isFirstHop ? 'page.goto' : 'page.reload';
+    const hopTimeout = Math.min(NAVIGATION_PROBE_MS, budgetMs());
+    const hopStartedAt = Date.now();
+    console.log(
+      `[e2e] client startup: hop ${attempt} (${hopKind} ${url}) begins with ${hopTimeout}ms of navigation budget`,
+    );
     try {
-      if (attempt === 1 && kind === 'first-load') {
-        await page.goto(url, { timeout: Math.min(NAVIGATION_PROBE_MS, budgetMs()) });
+      if (isFirstHop) {
+        await page.goto(url, { timeout: hopTimeout });
       } else {
-        await page.reload({ timeout: Math.min(NAVIGATION_PROBE_MS, budgetMs()) });
+        await page.reload({ timeout: hopTimeout });
       }
       navigationFailure = null;
+      console.log(`[e2e] client startup: hop ${attempt} (${hopKind}) navigated in ${Date.now() - hopStartedAt}ms`);
     } catch (error) {
       navigationFailure = error instanceof Error ? error.message : String(error);
+      console.log(
+        `[e2e] client startup: hop ${attempt} (${hopKind}) did not finish navigating in ${hopTimeout}ms: ${navigationFailure}`,
+      );
     }
-    const landingBudget = Math.min(attempt === 1 ? STARTUP_PROBE_MS : STARTUP_RELOAD_PROBE_MS, budgetMs());
+    const landingBudget = Math.min(isFirstHop ? STARTUP_PROBE_MS : STARTUP_RELOAD_PROBE_MS, budgetMs());
     if (await landing.present(landingBudget)) {
       console.log(
-        `[e2e] client startup: ${landing.label()} landed after ${Date.now() - startedAt}ms (attempt ${attempt})`,
+        `[e2e] client startup: ${landing.label()} landed after ${Date.now() - startedAt}ms (attempt ${attempt}, ${hopKind})`,
       );
       return;
     }

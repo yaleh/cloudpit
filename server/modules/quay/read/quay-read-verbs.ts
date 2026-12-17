@@ -16,16 +16,19 @@ import { QUAY_FAN_IN_READ_COMMAND, QUAY_SUITE_READ_COMMAND } from './quay-suite-
 
 /**
  * The windows the Loop pulse card offers, in hours — quay's own set, with quay's own default.
- * A window is a *data* filter (the interval set is re-selected), never a visual zoom.
+ * A window is a *data* filter (the interval set is re-selected), never a visual zoom. The live
+ * windows run to 24h; 168/720 are the history ranges, which an older plugin silently clamps
+ * back to its default (the echo check in `createGanttCollector` turns that into a stated
+ * `plugin-lacks-wide-window` reading instead of drawing a 3h window as 30d).
  */
-export const QUAY_GANTT_WINDOW_HOURS = [1, 3, 6, 12] as const;
+export const QUAY_GANTT_WINDOW_HOURS = [1, 3, 6, 12, 24, 168, 720] as const;
 export const DEFAULT_QUAY_GANTT_WINDOW_HOURS = 3;
 
 /**
  * Coerces a requested window to one this card offers, falling back to the default.
  *
  * The set is closed deliberately: the window drives how far back the history read and the
- * packing go, and the card has a button for exactly these four values. Anything else — a
+ * packing go, and the card has a control for exactly these seven values. Anything else — a
  * negative, a fraction, a string from a stray query param — reads as "not a window I offer"
  * rather than being honoured, so a malformed request can never widen the read.
  */
@@ -141,6 +144,16 @@ export const QUAY_READ_ONLY_COMMANDS: readonly (readonly string[])[] = [
   // has taken and every other flag combination is still refused by equality.
   ['task', 'list', '--json', '--no-body'],
   ['goal', 'list', '--json'],
+  // The goal capability probe's own read: `goal list --help` is the only surface that says
+  // whether the optional `--no-body` thin projection exists, and it is never used to read
+  // state. A separate exact-match entry (not `['goal', 'list', '--help', …]` as a prefix), so
+  // no other goal flag combination becomes reachable.
+  ['goal', 'list', '--help'],
+  // The thin goal projection behind the session mention reading (quay v0.36.0+): the same read
+  // with the body/criterion/expect/origin/statusLog fields dropped — exactly the fields the
+  // mention join never renders. Its own exact-match entry, so the reader may only fall back to
+  // the full row above, never widen to a different flag.
+  ['goal', 'list', '--json', '--no-body'],
   ['adr', 'list', '--json'],
   // The Tests and Fan-in cards' readings. quay 0.24.0 publishes both as bounded JSON from its
   // own readers, so Cloudpit no longer parses `.quay/` carrier files itself. Exact-match entries

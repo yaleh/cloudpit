@@ -67,14 +67,15 @@ function createPassiveDriver(): IProviderHostDriver {
   };
 }
 
-test('AC1-AC3/AC6: dead resident is actionable; live resident and running are skipped with reasons', async () => {
+test('AC1-AC3/AC6: dead resident is actionable; a live resident is released and deleted; running is skipped', async () => {
   const DEAD_RESIDENT = 'bulk-dead-resident';
   const LIVE_RESIDENT = 'bulk-live-resident';
   const RUNNING = 'bulk-running';
   await withIsolatedDatabase(async () => {
+    const processing = new Set<string>([RUNNING]);
     installChatRunRegistryPort({
       ...idleRegistry,
-      isProcessing: (sessionId: string) => sessionId === RUNNING,
+      isProcessing: (sessionId: string) => processing.has(sessionId),
     });
     let liveHost: ProcessHost | null = null;
     try {
@@ -91,45 +92,46 @@ test('AC1-AC3/AC6: dead resident is actionable; live resident and running are sk
         driver: createPassiveDriver(),
       });
 
-      // AC3: the selection counts the same live pair the action respects; the
-      // dead resident is NOT protected even though its stored mode is resident.
+      // AC3: the selection reports the same live pair the action observes; the
+      // dead resident is NOT live even though its stored mode is resident.
       const selection = sessionsService.createSessionSelection({ untitled: true, olderThanDays: 30 });
       assert.equal(selection.count, 3, 'the whole facet is frozen, protected rows included');
       assert.deepEqual(selection.protected, { running: 1, liveHost: 1 });
 
-      // AC1/AC2: one dead resident deleted; the live resident and the running
-      // run skipped with distinguishable reasons and exact counts.
+      // AC1/AC2: the dead resident and the live resident are both disposed; the
+      // live host is released first (the one policy both entry points share),
+      // and only the owed run is skipped.
       const result = await sessionsService.bulkMaintainSessions({
         selectionToken: selection.selectionToken,
         action: 'delete',
       });
 
-      assert.equal(result.completed, 1);
-      assert.equal(result.skipped, 2);
-      assert.deepEqual(result.skippedByReason, { running: 1, liveHost: 1, notFound: 0, notOwner: 0 });
+      assert.equal(result.completed, 2);
+      assert.equal(result.skipped, 1);
+      assert.deepEqual(result.skippedByReason, { running: 1, hostCloseFailed: 0, notFound: 0, notOwner: 0 });
       assert.deepEqual(
         result.results.map((entry) => [entry.sessionId, entry.action, entry.reason ?? '']).sort(),
         [
           [DEAD_RESIDENT, 'deleted', ''],
-          [LIVE_RESIDENT, 'skipped', 'live-host'],
+          [LIVE_RESIDENT, 'deleted', ''],
           [RUNNING, 'skipped', 'running'],
         ],
       );
       assert.equal(sessionsDb.getSessionById(DEAD_RESIDENT), null, 'a dead resident row must be deleted');
-      assert.ok(sessionsDb.getSessionById(LIVE_RESIDENT), 'a live resident row must survive the action');
+      assert.equal(sessionsDb.getSessionById(LIVE_RESIDENT), null, 'a live resident row is released, then deleted');
+      assert.equal(sessionHostManager.liveHostForSession(LIVE_RESIDENT), null, 'its host was released');
       assert.ok(sessionsDb.getSessionById(RUNNING), 'a running row must survive the action');
 
-      // AC6 positive control: the protection came from the live HOST, not the
-      // stored `resident` preference. Close the host and the same row deletes.
-      sessionHostManager.closeHost(liveHost.hostId, 'user');
-      liveHost = null;
-      const afterClose = await sessionsService.bulkMaintainSessions({
-        sessionIds: [LIVE_RESIDENT],
+      // AC6 positive control: the refusal came from the live RUN, not the
+      // stored `resident` preference. End the run and the same row deletes.
+      processing.delete(RUNNING);
+      const afterRun = await sessionsService.bulkMaintainSessions({
+        sessionIds: [RUNNING],
         action: 'delete',
       });
-      assert.equal(afterClose.completed, 1, 'closing the host makes the resident row deletable');
-      assert.deepEqual(afterClose.skippedByReason, { running: 0, liveHost: 0, notFound: 0, notOwner: 0 });
-      assert.equal(sessionsDb.getSessionById(LIVE_RESIDENT), null);
+      assert.equal(afterRun.completed, 1, 'ending the run makes the row deletable');
+      assert.deepEqual(afterRun.skippedByReason, { running: 0, hostCloseFailed: 0, notFound: 0, notOwner: 0 });
+      assert.equal(sessionsDb.getSessionById(RUNNING), null);
     } finally {
       if (liveHost) sessionHostManager.closeHost(liveHost.hostId, 'user');
       installChatRunRegistryPort(idleRegistry);
@@ -152,7 +154,7 @@ test('AC2: notFound and notOwner are counted, not just reported as a bare skip',
 
       assert.equal(result.completed, 0);
       assert.equal(result.skipped, 2);
-      assert.deepEqual(result.skippedByReason, { running: 0, liveHost: 0, notFound: 1, notOwner: 1 });
+      assert.deepEqual(result.skippedByReason, { running: 0, hostCloseFailed: 0, notFound: 1, notOwner: 1 });
       assert.deepEqual(
         result.results.map((entry) => [entry.sessionId, entry.reason ?? '']).sort(),
         [
@@ -192,7 +194,7 @@ test('explicit id list: the delete path removes the transcript and every superse
         });
         assert.equal(deleted.completed, 1);
         assert.equal(deleted.results[0].action, 'deleted');
-        assert.deepEqual(deleted.skippedByReason, { running: 0, liveHost: 0, notFound: 0, notOwner: 0 });
+        assert.deepEqual(deleted.skippedByReason, { running: 0, hostCloseFailed: 0, notFound: 0, notOwner: 0 });
         assert.equal(sessionsDb.getSessionById('bulk-delete'), null);
         await assert.rejects(access(transcript));
         await assert.rejects(access(superseded));

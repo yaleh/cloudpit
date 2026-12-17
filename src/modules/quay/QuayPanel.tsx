@@ -12,7 +12,6 @@ import type {
   QuayViewContract,
 } from '@/shared/types';
 import {
-  QUAY_GOAL_STATUS_PERCENT,
   QUAY_IN_FLIGHT_PHASE_META,
   QUAY_TASK_BADGE_BASE_CLASS,
 } from '@/shared/constants';
@@ -375,7 +374,9 @@ function TaskLedger({ tasks }: { tasks: QuaySnapshot['tasks'] }) {
 /** Stage goals card: a status breakdown plus one row per recent goal, each with a flat progress bar. */
 function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
   const statuses = Object.entries(goals?.breakdown.byStatus ?? {}).sort((a, b) => b[1] - a[1]);
-  const recent = goals?.breakdown.recent ?? [];
+  // The server counts and lists goal-kind rows only. A snapshot cached by a pre-fix
+  // server can still carry criterion rows, and a criterion is never a stage goal.
+  const recent = (goals?.breakdown.recent ?? []).filter((goal) => goal.kind !== 'criterion');
   // DRAFTS BEFORE ACHIEVED. `recent` is ranked by `updatedAt`, so a store with hundreds of
   // achieved goals fills the card with full bars and buries the handful that still need work.
   // A stable sort keeps each group's own recency order.
@@ -423,15 +424,10 @@ function StageGoals({ goals }: { goals: QuaySnapshot['goals'] }) {
                     {goal.title}
                   </div>
                   {/*
-                    An achieved goal has nothing left to complete: a full-width 100% bar is a
-                    wall of colour that says the same thing in every row. Only unfinished
-                    statuses draw a progress bar; the status text still says 「achieved」.
+                    No progress bar here. The snapshot's goal rows carry no measured completion
+                    ratio, so a status-derived bar was a constant dressed up as a reading. The
+                    status text is the only thing this card can honestly say per row.
                   */}
-                  {goal.status !== 'achieved' && (
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-muted" data-testid="quay-panel-stage-goals-bar">
-                      <div className="h-full rounded bg-primary" style={{ width: `${QUAY_GOAL_STATUS_PERCENT[goal.status] ?? 0}%` }} />
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>
@@ -787,13 +783,11 @@ function DetailsCard({
 }
 
 /**
- * Loop pulse card: quay's own packed gantt lanes for this project's recent worker runs.
- *
- * The lanes are computed upstream (by quay's `lanes` verb, over its `dashboard-kernel`), not
- * here — see `LoopPulseGantt`. A `null` reading never renders as an empty chart: an unreported
- * lane set and a genuinely idle window are different readings, and only one of them means
- * "nothing ran". When the host can change the window, the card still renders (selector included)
- * and states the reason in place of the plot; otherwise the reading is a plain unavailable line.
+ * Loop pulse card: quay's own packed gantt lanes for this project's recent worker runs. The
+ * lanes are computed upstream by quay's `lanes` verb, not here (see `LoopPulseGantt`). A `null`
+ * reading never renders as an empty chart: an unreported lane set and a genuinely idle window
+ * are different readings. When the host can change the window, the card still renders (selector
+ * included) and states the reason in place of the plot.
  */
 function LoopPulseCard({
   gantt,
@@ -801,12 +795,15 @@ function LoopPulseCard({
   windowHours,
   onWindowChange,
   refreshing,
+  isMobile = false,
 }: {
   gantt: QuaySnapshot['gantt'];
   ganttUnavailable?: QuaySnapshot['ganttUnavailable'];
   windowHours?: number;
   onWindowChange?: (hours: number) => void;
   refreshing?: boolean;
+  /** True below 768 px: the selector is a native select (the panel already folds details there). */
+  isMobile?: boolean;
 }) {
   const lanes = gantt ?? null;
 
@@ -824,6 +821,7 @@ function LoopPulseCard({
           onWindowChange={onWindowChange}
           refreshing={refreshing}
           unavailableReason={ganttUnavailable ?? null}
+          isMobile={isMobile}
         />
       ) : (
         <p className="text-xs text-muted-foreground" data-testid="quay-panel-loop-pulse-unavailable">
@@ -1037,11 +1035,9 @@ function LoadedQuayPanel({
       )}
 
       {/*
-        Layer 1 (lower half) + Layer 2: the three time charts on the left and the current
-        session's panel on the right. On desktop they sit side by side (charts ~3/5, session
-        ~2/5); below `lg` they stack with the charts first. The charts share one container and
-        one window, so their time axes line up — they used to live in separate cells of a
-        two-column grid.
+        Layer 1 (lower half) + Layer 2: the three time charts and the session panel. On desktop
+        they sit side by side; below `lg` they stack with the charts first. They share one
+        container and one window, so the three time axes line up.
       */}
       <div
         data-testid="quay-tab-layers"
@@ -1054,6 +1050,7 @@ function LoadedQuayPanel({
             windowHours={windowHours}
             onWindowChange={onWindowChange}
             refreshing={ganttRefreshing}
+            isMobile={collapsibleDetails}
           />
           <TestsCard tests={snapshot.tests} window={timelineWindow} reading={snapshot.carrierReadings?.suite} />
           <FanInCard fanIn={snapshot.fanIn} window={timelineWindow} reading={snapshot.carrierReadings?.fanIn} />

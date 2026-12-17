@@ -19,8 +19,8 @@
  * is logged; it never throws into the turn that asked for it.
  */
 import { sessionProfileBindingDb } from '@/modules/database/index.js';
-import { AGY_GOOGLE_OFFICIAL_PROFILE_ID } from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
-import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/agy-turn-model-resolution.js';
+import { AGY_GOOGLE_OFFICIAL_PROFILE_ID } from '@/modules/providers/list/agy/host/catalog/agy-profile-catalog.js';
+import type { AgyResolvedModelFallback } from '@/modules/providers/list/agy/host/turn/agy-turn-model-resolution.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import type {

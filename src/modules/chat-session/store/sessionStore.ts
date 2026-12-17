@@ -38,6 +38,16 @@ import {
 } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
+import type {
+  OlderPageFailureCode,
+  OlderPageFailureSource,
+} from '@/modules/chat-session/utils/session/history/olderHistoryState';
+import {
+  readOlderPage,
+  readOlderWindow,
+  type OlderPageFetchResult,
+  type OlderWindowReadResult,
+} from '@/modules/chat-session/store/sessionOlderPageRead';
 import {
   EMPTY,
   createEmptySlot,
@@ -64,7 +74,6 @@ import {
   requestSessionWindow,
   trimWindowToCap,
   unionWindowBack,
-  unionWindowFront,
   windowIdOf,
   type ScrubWindowPage,
 } from '@/modules/chat-session/store/sessionStoreWindow';
@@ -121,6 +130,9 @@ async function refreshLatestSlotFromServer(
     limit,
     offset: 0,
   });
+  if (!canRequest()) {
+    return { applied: false, changed: false, deferred: true };
+  }
 
   let nextServerMessages: NormalizedMessage[] | null = null;
   let nextHasMore = previousHasMore;
@@ -157,6 +169,9 @@ async function refreshLatestSlotFromServer(
       }
 
       const bridgePage = await requestSessionHistoryPage(sessionId, bridgeRequest);
+      if (!canRequest()) {
+        return { applied: false, changed: false, deferred: true };
+      }
       if (bridgePage.total !== latestPage.total) {
         console.warn(`[SessionStore] History changed while bridging ${sessionId}; retaining cached suffix.`);
         return { applied: false, changed: false, deferred: false };
@@ -281,6 +296,30 @@ export function createSessionStore() {
   }, []);
 
   /**
+   * The bar's older-page failure reading, per session.
+   *
+   * A failed read is a fact about the session's history, not about one React
+   * render, so it lives beside the slots: switching away and back must not
+   * resurrect a failure, and a takeover (`aborted`) is never recorded.
+   */
+  const olderPageFailures = new Map<string, { code: OlderPageFailureCode; source: OlderPageFailureSource }>();
+  const setOlderPageFailure = (
+    sessionId: string,
+    source: OlderPageFailureSource,
+    code: OlderPageFailureCode,
+  ): void => {
+    olderPageFailures.set(sessionId, { code, source });
+    notify(sessionId);
+  };
+  const clearOlderPageFailure = (sessionId: string): void => {
+    if (olderPageFailures.delete(sessionId)) notify(sessionId);
+  };
+  const getOlderPageFailure = (sessionId: string): OlderPageFailureCode | null =>
+    olderPageFailures.get(sessionId)?.code ?? null;
+  const getOlderPageFailureSource = (sessionId: string): OlderPageFailureSource =>
+    olderPageFailures.get(sessionId)?.source ?? 'older';
+
+  /**
    * Fetch messages from the provider sessions endpoint and populate serverMessages.
    *
    * Provider and project metadata are resolved server-side from `sessionId`.
@@ -292,6 +331,8 @@ export function createSessionStore() {
       limit?: number | null;
       offset?: number;
       canRequest?: CanRequestHistory;
+      /** Record a failed full read as the bar's error (the `Load all` press). */
+      trackOlderPageFailure?: boolean;
     } = {},
   ) => {
     const slot = getSlot(sessionId);
@@ -299,7 +340,12 @@ export function createSessionStore() {
     notify(sessionId);
 
     return enqueueHistoryMutation(slot, async () => {
-      const { canRequest = () => true, ...requestOptions } = opts;
+      const {
+        canRequest = () => true,
+        trackOlderPageFailure = false,
+        ...requestOptions
+      } = opts;
+      if (trackOlderPageFailure) clearOlderPageFailure(sessionId);
       if (!canRequest()) {
         slot.status = 'idle';
         notify(sessionId);
@@ -308,6 +354,11 @@ export function createSessionStore() {
 
       try {
         const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        if (!canRequest()) {
+          slot.status = 'idle';
+          notify(sessionId);
+          return null;
+        }
         applyTurnInterrupted(slot, data);
         slot.serverMessages = data.messages;
         slot.total = data.total;
@@ -339,11 +390,13 @@ export function createSessionStore() {
           slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
         }
 
+        if (trackOlderPageFailure) clearOlderPageFailure(sessionId);
         notify(sessionId);
         return slot;
       } catch (error) {
         console.error(`[SessionStore] fetch failed for ${sessionId}:`, error);
         slot.status = 'error';
+        if (trackOlderPageFailure) setOlderPageFailure(sessionId, 'all', 'failed');
         notify(sessionId);
         return slot;
       }
@@ -353,77 +406,40 @@ export function createSessionStore() {
   /**
    * Load older (paginated) messages and prepend to serverMessages.
    */
+  /** Reads the complete persisted transcript without mutating the visible session slot. */
+  const readFullTranscript = stable(async (
+    sessionId: string,
+    opts: { canRequest?: CanRequestHistory } = {},
+  ): Promise<NormalizedMessage[] | null> => {
+    const canRequest = opts.canRequest ?? (() => true);
+    if (!canRequest()) return null;
+    const data = await requestSessionHistoryPage(sessionId, { limit: null, offset: 0 });
+    return canRequest() ? data.messages : null;
+  }, []);
+
   const fetchMore = stable(async (
     sessionId: string,
     opts: {
       limit?: number;
       canRequest?: CanRequestHistory;
+      /** Overrides the automatic retry pause; tests pass `0`. */
+      retryDelayMs?: number;
     } = {},
-  ) => {
+  ): Promise<OlderPageFetchResult> => {
     const slot = getSlot(sessionId);
-    return enqueueHistoryMutation(slot, async () => {
-      let prependedCount = 0;
-      let changed = false;
-      const canRequest = opts.canRequest ?? (() => true);
-      if (!slot.hasMore || !canRequest()) return { slot, prependedCount };
-
-      try {
-        // A tail-relative offset can shift while JSONL is still growing. One
-        // bounded latest-page reconciliation realigns the cache, after which
-        // the older-page request is retried once with the new raw-row offset.
-        for (let attempt = 0; attempt < 2 && slot.hasMore; attempt++) {
-          if (!canRequest()) break;
-
-          const cachedMessages = slot.serverMessages;
-          const expectedTotal = slot.total;
-          const data = await requestSessionHistoryPage(sessionId, {
-            limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
-            offset: slot.offset,
-          });
-          // A late page must not mutate a slot whose reader took over mid-flight.
-          if (!canRequest()) break;
-          const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
-          const shiftedWhileFetching = data.total !== expectedTotal
-            || olderMerge.overlapLength > 0
-            || !olderPagePrecedesCachedHistory(data.messages, cachedMessages);
-
-          if (shiftedWhileFetching) {
-            if (attempt > 0 || !canRequest()) break;
-            const latestResult = await refreshLatestSlotFromServer(
-              sessionId,
-              slot,
-              SESSION_MESSAGES_PAGE_SIZE,
-              canRequest,
-            );
-            changed = changed || latestResult.changed;
-            if (!latestResult.applied) break;
-            continue;
-          }
-
-          slot.serverMessages = olderMerge.messages;
-          slot.hasMore = data.hasMore;
-          slot.total = data.total;
-          slot.startIndex = Math.max(0, slot.startIndex - olderMerge.prependedCount);
-          slot.endIndex = slot.startIndex + slot.serverMessages.length;
-          slot.offset = Math.max(0, slot.total - slot.startIndex);
-          slot.anchorIndex = clampIndex(slot.anchorIndex, slot.startIndex, slot.endIndex);
-          prependedCount = olderMerge.prependedCount;
-          if (data.tokenUsage !== undefined) {
-            slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
-          }
-          recomputeMergedIfNeeded(slot);
-          changed = true;
-          break;
-        }
-
-        if (changed) notify(sessionId);
-        return { slot, prependedCount };
-      } catch (error) {
-        console.error(`[SessionStore] fetchMore failed for ${sessionId}:`, error);
-        if (changed) notify(sessionId);
-        return { slot, prependedCount };
-      }
-    });
+    const canRequest = opts.canRequest ?? (() => true);
+    return enqueueHistoryMutation(slot, () => readOlderPage(
+      sessionId,
+      slot,
+      { limit: opts.limit, retryDelayMs: opts.retryDelayMs },
+      {
+        canRequest,
+        notify,
+        refreshLatest: refreshLatestSlotFromServer,
+        setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
+        clearFailure: () => clearOlderPageFailure(sessionId),
+      },
+    ));
   }, [getSlot, notify]);
 
   /**
@@ -866,10 +882,12 @@ export function createSessionStore() {
   const loadWindowAround = stable(async (
     sessionId: string,
     id: string,
-    opts: { before?: number; after?: number } = {},
+    opts: { before?: number; after?: number; canRequest?: CanRequestHistory } = {},
   ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
+      const canRequest = opts.canRequest ?? (() => true);
+      if (!canRequest()) return slot;
       slot.status = 'loading';
       notify(sessionId);
       try {
@@ -878,6 +896,11 @@ export function createSessionStore() {
           before: opts.before,
           after: opts.after,
         });
+        if (!canRequest()) {
+          slot.status = 'idle';
+          notify(sessionId);
+          return slot;
+        }
         const located = page.messages.findIndex((message) => windowIdOf(message) === id);
         applyWindowPage(slot, page, page.startIndex + Math.max(0, located));
         trimWindowToCap(slot);
@@ -965,36 +988,14 @@ export function createSessionStore() {
    */
   const loadBefore = stable(async (
     sessionId: string,
-    opts: { limit?: number } = {},
-  ) => {
+    opts: { limit?: number; canRequest?: CanRequestHistory; retryDelayMs?: number } = {},
+  ): Promise<OlderWindowReadResult> => {
     const slot = getSlot(sessionId);
-    return enqueueHistoryMutation(slot, async () => {
-      const first = slot.serverMessages[0];
-      if (!first || slot.startIndex === 0) return slot;
-      try {
-        const page = await requestSessionWindow(sessionId, {
-          around: windowIdOf(first),
-          before: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
-          after: 0,
-        });
-        slot.serverMessages = unionWindowFront(slot.serverMessages, page.messages);
-        slot.startIndex = page.startIndex;
-        slot.endIndex = slot.startIndex + slot.serverMessages.length;
-        slot.total = page.total;
-        slot.hasMore = page.hasMoreBefore;
-        slot.offset = Math.max(0, slot.total - slot.startIndex);
-        slot.attached = slot.endIndex >= slot.total;
-        slot.anchorIndex = clampIndex(slot.anchorIndex, slot.startIndex, slot.endIndex);
-        trimWindowToCap(slot);
-        slot.fetchedAt = Date.now();
-        recomputeMergedIfNeeded(slot);
-        notify(sessionId);
-        return slot;
-      } catch (error) {
-        console.error(`[SessionStore] older window read failed for ${sessionId}:`, error);
-        return slot;
-      }
-    });
+    return enqueueHistoryMutation(slot, () => readOlderWindow(sessionId, slot, opts, {
+      notify,
+      setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
+      clearFailure: () => clearOlderPageFailure(sessionId),
+    }));
   }, [getSlot, notify]);
 
   /**
@@ -1005,18 +1006,19 @@ export function createSessionStore() {
    */
   const loadAfter = stable(async (
     sessionId: string,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; canRequest?: CanRequestHistory } = {},
   ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
       const last = slot.serverMessages[slot.serverMessages.length - 1];
-      if (!last || slot.endIndex >= slot.total) return slot;
+      if (!last || slot.endIndex >= slot.total || (opts.canRequest && !opts.canRequest())) return slot;
       try {
         const page = await requestSessionWindow(sessionId, {
           around: windowIdOf(last),
           before: 0,
           after: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
         });
+        if (opts.canRequest && !opts.canRequest()) return slot;
         slot.serverMessages = unionWindowBack(slot.serverMessages, page.messages);
         slot.total = page.total;
         slot.endIndex = slot.startIndex + slot.serverMessages.length;
@@ -1041,14 +1043,20 @@ export function createSessionStore() {
    * buffer back into the rendered list. The explicit "take me to the end" move,
    * as opposed to {@link loadAfter}, which walks there one page at a time.
    */
-  const jumpToLatest = stable(async (sessionId: string) => {
+  const jumpToLatest = stable(async (
+    sessionId: string,
+    opts: { canRequest?: CanRequestHistory } = {},
+  ) => {
     const slot = getSlot(sessionId);
     return enqueueHistoryMutation(slot, async () => {
+      const canRequest = opts.canRequest ?? (() => true);
+      if (!canRequest()) return slot;
       try {
         const data = await requestSessionHistoryPage(sessionId, {
           limit: SESSION_MESSAGES_PAGE_SIZE,
           offset: 0,
         });
+        if (!canRequest()) return slot;
         slot.serverMessages = data.messages;
         slot.total = data.total;
         slot.hasMore = data.hasMore;
@@ -1125,6 +1133,7 @@ export function createSessionStore() {
 
   return memo(() => ({
     fetchFromServer,
+    readFullTranscript,
     fetchMore,
     appendRealtime,
     truncateAt,
@@ -1145,6 +1154,10 @@ export function createSessionStore() {
     getBufferedRealtimeCount,
     getMessages,
     getSessionSlot,
+    getOlderPageFailure,
+    getOlderPageFailureSource,
+    setOlderPageFailure,
+    clearOlderPageFailure,
     getTurnInterrupted,
     ensureOutline,
     fetchOutline,
@@ -1159,12 +1172,13 @@ export function createSessionStore() {
       };
     },
   }), [
-    fetchFromServer, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
+    fetchFromServer, readFullTranscript, fetchMore, appendRealtime, truncateAt, refreshLatestFromServer,
     setActiveSession, isStale, updateStreaming, finalizeStreaming,
     addResidentPending, applyCommandLifecycle,
     applyDeliveries,
     loadWindowAround, fetchScrubWindow, applyScrubWindow, loadBefore, loadAfter, jumpToLatest,
     getBufferedRealtimeCount, getMessages, getSessionSlot, ensureOutline, fetchOutline, getOutlineState, getOutline,
+    getOlderPageFailure, getOlderPageFailureSource, setOlderPageFailure, clearOlderPageFailure,
   ]);
 }
 

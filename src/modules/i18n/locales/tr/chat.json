@@ -241,13 +241,17 @@
     },
     "messages": {
       "showingOf": "{{total}} mesajdan {{shown}} tanesi gösteriliyor",
+      "loadedOf": "{{total}} mesajdan {{loaded}} tanesi yüklendi",
       "loadEarlier": "Önceki mesajları yükle",
       "loadAll": "Tüm mesajları yükle",
       "loadingAll": "Tüm mesajlar yükleniyor...",
       "allLoaded": "Tüm mesajlar yüklendi",
       "perfWarning": "Tüm mesajlar yüklendi — kaydırma yavaşlayabilir. Performansı geri getirmek için \"En alta git\"e tıkla.",
       "showEarlier": "Önceki mesajları göster",
-      "showAll": "Tüm mesajları göster"
+      "showAll": "Tüm mesajları göster",
+      "olderPageError": "Önceki mesajlar yüklenemedi",
+      "olderPageErrorNoProgress": "Önceki mesajlar yüklenemedi — geçmiş hâlâ değişiyor",
+      "retry": "Yeniden dene"
     }
   },
   "shell": {
@@ -489,5 +493,11 @@
     "alwaysAccept": "Her zaman kabul et",
     "alwaysReject": "Her zaman reddet"
   },
-  "messageNotFound": "Bu kimliğe sahip bir mesaj bulunamadı."
+  "messageNotFound": "Bu kimliğe sahip bir mesaj bulunamadı.",
+  "modelLibrary": {
+    "effortLevels": "Akıl yürütme düzeyleri",
+    "effortLevelsHint": "Cloudpit bu düzeyleri gönderecek; üst akışın bunlara uyup uymadığı doğrulanmadı.",
+    "effortSummary": "Akıl yürütme: {{levels}}",
+    "useClaudeLevels": "Claude düzeylerini kullan"
+  }
 }

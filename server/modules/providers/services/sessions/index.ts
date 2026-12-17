@@ -31,7 +31,7 @@ export { uiLastOpenedSessionService } from './ui-last-opened-session.service.js'
 export { sessionsService } from './sessions.service.js';
 export type { LifecycleModeSwitchResult } from './sessions.service.js';
 
-export { sessionSynchronizerService, synchronizeDshOwnerSessions } from './session-synchronizer.service.js';
+export { sessionSynchronizerService } from './session-synchronizer.service.js';
 
 export { createKeyedChangeCoalescer } from './journal-change-coalescer.js';
 

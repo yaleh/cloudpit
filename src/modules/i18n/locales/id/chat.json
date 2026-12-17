@@ -293,13 +293,17 @@
     },
     "messages": {
       "showingOf": "Menampilkan {{shown}} dari {{total}} pesan",
+      "loadedOf": "Dimuat {{loaded}} dari {{total}} pesan",
       "loadEarlier": "Muat pesan sebelumnya",
       "loadAll": "Muat semua pesan",
       "loadingAll": "Memuat semua pesan...",
       "allLoaded": "Semua pesan telah dimuat",
       "perfWarning": "Semua pesan telah dimuat — scrolling mungkin lebih lambat. Klik \"Gulir ke bawah\" untuk memulihkan performa.",
       "showEarlier": "Tampilkan pesan sebelumnya",
-      "showAll": "Tampilkan semua pesan"
+      "showAll": "Tampilkan semua pesan",
+      "olderPageError": "Tidak dapat memuat pesan sebelumnya",
+      "olderPageErrorNoProgress": "Tidak dapat memuat pesan sebelumnya — riwayat masih berubah",
+      "retry": "Coba lagi"
     }
   },
   "shell": {
@@ -580,5 +584,11 @@
     "alwaysAccept": "Selalu terima",
     "alwaysReject": "Selalu tolak"
   },
-  "messageNotFound": "Tidak ada pesan dengan id itu."
+  "messageNotFound": "Tidak ada pesan dengan id itu.",
+  "modelLibrary": {
+    "effortLevels": "Tingkat penalaran",
+    "effortLevelsHint": "Cloudpit akan mengirim tingkat ini; apakah upstream menghormatinya belum diverifikasi.",
+    "effortSummary": "Penalaran: {{levels}}",
+    "useClaudeLevels": "Gunakan level Claude"
+  }
 }

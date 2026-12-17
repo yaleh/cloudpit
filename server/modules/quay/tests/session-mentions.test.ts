@@ -15,6 +15,7 @@ import { createQuayService } from '../service/index.js';
 import type { QuayCommandRunner, QuayTaskStatusRow } from '../read/index.js';
 import { createQuayTaskEvents } from '../task/quay-task-events.service.js';
 import type { QuayTaskEventsTimers } from '../task/quay-task-log-parse.js';
+import { createSessionMentionsGoalCache } from '../session-mentions-goal-cache.js';
 import {
   createSessionMentionsService,
   type SessionMentionsDependencies,
@@ -300,6 +301,9 @@ function createHarness(options: {
       harness.goalRowReads += 1;
       return goalRows;
     },
+    // The carrier identity is injected by `quay.module.ts` in production; a test that cares
+    // about freshness overrides it. `null` is "cannot tell", which makes every hit fail open.
+    readGoalCarrierIdentity: () => null,
     readTaskIndex: () => ({
       state: options.indexState ?? 'cold',
       tasks: new Map((options.indexRows ?? []).map((row) => [row.taskId, row])),
@@ -700,8 +704,8 @@ test('AC4 — status from the index, phase from in-flight lanes, and task → go
   assert.equal(byId.get('t-3')?.goalId, null);
 
   assert.deepEqual(reading.goals, [
-    { goalId: 'GOAL-100', title: 'goal one hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: false },
-    { goalId: 'GOAL-200', title: 'goal two hundred', status: 'achieved', viaTaskCount: 1, mentionedDirectly: true },
+    { goalId: 'GOAL-100', title: 'goal one hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: false, criteriaTotal: 1, criteriaAchieved: 1 },
+    { goalId: 'GOAL-200', title: 'goal two hundred', status: 'achieved', viaTaskCount: 1, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 0 },
   ], 'both provenances of one goal are covered, and the order is by goal id');
 });
 
@@ -730,6 +734,59 @@ test('AC4 — a goal named only directly, only via a task, and both ways appears
     ['GOAL-300', 1, true],
     ['GOAL-400', 1, false],
   ]);
+});
+
+// --------------------------- GOAL CRITERIA PROGRESS ------------
+
+test('goal criteria — a goal reports how many linked criteria exist, and how many are achieved', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-A and GOAL-B')],
+    goalRows: [
+      { id: 'GOAL-A', title: 'goal a', status: 'active', kind: 'goal', goal: null },
+      { id: 'GOAL-B', title: 'goal b', status: 'active', kind: 'goal', goal: null },
+      { id: 'AC-1', title: 'one', status: 'achieved', kind: 'criterion', goal: 'GOAL-A' },
+      { id: 'AC-2', title: 'two', status: 'active', kind: 'criterion', goal: 'GOAL-A' },
+      { id: 'AC-3', title: 'three', status: 'achieved', kind: 'criterion', goal: 'GOAL-B' },
+    ],
+  });
+
+  const byId = new Map((await read(harness)).goals.map((goal) => [goal.goalId, goal]));
+  assert.equal(byId.get('GOAL-A')?.criteriaTotal, 2, 'AC-1 + AC-2 point at GOAL-A');
+  assert.equal(byId.get('GOAL-A')?.criteriaAchieved, 1, 'only AC-1 is achieved');
+  assert.equal(byId.get('GOAL-B')?.criteriaTotal, 1, 'a 1/1 goal reports its single criterion');
+  assert.equal(byId.get('GOAL-B')?.criteriaAchieved, 1);
+});
+
+test('goal criteria — retired/superseded criteria do not count, ids match case-insensitively, and a repeated row counts once', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-C')],
+    goalRows: [
+      { id: 'GOAL-C', title: 'goal c', status: 'active', kind: 'goal', goal: null },
+      { id: 'AC-1', title: 'live', status: 'achieved', kind: 'criterion', goal: 'goal-c' },
+      { id: 'AC-1', title: 'live (repeated row)', status: 'achieved', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-2', title: 'retired', status: 'retired', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-3', title: 'superseded', status: 'superseded', kind: 'criterion', goal: 'GOAL-C' },
+      { id: 'AC-4', title: 'open', status: 'active', kind: 'criterion', goal: 'GOAL-C' },
+    ],
+  });
+
+  const goal = (await read(harness)).goals[0];
+  assert.equal(goal?.goalId, 'GOAL-C');
+  assert.equal(goal?.criteriaTotal, 2, 'AC-1 (once, lower-case goal link) + AC-4; retired/superseded excluded');
+  assert.equal(goal?.criteriaAchieved, 1);
+});
+
+test('goal criteria — an unreadable goal list fabricates no counts', async () => {
+  const harness = createHarness({
+    rows: [assistantText('GOAL-A')],
+    dependencies: { readGoalRows: async () => null },
+  });
+
+  assert.deepEqual(
+    (await read(harness)).goals,
+    [],
+    'without a goal reading there is no goal row, so there is no count to invent',
+  );
 });
 
 test('AC4 — task order is lastMentionAt descending, ties by id; a task with no instant sorts last', async () => {
@@ -972,8 +1029,8 @@ test('event chain — a delivered ready→done transition changes the mention re
       return true;
     },
     capabilities: {
-      read: () => ({ taskLog: 'available', lanes: 'available' }),
-      probe: async () => ({ taskLog: 'available', lanes: 'available' }),
+      read: () => ({ taskLog: 'available', lanes: 'available', goalListNoBody: 'available' }),
+      probe: async () => ({ taskLog: 'available', lanes: 'available', goalListNoBody: 'available' }),
     },
     runCommand: async (_cwd, args) => {
       commandCalls.push([...args]);
@@ -1028,6 +1085,7 @@ test('event chain — a delivered ready→done transition changes the mention re
       return [taskRow('task-a', { title: 'cli title', status: 'ready' })];
     },
     readGoalRows: async () => [],
+    readGoalCarrierIdentity: () => null,
     readTaskIndex: () => ({ state: 'ready', tasks: indexTasks }),
     readMonitorState: (projectId) => events.readMonitorState(projectId),
     requestTaskIndexLoad: () => {
@@ -1143,7 +1201,77 @@ test('goal cache — a failed read keeps the unavailable semantics and is never 
   assert.equal(retried.tasks[0]?.goalId, 'GOAL-600', 'the retry answers the real join');
 });
 
-test('goal cache / CLI arm — every field except the added sources is unchanged', async () => {
+test('goal cache — a changed goal-carrier identity invalidates the warm entry, and an unreadable identity fails open', async () => {
+  let identity: string | null = '2:1000';
+  let spawns = 0;
+  let rows: SessionMentionsGoalRow[] = [
+    { id: 'GOAL-900', title: 'goal nine hundred', status: 'active', kind: 'goal', goal: null },
+  ];
+  const harness = createHarness({
+    rows: [assistantText('GOAL-900 and GOAL-901 are both named')],
+    dependencies: {
+      readGoalCarrierIdentity: () => identity,
+      readGoalRows: async () => {
+        spawns += 1;
+        return rows;
+      },
+    },
+  });
+
+  const first = await read(harness);
+  assert.equal(first.sources.goals, 'cli', 'the first request spawns `goal list`');
+  assert.equal(spawns, 1);
+
+  const second = await read(harness);
+  assert.equal(second.sources.goals, 'cache', 'an unchanged identity inside the TTL is a cache hit');
+  assert.equal(spawns, 1);
+
+  // A goal was written less than 60 s after the first read: the carrier count/mtime changed.
+  identity = '3:2000';
+  rows = [
+    ...rows,
+    { id: 'GOAL-901', title: 'goal nine hundred one', status: 'active', kind: 'goal', goal: null },
+  ];
+  const third = await read(harness);
+  assert.equal(third.sources.goals, 'cli', 'a changed carrier identity re-reads BEFORE the TTL expires');
+  assert.equal(spawns, 2);
+  assert.deepEqual(
+    third.goals.map((goal) => goal.goalId),
+    ['GOAL-900', 'GOAL-901'],
+    'the row written mid-TTL is visible immediately',
+  );
+
+  // An unreadable carrier directory is "cannot tell", not "the store is empty": fail OPEN.
+  identity = null;
+  const fourth = await read(harness);
+  assert.equal(fourth.sources.goals, 'cache', 'an unreadable identity uses the cached reading');
+  assert.equal(spawns, 2, 'a failed identity read spawns nothing');
+  assert.deepEqual(
+    fourth.goals.map((goal) => goal.goalId),
+    ['GOAL-900', 'GOAL-901'],
+    'the cached rows are not degraded to empty by the identity failure',
+  );
+});
+
+test('goal cache — invalidate() drops a warm entry so the next read spawns even when the identity is unchanged', async () => {
+  let spawns = 0;
+  const cache = createSessionMentionsGoalCache<SessionMentionsGoalRow>({
+    readGoalRows: async () => {
+      spawns += 1;
+      return [{ id: 'GOAL-1', title: 'goal one', status: 'active', kind: 'goal', goal: null }];
+    },
+    readIdentity: () => '1:100',
+    now: () => 1_000,
+  });
+
+  assert.equal((await cache.read('/repo')).source, 'cli');
+  assert.equal((await cache.read('/repo')).source, 'cache');
+  cache.invalidate('/repo');
+  assert.equal((await cache.read('/repo')).source, 'cli', 'invalidate() forces the next read to spawn');
+  assert.equal(spawns, 2);
+});
+
+test('goal cache / CLI arm — every field except the added sources and the two criterion counts is unchanged', async () => {
   const harness = createHarness({
     rows: [assistantText('t-1 runs, GOAL-800 is named', '2026-10-25T09:00:00.000Z')],
     taskRows: [taskRow('t-1', { status: 'ready', goalAc: 'AC-800' })],
@@ -1173,11 +1301,11 @@ test('goal cache / CLI arm — every field except the added sources is unchanged
       },
     ],
     goals: [
-      { goalId: 'GOAL-800', title: 'goal eight hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: true },
+      { goalId: 'GOAL-800', title: 'goal eight hundred', status: 'active', viaTaskCount: 1, mentionedDirectly: true, criteriaTotal: 1, criteriaAchieved: 0 },
     ],
     transcript: 'ok',
     generatedAt: '2026-10-25T12:00:00.000Z',
-  }, 'the pre-existing document is untouched; only `sources` was added');
+  }, 'the pre-existing fields are untouched; only `sources` and the two criterion counts were added');
   assert.deepEqual(sources, { tasks: 'cli', goals: 'cli' });
 });
 

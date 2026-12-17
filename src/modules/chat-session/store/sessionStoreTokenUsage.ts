@@ -15,6 +15,7 @@ import {
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
 import { retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
 import { withBlockKeysCarriedOntoServer } from '@/modules/chat-session/store/sessionStoreWindow';
+import { blockIdentityOf, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
 
 // Token usage is JSON response data, so compare its serialized value instead
 // of treating each freshly parsed response object as a state change.
@@ -104,6 +105,7 @@ export function pruneRealtimeSupersededByServer(
   realtimeMessages: NormalizedMessage[],
   blockKeyByRowId: Map<string, string>,
   serverWindowStart = 0,
+  telemetry?: TranscriptMergeTelemetry,
 ): { serverMessages: NormalizedMessage[]; realtimeMessages: NormalizedMessage[] } {
   for (const message of realtimeMessages) {
     if (message.blockKey && !blockKeyByRowId.has(message.id)) {
@@ -111,11 +113,12 @@ export function pruneRealtimeSupersededByServer(
     }
   }
 
-  // The page is served unlabelled (a history read never stamps a live block's
-  // key); the labels this store already owns are what name a turn. Apply them
-  // BEFORE the membership pass decides which turn a live row belongs to — a
-  // turn's earlier rows are labelled from ITS refresh, and that label is the
-  // boundary the next (host-opened, user-row-less) turn is located against.
+  // A page whose provider stamps block identity (Claude) is labelled when it
+  // arrives; a provider without one leaves it unlabelled, and the labels this
+  // store already owns are what name a turn. Apply them BEFORE the membership
+  // pass decides which turn a live row belongs to — a turn's earlier rows are
+  // labelled from ITS refresh, and that label is the boundary the next
+  // (host-opened, user-row-less) turn is located against.
   // Applying them only on the way out would hand the pass a page on which the
   // earlier turn is indistinguishable from the one now streaming.
   const labelledServerMessages = withBlockKeysCarriedOntoServer(serverMessages, blockKeyByRowId);
@@ -125,6 +128,13 @@ export function pruneRealtimeSupersededByServer(
   }
 
   const serverIds = new Set(labelledServerMessages.map((message) => message.id));
+  // The page's own block identities. A live row naming one of these is another
+  // state of a block the page owns; the persisted row keeps the reply.
+  const serverBlockIdentities = new Set(
+    labelledServerMessages
+      .map(blockIdentityOf)
+      .filter((identity): identity is string => identity !== null),
+  );
   const reconciledRealtimeMessages = removeOptimisticUserEchoes(
     labelledServerMessages,
     realtimeMessages,
@@ -137,6 +147,15 @@ export function pruneRealtimeSupersededByServer(
 
   const nextRealtimeMessages = deliveredRealtimeMessages.filter((message) => {
     if (serverIds.has(message.id)) {
+      return false;
+    }
+
+    // The reply the page persisted, found by the identity the provider put on
+    // the block. This is the rule the merge's own join uses; the text search
+    // below is only reached when the persisted side carries no such identity.
+    const blockIdentity = blockIdentityOf(message);
+    if (blockIdentity !== null && serverBlockIdentities.has(blockIdentity)) {
+      if (telemetry) telemetry.keyedIdentityJoins += 1;
       return false;
     }
 
@@ -156,19 +175,23 @@ export function pruneRealtimeSupersededByServer(
         const echo = findAssistantTextEchoInSameTurnOnServer(message, labelledServerMessages, realtimeMessages);
         if (echo) {
           blockKeyByRowId.set(echo.id, message.blockKey);
+          // The persisted side carried no block identity of its own; the match
+          // is the scheduled unkeyed fallback and is counted as such.
+          if (telemetry) telemetry.unkeyedTextEqualityJoins += 1;
           return false;
         }
       }
       // Otherwise: the row this client streamed the turn into. It is what the
       // transcript keys that turn by, and the server's echo of the same reply
       // does not supersede it — the two are collapsed into one row, the
-      // client's, by `dedupeAdjacentAssistantEchoes`. Pruning it here would
-      // take the turn's identity with it and re-key the row on the refresh.
+      // client's, by `joinTranscriptRows`. Pruning it here would take the
+      // turn's identity with it and re-key the row on the refresh.
       return true;
     }
 
     if (message.kind === 'stream_delta') {
       if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
+        if (telemetry) telemetry.unkeyedTextEqualityJoins += 1;
         return false;
       }
       return true;
@@ -176,6 +199,7 @@ export function pruneRealtimeSupersededByServer(
 
     if (message.kind === 'text' && message.role === 'assistant') {
       if (isAssistantTextEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
+        if (telemetry) telemetry.unkeyedTextEqualityJoins += 1;
         return false;
       }
       return true;
@@ -184,6 +208,7 @@ export function pruneRealtimeSupersededByServer(
     if (message.kind === 'thinking') {
       // The history now owns this thought, drawn at the step's own instant.
       if (isThinkingEchoedInSameTurnOnServer(message, labelledServerMessages, realtimeMessages)) {
+        if (telemetry) telemetry.unkeyedTextEqualityJoins += 1;
         return false;
       }
       return true;

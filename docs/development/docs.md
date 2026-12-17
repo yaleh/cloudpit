@@ -1,0 +1,172 @@
+# How these docs are built and checked
+
+Cloudpit's documentation is plain Markdown with relative links — no static-site generator, no
+generated HTML. This page is the contributor's contract for keeping it current:
+
+- the 16 product screenshots and how to regenerate them;
+- the screenshot manifest and gallery;
+- the provider, locale and version fact pins;
+- translation sync for the 11 README translations;
+- the CI gate (`npm run docs:check`) and the release checklist hook.
+
+The entry point for the documentation set is [`docs/README.md`](../README.md). Screenshots are
+described in [`docs/user/screenshots.md`](../user/screenshots.md), and the isolated demo state in
+[`docs/operations/docs-demo-state.md`](../operations/docs-demo-state.md).
+
+## The check: `npm run docs:check`
+
+```bash
+npm run docs:check                                  # every scope, exits 0 on a clean tree
+node scripts/docs-check.mjs --scope links           # one scope
+node scripts/docs-check.mjs --scope images
+node scripts/docs-check.mjs --scope facts
+node scripts/docs-check.mjs --scope i18n
+node scripts/docs-check.mjs --scope screenshots
+node scripts/docs-check.mjs --scope readme
+node scripts/docs-check.mjs --self-test             # negative controls, real child processes
+```
+
+| Scope | What it proves |
+| --- | --- |
+| `links` | Every relative link in the root README and product `docs/**` resolves. Dated internal records (`proposals/`, `plans/`, `evidence/`, `experiments/`, `analysis/`, `prototypes/`) are excluded — their paths are history. |
+| `images` | Every relative image resolves to a non-empty PNG with a readable IHDR header. |
+| `facts` | Provider registry keys, locale directories, the package version in the documented `/health` example, the screenshot inventory, and forbidden old-narrative text all match the code. |
+| `i18n` | Every `docs/README.<locale>.md` translation matches the English README's heading levels, image references, relative-link set, provider table and sync banner. |
+| `screenshots` | `docs/screenshots/manifest.json` has the 16 fixed slugs, every PNG header matches its viewport, hashes are distinct, readings agree, forbidden visible text is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
+| `readme` | The root README has the 13-section layout, code-derived provider/settings/workspace lists, relative screenshots only, and no drift-prone counts or raw commit ids. |
+
+Findings name the file, line and target. `--self-test` drives bad-link, missing-image and
+fact-drift fixtures through the real CLI and asserts each exits non-zero and names the file on
+stderr. No npm dependencies are added for any of this: Markdown links, PNG headers, facts and the
+YAML workflow are read with Node built-ins (the workflow test uses the repository's existing
+`yaml` dependency).
+
+## Fact pins
+
+Facts are read from the code on every run; no literal count is stored in the checker.
+
+- **Providers** come from `server/modules/providers/provider.registry.ts` (and the `LLMProvider`
+  union). The registry currently has 7 keys. The check compares that set with the tables in
+  `README.md`, `docs/reference/providers.md` and `docs/user/providers-and-models.md`. **Adding a
+  provider** fails with `missing-provider-runtime-id <id>` naming the doc table to update.
+- **Locales** come from directory names under `src/modules/i18n/locales` (currently 12). The
+  check compares that set with the state table in `docs/README.i18n.md` and with the
+  `docs/README.<locale>.md` translation files. **Adding a locale** fails naming the missing
+  translation file or state-table row; a translation file without a locale fails naming that file.
+- **Version** comes from `package.json`. The JSON example in `docs/admin/diagnostics.md` must show
+  the same version. **Bumping the version** fails naming `docs/admin/diagnostics.md`.
+- **Screenshots** come from `docs/screenshots/*.png` and `manifest.json`. A PNG without a manifest
+  entry (or a manifest entry without a file) fails naming that file.
+- **Forbidden old narrative** (stale commit/changed-file counts and the retired upstream product
+  name) must not return to product Markdown; the finding names the file and line.
+
+## Regenerating the 16 screenshots
+
+Every image is captured from a running **isolated demo instance** — a private HOME, database and
+port produced by `scripts/acceptance-instance.mjs` and filled by `scripts/docs-demo-seed.mjs`.
+Never capture the live `:3001` instance. The reproducible contract (route, viewport, theme,
+visible markers, selector) is the data list in `scripts/docs/capture-plan.mjs`; the capture driver
+is `scripts/docs/capture-screenshots.mjs`.
+
+1. **Seed the demo state.** From the repository root, with a clean tree:
+
+   ```bash
+   node scripts/docs-demo-seed.mjs --state-dir "$PWD/tmp/docs-demo/state" --json
+   node scripts/docs-demo-seed.mjs --state-dir "$PWD/tmp/docs-demo/state" --verify --json
+   ```
+
+2. **Start the isolated acceptance instance** on that state root. It builds the candidate and
+   writes its port and credentials under the state dir; the command prints its JSON summary.
+
+   ```bash
+   node scripts/acceptance-instance.mjs start \
+     --worktree "$(git rev-parse --show-toplevel)" \
+     --state-dir "$PWD/tmp/docs-demo/state" \
+     --candidate "$(git rev-parse HEAD)" --json
+   ```
+
+3. **Capture the screenshots** with the base URL reported by `start` (or read from the state's
+   `credentials.json`), a 40-character source SHA, and the state dir:
+
+   ```bash
+   node scripts/docs/capture-screenshots.mjs \
+     --base-url http://127.0.0.1:<port> \
+     --state-dir "$PWD/tmp/docs-demo/state" \
+     --source-sha "$(git rev-parse HEAD)"
+   ```
+
+   The driver walks all 16 entries in `scripts/docs/capture-plan.mjs`:
+   `home-overview`, `chat-hero`, `chat-dark`, `new-session`, `agents-settings`,
+   `resident-running`, `cockpit-stage`, `quay-panel`, `architecture`, `workspace-tabs`,
+   `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs`,
+   `cockpit-remote`. Each capture asserts its visible markers, scans visible text for forbidden
+   values (real home path, login name, live project names, token material), reads back the page
+   readings, and rejects unexpected PNG dimensions.
+
+4. **Re-shoot one page only.** `--only` merges by slug into the existing manifest, so the other
+   15 PNGs and entries stay untouched:
+
+   ```bash
+   node scripts/docs/capture-screenshots.mjs --base-url http://127.0.0.1:<port> \
+     --state-dir "$PWD/tmp/docs-demo/state" --source-sha "$(git rev-parse HEAD)" \
+     --only quay-panel
+   ```
+
+5. **Stop the instance** when done:
+
+   ```bash
+   node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state" --json
+   ```
+
+6. **Verify the manifest and gallery.** The driver writes `docs/screenshots/manifest.json`
+   (`schema: docs-screenshots/v1`) with one entry per slug: `file`, `route`, `state`, `viewport`,
+   `theme`, `seed`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan` and `sha256` (plus
+   `substitutedFor` + `reason` where a surface cannot be produced live). `capture-screenshots.mjs`
+   refuses to write the manifest when any check fails. Then:
+
+   ```bash
+   npm run docs:check
+   node scripts/docs-check.mjs --self-test
+   ```
+
+   If a new screenshot is added, update `SCREENSHOT_SLUGS` in `scripts/docs/manifest.mjs`, the
+   capture plan, and the gallery in `docs/user/screenshots.md` together; the `screenshots` and
+   `facts` scopes name any file that is out of step.
+
+## Translation sync
+
+The root [`README.md`](../../README.md) is the single source of truth. Every translation lives in
+`docs/README.<locale>.md` for the non-English locales under `src/modules/i18n/locales` (currently
+11 files), and [`docs/README.i18n.md`](../README.i18n.md) is the authoritative status table.
+
+1. Change the English README first.
+2. Update each translation's headings, images, relative links, provider table and sync banner
+   (`source-commit` and `source-date`) to match the new English structure. The translated words
+   are free-form; the structure is not.
+3. Update the status table's "last synced commit" column.
+4. Run `node scripts/docs-check.mjs --scope i18n` (or `npm run docs:check`), which names the file
+   and drifted shape when a translation falls behind.
+
+A new locale added to `src/modules/i18n/locales` must be added to the state table and get a
+`docs/README.<locale>.md` translation; `--scope facts` fails naming whatever is missing. The
+language switchers are validated to link only existing translation files for known locales.
+
+## CI
+
+`.github/workflows/docs.yml` runs `npm run docs:check` on pull requests and pushes to `main` when
+`README.md`, `docs/**` or `package.json` changes. It uses Node 22 and runs the dependency-free
+checker without `npm ci`; local and CI invoke the same command.
+
+## Release checklist hook
+
+The release checklist lives in [`docs/operations/releasing.md`](../operations/releasing.md). It
+requires:
+
+- a green `npm run docs:check` (and fresh screenshots where the feature changed a UI surface);
+- the post-publish fast-forward tracked by **`release-ff-main-after-publish`**: its completion
+  condition is **main 已 ff 到 release tag** — `git rev-parse main` equals `git rev-parse
+  v<version>`, never a merge commit and never a force-push. The workflow step in `release.yml`
+  performs that fast-forward; the checklist item confirms it from the release run.
+
+Screenshot capture stays a documented manual step rather than a `release.yml` job: it needs a
+browser and an isolated demo instance, which would make the release job slow and fragile.

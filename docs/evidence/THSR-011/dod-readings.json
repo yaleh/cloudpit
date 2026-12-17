@@ -1,0 +1,100 @@
+{
+  "task": "THSR-011",
+  "date": "2026-12-15",
+  "worktree": "task/THSR-011",
+  "source": "real browser run: npx playwright test e2e/cockpit-task-history-report.spec.ts --reporter=line (11 passed, 1.2m)",
+  "emptyDocument": {
+    "revision": "missing",
+    "tokenSet": false,
+    "source": "none",
+    "status": "unconfigured",
+    "cards": ["provider", "reply-suggestions", "task-history"],
+    "cardCount": 3,
+    "removedSurfacesPresent": {
+      "profileList": false,
+      "createDeleteRename": false,
+      "importFromReplySuggestions": false,
+      "legacyWarning": false,
+      "keyFileOrEnvVarField": false,
+      "rawJson": false
+    }
+  },
+  "productSave": {
+    "documentSchema": "inference-settings/v2",
+    "provider": { "protocol": "openai", "baseUrl": "<fake completion endpoint>" },
+    "profileIds": ["default", "task-history"],
+    "defaultModel": "fixture:reply-suggestions",
+    "taskHistoryModel": "fixture:thsr-generation",
+    "taskHistoryBatchSize": 7,
+    "taskHistoryMaxSectionChars": 2000,
+    "tokenInDocument": false,
+    "documentWrittenBeforeUiSave": false,
+    "finalDocumentSha256": "25828e275239045c0fb14dfebbbeefa37f43aee8c1105d4a72c88e41a569acab"
+  },
+  "tokenStore": {
+    "pathSuffix": ".config/cloudpit/inference.token",
+    "fileMode": "600",
+    "documentMode": "600",
+    "directoryMode": "700",
+    "bytes": 24,
+    "renderedInDom": false
+  },
+  "legacyArtifacts": {
+    "inferenceKeyDirectoryPresent": false,
+    "taskHistoryFeatureSettingsPresent": false
+  },
+  "testConnection": {
+    "ok": true,
+    "protocol": "openai",
+    "model": "fixture:reply-suggestions",
+    "stopReason": "stop",
+    "wroteDocument": false,
+    "generatedReport": false,
+    "screenshot": "screenshots/inference-test-connection.png"
+  },
+  "staleSave": {
+    "status": 409,
+    "code": "REVISION_CONFLICT",
+    "reloadedLatestReading": true,
+    "staleValueAfterReload": "fixture:reply-suggestions-v2"
+  },
+  "generatedRuns": {
+    "uiSetup": {
+      "status": "succeeded",
+      "provider": {
+        "id": "task-history",
+        "kind": "inference-profile",
+        "model": "fixture:thsr-generation",
+        "profile": "task-history",
+        "protocol": "openai"
+      }
+    },
+    "uiFeature": {
+      "status": "succeeded",
+      "provider": {
+        "id": "task-history",
+        "kind": "inference-profile",
+        "model": "fixture:thsr-generation",
+        "profile": "task-history",
+        "protocol": "openai"
+      },
+      "extractionBatches": [7, 4],
+      "taskStoreByteIdentical": true
+    }
+  },
+  "typedRefusals": {
+    "upstreamFailure": "upstream-http",
+    "unconfigured": "profile-unconfigured",
+    "runTokenBudget": "budget-exceeded",
+    "lastSuccessfulReportPreserved": true
+  },
+  "deepLink": {
+    "actionText": "Set up inference in Settings",
+    "focusedCard": "task-history",
+    "otherCardsFocused": false
+  },
+  "adr007": {
+    "L_G": "server-import-cycle-budget: cycles=0 files=940 staticEdges=3840",
+    "L_D": "architecture-lineBudget: total=313994 pinned=313994"
+  }
+}

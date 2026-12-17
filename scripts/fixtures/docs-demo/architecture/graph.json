@@ -1,0 +1,77 @@
+{
+  "schema": "docs-demo-architecture/v1",
+  "note": "A minimal, invented ArchGuard query cache for the demo frontend project: one parsed scope, three files, one call edge. It is written to <project>/.archguard/query/ so the project reports hasArchguardCache=true and the architecture tab has a real (if small) graph to read.",
+  "scopeKey": "d3m0a1b2",
+  "manifest": {
+    "version": "1.1",
+    "generatedAt": "2026-12-15T08:30:00.000Z",
+    "globalScopeKey": "d3m0g10b",
+    "scopes": [
+      {
+        "key": "d3m0a1b2",
+        "label": "src (typescript)",
+        "language": "typescript",
+        "kind": "parsed",
+        "sources": ["__PROJECT__/src"],
+        "entityCount": 3,
+        "relationCount": 2,
+        "hasAtlasExtension": false,
+        "generatedAt": "2026-12-15T08:30:00.000Z",
+        "parentScopeKey": "d3m0g10b"
+      }
+    ]
+  },
+  "archIndex": {
+    "version": "1.0",
+    "generatedAt": "2026-12-15T08:30:00.000Z",
+    "archJsonHash": "5d6f0e7c1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5",
+    "language": "typescript",
+    "nameToIds": {
+      "App": ["src/app.ts.App"],
+      "Composer": ["src/components/Composer.tsx.Composer"],
+      "sortSessions": ["src/modules/chat-session/store/sidebarSort.ts.sortSessions"]
+    },
+    "idToFile": {
+      "src/app.ts.App": "src/app.ts",
+      "src/components/Composer.tsx.Composer": "src/components/Composer.tsx",
+      "src/modules/chat-session/store/sidebarSort.ts.sortSessions": "src/modules/chat-session/store/sidebarSort.ts"
+    },
+    "idToName": {
+      "src/app.ts.App": "App",
+      "src/components/Composer.tsx.Composer": "Composer",
+      "src/modules/chat-session/store/sidebarSort.ts.sortSessions": "sortSessions"
+    },
+    "entityTypes": {
+      "src/app.ts.App": "function",
+      "src/components/Composer.tsx.Composer": "function",
+      "src/modules/chat-session/store/sidebarSort.ts.sortSessions": "function"
+    },
+    "dependents": {
+      "src/app.ts.App": [],
+      "src/components/Composer.tsx.Composer": ["src/app.ts.App"],
+      "src/modules/chat-session/store/sidebarSort.ts.sortSessions": ["src/app.ts.App"]
+    },
+    "dependencies": {
+      "src/app.ts.App": ["src/components/Composer.tsx.Composer", "src/modules/chat-session/store/sidebarSort.ts.sortSessions"],
+      "src/components/Composer.tsx.Composer": [],
+      "src/modules/chat-session/store/sidebarSort.ts.sortSessions": []
+    },
+    "relationsByType": {
+      "dependency": [
+        ["src/app.ts.App", "src/components/Composer.tsx.Composer"],
+        ["src/app.ts.App", "src/modules/chat-session/store/sidebarSort.ts.sortSessions"]
+      ],
+      "call": []
+    },
+    "externalRelationsByType": {
+      "dependency": [],
+      "composition": []
+    },
+    "fileToIds": {
+      "src/app.ts": ["src/app.ts.App"],
+      "src/components/Composer.tsx": ["src/components/Composer.tsx.Composer"],
+      "src/modules/chat-session/store/sidebarSort.ts": ["src/modules/chat-session/store/sidebarSort.ts.sortSessions"]
+    },
+    "cycles": []
+  }
+}

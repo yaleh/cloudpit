@@ -198,6 +198,7 @@
     "plugins": "插件",
     "about": "关于",
     "cockpit": "驾驶舱",
+    "inference": "推理配置",
     "diagnostics": "诊断与日志"
   },
   "notifications": {
@@ -942,5 +943,61 @@
     "probeFailed": "端点测试失败",
     "probeModel": "模型={{model}}",
     "probeResponse": "响应={{text}}"
+  },
+  "inference": {
+    "title": "推理配置",
+    "description": "一个提供方与两个固定配置——回复建议与任务历史报告——供所有依赖大模型的功能共用。",
+    "loading": "正在读取推理配置…",
+    "loadFailed": "无法读取推理配置",
+    "retry": "重试",
+    "status": {
+      "configured": "已配置",
+      "unconfigured": "未配置",
+      "conflict": "已在别处更改",
+      "loading": "加载中"
+    },
+    "unsaved": "有未保存的更改",
+    "save": "保存",
+    "saving": "保存中…",
+    "saveFailed": "无法保存推理配置",
+    "conflict": "推理配置自本页读取后已更改。已重新载入最新读数；请复查后再次保存。",
+    "fieldInvalid": "请输入有效值。",
+    "modelLabel": "模型",
+    "timeoutLabel": "超时（毫秒）",
+    "maxOutputTokensLabel": "最大输出 tokens",
+    "temperatureLabel": "温度",
+    "callsPerMinuteLabel": "每分钟调用数",
+    "callsPerDayLabel": "每天调用数",
+    "maxOutputTokensPerRunLabel": "每次运行最大输出 tokens",
+    "provider": {
+      "title": "提供方",
+      "description": "所有补全请求共用的唯一端点，以及只写不读的访问令牌。",
+      "protocolLabel": "协议",
+      "protocolAnthropic": "Anthropic Messages",
+      "protocolOpenai": "OpenAI 兼容",
+      "baseUrlLabel": "基础 URL",
+      "tokenLabel": "新访问令牌（只写）",
+      "tokenHint": "留空则保留已存储的令牌；令牌之后不会再显示。",
+      "tokenSaved": "令牌已保存",
+      "tokenMissing": "未设置令牌",
+      "replace": "替换",
+      "configured": "已配置",
+      "notConfigured": "未配置",
+      "testHint": "连接测试使用已保存的提供方设置。",
+      "test": "测试连接",
+      "testing": "测试中…",
+      "testOk": "连接成功：{{model}} 在 {{latency}}ms 内响应。",
+      "testFailed": "连接失败（{{code}}）：{{message}}"
+    },
+    "replySuggestions": {
+      "title": "回复建议",
+      "description": "default 配置：回复建议使用的模型、解码限制与调用预算。"
+    },
+    "taskHistory": {
+      "title": "任务历史报告",
+      "description": "task-history 配置：报告使用的模型、解码限制、批处理计划与调用/运行预算。",
+      "batchSizeLabel": "批大小",
+      "maxSectionCharsLabel": "章节最大字符数"
+    }
   }
 }

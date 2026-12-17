@@ -33,8 +33,9 @@ import type { CockpitCardController } from '@/modules/cockpit/derive/cockpitCard
  * "opened on the left" marker and the key ownership rule. It never re-derives a selected card
  * or a shown option — a second derivation would be a second answer.
  *
- * KEY OWNERSHIP IS DECIDED HERE, NOT IN A COMPONENT. When neither of the two input boxes has
- * focus, keys belong to the column: `↑`/`↓` move the selection, `←`/`→` and `1`–`9` change the
+ * KEY OWNERSHIP IS DECIDED HERE, NOT IN A COMPONENT. Only an EXPANDED column in a layout that
+ * draws it handles keys at all; when it does, and neither of the two input boxes has focus,
+ * keys belong to the column: `↑`/`↓` move the selection, `←`/`→` and `1`–`9` change the
  * shown option, `E` writes the person's own reply, `Enter` is the confirm state's two presses
  * (open it in place, then send from the same bar), `Backspace`
  * goes back / closes. `Escape` is never consumed — it aborts a running turn elsewhere in the
@@ -414,7 +415,10 @@ export function createCockpitColumnController(
     handleKey: (key: string) => {
       if (disposed) return false;
       const snapshot = store.getSnapshot();
-      if (snapshot.layout === 'hidden') return false;
+      // A column the workspace does not draw, or one the person has collapsed, owns no keys:
+      // the transcript beside it scrolls natively even though the provider (and this
+      // controller) stay mounted to keep the header count and the stored frame.
+      if (snapshot.layout === 'hidden' || !snapshot.expanded) return false;
       // Escape aborts a running turn elsewhere; the cockpit must never swallow it.
       if (key === 'Escape') return false;
       if (isEditableFocused()) return false;

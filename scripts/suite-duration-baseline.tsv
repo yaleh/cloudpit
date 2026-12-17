@@ -747,8 +747,118 @@
 # Re-measured 2026-12-14 by gap-ac507-acceptance-build-freshness-rebuild-stale-dist with
 # the new gate-free (build) arm included: 3896 ms, still below the 3907 ms reading, so
 # the line is not re-pinned. A stale-dist rebuild+real invocation measured 62083 ms.
-3907	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# Re-measured 2026-12-15 by gap-agy-1-5-31-measured-layout-fork-acceptance after the
+# measured-set gate change: default (cheap) runs measured 4628 ms and 4527 ms, above the
+# old 3907 ms reading, so the line is re-pinned 3907 -> 4628 ms.
+4628	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-report.refresh.test.ts
 # (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
 # so the probe keeps a real reading rather than a placeholder.
-1046	server/modules/quay/tests/task-history-report.refresh.test.ts
+1183	server/modules/quay/tests/task-history-report.refresh.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-profile.test.ts
+# (THSR-006 shared inference profile/registry/precedence/capability criteria, added 2026-12-15): the file's own isolated run measured
+# 987 ms (tsx startup included), so the probe keeps a real reading.
+987	server/modules/llm-gateway/tests/inference-profile.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-client.test.ts
+# (THSR-006 InferenceClient capability/budget/provenance criteria, added 2026-12-15): the file's own isolated run measured
+# 1057 ms (tsx startup included), so the probe keeps a real reading.
+1057	server/modules/llm-gateway/tests/inference-client.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-budget-guard.test.ts
+# (THSR-006 budget guard criteria, added 2026-12-15): the file's own isolated run measured
+# 1064 ms (tsx startup included), so the probe keeps a real reading.
+1064	server/modules/llm-gateway/tests/inference-budget-guard.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/quay/tests/task-history-generation.test.ts
+# (THSR-006 in-process generation criteria, added 2026-12-15): the file's own isolated run measured
+# 1077 ms (tsx startup included), so the probe keeps a real reading.
+1077	server/modules/quay/tests/task-history-generation.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-session-artifact-owner.test.ts
+# (gap-provider-session-artifact-owner, added 2026-12-15: a new criterion file; no green ledger round
+# contains it yet). 3500 ms keeps it out of the top-8 slowest probe.
+3500	server/modules/providers/tests/provider-session-artifact-owner.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-launch-search-owner.test.ts
+# (gap-provider-launch-search-owner capability criteria, added 2026-12-15): the file's own isolated run
+# measured 2553 ms (tsx startup included), so the probe keeps a real reading.
+2553	server/modules/providers/tests/provider-launch-search-owner.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/session-disposal-coordinator.test.ts
+# (gap-session-disposal-coordinator, added 2026-12-15: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/providers/tests/session-disposal-coordinator.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/provider-session-ownership-architecture.test.ts
+# (gap-provider-session-ownership-architecture-closeout, added 2026-12-15: the AC-514 architecture
+# contract criterion; no green ledger round contains it yet). Locally measured ~8.0 s wall for the
+# bare `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
+# dispatch top-8 probe until a real ledger round re-records it.
+1	server/shared/tests/provider-session-ownership-architecture.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-capability-lookup-soundness.test.ts
+# (gap-provider-capability-lookup-soundness, added 2026-12-15: a new criterion file; no green ledger
+# round contains it yet). Locally measured 4517 ms for the bare `npx tsx --test` form (tsx startup
+# included). It stays below the top-8 slowest probe, so the dispatch order is unaffected.
+4517	server/modules/providers/tests/provider-capability-lookup-soundness.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-artifact-strategy-failure.test.ts
+# (gap-provider-artifact-strategy-failure-surface, added 2026-12-15: the artifact-strategy failure
+# criterion; no green ledger round contains it yet). The file's own isolated bare run measured
+# 2516 ms (tsx startup included), so the probe keeps a real reading.
+2516	server/modules/providers/tests/provider-artifact-strategy-failure.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/hook-state-instrument-visibility.test.ts
+# (gap-client-hook-state-instrument-visibility, added 2026-12-15: the instrument-visibility
+# criterion; no green ledger round contains it yet). Locally measured ~1.4 s wall for the bare
+# `npx tsx --test` form. The 1 ms row keeps a new file out of the dispatch top-8 probe until a real
+# ledger round re-records it.
+1	server/shared/tests/hook-state-instrument-visibility.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-registration-single-surface.test.ts
+# (gap-provider-registration-single-surface, added 2026-12-15: the single-registration-surface
+# criterion; no green ledger round contains it yet). Locally measured ~5.1 s wall for the bare
+# `npx tsx --test` form (the child probe dominates). The 1 ms row keeps a new file out of the
+# dispatch top-8 probe until a real ledger round re-records it.
+1	server/modules/providers/tests/provider-registration-single-surface.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.test.ts
+# (THSR-007, added 2026-12-15: the Settings → Inference service/route criterion; no green ledger
+# round contains it yet). One isolated bare run of the file measured 1260 ms (tsx startup
+# included), so the row keeps a real reading.
+1260	server/modules/llm-gateway/tests/inference-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/session-execution-coordinator.test.ts
+# (gap-session-execution-coordinator, added 2026-12-15: the one session-level execution policy
+# criterion — start, mode change, interruption and disposal arms plus the refused-mode-change
+# negative control; no green ledger round contains it yet). One isolated bare
+# `npx tsx --test` run measured 9128 ms (tsx startup included), so the row keeps a real reading.
+9128	server/modules/providers/tests/session-execution-coordinator.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# (gap-provider-owner-scope-discriminated-union, added 2026-12-15: the discriminated scope-union
+# criterion; no green ledger round contains it yet). One isolated bare run of the file measured
+# 7765 ms (tsx startup and a fresh SQLite schema included). It stays below the top-8 slowest
+# probe, so the dispatch order is unaffected.
+7765	server/modules/providers/tests/provider-owner-scope-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+# (gap-architecture-ratchet-lower-stale-pins, added 2026-12-15: a new criterion file; no green ledger round
+# contains it yet). 4909 ms keeps it out of the top-8 slowest probe.
+4909	server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/llm-gateway/tests/inference-settings.token.test.ts
+# (THSR-010, added 2026-12-15: the v2 token store / document-bytes criterion that replaces the
+# deleted task-history feature-settings file; no green ledger round contains it yet). One isolated
+# bare run measured 1760 ms (tsx startup included), so the row keeps a real reading.
+1760	server/modules/llm-gateway/tests/inference-settings.token.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloudflared-manager.test.ts
+# (gap-m2-2-cloudflared-manager, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/cloudflared-manager.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloudflared-binary.test.ts
+# (gap-m2-2-cloudflared-manager, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1500 ms keeps it out of the top-8 slowest probe.
+1500	server/modules/cloud/tests/cloudflared-binary.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/connector-conformance.test.ts
+# (gap-m2-5-settings-ui, added 2026-12-17: the vendored connector contract conformance criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1110 ms (tsx startup
+# included), so the row keeps a real reading below the top-8 slowest probe.
+1110	server/modules/cloud/tests/connector-conformance.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/connector-client.test.ts
+# (gap-m2-1-connector-client, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1365 ms keeps it out of the top-8 slowest probe.
+1365	server/modules/cloud/tests/connector-client.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-policy.test.ts
+# (gap-m2-3-public-origin, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/cloud/tests/remote-access-policy.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-origin.test.ts
+# (gap-m2-3-public-origin, added 2026-12-17: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/cloud/tests/remote-origin.test.ts

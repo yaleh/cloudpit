@@ -25,82 +25,195 @@
     "reportHash"
   ],
   "properties": {
-    "schema": { "const": "task-history-semantic-report/v1" },
-    "schemaVersion": { "type": "string", "minLength": 1 },
-    "promptVersion": { "type": "string", "minLength": 1 },
-    "generatedAt": { "type": "string", "minLength": 1 },
-    "snapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-    "inputHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "schema": {
+      "const": "task-history-semantic-report/v1"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "promptVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "inputHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
     "provider": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "model", "command"],
+      "required": [
+        "id",
+        "kind",
+        "model"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "kind": { "type": "string", "minLength": 1 },
-        "model": { "type": "string", "minLength": 1 },
-        "command": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "determinism": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mechanical", "semantic", "replay", "citations", "note"],
+      "required": [
+        "mechanical",
+        "semantic",
+        "replay",
+        "citations",
+        "note"
+      ],
       "properties": {
-        "mechanical": { "const": "deterministic" },
-        "semantic": { "const": "model-dependent" },
-        "replay": { "const": "byte-identical-from-recorded-responses" },
-        "citations": { "const": "deferred-to-THSR-003" },
-        "note": { "type": "string", "minLength": 1 }
+        "mechanical": {
+          "const": "deterministic"
+        },
+        "semantic": {
+          "const": "model-dependent"
+        },
+        "replay": {
+          "const": "byte-identical-from-recorded-responses"
+        },
+        "citations": {
+          "const": "deferred-to-THSR-003"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
-    "mechanicalBaseline": { "$ref": "#/$defs/mechanicalBaseline" },
-    "mechanicalFactsHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "mechanicalBaseline": {
+      "$ref": "#/$defs/mechanicalBaseline"
+    },
+    "mechanicalFactsHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
     "sourceRefs": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["taskId", "sourcePath", "contentHash", "bodyBytes"],
+        "required": [
+          "taskId",
+          "sourcePath",
+          "contentHash",
+          "bodyBytes"
+        ],
         "properties": {
-          "taskId": { "type": "string", "minLength": 1 },
-          "sourcePath": { "type": "string", "minLength": 1 },
-          "contentHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-          "bodyBytes": { "type": "integer", "minimum": 0 }
+          "taskId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourcePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contentHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "bodyBytes": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       }
     },
     "taskSemantics": {
       "type": "array",
-      "items": { "$ref": "#/$defs/taskSemantics" }
+      "items": {
+        "$ref": "#/$defs/taskSemantics"
+      }
     },
     "themes": {
       "type": "array",
-      "items": { "$ref": "#/$defs/theme" }
+      "items": {
+        "$ref": "#/$defs/theme"
+      }
     },
     "developments": {
       "type": "array",
-      "items": { "$ref": "#/$defs/development" }
+      "items": {
+        "$ref": "#/$defs/development"
+      }
     },
     "openItems": {
       "type": "array",
-      "items": { "$ref": "#/$defs/openItem" }
+      "items": {
+        "$ref": "#/$defs/openItem"
+      }
     },
     "semanticVsMechanical": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mechanicalFactsHash", "agreements", "additions", "conflicts"],
+      "required": [
+        "mechanicalFactsHash",
+        "agreements",
+        "additions",
+        "conflicts"
+      ],
       "properties": {
-        "mechanicalFactsHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },        "agreements": {
+        "mechanicalFactsHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "agreements": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["themeId", "fact", "mechanical"],
+            "required": [
+              "themeId",
+              "fact",
+              "mechanical"
+            ],
             "properties": {
-              "themeId": { "type": "string", "minLength": 1 },
-              "fact": { "type": "string", "minLength": 1 },
-              "mechanical": { "type": "string", "minLength": 1 }
+              "themeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fact": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mechanical": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
@@ -109,40 +222,87 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["themeId", "added", "whyMechanicalMisses"],
+            "required": [
+              "themeId",
+              "added",
+              "whyMechanicalMisses"
+            ],
             "properties": {
-              "themeId": { "type": "string", "minLength": 1 },
-              "added": { "type": "string", "minLength": 1 },
-              "whyMechanicalMisses": { "type": "string", "minLength": 1 }
+              "themeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "added": {
+                "type": "string",
+                "minLength": 1
+              },
+              "whyMechanicalMisses": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
         "conflicts": {
           "type": "array",
-          "items": { "$ref": "#/$defs/conflict" }
+          "items": {
+            "$ref": "#/$defs/conflict"
+          }
         }
       }
     },
-    "priorAdjudications": { "$ref": "#/$defs/priorAdjudications" },
-    "reportHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+    "priorAdjudications": {
+      "$ref": "#/$defs/priorAdjudications"
+    },
+    "reportHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
   },
   "$defs": {
     "priorAdjudications": {
       "description": "The in-scope, non-expired prior human judgments this run consumed, plus the ones it excluded. Present only when the caller passed --judgments.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "schemaVersion", "generatedAt", "scope", "selected", "excluded"],
+      "required": [
+        "schema",
+        "schemaVersion",
+        "generatedAt",
+        "scope",
+        "selected",
+        "excluded"
+      ],
       "properties": {
-        "schema": { "const": "task-history-prior-judgments/v1" },
-        "schemaVersion": { "type": "string", "minLength": 1 },
-        "generatedAt": { "type": "string", "minLength": 1 },
+        "schema": {
+          "const": "task-history-prior-judgments/v1"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generatedAt": {
+          "type": "string",
+          "minLength": 1
+        },
         "scope": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["snapshotHash", "taskIds"],
+          "required": [
+            "snapshotHash",
+            "taskIds"
+          ],
           "properties": {
-            "snapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-            "taskIds": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            "snapshotHash": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "taskIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "selected": {
@@ -150,22 +310,71 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["judgmentId", "status", "question", "triggerKind", "impactedClaims", "impactedThemes", "expiry"],
+            "required": [
+              "judgmentId",
+              "status",
+              "question",
+              "triggerKind",
+              "impactedClaims",
+              "impactedThemes",
+              "expiry"
+            ],
             "properties": {
-              "judgmentId": { "type": "string", "pattern": "^judgment-[0-9a-f]{16}$" },
-              "status": { "enum": ["open", "resolved", "expired"] },
-              "question": { "type": "string", "minLength": 1 },
-              "triggerKind": { "type": "string", "minLength": 1 },
-              "impactedClaims": { "type": "array", "items": { "type": "string" } },
-              "impactedThemes": { "type": "array", "items": { "type": "string" } },
+              "judgmentId": {
+                "type": "string",
+                "pattern": "^judgment-[0-9a-f]{16}$"
+              },
+              "status": {
+                "enum": [
+                  "open",
+                  "resolved",
+                  "expired"
+                ]
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1
+              },
+              "triggerKind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "impactedClaims": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "impactedThemes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "expiry": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["kind", "at", "note"],
+                "required": [
+                  "kind",
+                  "at",
+                  "note"
+                ],
                 "properties": {
-                  "kind": { "enum": ["snapshot", "time"] },
-                  "at": { "type": ["string", "null"] },
-                  "note": { "type": "string" }
+                  "kind": {
+                    "enum": [
+                      "snapshot",
+                      "time"
+                    ]
+                  },
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -176,10 +385,19 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["judgmentId", "reason"],
+            "required": [
+              "judgmentId",
+              "reason"
+            ],
             "properties": {
-              "judgmentId": { "type": "string", "pattern": "^judgment-[0-9a-f]{16}$" },
-              "reason": { "type": "string", "minLength": 1 }
+              "judgmentId": {
+                "type": "string",
+                "pattern": "^judgment-[0-9a-f]{16}$"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         }
@@ -188,28 +406,86 @@
     "evidenceRef": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["taskId", "section", "startLine", "endLine", "excerptHash"],
+      "required": [
+        "taskId",
+        "section",
+        "startLine",
+        "endLine",
+        "excerptHash"
+      ],
       "properties": {
-        "taskId": { "type": "string", "minLength": 1 },
-        "section": { "type": "string", "minLength": 1 },
-        "startLine": { "type": "integer", "minimum": 1 },
-        "endLine": { "type": "integer", "minimum": 1 },
-        "excerptHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "startLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "endLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "excerptHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
       }
     },
     "development": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "themeId", "taskId", "at", "expectation", "evidence", "interpretation", "currentBoundary"],
+      "required": [
+        "id",
+        "themeId",
+        "taskId",
+        "at",
+        "expectation",
+        "evidence",
+        "interpretation",
+        "currentBoundary"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "themeId": { "type": "string", "minLength": 1 },
-        "taskId": { "type": "string", "minLength": 1 },
-        "at": { "type": ["string", "null"] },
-        "expectation": { "type": "string", "minLength": 1 },
-        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } },
-        "interpretation": { "type": "string", "minLength": 1 },
-        "currentBoundary": { "type": "string", "minLength": 1 }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "themeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expectation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        },
+        "interpretation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currentBoundary": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "taskSemantics": {
@@ -230,37 +506,110 @@
         "claims"
       ],
       "properties": {
-        "taskId": { "type": "string", "minLength": 1 },
-        "title": { "type": "string" },
-        "status": { "type": "string", "minLength": 1 },
-        "labels": { "type": "array", "items": { "type": "string" } },
-        "dependsOn": { "type": "array", "items": { "type": "string" } },
-        "selection": { "type": "string", "minLength": 1 },
-        "lastEventAt": { "type": ["string", "null"] },
-        "timeSource": { "type": "string", "minLength": 1 },
-        "themeKeys": { "type": "array", "items": { "type": "string" } },
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "selection": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastEventAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeSource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "themeKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "development": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["expectation", "interpretation", "currentBoundary", "evidenceRefs"],
+          "required": [
+            "expectation",
+            "interpretation",
+            "currentBoundary",
+            "evidenceRefs"
+          ],
           "properties": {
-            "expectation": { "type": "string", "minLength": 1 },
-            "interpretation": { "type": "string", "minLength": 1 },
-            "currentBoundary": { "type": "string", "minLength": 1 },
-            "evidenceRefs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+            "expectation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "interpretation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currentBoundary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidenceRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/evidenceRef"
+              }
+            }
           }
         },
-        "openItemIds": { "type": "array", "items": { "type": "string" } },
+        "openItemIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "claims": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["claimId", "claim", "evidenceRefs"],
+            "required": [
+              "claimId",
+              "claim",
+              "evidenceRefs"
+            ],
             "properties": {
-              "claimId": { "type": "string", "minLength": 1 },
-              "claim": { "type": "string", "minLength": 1 },
-              "evidenceRefs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+              "claimId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "claim": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/evidenceRef"
+                }
+              }
             }
           }
         }
@@ -284,34 +633,105 @@
         "conflicts"
       ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "key": { "type": "string", "minLength": 1 },
-        "title": { "type": "string", "minLength": 1 },
-        "summary": { "type": "string", "minLength": 1 },
-        "taskIds": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-        "evidenceRefs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } },
-        "relationship": { "type": "string", "minLength": 1 },
-        "domainCompletion": { "enum": ["complete", "incomplete"] },
-        "domainCompletionReason": { "type": "string", "minLength": 1 },
-        "mechanicalAlignment": { "enum": ["agrees", "adds", "conflicts"] },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taskIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        },
+        "relationship": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domainCompletion": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "domainCompletionReason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mechanicalAlignment": {
+          "enum": [
+            "agrees",
+            "adds",
+            "conflicts"
+          ]
+        },
         "mechanicalBasis": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "value"],
+          "required": [
+            "kind",
+            "value"
+          ],
           "properties": {
-            "kind": { "enum": ["label", "dependency-edge", "none"] },
-            "value": { "type": ["string", "null"] }
+            "kind": {
+              "enum": [
+                "label",
+                "dependency-edge",
+                "none"
+              ]
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         },
-        "conflicts": { "type": "array", "items": { "$ref": "#/$defs/conflict" } }
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/conflict"
+          }
+        }
       }
     },
     "openItem": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "category", "status", "taskIds", "question", "reason", "source", "evidenceRefs"],
+      "required": [
+        "id",
+        "category",
+        "status",
+        "taskIds",
+        "question",
+        "reason",
+        "source",
+        "evidenceRefs"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
         "category": {
           "enum": [
             "unfinished-task",
@@ -325,23 +745,68 @@
             "invalid-evidence-ref"
           ]
         },
-        "status": { "enum": ["open", "pending-verification"] },
-        "taskIds": { "type": "array", "items": { "type": "string" } },
-        "question": { "type": "string", "minLength": 1 },
-        "reason": { "type": ["string", "null"] },
-        "source": { "enum": ["mechanical", "semantic", "fixed-experiment-case"] },
-        "evidenceRefs": { "type": "array", "items": { "$ref": "#/$defs/evidenceRef" } }
+        "status": {
+          "enum": [
+            "open",
+            "pending-verification"
+          ]
+        },
+        "taskIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "mechanical",
+            "semantic",
+            "fixed-experiment-case"
+          ]
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        }
       }
     },
     "conflict": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["claimId", "semantic", "mechanical", "resolution"],
+      "required": [
+        "claimId",
+        "semantic",
+        "mechanical",
+        "resolution"
+      ],
       "properties": {
-        "claimId": { "type": "string", "minLength": 1 },
-        "semantic": { "type": "string", "minLength": 1 },
-        "mechanical": { "type": "string", "minLength": 1 },
-        "resolution": { "const": "mechanical-wins" }
+        "claimId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "semantic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mechanical": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolution": {
+          "const": "mechanical-wins"
+        }
       }
     },
     "mechanicalBaseline": {
@@ -362,22 +827,59 @@
         "incompleteInput"
       ],
       "properties": {
-        "schema": { "const": "task-history-baseline/v1" },
-        "snapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-        "countScope": { "type": "string", "minLength": 1 },
-        "rootTaskCount": { "type": "integer", "minimum": 0 },
-        "taskCount": { "type": "integer", "minimum": 0 },
-        "statusCounts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
-        "labelCounts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "schema": {
+          "const": "task-history-baseline/v1"
+        },
+        "snapshotHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "countScope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rootTaskCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "taskCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "statusCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "labelCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
         "explicitDependencies": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["task", "dependsOn"],
+            "required": [
+              "task",
+              "dependsOn"
+            ],
             "properties": {
-              "task": { "type": "string", "minLength": 1 },
-              "dependsOn": { "type": "array", "items": { "type": "string" } }
+              "task": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dependsOn": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
             }
           }
         },
@@ -386,10 +888,19 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["from", "to"],
+            "required": [
+              "from",
+              "to"
+            ],
             "properties": {
-              "from": { "type": "string", "minLength": 1 },
-              "to": { "type": "string", "minLength": 1 }
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
@@ -398,36 +909,98 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "status", "selection"],
+            "required": [
+              "id",
+              "status",
+              "selection"
+            ],
             "properties": {
-              "id": { "type": "string", "minLength": 1 },
-              "status": { "type": "string", "minLength": 1 },
-              "selection": { "type": "string", "minLength": 1 }
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "selection": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
         "timestampSource": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["primary", "fallback", "counts", "missingHistoryTimestamps"],
+          "required": [
+            "primary",
+            "fallback",
+            "counts",
+            "missingHistoryTimestamps"
+          ],
           "properties": {
-            "primary": { "type": "string", "minLength": 1 },
-            "fallback": { "type": "string", "minLength": 1 },
-            "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
-            "missingHistoryTimestamps": { "type": "array", "items": { "type": "string" } }
+            "primary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fallback": {
+              "type": "string",
+              "minLength": 1
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "missingHistoryTimestamps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
         "incompleteInput": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["hasReadErrors", "readErrorCount", "readErrors", "truncated", "rootsOmitted", "missingHistoryTimestamps"],
+          "required": [
+            "hasReadErrors",
+            "readErrorCount",
+            "readErrors",
+            "truncated",
+            "rootsOmitted",
+            "missingHistoryTimestamps"
+          ],
           "properties": {
-            "hasReadErrors": { "type": "boolean" },
-            "readErrorCount": { "type": "integer", "minimum": 0 },
-            "readErrors": { "type": "array", "items": { "type": "object" } },
-            "truncated": { "type": "boolean" },
-            "rootsOmitted": { "type": "integer", "minimum": 0 },
-            "missingHistoryTimestamps": { "type": "array", "items": { "type": "string" } }
+            "hasReadErrors": {
+              "type": "boolean"
+            },
+            "readErrorCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "readErrors": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rootsOmitted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missingHistoryTimestamps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }

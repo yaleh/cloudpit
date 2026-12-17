@@ -232,14 +232,240 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * cases (append / prepend / middle / equality / non-leaf refusal / inert empty
  * or identical edit). These assert this provider's own edit store behaviour;
  * no shared helper behaviour is duplicated.
- * RECORDED CHANGE (2026-12-15, union of the two branch corpora at the goal merge):
- * re-pinned 103,391 → 103,702, measured on the merged tree. `goal/GOAL-057` had
- * pinned 101,299 (101,194 + the discussion-lane +105) and `develop` had reached
- * 103,391 on its own agy-edit/fork criteria; the merged corpus is the union of
- * both, and neither pin covered it. The reading is the merged corpus itself, so
- * no provider behaviour is copied and the only-shrinks rule binds from here.
+ * RECORDED CHANGE (2026-12-15, gap-test-sh-perfile-failure-token):
+ * re-pinned 103,391 → 103,647. develop grew the measured corpus by 256 lines
+ * after the last pin: `agy-fork-retired-acp-session-fork.test.ts` (real-behaviour
+ * acceptance for the retired ACP session/fork path, 36c935d01) plus the
+ * codebuddy model-catalog and capability-measurement arms (341ad4110). These
+ * are new real-behaviour asserts for this provider surface, not copies of
+ * another provider file; the only-shrinks rule still binds.
+ * RECORDED CHANGE (2026-12-15, custom-claude-model-effort-phase1-backend):
+ * re-pinned 103,647 → 103,651. Adding `effortLevels` to the capability matrix
+ * and `effort_values`/`effort_default` to `provider_models` changed two shapes
+ * that existing tests pin field by field, so their fixtures gained exactly the
+ * new fields (`codebuddy-frontend.test.ts`, `dsh-frontend.test.ts`, the
+ * `EXPECTED_SHAPE`/`DROPPED_COLUMNS` tables in `migrations-ensure-columns.test.ts`
+ * and the column list in `provider-models.db.integration.test.ts`). Those are
+ * updates to shipped pins for a changed contract, not new provider behaviour or
+ * a copied provider file; no shared helper behaviour was duplicated, so the
+ * shared-suite rule does not apply. The budget is the merged-corpus reading
+ * (this branch plus develop) excluding the ratchet file itself. The only-shrinks
+ * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, custom-claude-model-effort-phase3-tests):
+ * re-pinned 103,651 → 104,236 (+585). Phase 3 adds the effort readings to
+ * `provider-models.service.test.ts`, `provider.routes.test.ts`,
+ * `model-spawn-env.test.ts` and `session-creation-selection.test.ts` (DB codec,
+ * service vocabulary, route negatives, SDK → wire body). These are new
+ * real-behaviour asserts for the same provider surface, not copies of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-capability-composition):
+ * re-pinned 104,236 → 104,458 (+222; the helper counts the trailing newline,
+ * so the 221-line file reads 222). `provider-descriptor-consistency.test.ts`
+ * drives the real registry through `resolveProviderDescriptor` for every
+ * registered provider (declared-capability vs mounted-facet agreement in both
+ * directions, the debug runtime composition in a child process) and reads the
+ * host-manager injection at the composition root. These are new real-behaviour
+ * asserts for the descriptor contract, not a copy of another provider file and
+ * not shared-helper duplication (the reusable contract suite stays in
+ * `helpers/providerRuntimeContract.ts`); the only-shrinks rule still binds the
+ * corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-session-artifact-owner): re-pinned
+ * 104,458 → 104,688 (+230). `provider-session-artifact-owner.test.ts` is the
+ * focused criterion for provider-owned session artifacts (strategy selection,
+ * DSH owner-scope positives/negatives, OpenCode database-vs-JSONL matching);
+ * the DSH transcript fixture now mounts the strategy beside its synchronizer.
+ * These assert behaviour the shared services newly delegate to providers — not
+ * copies of a provider file and not helper duplication (the reusable contract
+ * suite stays in `helpers/providerRuntimeContract.ts`); the only-shrinks rule
+ * still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac512-bare-tsx-descriptor-probe):
+ * re-pinned 104,458 → 104,595 (+137). AC-512's goal criterion runs this file's
+ * sibling `provider-descriptor-consistency.test.ts` with the literal bare
+ * command from the repo root, where the root tsconfig maps the alias to
+ * `src/*`. Its value imports moved into the child probe it already spawned and
+ * the parent now parses the child's JSON reading, so the file no longer dies
+ * at module evaluation; the added lines are that reading's typed shape and
+ * per-test parsing/assertions, not a copy of another provider file and not
+ * shared-helper duplication. Only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-launch-search-owner):
+ * re-pinned 104,458 → 104,936 (+478; the helper counts the trailing newline, so
+ * the 477-line file reads 478). `provider-launch-search-owner.test.ts` drives the
+ * launch-metadata and conversation-search capability registries: agy's binding
+ * positive/negative arms, the two line/branch negative controls, the
+ * session-creation ROUTE persisting through the capability (and a provider
+ * without one refusing to write), one real transcript per native parser, an
+ * unsupported provider staying unsearchable, and the shared-caller source
+ * reading with the scanner's own controls. These are new real-behaviour asserts
+ * for this provider surface, not a copy of another provider file and not
+ * shared-helper duplication; the only-shrinks rule still binds the corpus going
+ * forward.
+ * MERGED UNION (2026-12-15): five additive deltas on the same 104,458 base —
+ * the artifact-owner criterion (+230), develop's AC-512 rewrite (+137),
+ * develop's launch-search criterion (+478), develop's disposal coordinator
+ * criterion (+338; the helper counts the trailing newline, so the 337-line
+ * file reads 338) and this branch's AC-511 criterion (+231) — compose to the
+ * measured merged corpus reading below (105,872); the touched test files are
+ * disjoint.
+ * RECORDED CHANGE (2026-12-15, gap-session-disposal-coordinator):
+ * `session-disposal-coordinator.test.ts` drives the single-session and bulk
+ * archive/delete entry points through the one disposal policy: idle, active
+ * per-run (refused), resident host (released before the row moves), failed
+ * host close (row and identity retained), and the close → files → row → event
+ * ordering, all against the real session service and host manager. These are
+ * new real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac511-bare-tsx-launch-search-probe):
+ * re-pinned 105,641 → 105,872 (+231; the 708-line file reads 709 after the
+ * trailing newline, up from 477/478). AC-511's goal criterion runs
+ * `provider-launch-search-owner.test.ts` with the literal bare command from the
+ * repo root, where the root tsconfig maps `@/*` to `src/*`. Its production
+ * imports and the arms (a)-(d) behaviour readings moved into the child probe it
+ * spawns under `server/tsconfig.json`, and the parent now parses the child's
+ * JSON reading, so module evaluation no longer dies with
+ * `ERR_MODULE_NOT_FOUND`. The added lines are that reading's typed shape, the
+ * probe's setup/teardown and the parent's per-test assertions — not a copy of
+ * another provider file and not shared-helper duplication. Only-shrinks still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15,
+ * gap-provider-session-artifact-test-tsconfig-self-registration):
+ * re-pinned 105,872 → 105,888 (+16; the 223-line
+ * `provider-session-artifact-owner.test.ts` reads 239 after this change). AC-510's
+ * goal criterion is that file's literal bare command from the repo root, which
+ * passes no `--tsconfig`, so tsx resolves `@/` against the root tsconfig and maps
+ * it to `src/*`; module evaluation died with `ERR_MODULE_NOT_FOUND` before the
+ * first test. The file now registers `server/tsconfig.json` through
+ * `tsx/esm/api` before its `@/` value imports. The added lines are that
+ * registration, its imports and the comment stating why — no assertion, fixture
+ * or printed reading changed, and this is not a copy of another provider file
+ * nor shared-helper duplication. Only-shrinks still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, gap-ac509-bare-tsx-disposal-coordinator-test):
+ * re-pinned 105,888 → 105,904 (+16 on top of AC-510's +16; the two sibling
+ * self-registrations compose after merge). AC-509's goal criterion runs
+ * `session-disposal-coordinator.test.ts` with the literal bare command from the
+ * repo root, where the root tsconfig maps `@/*` to `src/*`. The file now
+ * registers `server/tsconfig.json` through `tsx/esm/api` before evaluating its
+ * `@/` value imports (which became top-level dynamic imports; the type-only
+ * imports stay static and are erased), so module evaluation no longer dies with
+ * `ERR_MODULE_NOT_FOUND`. The five behaviour arms are unchanged — the added
+ * lines are the registration call and the import restructure, not a copy of
+ * another provider file and not shared-helper duplication. Only-shrinks still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-capability-lookup-soundness):
+ * re-pinned 105,904 → 106,129 (+225). The task adds one real criterion file,
+ * `provider-capability-lookup-soundness.test.ts` (219 lines, 220 after the
+ * trailing newline): four arms that read the honest capability lookup, the
+ * debug-provider 409 (never a TypeError) and a runtime-declared provider
+ * honoured through the resolver. The remaining +5 lines are the `NonNullable`
+ * alias in `provider-capability-truth-drift.test.ts`, whose `CapabilityRow`
+ * derives from the now-honest return type. These are new behaviour asserts for
+ * this task, not copies of another provider file and not shared-helper
+ * duplication; only-shrinks still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-artifact-strategy-failure-surface):
+ * re-pinned 105_904 → 106_069 (+165). `provider-artifact-strategy-failure.test.ts`
+ * is the focused criterion for the artifact-strategy failure surface: a
+ * not-installed registry keeps the declared process roots without reporting a
+ * failure, a throwing `listScopes` is REPORTED per provider while the surviving
+ * providers' roots still come through, the same failure reaches the watcher's
+ * root set, and a non-Error throw still carries a readable reason. It is a new
+ * real-behaviour criterion for this surface, not a copy of another provider
+ * file and not shared-helper duplication; the only-shrinks rule still binds the
+ * corpus going forward. The remaining +15 lines make
+ * `session-synchronizer-coalescing.test.ts` self-register `server/tsconfig.json`
+ * so its bare criterion command runs at all (the import restructure is the
+ * registration, not new assertions).
+ * MERGE NOTE (2026-12-15): the sibling RECORDED CHANGES below compose after
+ * this merge. The budget is the union corpus measured on the merged tree, not
+ * either branch's stale reading; the final pin below is the re-measured union.
+ * RECORDED CHANGE (2026-12-15, gap-provider-owner-scope-discriminated-union,
+ * debug-scope regression fix): re-pinned 106,656 → 106,660 (+4). The first
+ * fan-in suite red-ed `mcp-session-lifecycle.test.ts` because the fail-closed
+ * owner-scope declaration read the registry-mounted `debug` provider (its id
+ * lives outside the `LLMProvider` union) as owner-scoped, so every debug
+ * session creation refused with `SESSION_OWNER_REQUIRED`. The +4 lines are the
+ * criterion's explicit `debug` process-scope arm — the guard that keeps that
+ * regression from returning — not a copy of another provider file and not
+ * shared-helper duplication; only-shrinks still binds the corpus going
+ * forward.
+ * RECORDED CHANGE (2026-12-15, gap-provider-registration-single-surface):
+ * re-pinned 106,660 → 107,042 (+382). `provider-registration-single-surface.test.ts`
+ * is this task's focused criterion: every registered provider's launch/search/
+ * artifact/driver facet resolves to the object it mounts, a synthetic provider
+ * registered through the test seam is served from its own facets and forgotten
+ * once unregistered, the two shared callers carry no provider-keyed table (with
+ * the scanner's own positive and unrelated-literal controls), and the
+ * capability union names exactly the registered set. `provider-launch-search-owner.test.ts`
+ * now reads the moved facets through the registry door, and the
+ * `agy-profile-launch-restore.test.ts` stand-in mounts the real provider-owned
+ * launch-metadata strategy instead of relying on the deleted shared table. These
+ * are new real-behaviour asserts for this surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-session-execution-coordinator):
+ * re-pinned 107,042 → 107,435 (+393), measured on the merged tree.
+ * `session-execution-coordinator.test.ts`
+ * is the criterion for the one session-level execution policy start, mode
+ * change, interruption and disposal share. It drives the real
+ * `providerRuntimeService.run` (resident and per-run dispatch), the real
+ * `sessionsService.switchSessionLifecycleMode` against the real host manager and
+ * repository (close-before-write ordering, no-op, busy refusal), the real
+ * `createChatControlService(...).abort`, and the coordinator's disposal
+ * delegation; the negative control pins that a refused mode change writes no row
+ * and closes no host. These are new behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-15, gap-agy-1-5-31-measured-layout-fork-acceptance):
+ * re-pinned 107,435 → 107,451 (+16), measured on the task tree. The added lines
+ * are the synthetic `9.9.9` negative controls in
+ * `agy-private-store-fork.test.ts` and `agy-session-history-edit.test.ts`: an
+ * unmeasured build must be refused at both the fork and rewrite entries before
+ * a byte changes, so the explicit measured version set cannot be widened by
+ * accident. These are real refusal asserts for this surface, not copied
+ * provider code; only-shrinks still binds going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-claude-history-block-identity):
+ * re-pinned 107,451 → 107,567 (+116), measured on the merged tree.
+ * `claude-stream-block-key.test.ts` gains the history half of the block
+ * identity: the persisted assistant row carries the stateless
+ * `<message.id>:<partIndex>` key equal to the live frame's, a writer holding an
+ * open block does not leak its key into a concurrent history normalize, the
+ * `tool_use`/`tool_result` pair shares one key, and the mid-turn tail-window
+ * negative control (no turn-opening user row) retires the live copy instead of
+ * drawing it twice. These are real behaviour asserts for this surface, not a
+ * copy of another provider file and not shared-helper duplication; the
+ * only-shrinks rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-16, gap-transcript-agy-durable-turn-identity):
+ * re-pinned 107,451 → 107,599 (+148), measured on the merged task tree. The
+ * added lines are the restart-alignment arms in `agy-turn-segments.test.ts`
+ * (a REAL fresh fake `agy acp` process that `session/load`s a transcript
+ * ending at step 8 and must mint the same turn half the history read stamps,
+ * plus its distinct-turn negative control), the opening-row step identity
+ * asserts in `agy-contract.test.ts`/`agy-transcript-projection.test.ts`, and
+ * the fake's measured `session/load` step continuation. These are new
+ * real-behaviour asserts for this provider surface, not a copy of another
+ * provider file and not shared-helper duplication; the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-16, develop merge of the two re-pins above):
+ * re-pinned 107,599 → 107,715 (+116), measured on the merged tree — the two
+ * task trees' additions are disjoint, so the merged corpus is their union
+ * (107,451 + 116 + 148). No further growth is claimed here.
+ * RECORDED CHANGE (2026-12-16, gap-routine-architecture-analysis-god-package-agy-host-resident-turn-clusters):
+ * re-pinned 107,715 → 107,716 (+1), measured on the merged tree. The
+ * god-package split moved `agy-builtin-models.ts` under `host/catalog/`, so the
+ * source-scan pin in `agy-builtin-models.test.ts` gained the `'catalog'` path
+ * segment (one line). That is the required path update for the move, not a
+ * copied provider file and not new shared-helper duplication; the only-shrinks
+ * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-17, merged corpus at the goal-branch landing):
+ * re-pinned 107,716 → 107,821 (+105), measured on the merged tree.
+ * `goal/GOAL-057` carried the discussion-lane acceptance additions (+105) and
+ * was pinned at 103,702 on its own base; `develop` had reached 107,716. The two
+ * additions are disjoint, so the merged corpus is develop's reading plus those
+ * 105 lines. No provider behaviour is copied and the only-shrinks rule still
+ * binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 103_702;
+const PROVIDER_TEST_LOC_BUDGET = 107_821;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

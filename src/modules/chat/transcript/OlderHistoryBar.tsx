@@ -1,7 +1,10 @@
+import { useCallback, useRef } from 'react';
 import { ArrowUp, Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OlderHistoryReading } from '@/modules/chat-session';
+import { OlderHistoryNotice } from '@/modules/chat/transcript/OlderHistoryNotice';
+import { useOlderHistoryNotice } from '@/modules/chat/transcript/useOlderHistoryNotice';
 
 /**
  * The single older-history control at the top of the transcript.
@@ -11,8 +14,14 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  * reading never has to match the copy. The four states are the selector's, not
  * a second decision made here:
  *
- * - `loading` — the press is already on its way; the bar reports it and offers
- *   nothing to press again.
+ * - `loading` — a press is already on its way; the bar reports it with a
+ *   spinner and keeps the actions drawn but `aria-disabled` (a slow automatic
+ *   prefetch must not leave the reader without a manual entry — a press that
+ *   lands in this window is queued by the dispatcher, never fired twice). A
+ *   full-transcript read is not a page the dispatcher can queue behind, so it
+ *   shows the spinner alone.
+ * - `error` — the last older-page read failed. The last count stays on screen
+ *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
  * - `page` — a network older page remains. `Load earlier messages` reads one
  *   page; `Load all messages` reads the rest.
  * - `local` — every row is already held and only the drawn window is narrower
@@ -23,9 +32,15 @@ import type { OlderHistoryReading } from '@/modules/chat-session';
  *   instrument (the AC-110 e2e case) assert it directly.
  *
  * Visually it is a quiet History capsule: a count chip with a History icon, a
- * tabular `{shown} / {total}` reading and a thin progress track, then an
+ * tabular `{loaded} / {total}` reading and a thin progress track, then an
  * outlined primary pill with an up-arrow and a ghost secondary action. Every
  * colour is a design token, so light and dark read from the same classes.
+ *
+ * The progress numerator is `loaded` — raw persisted rows held — not `shown`,
+ * the folded rows the transcript draws. Folding (thinking bursts, Monitor runs)
+ * is a rendering detail: a 319-row session can draw 222 rows, and a progress
+ * reading off `shown` would never reach its total. `shown` stays on the marker
+ * as `data-older-history-shown` for readers that need the drawn count.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -34,6 +49,8 @@ type OlderHistoryBarProps = {
   /** The guarded older-page dispatcher; absent in a standalone render. */
   onLoadOlderPage?: () => void;
   onLoadAllMessages: () => void;
+  /** Manual retry after an older-page failure; unlimited and resets the budget. */
+  onRetry?: () => void;
   /** Widens the drawn window by one step; no I/O. */
   onShowEarlier: () => void;
   /** Draws every held row; no I/O. */
@@ -58,6 +75,9 @@ const primaryButtonClass =
   'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
 const secondaryButtonClass =
   'inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[480px]:justify-center';
+// A press during an in-flight page is still accepted (the dispatcher queues one), so the
+// control is `aria-disabled` and dimmed — never a real `disabled` that would swallow it.
+const busyButtonClass = 'opacity-60';
 const dividerClass = 'h-4 w-px bg-border max-[480px]:hidden';
 
 export default function OlderHistoryBar({
@@ -66,32 +86,67 @@ export default function OlderHistoryBar({
   loadAllJustFinished,
   onLoadOlderPage,
   onLoadAllMessages,
+  onRetry,
   onShowEarlier,
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, shown, total } = olderHistory;
+  const { state, resting, loaded, shown, total } = olderHistory;
+  const errorCode = olderHistory.error ?? 'failed';
 
-  const showing = t('session.messages.showingOf', { shown, total });
-  const progressPercent = total > 0 ? Math.min(100, (shown / total) * 100) : 0;
-  // `exhausted` is a zero-height marker unless the completed-read notice needs
-  // to be drawn; nothing about the marker itself is visible.
-  const markerOnly = state === 'exhausted' && !loadAllJustFinished;
+  // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
+  // only supplies the reading and the ref the hook reads to decide whether a
+  // page load left the control on screen.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { notice, markExplicitLoad } = useOlderHistoryNotice({
+    state,
+    shown,
+    total,
+    loadAllJustFinished,
+    rootRef,
+  });
+
+  /** The explicit press paths remember themselves so their own load is reported. */
+  const handleLoadOlderPage = useCallback(() => {
+    markExplicitLoad();
+    onLoadOlderPage?.();
+  }, [markExplicitLoad, onLoadOlderPage]);
+  const handleLoadAllMessages = useCallback(() => {
+    markExplicitLoad();
+    onLoadAllMessages();
+  }, [markExplicitLoad, onLoadAllMessages]);
+
+  const loadedOf = t('session.messages.loadedOf', { loaded, total });
+  const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
+  // `exhausted` is a zero-height marker unless the completed-read notice needs to be
+  // drawn; the notice is a claim about the *read*, so it waits until every persisted row
+  // is held — never while a network page is still outstanding.
+  const allLoaded = total > 0 && loaded >= total;
+  const markerOnly = state === 'exhausted' && !(loadAllJustFinished && allLoaded);
+
+  // While an older *page* is on its way the actions stay drawn, carrying the
+  // labels of the state they will settle into, and are only announced as
+  // disabled. A full-transcript read is different: it is not a page the
+  // dispatcher can queue behind, so the bar shows its spinner alone.
+  const actionsBusy = state === 'loading';
+  const actionState = actionsBusy ? resting : state;
+  const actionsVisible = (actionState === 'page' || actionState === 'local')
+    && !(actionsBusy && isLoadingAllMessages);
 
   const countChip = total > 0 ? (
     <span data-older-history-count className={countChipClass}>
       <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="sr-only">{showing}</span>
+      <span className="sr-only">{loadedOf}</span>
       <span className="tabular-nums">
-        <span className="font-semibold text-foreground">{shown}</span> / {total}
+        <span className="font-semibold text-foreground">{loaded}</span> / {total}
       </span>
       <span
         data-older-history-progress
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={shown}
-        aria-label={showing}
+        aria-valuenow={loaded}
+        aria-label={loadedOf}
         className="h-[3px] w-[34px] shrink-0 overflow-hidden rounded-full bg-border/70"
       >
         <span
@@ -103,63 +158,103 @@ export default function OlderHistoryBar({
   ) : null;
 
   const primary =
-    state === 'page'
-      ? { label: t('session.messages.loadEarlier'), onClick: onLoadOlderPage }
+    actionState === 'page'
+      ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
       : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
   const secondary =
-    state === 'page'
-      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: onLoadAllMessages }
+    actionState === 'page'
+      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
       : { label: t('session.messages.showAll'), onClick: onShowAll };
+  const buttonBusy = actionsBusy ? busyButtonClass : '';
 
   return (
-    <div
-      data-older-history={state}
-      data-older-history-shown={shown}
-      data-older-history-total={total}
-      className={markerOnly ? undefined : rootClass}
-    >
-      {!markerOnly && (
-        <div className={capsuleClass}>
-          <div className={metaRowClass}>
-            {loadAllJustFinished && (
-              <span className={doneChipClass}>
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {t('session.messages.allLoaded')}
+    <>
+      <div
+        ref={rootRef}
+        data-older-history={state}
+        data-older-history-loaded={loaded}
+        data-older-history-shown={shown}
+        data-older-history-total={total}
+        className={markerOnly ? undefined : rootClass}
+      >
+        {!markerOnly && (
+          <div className={capsuleClass}>
+            <div className={metaRowClass}>
+              {loadAllJustFinished && allLoaded && (
+                <span className={doneChipClass}>
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {t('session.messages.allLoaded')}
+                </span>
+              )}
+
+              {countChip}
+
+              {countChip && (state === 'loading' || state === 'error' || state === 'page' || state === 'local') && (
+                <span aria-hidden="true" className={dividerClass} />
+              )}
+            </div>
+
+            {state === 'loading' && (
+              <span
+                key="older-history-loading"
+                className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
+                />
+                <span>
+                  {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
+                </span>
               </span>
             )}
 
-            {countChip}
+            {actionState === 'error' && (
+              <div className={actionsRowClass}>
+                <span
+                  data-older-history-error={errorCode}
+                  className="max-w-[22rem] px-1 text-xs text-muted-foreground max-[480px]:w-full max-[480px]:text-center"
+                >
+                  {errorCode === 'zero-progress'
+                    ? t('session.messages.olderPageErrorNoProgress')
+                    : t('session.messages.olderPageError')}
+                </span>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${primaryButtonClass} ${buttonBusy}`}
+                >
+                  {t('session.messages.retry')}
+                </button>
+              </div>
+            )}
 
-            {countChip && (state === 'loading' || state === 'page' || state === 'local') && (
-              <span aria-hidden="true" className={dividerClass} />
+            {actionsVisible && (
+              <div key="older-history-actions" className={actionsRowClass}>
+                <button
+                  type="button"
+                  onClick={primary.onClick}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${primaryButtonClass} ${buttonBusy}`}
+                >
+                  <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {primary.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={secondary.onClick}
+                  aria-disabled={actionsBusy || undefined}
+                  className={`${secondaryButtonClass} ${buttonBusy}`}
+                >
+                  {secondary.label}
+                </button>
+              </div>
             )}
           </div>
-
-          {state === 'loading' && (
-            <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
-              <span
-                aria-hidden="true"
-                className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
-              />
-              <span>
-                {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
-              </span>
-            </span>
-          )}
-
-          {(state === 'page' || state === 'local') && (
-            <div className={actionsRowClass}>
-              <button type="button" onClick={primary.onClick} className={primaryButtonClass}>
-                <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {primary.label}
-              </button>
-              <button type="button" onClick={secondary.onClick} className={secondaryButtonClass}>
-                {secondary.label}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {notice !== null && <OlderHistoryNotice reading={notice} />}
+    </>
   );
 }

@@ -22,19 +22,21 @@ import type { NormalizedMessage } from '@/shared/types';
  * states and no text-equality guess is involved.
  *
  * What the old path did — and still does for any frame the server did not name —
- * is reproduced by the `it.fails` cases: the live row was re-stamped with the
- * client's clock on every flush, so its last stamp was newer than the tool row
- * the server had already sent, merged order became `[echo, tool, live]`, and
- * `dedupeAdjacentAssistantEchoes` — which only folds *adjacent* rows — matched
- * nothing. Those cases are kept, marked as failing, so that the day the
- * unkeyed providers (codex / cursor / opencode, and any older server) get a
- * block identity the gap turns red and is not quietly forgotten.
+ * is driven by the cases in "the same shapes on frames the server did not key":
+ * the live row was re-stamped with the client's clock on every flush, so its
+ * last stamp was newer than the tool row the server had already sent, merged
+ * order became `[echo, tool, live]`, and `dedupeAdjacentAssistantEchoes` —
+ * which only folds *adjacent* rows — matched nothing. The reconciliation rule
+ * that covers those providers (`foldUnkeyedAssistantEchoesAcrossToolRows`) has
+ * no `blockKey` to join on, so it uses the narrowest correlation identity left:
+ * one turn (the rows between its opening user row and the next), one live row
+ * and one persisted row of the same trimmed text, with nothing but tool rows
+ * between them, paired one-to-one. The controls at the end are the other half
+ * of that rule — the same words in the adjacent order already collapse, and two
+ * different turns that read the same are two replies.
  *
  * Every case drives the store through its own public methods with `Date` pinned,
  * so each states the one ordering it is about instead of racing a real clock.
- * The two controls at the end must hold before and after any fix: the same
- * words in the adjacent order already collapse, and two different turns that
- * read the same are two replies.
  */
 
 const sessionMessages = vi.fn();
@@ -268,6 +270,59 @@ describe('a block-keyed segment whose settled frame has a tool row after it', ()
       `the segment must be one row, got: ${describeOrder(rows)}`,
     );
   });
+
+  it('draws the segment once when a mid-turn tail window omits the turn-opening user row', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // The live row is stamped late — a client clock ahead of the server's, the
+    // shape a mid-turn refresh really has. Its own first-delta clock therefore
+    // sorts AFTER the persisted echo and the tool row, so the two copies are
+    // not adjacent and the adjacent-echo pass cannot reach them. The block
+    // identity is the only thing that joins them.
+    vi.setSystemTime(BASE + 800);
+    act(() => {
+      store.updateStreaming(SID, SEGMENT, 'claude', { blockKey: BLOCK_ONE, timestamp: at(800) });
+      store.finalizeStreaming(SID, { blockKey: BLOCK_ONE });
+    });
+
+    // The refreshed page is a tail window that starts mid-turn: the prompt row
+    // is not on it, so there is no user row to scope a text search by. The
+    // persisted echo carries the block key the provider stamps on it, which is
+    // the page's only turn identity.
+    sessionMessages.mockResolvedValue(historyOf([
+      echoRow('srv-seg1', SEGMENT, 640, BLOCK_ONE),
+      toolRow('srv-tool1', 641),
+    ]));
+    await act(async () => {
+      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+
+    const rows = store.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
+    assert.equal(
+      segments.length,
+      1,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    // The survivor is the persisted row: the live copy was retired onto it by
+    // identity, and the tool row between them is left alone.
+    assert.equal(
+      segments[0].id,
+      'srv-seg1',
+      `the persisted row must survive the retirement, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      segments[0].blockKey,
+      BLOCK_ONE,
+      'the survivor keeps the block it joined on',
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      1,
+      `the tool row must still draw, got: ${describeOrder(rows)}`,
+    );
+  });
 });
 
 describe('a block-keyed turn that says two things', () => {
@@ -361,7 +416,7 @@ describe('the same shapes on frames the server did not key', () => {
   /**
    * The pre-fix frame path, verbatim: one live row per session, re-stamped with
    * the client's clock on every flush, settled by `stream_end`. Kept as the
-   * failing baseline for the providers that still publish no block.
+   * baseline for the providers that still publish no block.
    */
   function runSegmentThenTool(view: StoreView, opts: { echoAt: number; toolAt: number; settleAt: number }) {
     const store = view.result.current;
@@ -379,7 +434,7 @@ describe('the same shapes on frames the server did not key', () => {
     act(() => { store.appendRealtime(SID, toolRow('srv-tool1', opts.toolAt)); });
   }
 
-  it.fails('KNOWN GAP: without a block key the segment is still drawn twice', async () => {
+  it('folds the persisted echo into the live row across one intervening tool row', async () => {
     const view = await freshStore();
 
     // Server stamps: text at +640, tool at +641. Client settles at +700, so the
@@ -387,28 +442,54 @@ describe('the same shapes on frames the server did not key', () => {
     runSegmentThenTool(view, { echoAt: 640, toolAt: 641, settleAt: 700 });
 
     const rows = view.result.current.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    // The rule has no block to join on, so the survivor is the client row: its
+    // id is the transcript's React key, and handing that key to the echo would
+    // re-key the turn on the frame it settles. The tool row is a real step and
+    // keeps its own row.
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      1,
+      `the tool row must still draw, got: ${describeOrder(rows)}`,
     );
   });
 
-  it.fails('KNOWN GAP: without a block key the live row still lands between two tool rows', async () => {
+  it('folds the echo when the live row lands between two tool rows', async () => {
     const view = await freshStore();
 
     runSegmentThenTool(view, { echoAt: 640, toolAt: 641, settleAt: 700 });
     act(() => { view.result.current.appendRealtime(SID, toolRow('srv-tool2', 800)); });
 
     const rows = view.result.current.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === 'tool_use').length,
+      2,
+      `both tool rows must still draw, got: ${describeOrder(rows)}`,
     );
   });
 
-  it.fails('KNOWN GAP: without a block key a refresh still brings the echo in beside the live row', async () => {
+  it('folds the echo a refresh brings in beside the live row', async () => {
     const view = await freshStore();
     const store = view.result.current;
 
@@ -430,10 +511,99 @@ describe('the same shapes on frames the server did not key', () => {
     });
 
     const rows = store.getMessages(SID);
+    const segments = rowsWithText(rows, SEGMENT);
     assert.equal(
-      rowsWithText(rows, SEGMENT).length,
+      segments.length,
       1,
-      `KNOWN GAP (codex / cursor / opencode publish no blockKey): got: ${describeOrder(rows)}`,
+      `the segment must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.match(
+      String(segments[0].id),
+      /^live:/,
+      `the survivor must be the client's own row, got: ${describeOrder(rows)}`,
+    );
+  });
+});
+
+describe('agy durable turn anchor across a driver restart', () => {
+  const SAME = 'the reply both turns happen to give';
+  /** Step 9 is the step the resumed prompt occupies in the transcript. */
+  const RESUMED = `agy-${SID}-9-1`;
+  /** The earlier turn's anchor: its prompt was step 5. */
+  const EARLIER = `agy-${SID}-5-1`;
+
+  it('draws the resumed reply once when the live key shares the persisted step anchor', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // The live row a fresh driver process streams after `session/load`: it read
+    // the prompt's step from the transcript instead of restarting its serial.
+    vi.setSystemTime(BASE);
+    act(() => {
+      store.updateStreaming(SID, SAME, 'agy', { blockKey: RESUMED, timestamp: at(0) });
+    });
+    vi.setSystemTime(BASE + 700);
+    act(() => {
+      store.updateStreaming(SID, SAME, 'agy', { blockKey: RESUMED, timestamp: at(700) });
+      store.finalizeStreaming(SID, { blockKey: RESUMED });
+    });
+
+    // The refresh brings the persisted row of the SAME turn under the SAME
+    // durable anchor, with a tool row after it.
+    sessionMessages.mockResolvedValue(historyOf([
+      userRow('u-turn-9', -1000),
+      msg({
+        id: 'srv-turn-9',
+        kind: 'text',
+        role: 'assistant',
+        content: SAME,
+        blockKey: RESUMED,
+        timestamp: at(100),
+      }),
+      toolRow('srv-tool-9', 120),
+    ]));
+    await act(async () => {
+      await store.fetchFromServer(SID, { limit: 20, offset: 0 });
+    });
+
+    const rows = store.getMessages(SID);
+    assert.equal(
+      rowsWithText(rows, SAME).length,
+      1,
+      `the resumed reply must be one row, got: ${describeOrder(rows)}`,
+    );
+    assert.equal(
+      rowsWithText(rows, SAME)[0].id,
+      'srv-turn-9',
+      `the persisted row of the same turn must survive, got: ${describeOrder(rows)}`,
+    );
+  });
+
+  it('keeps two different turns that read the same as two replies', async () => {
+    const view = await freshStore();
+    const store = view.result.current;
+
+    // Turn 5's persisted reply and turn 9's live reply say exactly the same
+    // words; the durable anchors differ, so identity — not text — decides.
+    act(() => {
+      store.appendRealtime(SID, msg({
+        id: 'srv-turn-5',
+        kind: 'text',
+        role: 'assistant',
+        content: SAME,
+        blockKey: EARLIER,
+        timestamp: at(100),
+      }));
+    });
+    act(() => { store.appendRealtime(SID, toolRow('srv-tool-5', 150)); });
+    act(() => { store.appendRealtime(SID, userRow('u-turn-9', 200)); });
+    streamBlock(view, { blockKey: RESUMED, segment: SAME, terminalId: 'srv-turn-9', terminalAt: 300, settleAt: 400 });
+
+    const rows = store.getMessages(SID);
+    assert.equal(
+      rowsWithText(rows, SAME).length,
+      2,
+      `two turn anchors are two replies however alike they read, got: ${describeOrder(rows)}`,
     );
   });
 });

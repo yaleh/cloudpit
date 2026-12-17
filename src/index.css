@@ -569,6 +569,13 @@
     contain: layout style paint;
   }
 
+  .chat-messages-pane [data-transcript-content]::after {
+    content: '';
+    display: block;
+    height: var(--transcript-anchor-scroll-range, 0px);
+    pointer-events: none;
+  }
+
   .chat-composer-shell {
     contain: layout style;
   }

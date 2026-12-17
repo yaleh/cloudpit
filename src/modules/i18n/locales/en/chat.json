@@ -302,13 +302,17 @@
     },
     "messages": {
       "showingOf": "Showing {{shown}} of {{total}} messages",
+      "loadedOf": "Loaded {{loaded}} of {{total}} messages",
       "loadEarlier": "Load earlier messages",
       "loadAll": "Load all messages",
       "loadingAll": "Loading all messages...",
       "allLoaded": "All messages loaded",
       "perfWarning": "All messages loaded — scrolling may be slower. Click \"Scroll to bottom\" to restore performance.",
       "showEarlier": "Show earlier messages",
-      "showAll": "Show all messages"
+      "showAll": "Show all messages",
+      "olderPageError": "Couldn't load older messages",
+      "olderPageErrorNoProgress": "Couldn't load older messages — the history is still changing",
+      "retry": "Retry"
     }
   },
   "shell": {
@@ -617,5 +621,11 @@
     "alwaysAccept": "Always accept",
     "alwaysReject": "Always reject"
   },
-  "messageNotFound": "No message with that id was found."
+  "messageNotFound": "No message with that id was found.",
+  "modelLibrary": {
+    "effortLevels": "Reasoning levels",
+    "effortLevelsHint": "Cloudpit will send these levels; whether the upstream honors them is not verified.",
+    "effortSummary": "Reasoning: {{levels}}",
+    "useClaudeLevels": "Use Claude levels"
+  }
 }

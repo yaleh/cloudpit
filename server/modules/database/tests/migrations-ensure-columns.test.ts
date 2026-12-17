@@ -88,6 +88,10 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['model_name', 'TEXT', 1, null, 0],
     ['sort_order', 'INTEGER', 1, '0', 0],
     ['config_json', 'TEXT', 0, null, 0],
+    // Custom-model effort metadata: NULL means the row declares no effort, and
+    // the widened migration adds both to a pre-effort install.
+    ['effort_values', 'TEXT', 0, 'NULL', 0],
+    ['effort_default', 'TEXT', 0, 'NULL', 0],
     ['created_at', 'DATETIME', 0, 'CURRENT_TIMESTAMP', 0],
     ['updated_at', 'DATETIME', 0, 'CURRENT_TIMESTAMP', 0],
   ],
@@ -144,7 +148,7 @@ const DROPPED_COLUMNS: Record<string, string[]> = {
     'lifecycle_mode',
   ],
   superseded_provider_sessions: ['jsonl_path', 'owner_user_id'],
-  provider_models: ['config_json'],
+  provider_models: ['config_json', 'effort_values', 'effort_default'],
 };
 
 /**

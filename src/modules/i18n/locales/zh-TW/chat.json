@@ -277,13 +277,17 @@
     },
     "messages": {
       "showingOf": "顯示 {{shown}} / {{total}} 則訊息",
+      "loadedOf": "已載入 {{loaded}} / {{total}} 則訊息",
       "loadEarlier": "載入較早的訊息",
       "loadAll": "載入全部訊息",
       "loadingAll": "正在載入全部訊息...",
       "allLoaded": "全部訊息已載入",
       "perfWarning": "已載入全部訊息 - 捲動可能變慢。點擊「捲動到底部」恢復效能。",
       "showEarlier": "顯示更早的訊息",
-      "showAll": "顯示所有訊息"
+      "showAll": "顯示所有訊息",
+      "olderPageError": "無法載入較早的訊息",
+      "olderPageErrorNoProgress": "無法載入較早的訊息 — 歷史仍在變更",
+      "retry": "重試"
     }
   },
   "shell": {
@@ -547,5 +551,11 @@
     "alwaysAccept": "總是接受",
     "alwaysReject": "總是拒絕"
   },
-  "messageNotFound": "找不到這則訊息。"
+  "messageNotFound": "找不到這則訊息。",
+  "modelLibrary": {
+    "effortLevels": "推理強度",
+    "effortLevelsHint": "Cloudpit 會傳送這些強度等級；上游是否採用尚未驗證。",
+    "effortSummary": "推理強度：{{levels}}",
+    "useClaudeLevels": "使用 Claude 的等級"
+  }
 }

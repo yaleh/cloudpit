@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Clock, CockpitCard, CockpitCardOption } from '@/shared/types';
 import { createCockpitCardController } from '@/modules/cockpit/derive/cockpitCardController';
@@ -418,6 +418,78 @@ describe('keyboard ownership', () => {
     const { column } = await columnHarness({ workspaceWidth: 1151 });
     column.setExpanded(true);
     expect(column.handleKey('Escape')).toBe(false);
+  });
+
+  it('refuses ArrowUp/Down on the three non-owning boundaries: collapsed, hidden, editable focus', async () => {
+    // The three refusal readings the task requires, each printed BEFORE its assertion so a red
+    // names the boundary that consumed the key. `selectCard` is spied on the real card
+    // controller: a false return that still moved the selection would be the defect wearing a
+    // pass.
+    const collapsed = await columnHarness({ workspaceWidth: 1151 });
+    // A fresh harness starts collapsed (`cockpit.column.v1` absent → expanded=false).
+    const collapsedSelect = vi.spyOn(collapsed.cards, 'selectCard');
+    const collapsedBefore = collapsed.cards.getSnapshot().selectedCardId;
+    expect(collapsed.column.getSnapshot().expanded).toBe(false);
+    const collapsedReturned = collapsed.column.handleKey('ArrowDown');
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[collapsed] layout=${collapsed.column.getSnapshot().layout} expanded=${collapsed.column.getSnapshot().expanded} returned=${collapsedReturned} selectedCardId=${collapsed.cards.getSnapshot().selectedCardId} before=${collapsedBefore}`,
+    );
+    expect(collapsedReturned).toBe(false);
+    expect(collapsed.cards.getSnapshot().selectedCardId).toBe(collapsedBefore);
+    expect(collapsedSelect).not.toHaveBeenCalled();
+
+    const hidden = await columnHarness({ workspaceWidth: 500 });
+    hidden.column.setExpanded(true);
+    const hiddenSelect = vi.spyOn(hidden.cards, 'selectCard');
+    const hiddenBefore = hidden.cards.getSnapshot().selectedCardId;
+    const hiddenReturned = hidden.column.handleKey('ArrowDown');
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[hidden] layout=${hidden.column.getSnapshot().layout} expanded=${hidden.column.getSnapshot().expanded} returned=${hiddenReturned} selectedCardId=${hidden.cards.getSnapshot().selectedCardId} before=${hiddenBefore}`,
+    );
+    expect(hiddenReturned).toBe(false);
+    expect(hiddenSelect).not.toHaveBeenCalled();
+    expect(hidden.cards.getSnapshot().selectedCardId).toBe(hiddenBefore);
+
+    const textarea = document.createElement('textarea');
+    document.body.append(textarea);
+    textarea.focus();
+    const editable = await columnHarness({ workspaceWidth: 1151 });
+    editable.column.setExpanded(true);
+    const editableSelect = vi.spyOn(editable.cards, 'selectCard');
+    const editableBefore = editable.cards.getSnapshot().selectedCardId;
+    const editableReturned = editable.column.handleKey('ArrowDown');
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[editable] focused=${document.activeElement?.tagName} returned=${editableReturned} selectedCardId=${editable.cards.getSnapshot().selectedCardId} before=${editableBefore}`,
+    );
+    expect(editableReturned).toBe(false);
+    expect(editable.cards.getSnapshot().selectedCardId).toBe(editableBefore);
+    expect(editableSelect).not.toHaveBeenCalled();
+  });
+
+  it('still selects the adjacent card with ArrowDown and ArrowUp while expanded', async () => {
+    const { column, cards } = await columnHarness({ workspaceWidth: 1151 });
+    column.setExpanded(true);
+    const selectCard = vi.spyOn(cards, 'selectCard');
+
+    const start = cards.getSnapshot().selectedCardId;
+    const downReturned = column.handleKey('ArrowDown');
+    const afterDown = cards.getSnapshot().selectedCardId;
+    const upReturned = column.handleKey('ArrowUp');
+    const afterUp = cards.getSnapshot().selectedCardId;
+    // eslint-disable-next-line no-console -- the criterion asks for the reading itself
+    console.log(
+      `[expanded] start=${start} ArrowDown returned=${downReturned} selected=${afterDown} ArrowUp returned=${upReturned} selected=${afterUp}`,
+    );
+
+    expect(start).toBe('c1');
+    expect(downReturned).toBe(true);
+    expect(afterDown).toBe('c2');
+    expect(upReturned).toBe(true);
+    expect(afterUp).toBe('c1');
+    expect(selectCard.mock.calls.map((call) => call[0])).toEqual(['c2', 'c1']);
   });
 
   it('handles nothing below 600 px of workspace, where the column is not mounted', async () => {

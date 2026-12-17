@@ -4,7 +4,6 @@
 import { api } from '@/shared/api';
 import type { NormalizedMessage, SessionMessagesQuery } from '@/shared/types';
 import { messageAnchorId } from '@/modules/chat-transcript';
-import { messagesRepresentSamePersistedRow } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import type { SessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
 import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
 import { EMPTY, readMessageTime, type SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
@@ -150,7 +149,9 @@ export function unionWindowFront(
 ): NormalizedMessage[] {
   const pageLast = pageMessages[pageMessages.length - 1];
   const cachedFirst = cached[0];
-  const overlap = pageLast && cachedFirst && messagesRepresentSamePersistedRow(pageLast, cachedFirst) ? 1 : 0;
+  // A window was read `around` the cached id, so the boundary is that id; equal
+  // text under a different id is another row (offset-page merge keeps the fallback).
+  const overlap = pageLast?.id && pageLast.id === cachedFirst?.id ? 1 : 0;
   return [...pageMessages.slice(0, pageMessages.length - overlap), ...cached];
 }
 
@@ -164,7 +165,7 @@ export function unionWindowBack(
 ): NormalizedMessage[] {
   const pageFirst = pageMessages[0];
   const cachedLast = cached[cached.length - 1];
-  const overlap = pageFirst && cachedLast && messagesRepresentSamePersistedRow(pageFirst, cachedLast) ? 1 : 0;
+  const overlap = pageFirst?.id && pageFirst.id === cachedLast?.id ? 1 : 0;
   return [...cached, ...pageMessages.slice(overlap)];
 }
 

@@ -62,7 +62,7 @@ type OnboardingStatusPayload = {
 };
 
 type ApiErrorPayload = {
-  error?: string;
+  error?: string | { message?: unknown };
   message?: string;
 };
 
@@ -91,12 +91,11 @@ async function parseJsonSafely<T>(response: Response): Promise<T | null> {
   }
 }
 
+/** Reads a string out of either envelope — `error: string` or `error: { code, message }`; an object here blanks the app. */
 function resolveApiErrorMessage(payload: ApiErrorPayload | null, fallback: string): string {
-  if (!payload) {
-    return fallback;
-  }
-
-  return payload.error ?? payload.message ?? fallback;
+  const structured = payload?.error;
+  const message = typeof structured === 'string' ? structured : structured?.message;
+  return (typeof message === 'string' && message) || payload?.message || fallback;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);

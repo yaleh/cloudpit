@@ -241,13 +241,17 @@
     },
     "messages": {
       "showingOf": "Visualizzati {{shown}} di {{total}} messaggi",
+      "loadedOf": "Caricati {{loaded}} di {{total}} messaggi",
       "loadEarlier": "Carica messaggi precedenti",
       "loadAll": "Carica tutti i messaggi",
       "loadingAll": "Caricamento di tutti i messaggi...",
       "allLoaded": "Tutti i messaggi caricati",
       "perfWarning": "Tutti i messaggi caricati — lo scorrimento potrebbe essere più lento. Clicca \"Scorri in basso\" per ripristinare le prestazioni.",
       "showEarlier": "Mostra messaggi precedenti",
-      "showAll": "Mostra tutti i messaggi"
+      "showAll": "Mostra tutti i messaggi",
+      "olderPageError": "Impossibile caricare i messaggi precedenti",
+      "olderPageErrorNoProgress": "Impossibile caricare i messaggi precedenti — la cronologia è ancora in aggiornamento",
+      "retry": "Riprova"
     }
   },
   "shell": {
@@ -489,5 +493,11 @@
     "alwaysAccept": "Accetta sempre",
     "alwaysReject": "Rifiuta sempre"
   },
-  "messageNotFound": "Nessun messaggio con quell’id è stato trovato."
+  "messageNotFound": "Nessun messaggio con quell’id è stato trovato.",
+  "modelLibrary": {
+    "effortLevels": "Livelli di ragionamento",
+    "effortLevelsHint": "Cloudpit invierà questi livelli; non è verificato se l'upstream li rispetti.",
+    "effortSummary": "Ragionamento: {{levels}}",
+    "useClaudeLevels": "Usa i livelli Claude"
+  }
 }

@@ -166,7 +166,7 @@ test('AC2 the shipped defect — import.meta.url over the source path — reds t
   // Red on the property, not on the measurement: a build that failed would have been exit 2.
   assert.match(after.stdout, /^build=ok$/m, after.text);
   assert.match(after.stdout, /^worklet\.content-type=video\/mp2t$/m, after.text);
-  assert.match(after.stdout, /^worklet\.bare-specifiers=1 list=@\/shared\/voiceEndpoint$/m, after.text);
+  assert.match(after.stdout, /^worklet\.bare-specifiers=1 list=@\/shared\/voice\/voiceEndpoint$/m, after.text);
   assert.match(after.stdout, /^FAIL .*addModule rejects that with a MIME type mismatch/m, after.text);
   // The file the defect served really is the source: that is what makes the content type the defect.
   assert.equal(

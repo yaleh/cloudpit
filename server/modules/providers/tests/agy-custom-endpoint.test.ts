@@ -28,7 +28,7 @@ import { AgyProviderModels } from '@/modules/providers/list/agy/agy-models.provi
 import {
   agyCustomEndpointEnvironment,
   agyResidentLaunchFacts,
-} from '@/modules/providers/list/agy/host/agy-resident-launch.js';
+} from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
 import {
   agyModelNameFromUrl,
   createAgyCustomEndpointOperations,

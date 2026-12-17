@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /**
- * task-history-refresh.mjs — one-command orchestration of the task-history report stages
- * (THSR-005).
+ * task-history-refresh.mjs — OFFLINE one-command orchestration of the task-history stages.
+ *
+ * THSR-006 moved production generation into the server process (`TaskHistoryGenerationService`
+ * over the shared inference layer). This script remains the reproducible offline entrypoint for
+ * evidence runs and the `--settings` command-provider replay; the server no longer spawns it.
+ *
  *
  * WHY. Generating a report used to mean running four scripts by hand (snapshot → freeze →
  * generate → validate) and copying artifacts into the project's store. The Cockpit's manual

@@ -3,16 +3,17 @@
 ## In one paragraph
 
 Every transcript this tab has opened lives in one `Map<sessionId, SessionSlot>` inside
-`useSessionStore` — a single instance, created by `ChatInterface` and alive for as long as the
-workspace is. A slot holds two arrays — `serverMessages` (what REST returned) and
-`realtimeMessages` (what the socket delivered since) — plus a cached `merged` array that is
-what actually renders. History is paginated from the *newest* row backwards: opening a session
-fetches the last 20 rows, scrolling up prepends 20 more. On the server those pages are sliced
-out of a full-transcript cache keyed by the transcript file's `stat`, so a multi-megabyte
-JSONL is parsed once, not once per page. On the client every rendered row is wrapped in a
-`LazyMessageRow` that keeps a fixed-height placeholder in the DOM and mounts its expensive
-markdown/tool subtree only inside a band around the viewport. That last part is why "Load all"
-on a 29k-row session costs ~112 MB instead of ~1 GB.
+`src/modules/chat-session/store/sessionStore.ts`. A slot holds persisted and realtime rows plus a
+cached merged projection. History remains tail-paged: opening fetches the newest 20 rows and older
+reads prepend bounded pages. On the server, those pages are sliced from a stat-keyed transcript
+cache. Each drawn row is wrapped in `LazyMessageRow`, which keeps a stable geometry wrapper while
+mounting markdown/tool content only near the viewport.
+
+The store owns data and merge policy; it does not own viewport placement. `readFullTranscript`
+serves export without replacing the visible slot. History requests carry request-specific data
+predicates that are rechecked after awaits. The viewport controller separately authorizes anchor
+correction, so a same-session page may remain valid data after input while its stale continuation
+cannot reposition the pane.
 
 ## Mental model
 
@@ -40,12 +41,12 @@ on a 29k-row session costs ~112 MB instead of ~1 GB.
    `visibleMessages` is a tail slice of `chatMessages` (100 rows by default); each surviving
    row mounts its content only near the viewport; and each *mounted* row still skips layout
    and paint off-screen via `content-visibility: auto`. Every row keeps a DOM node throughout.
-7. **A row's wrapper element never unmounts.** It carries `data-message-timestamp` whenever
-   the row has a timestamp, so a search jump can find and scroll to a row whose content is
-   still a placeholder. Scroll *anchor restore* is different — it selects `.chat-message`,
-   which lives inside the mounted content, so it can only ever anchor on a mounted row. That
-   is safe: `captureScrollRestoreState` takes the first such row at or below the container's
-   top edge, and rows at the viewport edge are inside the mounted band by definition.
+7. **A row's wrapper element never unmounts.** It carries `data-transcript-viewport-id`
+   separately from the timestamp/server jump key, so semantic restoration resolves the same
+   projected row through placeholder/content swaps. Collapsed WorkSegments expose
+   `data-transcript-anchor-members`; a captured member identity resolves to the current visible
+   header after regrouping. The resolver never falls back to a DOM node, timestamp, or total-height
+   delta.
 8. **No message is persisted client-side.** No localStorage, no IndexedDB for transcripts
    (composer drafts, in `chatStorage.ts`, are the only chat state that touches localStorage).
    The provider's transcript file is the source of truth and a reload re-fetches the tail page.
@@ -156,13 +157,14 @@ Two subtleties are load-bearing:
 `notify(sessionId)`.** `fetchMore` and `refreshLatestFromServer` are the exception: they
 notify only when something actually changed, so a refused or no-op refresh renders nothing.
 
-These eleven names are the whole surface `useSessionStore` returns. There is no other way in.
+The returned session-store surface is defined by `createSessionStore()`; the relevant history-read and viewport-sensitive commands are listed here. There is no second transcript store.
 
 | Call | What it does | Called from |
 | --- | --- | --- |
-| `fetchFromServer(sessionId, {limit, offset, canRequest})` | Replaces `serverMessages` with one page. `limit: null` means the whole transcript. Sets `total`/`hasMore`/`offset`/`fetchedAt`, prunes realtime. | Session open, "Load all", search jump, `loadFullTranscript`. |
+| `fetchFromServer(sessionId, {limit, offset, canRequest})` | Replaces `serverMessages` with one page after the data predicate is checked before and after the request. `limit: null` means the whole transcript. | Session open, "Load all", search jump. |
+| `readFullTranscript(sessionId, {canRequest})` | Reads all persisted rows without replacing or notifying the visible session slot. | Export. |
 | `fetchMore(sessionId, {limit, canRequest})` | Fetches the page at `slot.offset` and prepends it via `mergeOlderServerPage`. Returns `{slot, prependedCount}`. | `loadOlderMessages` on scroll-to-top. |
-| `refreshLatestFromServer(sessionId, {limit, canRequest})` | Re-fetches the newest page and stitches it onto the cached suffix without refetching the transcript. Returns `{slot, applied, changed, deferred}`. | Only `latestRefreshExecutorRef`, i.e. everything routed through `requestLatestMessages`: `complete`, websocket reconnect, external update, stale re-activation. |
+| `refreshLatestFromServer(sessionId, {limit, canRequest})` | Re-fetches the newest page and stitches it onto the cached suffix; rechecks data authorization after each response. Returns `{slot, applied, changed, deferred}`. | Only `latestRefreshExecutorRef`, i.e. everything routed through `requestLatestMessages`: `complete`, websocket reconnect, external update, stale re-activation. |
 | `appendRealtime(sessionId, msg)` | Pushes one row onto `realtimeMessages`, re-stamping `sessionId` if the frame disagreed. Trims to `MAX_REALTIME_MESSAGES`. | `useChatRealtimeHandlers`, from its catch-all branch, plus three explicit calls. See the note below the table. |
 | `updateStreaming(sessionId, accumulatedText, provider)` | Creates the turn's row — id `live:<sessionId>:<n>` — or rewrites it, with `kind: 'stream_delta'`. | The 100 ms stream flush timer, and the final flush on `stream_end` and on `complete` when text is still buffered. |
 | `finalizeStreaming(sessionId)` | Rewrites that row to `kind: 'text'`, `role: 'assistant'`, keeping its id so the transcript's key for the row does not change. No-op if there is no row still streaming. | `stream_end`, and `complete` when a buffer is still pending. |
@@ -226,13 +228,10 @@ and a hidden tab fails it — except export, which is allowed to finish.**
 | Scroll within 100 px of the top | `fetchMore` | Locked by `topLoadLockRef` until `scrollTop > 20`. |
 | "Load all" clicked | `fetchFromServer(limit: null)` | Also sets `visibleMessageCount = Infinity`. |
 | Search jump, unless the transcript is already fully loaded | `fetchFromServer(limit: null)` | Fetches everything; widens the window only as far as the hit needs. |
-| Export | `loadFullTranscript` → `fetchFromServer(limit: null)` | Does not touch the render window. |
+| Export | `loadFullTranscript` → `readFullTranscript(limit: null)` | Returns the full array without replacing the visible store slot or render window. |
 | Fresh first open drawn shorter than the pane, with older history | `fetchMore(limit: OLDER_MESSAGES_PAGE_SIZE)` | Bounded by `ATTACHED_LATEST_FILL_MAX_PAGES` (8). Only an attached slot with `hasMore`; ends on overflow, the real history beginning, a jump/restore, any user scroll input, or the cap. Pins the latest-tail bottom anchor after every prepend. |
 
-Each of these passes a `canRequest` predicate, and all but one are
-`isActive && activeSessionId === sessionId`; `loadFullTranscript` (export) checks only the
-session, because export is a deliberate user action that must finish even if the tab loses
-focus mid-request. What a refusal does depends on the call:
+Each network read has a data-commit predicate (active session plus the operation's data generation where applicable), rechecked after the response. This is separate from viewport authorization: input may revoke old placement rights without invalidating a valid same-session page. Export uses `readFullTranscript`, which does not mutate the visible slot at all. What a refusal does depends on the call:
 
 - `refreshLatestFromServer` returns `deferred: true`. `latestRefreshExecutorRef` reports that
   to `messageHistoryRefreshCoordinator`, which keeps the session marked dirty; activation
@@ -261,8 +260,10 @@ bounded read:
   prepended page reaches the real history beginning, or `ATTACHED_LATEST_FILL_MAX_PAGES` pages
   were read. Collapsed work rows never grow the drawn height, so the cap — not the overflow — is
   what stops that stretch from becoming a full transcript read.
-- anchor: every prepend keeps the viewport on the latest-tail bottom (`placeAtBottom` through
-  the viewport's single writer), so the fresh open stays at the newest message.
+- anchor: the finite fresh-open owner may place at the latest tail while it still owns the
+  viewport. Trusted input takes over synchronously; an already-issued same-session page may
+  still commit data, but cannot restore or place the obsolete tail. The operation settles into a
+  concrete semantic message anchor.
 
 The fill deliberately does not raise the initial page size (`SESSION_MESSAGES_PAGE_SIZE`), does
 not touch the ordinary Load Earlier semantics, and does not expand a work segment to manufacture
@@ -304,15 +305,15 @@ flowchart TD
   H -->|"false"| K["allMessagesLoaded, pager stops"]
   H -->|"true"| I["fetchMore at offset equals rows already held"]
   I --> J["mergeOlderServerPage prepends, offset grows, window grows by 20"]
-  J --> L["layout effect re-pins the anchor row, no scroll to bottom"]
+  J --> L["current viewport owner preserves semantic identity and pane offset"]
   L --> M["top-load lock closes until scrollTop passes 20"]
   M --> G
 ```
 
 ### Prepending an older page
 
-**RULE: the store hands back a count, and the view restores scroll from a node it captured
-before the fetch. Neither side measures the other.**
+**RULE: the store returns data results; the viewport owner independently resolves the stable
+semantic anchor and its pane-relative offset.**
 
 ```mermaid
 sequenceDiagram
@@ -324,20 +325,21 @@ sequenceDiagram
 
   U->>SC: scrolls to within 100px of the top
   SC->>VS: loadOlderMessages
-  VS->>VS: captureScrollRestoreState picks a visible anchor row
-  VS->>ST: fetchMore limit 20
+  VS->>VS: capture semantic identity, pane offset and data/viewport authorizations
+  VS->>ST: fetchMore with data-generation predicate
   ST->>API: GET messages with limit 20 and the tail offset
   API-->>ST: page plus total plus hasMore
-  ST->>ST: mergeOlderServerPage then recomputeMergedIfNeeded
+  ST->>ST: recheck predicate, mergeOlderServerPage, recompute merged projection
   ST-->>VS: slot and prependedCount
-  VS->>VS: sets pendingScrollRestore and widens the window by 20
-  VS-->>U: useLayoutEffect re-pins the anchor to its old offset
+  VS->>VS: widen drawn window; current viewport owner re-resolves semantic identity
+  VS-->>U: only the current owner corrects through the sole scroll writer
 ```
 
-`captureScrollRestoreState` records the first `.chat-message` whose bottom is at or below the
-container top, plus its offset from the top. After the commit, the layout effect either
-re-pins that anchor (`anchor.isConnected`) or falls back to a `scrollHeight` delta. See
-[scrolling](./05-scrolling.md) for the full arbitration.
+A trusted wheel/key/touch/scrollbar event synchronously advances viewport ownership. If the
+same-session page remains data-authorized, it may still commit, but the old capture cannot
+reposition the pane. The semantic resolver reads permanent `data-transcript-viewport-id` wrappers
+and WorkSegment member mappings; unavailable anchors are not replaced by a DOM node or total
+height delta. See [scrolling](./05-scrolling.md) for correction arbitration.
 
 ### When the tail moves under you
 
@@ -370,8 +372,10 @@ before, or fails to chronologically precede it (`History shifted while bridging`
 reports a different `total`, or does not chronologically precede the rows it would be
 prepended to, it runs one bounded tail refresh and retries the older page once with the
 corrected offset. `canRequest` is checked again after each awaited network response and before
-merging, so a response that arrives after a session or viewport ownership change is discarded.
-Two attempts, then it gives up and prepends nothing.
+merging. It rejects a response superseded by a newer data operation or session; a viewport-only
+input takeover does not invalidate otherwise valid same-session data. The data result never grants
+the old operation permission to restore the viewport. Two attempts, then it gives up and prepends
+nothing.
 
 ---
 
@@ -507,12 +511,23 @@ rows — which lets a *mounted* off-screen row skip layout, paint and style. Not
 `.chat-message` is on the row's content, not on `LazyMessageRow`'s wrapper: an unmounted row
 is a bare sized `div`, so it costs nothing to skip either way.
 
-**Scroll ownership is unchanged by this contract.** The scroll controller owns viewport
-intent and the only `scrollTop` writes; a lazy row owns its own geometry and measurement
-provenance. The row does not patch the viewport and does not use `overflow-anchor: none` to
-mask its own reflow — the fix is to keep the row's box stable, not to suppress the browser's
-anchoring. `src/modules/chat/tests/transcriptScrollOwnership.test.tsx` remains the guard for
-that boundary.
+**Scroll ownership is separate from row geometry.** `transcriptScrollController.ts` owns the
+semantic anchor and the sole `scrollTop` writer; `LazyMessageRow` owns measurement provenance.
+Native-first is the default: while no app-owned operation is active the pane keeps
+browser-native anchoring, and ordinary gestures plus ordinary row re-measurement cost zero
+application writes. Only an explicit operation (first-open settle, older-page prepend/restore,
+Load Earlier/All, jump, explicit bottom, tail follow) temporarily disables native anchoring,
+and it restores the prior inline value once it has settled. If the desired coordinate
+falls beyond the browser's current clamp after reflow, a content pseudo-element adds only the
+missing scroll range. Both the native policy and compensation range are removed when the owner
+settles or an explicit jump/bottom selects a new anchor.
+
+`LazyMessageRow`'s measurement latch is kept current after layout confirmation: its
+`ResizeObserver` stays bound to the mounted subtree, and a real height change (a reply
+streaming, a work segment collapsing) updates the recorded height, so a later unmount stands
+the placeholder in at the height the content really rendered at instead of jumping from a
+stale one. Real Chromium coverage is in `e2e/transcript-follow.spec.ts`; component tests cover
+ownership boundaries and the latch in `transcriptNativeScroll.test.tsx`.
 
 ---
 
@@ -535,7 +550,7 @@ Three callers need the full array, and they differ only in what they do to the r
 | --- | --- | --- |
 | "Load all" click | `loadAllMessages` → `fetchFromServer(limit: null)` | `visibleMessageCount = Infinity` — the user asked to see it. |
 | Search jump | the search effect → `fetchFromServer(limit: null)` | Grown to at least `resolveSearchWindowSize` = `length - targetIndex + SEARCH_TARGET_CONTEXT_MESSAGES`; never shrunk, because the window is a `Math.max` against what was already showing. |
-| Export | `loadFullTranscript` → `fetchFromServer(limit: null)` | Untouched. Export reads the returned array, never the DOM. |
+| Export | `loadFullTranscript` → `readFullTranscript(limit: null)` | The read returns all rows without replacing the visible session slot or render window. |
 
 Search needs it because a hit resolved by the sidebar may live in a page that was never
 fetched, and `findSearchTargetIndex` resolves against the loaded transcript rather than the
@@ -587,11 +602,11 @@ The reasoning worth keeping:
 1. **The list is already bounded twice** — a 100-row tail window plus
    `content-visibility: auto`, which is the browser's native version of what windowing buys.
    Now three times, with `LazyMessageRow`.
-2. **The scroll machinery reads the DOM.** Anchor restore does
-   `querySelectorAll('.chat-message')` + `getBoundingClientRect`, then checks
-   `anchor.isConnected` and falls back to a `scrollHeight` delta. A virtualizer unmounts that
-   node by design and turns `scrollHeight` into a synthetic spacer. Search jumps do the same
-   through `[data-message-timestamp]`.
+2. **The scroll machinery resolves semantic wrappers in the DOM.** Anchor correction queries
+   permanent `[data-transcript-viewport-id]` wrappers and WorkSegment member mappings, then
+   measures their pane-relative rectangles. A virtualizer would need to preserve this identity and
+   provide equivalent geometry for off-window rows; the scroll owner never falls back to
+   `scrollHeight` delta. Search jumps continue to use server message anchors.
 3. **Ctrl+F and cross-message selection would narrow to the viewport.** `content-visibility`
    subtrees are reachable by find-in-page in Chromium, Firefox and Safari; unmounted DOM is
    not. The assessment was careful about the size of this loss: the reachable range would go
@@ -687,7 +702,7 @@ of ~1 GB with seven thousand.
 | `computeMerged` / `dedupeAdjacentAssistantEchoes` | `sessionStoreTruncate.test.tsx` and `sessionMessageReconciliation.test.ts`; the edit/replacement ordering is asserted there. |
 | Any mutator | It must assign a **new** `serverMessages`/`realtimeMessages` array rather than mutating one in place, or `recomputeMergedIfNeeded` sees unchanged references and skips the recompute. |
 | `normalizedToChatMessages` | The `WeakMap` projection cache invalidation keys, and `useChatMessages.test.ts` which pins object reuse across prepends and streaming. |
-| `LazyMessageRow` / `useLazyRowObserver` | Search jumps, which address rows by `data-message-timestamp` on the permanent wrapper, and scroll anchor restore, which selects `.chat-message` inside the *mounted* content ([scrolling](./05-scrolling.md)). |
+| `LazyMessageRow` / `useLazyRowObserver` | Search jumps, which use server message anchors, and semantic viewport correction, which resolves permanent viewport IDs/member mappings across placeholder/content swaps ([scrolling](./05-scrolling.md)). |
 | `INITIAL_MOUNTED_TAIL_ROWS` | The initial scroll-to-bottom, which relies on the newest rows having real measured heights. |
 | The history cache's key or validity check | `sessions.service.test.ts` and the Cursor/OpenCode bypass — their history does not live in `jsonl_path`. |
 | `prepareTranscriptMessages` | The live-vs-history divergence documented in [the realtime stream](./02-realtime-stream.md) and the tool grouping in [the tool view](./06-tool-view.md). |

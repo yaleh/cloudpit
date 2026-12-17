@@ -238,9 +238,13 @@
     },
     "messages": {
       "showingOf": "{{total}}件中{{shown}}件を表示",
+      "loadedOf": "{{total}}件中{{loaded}}件を読み込み済み",
       "loadEarlier": "過去のメッセージを読み込む",
       "showEarlier": "以前のメッセージを表示",
-      "showAll": "すべてのメッセージを表示"
+      "showAll": "すべてのメッセージを表示",
+      "olderPageError": "過去のメッセージを読み込めませんでした",
+      "olderPageErrorNoProgress": "過去のメッセージを読み込めませんでした — 履歴がまだ更新されています",
+      "retry": "再試行"
     }
   },
   "shell": {
@@ -476,5 +480,11 @@
     "alwaysAccept": "常に許可",
     "alwaysReject": "常に拒否"
   },
-  "messageNotFound": "その ID のメッセージは見つかりませんでした。"
+  "messageNotFound": "その ID のメッセージは見つかりませんでした。",
+  "modelLibrary": {
+    "effortLevels": "推論レベル",
+    "effortLevelsHint": "Cloudpit はこれらのレベルを送信しますが、上流が従うかは検証されていません。",
+    "effortSummary": "推論: {{levels}}",
+    "useClaudeLevels": "Claude のレベルを使用"
+  }
 }

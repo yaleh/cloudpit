@@ -85,6 +85,20 @@ export type ProviderModelsDefinition = {
    * the runtime with the model vendor.
    */
   ASSISTANT?: { id: LLMProvider; productLabel: string; vendorLabel?: string };
+  /**
+   * The reasoning-effort levels this provider's runtime accepts, in the
+   * provider's own vocabulary. Only the service-merged catalog carries it
+   * (adapters omit it): the Model Library renders the choices for a new custom
+   * model from here, while the composer keeps reading each model's own
+   * `effort.values`. Empty for a provider whose `supportsEffort` is false.
+   */
+  EFFORT_LEVELS?: string[];
+};
+
+/** Reasoning-effort levels a custom model declares, in its provider's vocabulary. */
+export type CustomProviderModelEffort = {
+  values: string[];
+  default?: string;
 };
 
 /**
@@ -102,6 +116,12 @@ export type CustomProviderModelRecord = {
   model: string;
   sortOrder: number;
   config: ProviderModelConfig | null;
+  /**
+   * Declared effort levels, or `null` when the row declares none. Optional so
+   * hand-built fixtures that predate the column still type as a record; every
+   * repository read sets it explicitly.
+   */
+  effort?: CustomProviderModelEffort | null;
 };
 
 /**
@@ -116,6 +136,8 @@ export type CustomProviderModelInput = {
   model: string;
   /** `undefined` leaves stored config untouched (update) or none (create); `null` clears it. */
   config?: ProviderModelConfig | null;
+  /** Same convention as `config`: `undefined` keeps the stored declaration, `null` clears it. */
+  effort?: CustomProviderModelEffort | null;
 };
 
 /**

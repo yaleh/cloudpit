@@ -7,9 +7,11 @@
  * last recorded selection — lives here instead of growing that file. The
  * runtime imports both functions; nothing else changes about the bag's shape.
  */
-import { sessionProfileBindingDb, sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb } from '@/modules/database/index.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
-import type { AnyRecord, LLMProvider } from '@/shared/types.js';
+import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import type { AnyRecord, IProviderLaunchMetadata, LLMProvider, SessionLaunchSelection } from '@/shared/types.js';
+export type { IProviderLaunchMetadata };
 
 /**
  * Assembles the launch bag for one session's resident process.
@@ -64,14 +66,71 @@ export async function defaultResidentLaunchOptions(
 }
 
 /**
+ * The launch-metadata strategy the provider object mounts, or undefined when it
+ * states none.
+ *
+ * Best-effort on purpose, exactly like the artifact-strategy door: a read-only
+ * caller that never assembled the provider registry still gets the fail-closed
+ * answer (nothing is recorded, no profile is restored). Absence is not an error
+ * there — it is what every provider without the capability states.
+ */
+export function resolveProviderLaunchMetadata(provider: string): IProviderLaunchMetadata | undefined {
+  try {
+    return readProviderRegistryPort().resolveProvider(provider).launchMetadata;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Persists whatever launch metadata the provider's own strategy records.
+ *
+ * The creation route calls this instead of branching on the provider id; a
+ * provider with no capability is a no-op, so an unrelated selection can never
+ * write another provider's binding column.
+ */
+export function bindProviderLaunchMetadata(
+  provider: LLMProvider,
+  sessionId: string,
+  selection: Pick<SessionLaunchSelection, 'model' | 'serviceProfileId'>,
+): void {
+  resolveProviderLaunchMetadata(provider)?.bindSessionMetadata({ sessionId, selection });
+}
+
+/**
  * The service profile this session's row recorded, or null when it has none.
  *
- * Only agy persists one (`service_profile_id`), so every other provider answers
+ * Only agy registers a launch-metadata strategy, so every other provider answers
  * null without reading the column. The row is the sole source: the picker's
  * current value and the profiles' configured order are not inputs.
  */
 export function recordedServiceProfileId(provider: LLMProvider, sessionId: string): string | null {
-  if (provider !== 'agy') return null;
-  const recorded = sessionProfileBindingDb.read(sessionId)?.service_profile_id;
-  return typeof recorded === 'string' && recorded.trim() !== '' ? recorded.trim() : null;
+  return resolveProviderLaunchMetadata(provider)?.recordedServiceProfileId(sessionId) ?? null;
+}
+
+/**
+ * The options bag one resident turn is dispatched with.
+ *
+ * The caller's own options plus the two bindings a cold start must carry: the
+ * upstream provider id for the selected model, and the service profile the
+ * session row recorded — otherwise a gateway-bound session's first turn would
+ * launch on the official route. The runtime passes its own model-provider
+ * resolver so the model library stays that layer's dependency, and the assembly
+ * lives here for the same size-ratchet reason the rest of this file does.
+ */
+export function residentTurnOptions(
+  provider: LLMProvider,
+  sessionId: string,
+  options: AnyRecord,
+  resolveModelProviderId: (modelId: string) => string | null,
+): AnyRecord {
+  const modelProviderId = typeof options.model === 'string'
+    ? resolveModelProviderId(options.model)
+    : null;
+  const serviceProfileId = recordedServiceProfileId(provider, sessionId);
+  return {
+    ...options,
+    ...(modelProviderId ? { modelProviderId } : {}),
+    ...(serviceProfileId ? { serviceProfileId } : {}),
+  };
 }

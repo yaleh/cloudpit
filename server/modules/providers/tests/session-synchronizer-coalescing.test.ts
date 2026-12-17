@@ -4,11 +4,22 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
-import { createKeyedChangeCoalescer } from '@/modules/providers/services/sessions/journal-change-coalescer.js';
+import { register } from 'tsx/esm/api';
+
 import type { ResolvedWatcherMode } from '@/modules/providers/services/sessions/sessions-watcher.service.js';
 import type { IProvider } from '@/shared/interfaces.js';
+
+// The criterion also runs this file as the literal bare command
+// `npx tsx --test server/modules/providers/tests/session-synchronizer-coalescing.test.ts`
+// from the repo root, which passes no `--tsconfig`: tsx then resolves `@/`
+// against the ROOT tsconfig (`@/*` -> `src/*`) and module evaluation dies with
+// `ERR_MODULE_NOT_FOUND`. The server mapping lives in `server/tsconfig.json`;
+// registering it here, before any `@/` value import below is evaluated, makes
+// the file self-contained under both the bare and the suite's
+// `TSX_TSCONFIG_PATH` form (the suite's second registration is harmless).
+register({ tsconfig: fileURLToPath(new URL('../../../tsconfig.json', import.meta.url)) });
 
 // Each provider synchronizer resolves `os.homedir()` when the registry module is
 // first imported, so HOME has to point at an empty fixture home *before* that
@@ -19,6 +30,10 @@ const previousUserProfile = process.env.USERPROFILE;
 process.env.HOME = fixtureHome;
 process.env.USERPROFILE = fixtureHome;
 
+const { closeConnection, initializeDatabase, sessionsDb, userDb } = await import('@/modules/database/index.js');
+const { createKeyedChangeCoalescer } = await import(
+  '@/modules/providers/services/sessions/journal-change-coalescer.js'
+);
 const { providerRegistry } = await import('@/modules/providers/provider.registry.js');
 const { sessionSynchronizerService } = await import(
   '@/modules/providers/services/sessions/session-synchronizer.service.js'

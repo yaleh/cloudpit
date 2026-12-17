@@ -1147,6 +1147,9 @@
     "viaTasks_other": "{{count}} görev aracılığıyla",
     "mentionedInMessage": "bir mesajda anıldı",
     "mentionedAt": "{{when}} anıldı",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} tamamlandı",
+    "awaitingAdjudication": "karar bekliyor",
+    "noAcLinked": "bağlı AC yok",
     "openQuayPanel": "Quay panelini aç",
     "projectCounts": "Proje",
     "tasksCountLabel": "Görevler",
@@ -1194,7 +1197,10 @@
     "done": "Bitti · {{count}}",
     "viaTasks": "{{count}} görev aracılığıyla",
     "mentionedInMessage": "bir mesajda bahsedildi",
-    "mentionedAt": "{{when}} bahsedildi"
+    "mentionedAt": "{{when}} bahsedildi",
+    "criteriaAchieved": "AC {{achieved}}/{{total}} tamamlandı",
+    "awaitingAdjudication": "karar bekliyor",
+    "noAcLinked": "bağlı AC yok"
   },
   "logDrawer": {
     "title": "Günlükler",

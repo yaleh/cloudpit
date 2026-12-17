@@ -214,7 +214,7 @@ function createRestartFixture(root) {
   mkdirSync(unitDir, { recursive: true });
   writeFileSync(
     path.join(unitDir, `${UNIT}.service`),
-    '[Service]\nRestart=on-failure\n',
+    '[Service]\nRestart=always\n',
   );
 
   const bin = path.join(root, 'bin');
@@ -246,7 +246,7 @@ function createRestartFixture(root) {
       + '       ActiveEnterTimestamp) echo "Mon 2026-10-27 00:00:00 UTC" ;;\n'
       + '       FragmentPath) echo "/tmp/fixture/cloudpit-server.service" ;;\n'
       + '       SubState) echo running ;;\n'
-      + '       Restart) echo on-failure ;;\n'
+      + '       Restart) echo always ;;\n'
       + '       NRestarts) echo 0 ;;\n'
       + '       MemoryCurrent) echo 104857600 ;;\n'
       + '       *) echo "" ;;\n'

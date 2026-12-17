@@ -15,12 +15,12 @@ import {
   agyStaticCatalogForRoute,
   resolveAgyStaticModelId,
   type AgyModelRoute,
-} from '@/modules/providers/list/agy/host/agy-builtin-models.js';
+} from '@/modules/providers/list/agy/host/catalog/agy-builtin-models.js';
 import {
   createAgyGatewayCatalogSource,
   type AgyCatalogRefreshReason,
   type AgyGatewayCatalogSource,
-} from '@/modules/providers/list/agy/host/agy-profile-catalog.js';
+} from '@/modules/providers/list/agy/host/catalog/agy-profile-catalog.js';
 import {
   buildDefaultProviderCurrentActiveModel,
   readObjectRecord,

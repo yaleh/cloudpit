@@ -152,6 +152,11 @@ This automatically:
 - Updates `CHANGELOG.md`
 - Creates a git tag and GitHub Release
 - Publishes to npm
+- Fast-forwards `main` to the release tag (fast-forward only; never merged, never force-pushed)
+
+See [docs/operations/releasing.md](docs/operations/releasing.md) for the full release runbook —
+the `main` fast-forward policy, what to do when it is not a fast-forward, and what to do when
+branch protection rejects the push.
 
 ## License
 

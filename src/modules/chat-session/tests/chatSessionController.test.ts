@@ -98,6 +98,46 @@ test('mounting pins the selected session and renders the store rows', async () =
   controller.dispose();
 });
 
+test('a user takeover during jump-to-latest data load prevents the stale bottom placement', async () => {
+  const store = fakeStore();
+  let resolveLatest!: () => void;
+  const jumpToLatest = vi.fn(() => new Promise<void>((resolve) => { resolveLatest = resolve; }));
+  const mutableStore = store as unknown as Record<string, unknown>;
+  mutableStore.getSessionSlot = vi.fn(() => ({ ...slot, attached: false }));
+  mutableStore.jumpToLatest = jumpToLatest;
+
+  const pane = document.createElement('div');
+  let top = 200;
+  const writes: number[] = [];
+  Object.defineProperties(pane, {
+    scrollHeight: { configurable: true, get: () => 1200 },
+    clientHeight: { configurable: true, get: () => 400 },
+    scrollTop: {
+      configurable: true,
+      get: () => top,
+      set: (next: number) => { top = next; writes.push(next); },
+    },
+  });
+  document.body.appendChild(pane);
+
+  const controller = createChatSessionController(baseInputs(store));
+  (controller.getSnapshot().scrollContainerRef as { current: HTMLDivElement | null }).current = pane;
+  controller.mount();
+  await settle();
+
+  controller.getSnapshot().scrollToBottomAndReset();
+  assert.equal(jumpToLatest.mock.calls.length, 1);
+  const writesBeforeTakeover = writes.length;
+  pane.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+  resolveLatest();
+  await settle();
+
+  assert.equal(writes.length, writesBeforeTakeover, 'the stale jump continuation must not write over the newer reader position');
+  assert.equal(top, 200);
+  controller.dispose();
+  pane.remove();
+});
+
 test('the explicit New Session trigger runs one reset of the local chat state', async () => {
   const store = fakeStore();
   const resetStreamingState = vi.fn();
@@ -388,7 +428,7 @@ test('a fresh short attached-latest open does not repeat clamped bottom writes b
   controller.dispose();
 });
 
-test('an in-flight automatic older page receives a live viewport-ownership predicate', async () => {
+test('an in-flight first-open page may commit after input takeover but cannot continue filling', async () => {
   const pane = shortPane(400, 900);
   const store = attachedFillStore({ total: 200 });
   let resolvePage!: (result: { slot: typeof slot; prependedCount: number }) => void;
@@ -403,10 +443,15 @@ test('an in-flight automatic older page receives a live viewport-ownership predi
   assert.equal(typeof canRequest, 'function');
 
   controller.getSnapshot().setIsUserScrolledUp(true);
-  assert.equal(canRequest?.(), false, 'input takeover must revoke the in-flight fill commit predicate');
+  assert.equal(canRequest?.(), true, 'input takeover revokes viewport rights, not valid same-session data');
   resolvePage({ slot, prependedCount: OLDER_MESSAGES_PAGE_SIZE });
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
   assert.equal(store.fetchMore.mock.calls.length, 1, 'takeover must not schedule another automatic page');
+  assert.equal(
+    pane.element.scrollTop,
+    0,
+    'the accepted page must not place the viewport after input took ownership',
+  );
   controller.dispose();
 });
 
@@ -424,7 +469,7 @@ test('a fresh attached-latest first page shorter than the pane reads older pages
   assert.equal(store.fetchMore.mock.calls[0][1].limit, OLDER_MESSAGES_PAGE_SIZE);
   assert.equal(
     pane.element.scrollTop,
-    pane.element.scrollHeight,
+    pane.element.scrollHeight - pane.element.clientHeight,
     'the prepend must leave the viewport on the latest-tail bottom anchor',
   );
   controller.dispose();

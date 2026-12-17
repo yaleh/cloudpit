@@ -114,7 +114,7 @@ const CAPABILITY_MEASUREMENTS = {
   },
   supportsEffort: {
     value: false,
-    reading: 'no reproducible reasoning-token delta in the real thought_level A/B; declaration is not effect',
+    reading: '2.191.1 ACP accepts per-model thought_level values (low/medium/high/xhigh/max) and reads them back; bogus is rejected with minimal..max|enabled|disabled. Strict isolated A/B still shows no reproducible reasoning-token delta: minimax-m4 8/arm low median 217.5 vs max 277 (7/8 paired positive, ranges overlap); deepseek-v4.1-flash 7/arm low 225 vs high 283 vs max 270 (3/5 paired high>low). Acceptance/readback is not effect.',
   },
   supportsSessionForking: {
     value: true,
@@ -393,7 +393,7 @@ test('(a2) supportsFiles stays fail-closed: an out-of-allowlist path refuses the
 // (b) supportsEffort: the declaration is real, the effect is not.
 // ---------------------------------------------------------------------------
 
-test('(b) supportsEffort stays false: thought_level is declared but not applied', async () => {
+test('(b) supportsEffort stays false: thought_level is accepted and read back, but the effect is not reproducible', async () => {
   const workdir = await mkdtemp(path.join(os.tmpdir(), 'codebuddy-capability-effort-'));
   const calls: CapturedCall[] = [];
   const provider = createProvider({}, calls);
@@ -402,20 +402,23 @@ test('(b) supportsEffort stays false: thought_level is declared but not applied'
 
     const newCall = calls.find((call) => call.method === 'session/new');
     assert.ok(newCall, 'the turn must announce the conversation');
-    // The session reply DECLARES thought_level; that is exactly why the arm must
-    // not read it as support.
+    // The session reply DECLARES thought_level, and the real ACP accepts and
+    // reads back the per-model values (2.191.1: low/medium/high/xhigh/max all
+    // round-trip; bogus is rejected with minimal..max|enabled|disabled). That is
+    // exactly why this arm must not read acceptance as support: the strict A/B
+    // still found no reproducible reasoning-token delta.
     const declared = newCall.result?.configOptions;
     assert.ok(Array.isArray(declared), 'the fake reply carries the measured thought_level declaration');
     assert.equal(
       calls.some((call) => call.method === 'session/set_config_option'),
       false,
-      'no thought-level verb is sent: the A/B found no reasoning-spend delta, so no path exists to claim',
+      'no thought-level verb is sent by the driver: the A/B found no reproducible reasoning-spend delta, so no path exists to claim',
     );
 
     assert.equal(
       providerCapabilitiesService.getProviderCapabilities('codebuddy').supportsEffort,
       false,
-      'declaration is not effect: real A/B high 429/459/400 vs enabled 488/545/449/403 (deepseek), 21/37 vs 24/38 (minimax)',
+      'acceptance/readback is not effect: minimax-m4 8/arm low median 217.5 vs max 277 (7/8 paired positive, ranges overlap); deepseek-v4.1-flash 7/arm low 225 vs high 283 vs max 270 (3/5 paired high>low)',
     );
   } finally {
     await rm(workdir, { recursive: true, force: true });
