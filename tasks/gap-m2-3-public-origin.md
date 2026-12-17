@@ -28,10 +28,12 @@ Tests green; `npm run typecheck` exits 0; no remote enable path bypasses the str
 - tasks/gap-m2-3-public-origin.md
 - server/modules/cloud/remote-origin.service.ts (new)
 - server/modules/cloud/remote-access-policy.service.ts (new)
+- server/modules/cloud/remote-access-boot.ts (new; boot posture extracted so server/index.ts stays ≤20 lines)
 - server/modules/cloud/tests/remote-origin.test.ts (new)
 - server/modules/cloud/tests/remote-access-policy.test.ts (new)
 - server/index.ts
 - server/modules/settings/server-settings.ts
+- scripts/suite-duration-baseline.tsv (recorded change: rows for the two new criterion files)
 - server/shared/tests/cloudpit-goal-exit-gate.test.ts (recorded change: register modules/cloud)
 - server/shared/tests/cloudpit-goal-exit-gate.baseline.json (recorded change: register modules/cloud)
 
@@ -47,8 +49,9 @@ Implementation commit `aa2265727` on `task/gap-m2-3-public-origin`.
 - Structural gates after adding the `server/modules/cloud` directory: `cloudpit-goal-exit-gate.test.ts` pass 3/3 (recorded change registers `modules/cloud` in both the source pin and the JSON in this same commit); `server-import-cycle-budget.test.ts` pass 16/16 (the new directory is a leaf: imports only `server/shared/**` and node builtins, zero inbound `server/modules/**` edges); `architecture-ratchet.test.ts` pass 9/9 (every new file <= 260 lines).
 - Pre-merge registry-bare-filename-scan: exit 1 with "known-sample supervisor-bus-identity.sh not found by scan"; the IDENTICAL reading (exit 1) comes from the pristine develop checkout, because the canary carrier `plugin/scripts/quay-deliver.ts` does not exist in this workspace. That is the known not-applicable reading for a non-quay-shaped root, not a bare-pin introduced by this task; no carrier was fabricated.
 - Persistence design: the record lives beside the database (`<dirname(DATABASE_PATH)>/remote-access.json`, 0600, atomic). It cannot live in `server.settings.json` because the boot must apply `PUBLIC_BASE_URL` before the composition root's imports evaluate (the OAuth gate latches it then); reading the settings loader at that point would evaluate modules ahead of the bootstrap. `server/modules/settings/server-settings.ts` was therefore left unchanged, and `server/index.ts` re-installs the bootstrap with the loopback host.
+- Round 2 (suite reds from the first landing round): two real reds, both fixed and re-measured. (1) `cloudpit-runtime-flip.test.ts` pins `server/index.ts` at ≤20 lines; the first round left it at 38, so the boot posture moved into `server/modules/cloud/remote-access-boot.ts` (`applyRemoteAccessBootPosture`) and `index.ts` is now 18 lines with exactly one static import (`import './load-env.js';`) — criterion pass 16/16. (2) `quay-test-script.test.ts` AC7 requires the duration baseline to cover ≥90% of collected server test files; the two new criterion files put it at 580/646 = 89.78%, so `scripts/reseal-change-impact-pins.mjs` appended their rows (582/646 = 90.09%) — criterion pass 20/20. The other five suite reds (`session-filter-realdata`, `session-rename-writeback`, `session-synchronizer-exclusions`, `voice-realtime-omission-fill-params-source`, `fleet-cli-contracts`) are present verbatim in the develop baseline log (isolated-HOME ENOENT / missing `quay-fleet`), unrelated to this delta.
 
-L_G server-import-cycle-budget: cycles=0 files=944 staticEdges=3848
+L_G server-import-cycle-budget: cycles=0 files=945 staticEdges=3850
 L_D architecture-lineBudget: total=314310 pinned=314310 newFileLimit=260
 
 ## Cross-repo
