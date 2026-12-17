@@ -93,6 +93,13 @@ src/modules/settings/tabs/RemoteAccessHubField.tsx:13:1: error eslint(no-restric
 ### 隔离面
 `git diff --name-only develop...HEAD` 只列 `src/modules/settings/tabs/RemoteAccessHubField.tsx`、`RemoteAccessSessionPanels.tsx`、`RemoteAccessSettingsTab.tsx`；任务文件由 task_write 提交到 develop，不在分支差中。未改 `.oxlintrc.json`、测试语义、cloudpit 判据文件与基线。
 
+### 合并 develop 后复验（2026-12-18）
+`git merge --no-edit develop` 成功（ort，无冲突）。合并后在 worktree 重跑整链：存在性闸 9/9 + server `tests 75 / pass 75 / fail 0` + electron `tests 4 / pass 4 / fail 0` + typecheck `error TS` 0 + lint `: error ` 0，exit 0，墙钟 57880 ms。
+
+### 判据外门读数
+- anti-drift Touches：`ANTI-DRIFT OK: task gap-ac455-remote-access-relative-import-lint-red — 3 actual file(s), all within declared Touches (5 glob(s))`，exit 0。
+- registry-bare-filename-scan：`--check` exit 1，报 `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`。这是 scanner 自身的 delta canary，非 bare-pin 命中：本仓 `plugin/scripts/` 只有 `runner-static-gate.ts`，无 quay 的 `registry-bare-filename-scan.ts`/`quay-deliver.ts` carrier，样本必然找不到；同一 exit 1 在 develop 主检出上原样复现（pre-existing/environmental）。机械 fan-in 对该非 quay 树记 `dead-set-check: not-applicable` 放行，不据此造 carrier。
+
 ## Touches
 
 - src/modules/settings/tabs/RemoteAccessSettingsTab.tsx
