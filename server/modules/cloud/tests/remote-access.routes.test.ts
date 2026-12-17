@@ -244,11 +244,12 @@ test('AC2: disconnect clears the credential file and returns disconnected', asyn
   await assert.rejects(stat(harness.credentialsPath), 'the credential file is removed');
 });
 
-test('AC3: the documented start entry is the Settings UI + HTTP API, and no external command name is assumed', () => {
+test('AC3: the documented start entries are the Settings UI + HTTP API and the connector CLI, and no external command name is assumed', () => {
   const doc = execFileSync('cat', [path.join(REPO_ROOT, 'docs/operations/remote-access-connector.md')], { encoding: 'utf8' });
   assert.match(doc, /Settings → Remote Access/);
-  assert.match(doc, /HTTP API are the\s+official start entry/);
-  assert.match(doc, /no separate CLI subcommand/);
+  assert.match(doc, /HTTP API/);
+  assert.match(doc, /cloudpit connector --config <path> --hub <origin>/);
+  assert.match(doc, /~\/\.local\/share\/cloudpit\/connector\/connector\.mjs/);
   const name = ['CLOUDPIT', 'CONNECTOR', 'CMD'].join('_');
   let hit = '';
   try {

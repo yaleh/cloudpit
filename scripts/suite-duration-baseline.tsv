@@ -871,3 +871,8 @@
 # no green ledger round contains it yet). One isolated bare run measured 1299 ms, so the row keeps a
 # real reading below the top-8 slowest probe.
 1299	server/modules/cloud/tests/remote-access-lifecycle.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cli/tests/connector-cli.test.ts
+# (gap-remote-access-connector-cli, added 2026-12-17: the connector CLI/shim/release-surface
+# criterion; no green ledger round contains it yet). One isolated bare run measured 2877 ms
+# (tsx startup included), so the row keeps a real reading below the top-8 slowest probe.
+2877	server/modules/cli/tests/connector-cli.test.ts

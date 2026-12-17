@@ -10,6 +10,7 @@ import { findApplicationRoot, getModuleDirectory } from '@/shared/utils.js';
 import { resolveDataRoots } from '@/shared/data-root.js';
 
 import { createCliService } from './cli.service.js';
+import { createConnectorCommand } from './connector.command.js';
 import { createNodeAssetMigrationFileSystem } from './asset-migration-files.js';
 import { createAssetMigrationService } from './asset-migration.service.js';
 import { createAppAssetPathStore } from './asset-migration-store.js';
@@ -89,6 +90,17 @@ export function createCliApplication(): CliApplication {
         ],
       }),
       output,
+    }),
+    connectorService: createConnectorCommand({
+      // Connector stdout carries protocol lines (DEVICE_AUTHORIZATION:, --version JSON);
+      // write them raw so the root timestamped-console wrapper cannot prefix them.
+      output: {
+        log: (message = '') => process.stdout.write(`${message}\n`),
+        error: (message = '') => process.stderr.write(`${message}\n`),
+      },
+      environment: process.env,
+      version: packageMetadata.version,
+      applicationRoot,
     }),
     getLatestPackageVersion: async () => {
       // Yield first so the default `start` command can begin loading the server
