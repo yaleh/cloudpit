@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# server-suite.sh — the ONE entrypoint for the server test suite (`npm run test:server`).
+#
+# WHY THIS EXISTS. The server suite is reached two ways: `scripts/test.sh` (the fan-in harness)
+# and `npm run test:server`. Both must measure the SAME environment, because the suite is written
+# against the factory defaults, not against whatever shell or systemd-dropped service started the
+# caller. `scripts/test.sh` has carried that isolation since 2026-10-26 (host env) and 2026-12-15
+# (database); the npm entrypoint had neither, so on this host it ran with the LIVE server's
+# environment and red on every run:
+#
+#   · host env leak   — the anchor inherits cloudpit-server.service's drop-ins
+#                       (RESIDENT_RUN_IS_TURN=1, VOICE_CAPTURE=audio, VOICE_REALTIME_*,
+#                       SENSEVOICE_*). Measured 2026-12-17: 5104 tests / 14 fail through the
+#                       leaked entrypoint (5 voice-interrupt + 2 voice-queue legs timing out on
+#                       the live resident flags, voice-sensevoice-real resolving an external
+#                       corpus from SENSEVOICE_MODEL_DIR) vs 0 fail for the same tree through
+#                       scripts/test.sh. Three files at the same concurrency read 16 pass / 6
+#                       fail leaked against 22 / 0 scrubbed.
+#   · live database   — DATABASE_PATH was /home/yale/.cloudpit/auth.db, the operator's running
+#                       file. Every unpinned test file shared it: writes landed in real data and
+#                       the suite contended with the live server. That is the class that turns a
+#                       slow file into an external kill (node then reports the in-flight tests as
+#                       `cancelled` with "Promise resolution is still pending…" — the recorded
+#                       `fail 0 / cancelled 593` shape), and on a CLEAN host it is worse in a
+#                       different way: unset DATABASE_PATH resolves the legacy path
+#                       `<root>/database/auth.db`, which `getConnection()` creates as an
+#                       app_config-only stub, so every file that reads `sessions` reds with
+#                       SQLITE_ERROR. scripts/test.sh's observed red set for that is exactly the
+#                       four files this was measured on 2026-12-15: claude-resident-dispatch-hook,
+#                       provider-token-usage, session-creation-selection, chat-edit-preparation.
+#
+# WHAT. Apply the same two blocks scripts/test.sh applies, once, before the runner starts:
+# scrub the named host switches and the two families, then provision ONE migrated, run-private
+# database and export it as DATABASE_PATH. A test that wants its own file still sets it at the
+# TOP of its own file (before its dynamic imports) — no coverage is lost.
+#
+# ⛔ The live server's drop-ins are correct for the server; this isolates the TEST RUNNER only.
+# ⛔ The families are enumerated from the environment (compgen -e), not hard-coded to today's
+#    members. scripts/test.sh's block is the source of truth; keep the two in step.
+#
+# The runner itself is unchanged: the same memory-capped `tsx --test` invocation package.json used
+# to spell inline, except for the concurrency. This host's `--test-concurrency=16` is the exact
+# configuration that produced the recorded `fail 0 / cancelled 593` cancelled shape; the fan-in
+# harness's own default is `scripts/test.sh`'s `CONCURRENCY=4` (measured green, 1124/1124 files,
+# cancelled 0), so the npm entrypoint uses the SAME value instead of fanning 16 heavy files across
+# a host that is also carrying other suites. Extra arguments are appended (a caller may name
+# additional file patterns).
+#
+# Env:
+#   QUAY_SERVER_SUITE_PRINT_ENV=1  test seam: provision + scrub, then print the environment the
+#                                  runner would see (plus the provisioned DB's `sessions` table
+#                                  count) as one JSON line and exit 0. Used by
+#                                  scripts/test-env-hygiene.test.mjs; it never runs the suite.
+set -u
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR" || { echo "server-suite: cannot cd to $ROOT_DIR" >&2; exit 2; }
+
+# ── host env isolation (same set as scripts/test.sh) ──────────────────────────────────────────
+unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE DATABASE_PATH
+for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
+unset _host_env_name
+
+# ── suite database isolation: ONE migrated, run-private file ───────────────────────────────────
+# Copied deliberately from scripts/test.sh (see its block for the full WHY). The schema is applied
+# through the production entry point, so the fixture is the real migration result, not a
+# hand-written one. Fail-open like test.sh: if provisioning fails, DATABASE_PATH stays unset and
+# the run behaves as it did before this script (the legacy-stub reds, never a silent pass).
+SUITE_DB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cloudpit-server-suite-db.XXXXXX")" \
+  || { echo "server-suite: mkdtemp failed; running without a suite database" >&2; SUITE_DB_DIR=""; }
+SUITE_DATABASE_PATH=""
+if [ -n "$SUITE_DB_DIR" ]; then
+  SUITE_DATABASE_PATH="$SUITE_DB_DIR/auth.db"
+  if env TSX_TSCONFIG_PATH=server/tsconfig.json DATABASE_PATH="$SUITE_DATABASE_PATH" \
+      node --import tsx -e "import('@/modules/database/index.js').then(async (m) => { await m.initializeDatabase(); m.closeConnection(); }).catch((error) => { console.error('suite database provisioning failed:', error); process.exit(1); })" 1>&2; then
+    DATABASE_PATH="$SUITE_DATABASE_PATH"; export DATABASE_PATH
+    printf 'server-suite: DATABASE_PATH isolated to %s (migrated suite-owned file)\n' "$DATABASE_PATH" >&2
+  else
+    echo "server-suite: suite database provisioning failed; leaving DATABASE_PATH unset (tests resolve the legacy path)" >&2
+    unset DATABASE_PATH
+  fi
+  # The run's private directory goes away with this shell. Not exec'd: a trap cannot survive exec.
+  trap '[ -z "$SUITE_DB_DIR" ] || rm -rf "$SUITE_DB_DIR"' EXIT
+fi
+
+if [ "${QUAY_SERVER_SUITE_PRINT_ENV:-}" = "1" ]; then
+  TSX_TSCONFIG_PATH=server/tsconfig.json DATABASE_PATH="${DATABASE_PATH:-}" node --import tsx -e "
+    const out = { env: Object.keys(process.env), databasePath: process.env.DATABASE_PATH || null, sessionsTable: 0 };
+    if (out.databasePath) {
+      import('@/modules/database/index.js').then(async (m) => {
+        const rows = m.getConnection().prepare(\"select name from sqlite_master where type='table' and name='sessions'\").all();
+        out.sessionsTable = rows.length;
+        m.closeConnection();
+        process.stdout.write(JSON.stringify(out));
+      }).catch((error) => { console.error(error); process.exit(1); });
+    } else {
+      process.stdout.write(JSON.stringify(out));
+    }
+  "
+  exit $?
+fi
+
+bash "$ROOT_DIR/scripts/with-memory-cap.sh" \
+  tsx --tsconfig server/tsconfig.json \
+  --import ./scripts/undici-blocked-ports-preload.mjs \
+  --test --test-concurrency=4 "server/**/*.test.ts" "server/**/*.test.js" "$@"
