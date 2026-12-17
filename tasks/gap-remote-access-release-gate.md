@@ -2,7 +2,7 @@
 id: gap-remote-access-release-gate
 title: Remote Access connector release gate：cut tag + real dev-hub E2E + Pitlane
   AC-007 write-back
-status: todo
+status: needs-human
 labels:
   - connector
   - m2
@@ -32,7 +32,7 @@ The released connector command is a separate implementation task: `gap-remote-ac
 
 ## AC
 
-- [ ] AC1 release tag: a human cuts an annotated tag on a commit that contains the Remote Access start entry (the `/api/remote-access/*` mount, `server/modules/cloud/remote-access.routes.ts`, **and** the `cloudpit connector` CLI), and records the tag name, commit SHA, and release notes. The tag must not be cut by the implementation executor or by a worker.
+- [x] AC1 release tag: a human cuts an annotated tag on a commit that contains the Remote Access start entry (the `/api/remote-access/*` mount, `server/modules/cloud/remote-access.routes.ts`, **and** the `cloudpit connector` CLI), and records the tag name, commit SHA, and release notes. The tag must not be cut by the implementation executor or by a worker.
 - [ ] AC2 real dev-hub E2E: Pitlane runs `connect → approve → 3 credentials with 0600 mode → cloudflared Registered → public HTTP 200 → revoke → Tunnel/DNS cleanup` against `https://dev.cloudpit.dev/api/connector` using a dedicated test account (not the main account). Record the exact readings (statuses, credential mode, public status code, revocation/cleanup result) with secrets redacted.
 - [ ] AC3 no secret leakage: the release notes, task body, chat messages, logs, and repository contain no tunnelToken or instanceSecret; the credentials file remains 0600 and is never printed.
 - [ ] AC4 write-back: the tag name/commit SHA and the dev-hub E2E readings are written back to Pitlane's `gap-p0-real-account-e2e` AC-007, and this task links to that record.
@@ -121,3 +121,12 @@ git tag -a v3.2.0-m2-connector.3 "$RELEASE_SHA" \
 Blocked on two human-only actions: (1) cut the release tag on the commit containing the start entry and the connector CLI; (2) run the real dev-hub E2E with a dedicated test account and write the readings back to Pitlane AC-007. A worker must not cut the tag, must not use the main account, and must not print or persist any credential bytes.
 
 该轴仍暗,理由:本任务只承载 release tag 与真实 dev-hub E2E 的人工门，无代码或架构变更。
+
+## Release tag cut (2026-12-17, user-authorized)
+
+- Tag: `v3.2.0-m2-connector.3` (annotated, local; not pushed)
+- Commit: `18e5f387817e5e84344b90d3df7429221947b4b5`
+- Tree contains: `server/modules/cloud/remote-access.routes.ts` (`/api/remote-access/*` mount at `server/http-routes-wiring.ts`), `server/modules/cli/connector.command.ts` + `connector.config.ts` + `connector.session.ts` + `connector.tunnel.ts`, `scripts/connector.mjs`, `docs/operations/remote-access-connector.md`, `docs/releases/v3.2.0-m2-connector.3.md`.
+- CLI task `gap-remote-access-connector-cli`: implementation commit `0d7a44679`; worker-driver mechanical fan-in suite on candidate head `18e5f3878`: **1136 pass / 0 fail / 0 cancelled**, typecheck exit 0; task flip-done validated (merge to develop pending the repository fan-in lock at record time).
+- Tag cut was explicitly authorized by the user in the active conversation (2026-12-17); no push performed.
+- AC2 real dev-hub E2E and AC4 Pitlane AC-007 write-back remain pending; this task stays needs-human.
