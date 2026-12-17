@@ -84,10 +84,10 @@ exit 0，且 `check-goal.mjs` 对 GOAL-066 退出条件 1–6 逐条给出机械
 
 ## AC
 
-- [x] AC1 提案正文逐字引用 GOAL-066 `## 退出条件` 六条与 AC-531 现 `expect`，并给出确定读数：`grep -l '^goal: GOAL-066' goals/AC-*.md` 仅 AC-531、其 `status: draft`、round 276/277 的 `sufficiency=insufficient（在域 AC 0 条）`、criterion 文件 ABSENT。（待外部：本任务停在 needs-human，由人裁定）
-- [ ] AC2 若采纳：由被授权的 goal 写入路径把 `goals/AC-531-*.md` 的 `status` 置 active、`expect` 替换为 Proposal 逐字内容、`criterion` 保持现值；`quay goal show AC-531 --json` 读回三字段一致，且不报 `criterion vacuous`。（待外部 —— 执行者不得代写 goal store）
-- [ ] AC3 若采纳：AC-531 激活后的第一个完整 goal 轮，`.quay/goal-round.jsonl` 里 GOAL-066 的 `goal-sufficiency` 不再以 `在域 AC 0 条` 为 reason，在域 AC 计数 = 1（或人追加更多）；`.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-066"]` 随裁决变化被清空。（待外部 —— 只能由 goal-driver 后续轮次产生）
-- [ ] AC4 若采纳且 `check-goal.mjs` 落地：对 Proposal 里的取假形态逐条实测，每条都让判据非 0 且失败落在被点名那一条；恢复后重新绿。（待外部 —— 须 AC-531 与 go-no-go 任务落地后）
+- [x] AC1 提案正文逐字引用 GOAL-066 `## 退出条件` 六条与 AC-531 现 `expect`，并给出确定读数：`grep -l '^goal: GOAL-066' goals/AC-*.md` 仅 AC-531、其 `status: draft`、round 276/277 的 `sufficiency=insufficient（在域 AC 0 条）`、criterion 文件 ABSENT。
+- [ ] AC2 若采纳：由被授权的 goal 写入路径把 `goals/AC-531-*.md` 的 `status` 置 active、`expect` 替换为 Proposal 逐字内容、`criterion` 保持现值；`quay goal show AC-531 --json` 读回三字段一致，且不报 `criterion vacuous`；执行者不得代写 goal store（待外部）
+- [ ] AC3 若采纳：AC-531 激活后的第一个完整 goal 轮，`.quay/goal-round.jsonl` 里 GOAL-066 的 `goal-sufficiency` 不再以 `在域 AC 0 条` 为 reason，在域 AC 计数 = 1（或人追加更多）；`.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-066"]` 随裁决变化被清空；只能由 goal-driver 后续轮次产生（待外部）
+- [ ] AC4 若采纳且 `check-goal.mjs` 已实现：对 Proposal 里的取假形态逐条实测，每条都让判据非 0 且失败落在被点名那一条；恢复后重新绿（待外部）
 
 ## DoD
 
