@@ -49,7 +49,7 @@
  */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import fs from 'node:fs';
+import fs, { existsSync } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -62,12 +62,31 @@ import express from 'express';
 import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
 import { searchConversations, sessionsService } from '@/modules/providers/index.js';
 import projectsRoutes from '@/modules/projects/projects.routes.js';
+import { isEphemeralProjectPath } from '@/shared/utils/workspace.js';
 
 /** The rule the operator sets for the claudecodeui project in the real app. */
 const HIDE_RULE = '-(task-worker|selector|fix-worker)$';
 /** Same rule, recompiled here so the expectation never borrows the code under test. */
 const AUTO_SESSION_REGEX = /-(?:task-worker|selector|fix-worker)$/i;
-const REAL_DATABASE_PATH = path.join(homedir(), '.cloudcli', 'auth.db');
+/**
+ * The operator's store, or an explicit snapshot when one is named. The env seam exists because a
+ * suite-isolated HOME (`QUAY_SUITE_HOME_MODE=isolated`) deliberately hides `~/.cloudcli`: a host
+ * that wants this criterion to keep running under isolation points the seam at a snapshot.
+ */
+const REAL_DATABASE_PATH = process.env.SESSION_FILTER_REALDATA_DB_PATH?.trim()
+  || path.join(homedir(), '.cloudcli', 'auth.db');
+
+/**
+ * Why this criterion cannot run here, or `false` when it can.
+ *
+ * On a real-home host the file stays fail-closed exactly as before (a missing store is a RED).
+ * Under a suite-isolated HOME the store is absent BY DESIGN, so the honest reading is a named
+ * skip: nothing about the operator's data is being claimed either way.
+ */
+const realDataUnavailableReason = isEphemeralProjectPath(process.env.HOME) && !existsSync(REAL_DATABASE_PATH)
+  ? `suite HOME is isolated at ${process.env.HOME} (QUAY_SUITE_HOME_MODE=isolated) — the real store `
+    + `${REAL_DATABASE_PATH} is not visible; set SESSION_FILTER_REALDATA_DB_PATH to a snapshot to run this criterion`
+  : false;
 const PAGE_SIZE = 5;
 const MAX_TITLE_RESULTS = 200;
 const PAGINATION_GUARD = 10_000;
@@ -391,8 +410,12 @@ function sorted(ids: string[]): string[] {
   return [...ids].sort();
 }
 
-test('real-data: the rule set through the PUT route hides exactly the auto sessions on every read path', () =>
-  attributable(async () => {
+test('real-data: the rule set through the PUT route hides exactly the auto sessions on every read path', (t) => {
+  if (realDataUnavailableReason) {
+    t.skip(realDataUnavailableReason);
+    return;
+  }
+  return attributable(async () => {
     await withRealDatabase(async ({ baseUrl, projectId, expectation, reopenDatabase }) => {
       const saved = await putFilter(baseUrl, projectId, [HIDE_RULE]);
       assert.equal(saved.status, 200, 'the real PUT route must accept the rule');
@@ -531,7 +554,8 @@ test('real-data: the rule set through the PUT route hides exactly the auto sessi
       assert.equal(afterRestart.sessionMeta.total, expectation.visibleIds.length);
       assert.equal(afterRestart.sessionMeta.hiddenCount, expectation.hiddenIds.length);
     });
-  }));
+  });
+});
 
 /**
  * Anti-fake guard, executable rather than narrated: the unfiltered stream is what a
@@ -539,8 +563,12 @@ test('real-data: the rule set through the PUT route hides exactly the auto sessi
  * session and its total is the full store, so the assertions above (total == visible
  * count, hasMore describing the filtered stream) cannot hold for that shape.
  */
-test('real-data: server-side filtering is what makes total/hasMore describe the visible stream', () =>
-  attributable(async () => {
+test('real-data: server-side filtering is what makes total/hasMore describe the visible stream', (t) => {
+  if (realDataUnavailableReason) {
+    t.skip(realDataUnavailableReason);
+    return;
+  }
+  return attributable(async () => {
     await withRealDatabase(async ({ baseUrl, projectId, expectation }) => {
       assert.equal((await putFilter(baseUrl, projectId, [HIDE_RULE])).status, 200);
 
@@ -612,4 +640,5 @@ test('real-data: server-side filtering is what makes total/hasMore describe the 
         );
       }
     });
-  }));
+  });
+});

@@ -40,6 +40,17 @@ type Harness = {
 const originalHome = process.env.HOME;
 
 /**
+ * A provider config root the surrounding suite may have re-pointed at ITS isolated home.
+ *
+ * This file's contract is that every write lands under its own temporary home. A suite that
+ * isolates provider state (`QUAY_SUITE_HOME_MODE=isolated`) exports `CLAUDE_CONFIG_DIR`; left in
+ * place it wins over `HOME` inside the provider SDK, the SDK looks for the seeded transcript
+ * outside `sharedHome`, and the rename is refused ("Session … not found in project directory").
+ * Cleared when `sharedHome` is installed, restored afterwards.
+ */
+const originalClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
+
+/**
  * The one temporary home this process ever uses, created on first need.
  *
  * One home and not one per test, because the provider SDK resolves `~` on its
@@ -55,6 +66,7 @@ async function useSharedHome(): Promise<string> {
   if (!sharedHome) {
     sharedHome = await mkdtemp(path.join(os.tmpdir(), 'session-rename-writeback-home-'));
     process.env.HOME = sharedHome;
+    delete process.env.CLAUDE_CONFIG_DIR;
   }
   return sharedHome;
 }
@@ -64,6 +76,11 @@ after(async () => {
     delete process.env.HOME;
   } else {
     process.env.HOME = originalHome;
+  }
+  if (originalClaudeConfigDir === undefined) {
+    delete process.env.CLAUDE_CONFIG_DIR;
+  } else {
+    process.env.CLAUDE_CONFIG_DIR = originalClaudeConfigDir;
   }
   if (sharedHome) {
     await rm(sharedHome, { recursive: true, force: true });

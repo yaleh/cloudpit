@@ -54,29 +54,41 @@ function stubScan(projectPaths: string[]): () => void {
 }
 
 test('AC9: the default configuration indexes no /tmp or /var/tmp project; opt-out indexes them', async () => {
-  await withIsolatedDatabase(async () => {
-    const previousSetting = process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
-    const realProject = path.join(process.cwd(), 'session-exclusions-real-project');
-    const restore = stubScan(['/tmp/session-exclusions-tmp', '/var/tmp/session-exclusions-var', realProject]);
-    try {
-      delete process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
-      await sessionSynchronizerService.synchronizeSessions();
+  // `shouldIgnoreEphemeralSessionIndex` deliberately disables the filter when the process HOME is
+  // itself temporary (an isolated suite or throw-away instance): its temp projects are then the
+  // fixture's subject matter, not a real user's. This criterion is about the REAL-home default, so
+  // it pins HOME to the checkout (stable and non-ephemeral) for the duration and restores the
+  // ambient value afterwards.
+  const previousHome = process.env.HOME;
+  process.env.HOME = path.resolve(import.meta.dirname, '../../../..');
+  try {
+    await withIsolatedDatabase(async () => {
+      const previousSetting = process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
+      const realProject = path.join(process.cwd(), 'session-exclusions-real-project');
+      const restore = stubScan(['/tmp/session-exclusions-tmp', '/var/tmp/session-exclusions-var', realProject]);
+      try {
+        delete process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
+        await sessionSynchronizerService.synchronizeSessions();
 
-      assert.equal(projectsDb.getProjectPath('/tmp/session-exclusions-tmp'), null);
-      assert.equal(projectsDb.getProjectPath('/var/tmp/session-exclusions-var'), null);
-      assert.equal(sessionsDb.getSessionByProviderSessionId('exclusion-0'), null);
-      assert.equal(sessionsDb.getSessionByProviderSessionId('exclusion-1'), null);
-      assert.ok(projectsDb.getProjectPath(realProject), 'a real path is still indexed');
+        assert.equal(projectsDb.getProjectPath('/tmp/session-exclusions-tmp'), null);
+        assert.equal(projectsDb.getProjectPath('/var/tmp/session-exclusions-var'), null);
+        assert.equal(sessionsDb.getSessionByProviderSessionId('exclusion-0'), null);
+        assert.equal(sessionsDb.getSessionByProviderSessionId('exclusion-1'), null);
+        assert.ok(projectsDb.getProjectPath(realProject), 'a real path is still indexed');
 
-      process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = 'false';
-      await sessionSynchronizerService.synchronizeSessions();
-      assert.ok(projectsDb.getProjectPath('/tmp/session-exclusions-tmp'));
-      assert.ok(projectsDb.getProjectPath('/var/tmp/session-exclusions-var'));
-      assert.ok(sessionsDb.getSessionByProviderSessionId('exclusion-0'));
-    } finally {
-      restore();
-      if (previousSetting === undefined) delete process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
-      else process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = previousSetting;
-    }
-  });
+        process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = 'false';
+        await sessionSynchronizerService.synchronizeSessions();
+        assert.ok(projectsDb.getProjectPath('/tmp/session-exclusions-tmp'));
+        assert.ok(projectsDb.getProjectPath('/var/tmp/session-exclusions-var'));
+        assert.ok(sessionsDb.getSessionByProviderSessionId('exclusion-0'));
+      } finally {
+        restore();
+        if (previousSetting === undefined) delete process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
+        else process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = previousSetting;
+      }
+    });
+  } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+  }
 });

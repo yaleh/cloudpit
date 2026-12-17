@@ -457,8 +457,18 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * segment (one line). That is the required path update for the move, not a
  * copied provider file and not new shared-helper duplication; the only-shrinks
  * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-17, gap-develop-baseline-fix-20261216t0836z):
+ * re-pinned 107,716 → 107,745 (+29), measured on the merged tree. The added
+ * lines are the suite-HOME isolation guards in this directory's
+ * `session-rename-writeback.test.ts` (+17: clear/restore `CLAUDE_CONFIG_DIR` so
+ * the isolated suite home cannot hijack the provider SDK's transcript lookup)
+ * and `session-synchronizer-exclusions.test.ts` (+12, incl. re-indent: pin HOME
+ * to the checkout for the real-home default criterion). These are conditional
+ * guards/assertions for THIS provider surface, not a copied provider file and
+ * not shared-helper duplication; the only-shrinks rule still binds the corpus
+ * going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_716;
+const PROVIDER_TEST_LOC_BUDGET = 107_745;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
