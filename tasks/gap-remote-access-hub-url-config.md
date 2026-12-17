@@ -74,25 +74,42 @@ Pitlane has confirmed the connector contract:
    - Existing `PITLANE_BASE_URL` deployments keep working; the live dev drop-in therefore makes the UI read-only on dev until removed.
    - Do not add an arbitrary connector path, multi-hub list, browser CORS, or local URI construction.
 
-## AC
+## Acceptance Criteria
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/hub-url.test.ts` exits 0: origin → `/api/connector`; full `/api/connector` accepted; trailing slash normalized; loopback http accepted; arbitrary path, ftp, userinfo, query, hash rejected; CLI re-export matches.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-settings.test.ts` exits 0: missing file → default; malformed file → default + problem, no throw; env lock source=`env`; saved value source=`setting`; atomic write leaves 0600 valid JSON.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-config.test.ts` exits 0: GET reports env/setting/default and `editable`; PUT under env returns 409 `HUB_URL_MANAGED_BY_ENV`; PUT while connected/pending returns 409 `REMOTE_ACCESS_DISCONNECT_FIRST`; health probe failure returns 502 `HUB_UNREACHABLE` and `force:true` saves; success persists and `setHubUrl` is called; responses contain no secret.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-lifecycle.test.ts` exits 0: switching hub from disconnected clears old credentials and the next device flow uses the new base; a revoked instance can be disconnected/re-enrolled.
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cli/tests/connector-cli.test.ts` exits 0: `--hub` > config `hubUrl` > `PITLANE_BASE_URL` > default; origin config normalized; arbitrary path rejected; `--hub` optional when a lower source exists.
-- [ ] `npx vitest run src/modules/settings/tabs/RemoteAccessSettingsTab.test.tsx` exits 0: field and source badge; env locked is read-only; Test/Save call the right API via `authenticatedFetch`; Save disabled when connected/pending/revoked; save returns disconnected; verification URLs are rendered verbatim; no token/secret in DOM/console.
-- [ ] `npm run typecheck && npm run build` exit 0.
-- [ ] `git grep -nE '(PITLANE_BASE_URL|hubUrl|tunnelToken|instanceSecret)=[A-Za-z0-9_-]{16,}' -- server src docs` has no secret-value hit; the settings file contains only a URL; no credential file content is logged.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/hub-url.test.ts` exits 0: origin → `/api/connector`; full `/api/connector` accepted; trailing slash normalized; loopback http accepted; arbitrary path, ftp, userinfo, query, hash rejected; CLI re-export matches.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-settings.test.ts` exits 0: missing file → default; malformed file → default + problem, no throw; env lock source=`env`; saved value source=`setting`; atomic write leaves 0600 valid JSON.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-config.test.ts` exits 0: GET reports env/setting/default and `editable`; PUT under env returns 409 `HUB_URL_MANAGED_BY_ENV`; PUT while connected/pending returns 409 `REMOTE_ACCESS_DISCONNECT_FIRST`; health probe failure returns 502 `HUB_UNREACHABLE` and `force:true` saves; success persists and `setHubUrl` is called; responses contain no secret.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/remote-access-lifecycle.test.ts` exits 0: switching hub from disconnected clears old credentials and the next device flow uses the new base; a revoked instance can be disconnected/re-enrolled.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/cli/tests/connector-cli.test.ts` exits 0: `--hub` > config `hubUrl` > `PITLANE_BASE_URL` > default; origin config normalized; arbitrary path rejected; `--hub` optional when a lower source exists.
+- [x] `npx vitest run src/modules/settings/tabs/RemoteAccessSettingsTab.test.tsx` exits 0: field and source badge; env locked is read-only; Test/Save call the right API via `authenticatedFetch`; Save disabled when connected/pending/revoked; save returns disconnected; verification URLs are rendered verbatim; no token/secret in DOM/console.
+- [x] `npm run typecheck && npm run build` exit 0.
+- [x] `git grep -nE '(PITLANE_BASE_URL|hubUrl|tunnelToken|instanceSecret)=[A-Za-z0-9_-]{16,}' -- server src docs` has no secret-value hit; the settings file contains only a URL; no credential file content is logged.
 
 ## DoD
 
-- [ ] A real isolated Cloudpit server (no `PITLANE_BASE_URL`, temp `CLOUDPIT_REMOTE_ACCESS_SETTINGS_PATH`) exposes `GET /api/remote-access/config` with source=`default`, saves `https://dev.cloudpit.dev` through the authenticated API while disconnected, reports source=`setting`/editable=`true`, and its next `POST /connect` returns a server-returned verification URI on `dev.cloudpit.dev`; disconnecting and saving the default restores source=`default`. No server restart is needed for the switch.
-- [ ] With `PITLANE_BASE_URL` set, `GET /config` reports source=`env`/editable=`false`, `PUT` returns 409, and the UI renders read-only.
-- [ ] Health probing uses `<hub-origin>/health` only; a fake fetch test proves `POST /device/authorize` is never used as the probe, and the UI opens the exact `verificationUri` returned by the server.
-- [ ] Switching hubs clears the old 0600 credentials and does not leave cloudflared running; the old hub instance is disconnected/revoked, not reused.
-- [ ] The headless connector can read `hubUrl` from `connector-config.json`; `--hub` still overrides it.
-- [ ] The implementation records the Pitlane contract assumptions (fixed `/api/connector`, `/health`, server-returned URIs, no CORS) in docs; no arbitrary path or multi-hub behavior is introduced.
+- [x] A real isolated Cloudpit server (no `PITLANE_BASE_URL`, temp `CLOUDPIT_REMOTE_ACCESS_SETTINGS_PATH`) exposes `GET /api/remote-access/config` with source=`default`, saves `https://dev.cloudpit.dev` through the authenticated API while disconnected, reports source=`setting`/editable=`true`, and its next `POST /connect` returns a server-returned verification URI on `dev.cloudpit.dev`; disconnecting and saving the default restores source=`default`. No server restart is needed for the switch.
+- [x] With `PITLANE_BASE_URL` set, `GET /config` reports source=`env`/editable=`false`, `PUT` returns 409, and the UI renders read-only.
+- [x] Health probing uses `<hub-origin>/health` only; a fake fetch test proves `POST /device/authorize` is never used as the probe, and the UI opens the exact `verificationUri` returned by the server.
+- [x] Switching hubs clears the old 0600 credentials and does not leave cloudflared running; the old hub instance is disconnected/revoked, not reused.
+- [x] The headless connector can read `hubUrl` from `connector-config.json`; `--hub` still overrides it.
+- [x] The implementation records the Pitlane contract assumptions (fixed `/api/connector`, `/health`, server-returned URIs, no CORS) in docs; no arbitrary path or multi-hub behavior is introduced.
+
+## Evidence
+
+Final tree: branch `task/gap-remote-access-hub-url-config`, implementation commit `435c743e8` (amended with the DoD-4 lifecycle assertion).
+
+- AC1: `hub-url.test.ts` exit 0, pass 6 / fail 0. Readings: origin and full base canonicalize; `http://127.0.0.1:8788`, `http://localhost:8788`, `http://[::1]:8788` accepted; `/api/nope`, `ftp:`, userinfo, query, hash, whitespace, empty and 2048+ char values rejected; `resolveHubBaseUrl` (CLI barrel re-export) equals the shared model.
+- AC2: `remote-access-settings.test.ts` exit 0, pass 10 / fail 0. Readings: missing file → `savedHubUrl=null`, `problems=[]`; bad JSON/shape/URL → default + one problem, no throw; env lock → `source=env`, `editable=false`; saved dev value → `source=setting`; saved-default → `source=default`; write is `mode 0600`, no temp file, only `{ "hubUrl": ... }`.
+- AC3: `remote-access-config.test.ts` exit 0, pass 7 / fail 0. Readings: GET source default/env/setting with editable; PUT env → 409 `HUB_URL_MANAGED_BY_ENV` (no probe); PUT connected and pending → 409 `REMOTE_ACCESS_DISCONNECT_FIRST`; probe is `GET https://dev.cloudpit.dev/health`; 503 probe → 502 `HUB_UNREACHABLE`, `force:true` → 200 and saves; success writes the settings file and the rebuilt wiring base is the new hub; responses carry no tunnel token/instance secret.
+- AC4: `remote-access-lifecycle.test.ts` exit 0, pass 6 / fail 0. Readings: old-hub instance disconnected (`#instance-old-hub`), stale 0600 credential cleared, connector rebuilt on the new base, next device flow records the new base; revoked instance disconnects and re-enrolls.
+- AC5: `connector-cli.test.ts` exit 0, pass 7 / fail 0. Readings: env → `https://from-env.example/api/connector`; config → `https://from-config.example/api/connector`; `--hub` → `https://from-flag.example/api/connector`; no lower source → production default; invalid config path rejected before any flow.
+- AC6: `npx vitest run src/modules/settings/tabs/RemoteAccessSettingsTab.test.tsx` exit 0, 11 tests passed. Readings: env lock input `readOnly` + no Save; Save disabled for connected/pending/revoked with “Disconnect first”; PUT body `{hubUrl: "https://dev.cloudpit.dev"}` via `authenticatedFetch`, response leaves `data-remote-status=disconnected` and the field shows the canonical saved value; Connect then calls `/api/remote-access/connect`; verification URIs are exact server strings; no secret in DOM/console.
+- AC7: `npm run typecheck` and `npm run build` both exit 0 (client + server build, `dist-server` promoted).
+- AC8: secret-value grep has no hit; the persisted file is exactly `{ "hubUrl": "https://dev.cloudpit.dev/api/connector" }`.
+- DoD-1/2/4 (real isolated server, two boots with fresh temp `HOME`, `DATABASE_PATH`, `CLOUDPIT_REMOTE_ACCESS_SETTINGS_PATH`, random `SERVER_PORT`): default boot GET `/config` → `{source:"default",editable:true,hubUrl:"https://hub.cloudpit.dev/api/connector",savedHubUrl:null}`; `PUT {hubUrl:"https://dev.cloudpit.dev"}` → 200 `source=setting`; a seeded `0600` stale credential at `<data>/cloud-connector/credentials.json` was `cleared` by the switch; `POST /connect` → 200 `verificationUri="https://dev.cloudpit.dev/activate"`, `verificationUriComplete="https://dev.cloudpit.dev/activate?user_code=WBUP-68QC"` (server-returned); `POST /disconnect` → 200 disconnected; `PUT` the default → 200 `source=default`, `savedHubUrl=null`, same process (no restart). Locked boot (`PITLANE_BASE_URL=https://dev.cloudpit.dev/api/connector`): GET → `{source:"env",editable:false}`, `PUT` → 409 `HUB_URL_MANAGED_BY_ENV`. Note: `hub.cloudpit.dev` does not resolve from this host, so the unforced default save correctly answered `502 HUB_UNREACHABLE`; the restore evidence used `force:true`.
+- DoD-3: the fake-fetch criterion records only `GET <hub-origin>/health` calls and asserts no `/device/authorize`; the UI criterion asserts the exact `verificationUri`.
+- DoD-5: CLI criterion reads `hubUrl` from the config file and `--hub` overrides it.
+- DoD-6: `docs/operations/remote-access-connector.md` now documents the settings file, env lock, both precedence ladders, `/health` probe, loopback exception, disconnect-before-switch, revoke/re-enroll, and the Pitlane contract assumptions.
 
 ## Cross-repo
 
@@ -115,15 +132,23 @@ Pitlane has confirmed the connector contract:
 - server/modules/cloud/tests/remote-access-lifecycle.test.ts
 - server/http-routes-wiring.ts
 - server/modules/cli/connector.config.ts
+- server/modules/cli/connector.command.ts
+- server/modules/cli/index.ts
 - server/modules/cli/tests/connector-cli.test.ts
 - src/modules/settings/tabs/RemoteAccessSettingsTab.tsx
 - src/modules/settings/tabs/RemoteAccessSettingsTab.test.tsx
 - src/modules/i18n/locales/en/settings.json
 - src/modules/i18n/locales/zh-CN/settings.json
 - docs/operations/remote-access-connector.md
+- scripts/suite-duration-baseline.tsv
+
+## ADR-007 dark-axis record
+
+- L_G cycles=0 files=972 staticEdges=3982 dynamicEdges=8 sccs=[] (server-import-cycle-budget.test.ts exit 0; directory manifest 136/136, no new directory)
 
 ## Notes
 
 - Current live dev uses `~/.config/systemd/user/cloudpit-server.service.d/70-pitlane-dev.conf` (`PITLANE_BASE_URL=https://dev.cloudpit.dev/api/connector`). Under the env-lock decision, the Settings hub field will be read-only on that deployment until the drop-in is removed.
 - The existing Remote Access UI 401 fix (`authenticatedFetch`) is a prerequisite; it is already committed at `39a352e73`.
 - The `c1de` instance remains revoked in the hub; this task does not restore it.
+- The production hub origin (`hub.cloudpit.dev`) does not resolve from the dev host used for the DoD run; the default-restore save was therefore exercised with `force:true` after the unforced probe correctly returned `502 HUB_UNREACHABLE`.
