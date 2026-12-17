@@ -9,7 +9,7 @@ import {
   intrinsicFallbacksPx,
   scheduleFrame,
   subtreeLayoutIsReady,
-} from '@/modules/chat/transcript/lazyRowIntrinsicGeometry';
+} from '@/modules/chat/transcript/content';
 
 /** The row state and setters the layout effect publishes into. */
 export type LazyRowLayoutLatchArgs = {

@@ -6,7 +6,7 @@ import React from 'react';
 import { initReactI18next } from 'react-i18next';
 import { describe, it } from 'vitest';
 
-import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
+import { OlderHistoryBar } from '@/modules/chat/transcript/history';
 import { selectOlderHistory } from '@/modules/chat-session';
 import type { OlderHistoryInput } from '@/modules/chat-session';
 import enChat from '@/modules/i18n/locales/en/chat.json';

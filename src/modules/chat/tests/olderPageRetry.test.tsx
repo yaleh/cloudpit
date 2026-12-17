@@ -7,7 +7,7 @@ import { initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
-import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
+import { OlderHistoryBar } from '@/modules/chat/transcript/history';
 import { selectOlderHistory, useChatSessionState, type SessionStore } from '@/modules/chat-session';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 

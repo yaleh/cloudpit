@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { render } from '@testing-library/react';
 import { test } from 'vitest';
 
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage, DiffLine } from '@/shared/types';
 

@@ -14,7 +14,7 @@ import GitSettingsTab from '@/modules/settings/tabs/git-settings/GitSettingsTab'
 import BrowserUseSettingsTab from '@/modules/settings/tabs/browser-use-settings/BrowserUseSettingsTab';
 import NotificationsSettingsTab from '@/modules/settings/tabs/NotificationsSettingsTab';
 import TasksSettingsTab from '@/modules/settings/tabs/tasks-settings/TasksSettingsTab';
-import CockpitSessionStartSettingsTab from '@/modules/settings/tabs/CockpitSessionStartSettingsTab'; import InferenceSettingsTab from '@/modules/settings/tabs/InferenceSettingsTab';
+import CockpitSessionStartSettingsTab from '@/modules/settings/tabs/CockpitSessionStartSettingsTab'; import InferenceSettingsTab from '@/modules/settings/tabs/InferenceSettingsTab'; import RemoteAccessSettingsTab from '@/modules/settings/tabs/RemoteAccessSettingsTab';
 import { PluginSettingsTab } from '@/modules/plugins';
 import AboutTab from '@/modules/settings/tabs/AboutTab';
 import DiagnosticsSettingsTab from '@/modules/settings/tabs/DiagnosticsSettingsTab';
@@ -231,7 +231,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
               {activeTab === 'thisDevice' && <ThisDeviceSettingsTab />}
 
-              {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'agents' && (
+              {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'remoteAccess' && <RemoteAccessSettingsTab />}              {activeTab === 'agents' && (
                 <AgentsSettingsTab
                   providerAuthStatus={providerAuthStatus}
                   onProviderLogin={openLoginForProvider}

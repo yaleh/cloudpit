@@ -1,0 +1,16 @@
+{
+  "sentAt": "2026-12-17T00:00:00.000Z",
+  "cloudflared": {
+    "state": "connected",
+    "version": "2026.11.0",
+    "pid": 12345,
+    "lastError": null
+  },
+  "cloudpit": {
+    "version": "3.1.0",
+    "uptimeSeconds": 3600,
+    "provider": "claude",
+    "hostname": "yale-laptop"
+  },
+  "publicOrigin": "https://yale-7f3a.cloudpit.dev"
+}

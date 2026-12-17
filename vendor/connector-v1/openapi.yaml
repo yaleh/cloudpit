@@ -1,0 +1,630 @@
+openapi: 3.1.0
+info:
+  title: Cloudpit Connector API
+  version: 1.0.0
+  summary: Contract between the Cloudpit local connector and the Cloudpit Hub control plane.
+  description: |
+    Version 1 of the connector control-plane API.
+
+    Every request MUST send `Connector-API-Version: 1`.
+    v1 accepts additive changes only; breaking changes require version 2.
+    Missing or unsupported versions receive `426 unsupported_version`.
+
+    Device Flow follows RFC 8628. The device code is a secret and is stored
+    hashed by the control plane. The instance secret and tunnel token are
+    returned exactly once and must be persisted by the connector before it
+    starts cloudflared.
+
+    Every response includes `Vary: Connector-API-Version`.
+    `400 provisioning` means the instance was approved but Tunnel/DNS is not
+    ready yet (normal retry); `503 provisioning_unavailable` means a control
+    plane dependency (Cloudflare API, D1) is unavailable. Both are retryable,
+    but the causes differ.
+servers:
+  - url: https://hub.cloudpit.dev/api/connector
+    description: Production (working host; product name pending)
+  - url: http://127.0.0.1:8788/api/connector
+    description: Local reference mock
+tags:
+  - name: Device
+    description: Device authorization and one-time credential issuance.
+  - name: Instance
+    description: Authenticated operations performed by a Cloudpit connector.
+
+paths:
+  /device/authorize:
+    post:
+      operationId: authorizeDevice
+      tags: [Device]
+      summary: Start a device authorization
+      description: |
+        Creates a device code and a human-typed user code. The user opens
+        `verificationUri` (optionally `verificationUriComplete`) and approves
+        the request. The connector then polls `/device/token`.
+      parameters:
+        - $ref: '#/components/parameters/ConnectorApiVersion'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceAuthorizeRequest'
+      responses:
+        '200':
+          description: Device authorization created.
+          headers:
+            Vary:
+              $ref: '#/components/headers/Vary'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceAuthorizeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+        '426':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /device/token:
+    post:
+      operationId: pollDeviceToken
+      tags: [Device]
+      summary: Poll for approval and instance credentials
+      description: |
+        Poll at the returned `interval`. Pending approval returns
+        `400 authorization_pending`; polling too fast returns
+        `400 slow_down`; approved-but-still-provisioning returns
+        `400 provisioning`. A successful response consumes the device code
+        and returns the instance credentials exactly once.
+      parameters:
+        - $ref: '#/components/parameters/ConnectorApiVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+      responses:
+        '200':
+          description: Approved and provisioned. Credentials are returned once.
+          headers:
+            Vary:
+              $ref: '#/components/headers/Vary'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceTokenSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /instances/{instanceId}/heartbeat:
+    post:
+      operationId: sendHeartbeat
+      tags: [Instance]
+      summary: Report connector and cloudflared state
+      description: |
+        Sent every 30–60 seconds. The control plane may return
+        `status: revoked` or `401 revoked`, after which the connector must
+        stop cloudflared. Heartbeats are idempotent.
+      security:
+        - instanceSecret: []
+      parameters:
+        - $ref: '#/components/parameters/ConnectorApiVersion'
+        - $ref: '#/components/parameters/InstanceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeartbeatRequest'
+      responses:
+        '200':
+          description: Heartbeat accepted.
+          headers:
+            Vary:
+              $ref: '#/components/headers/Vary'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /instances/{instanceId}/rotate-secret:
+    post:
+      operationId: rotateInstanceSecret
+      tags: [Instance]
+      summary: Rotate the instance secret
+      description: |
+        Returns a new instance secret. The old secret is invalid immediately.
+
+        Send an `Idempotency-Key` and reuse it for retries. If the response is
+        lost, replaying the same key + same instance + same body returns the
+        same new secret **without requiring the old secret** (the old one is
+        already invalid). A different key creates a new secret. Recovery path
+        if both the new secret and the idempotency key are lost: re-provision
+        the instance from the web UI.
+      security:
+        - instanceSecret: []
+      parameters:
+        - $ref: '#/components/parameters/ConnectorApiVersion'
+        - $ref: '#/components/parameters/InstanceId'
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RotateSecretRequest'
+      responses:
+        '200':
+          description: Secret rotated.
+          headers:
+            Vary:
+              $ref: '#/components/headers/Vary'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RotateSecretResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+        '426':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /instances/{instanceId}/disconnect:
+    post:
+      operationId: disconnectInstance
+      tags: [Instance]
+      summary: Report a graceful connector shutdown
+      description: |
+        Best-effort notification that the connector is shutting down. This does
+        not revoke the instance; the next heartbeat may mark it online again.
+      security:
+        - instanceSecret: []
+      parameters:
+        - $ref: '#/components/parameters/ConnectorApiVersion'
+        - $ref: '#/components/parameters/InstanceId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisconnectRequest'
+      responses:
+        '204':
+          description: Disconnect recorded (or already offline).
+          headers:
+            Vary:
+              $ref: '#/components/headers/Vary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    instanceSecret:
+      type: http
+      scheme: bearer
+      bearerFormat: cipl
+      description: Per-instance secret returned once by `/device/token`.
+
+  parameters:
+    ConnectorApiVersion:
+      name: Connector-API-Version
+      in: header
+      required: true
+      description: Contract version implemented by the connector.
+      schema:
+        type: integer
+        enum: [1]
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional retry key for `/device/authorize`. Store it like a secret until the response is persisted.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    IdempotencyKeyRequired:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required retry key for `/instances/{instanceId}/rotate-secret`. The old secret is
+        invalidated by the first successful rotation, so this key is the ONLY way a retry can
+        recover the new secret. Persist the key (and the old secret) before sending; a retry
+        with the same key + same instance + same body replays the same response without auth.
+        A missing key is `400 invalid_request`.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    InstanceId:
+      name: instanceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    Vary:
+      description: Always includes `Connector-API-Version`.
+      schema:
+        type: string
+        examples: ["Connector-API-Version"]
+
+  responses:
+    BadRequest:
+      description: Invalid request or a non-fatal Device Flow state.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+        Retry-After:
+          description: Present for `slow_down` and `provisioning`; seconds to wait.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing/invalid instance secret, or the instance is revoked.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The request is understood but not allowed (for example, quota exceeded).
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The instance id does not match the presented credential, or a conflicting state exists.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedVersion:
+      description: The connector omitted an unsupported `Connector-API-Version`.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+        Connector-API-Version:
+          description: Versions supported by this control plane.
+          schema:
+            type: string
+            examples: ["1"]
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: A dependency is temporarily unavailable (for example, Cloudflare provisioning).
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Unexpected server error.
+      headers:
+        Vary:
+          $ref: '#/components/headers/Vary'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error, errorDescription, requestId]
+      properties:
+        error:
+          type: string
+          enum:
+            - invalid_request
+            - idempotency_conflict
+            - unsupported_version
+            - authorization_pending
+            - slow_down
+            - access_denied
+            - expired_token
+            - already_used
+            - quota_exceeded
+            - invalid_slug
+            - provisioning
+            - unauthorized
+            - invalid_secret
+            - revoked
+            - not_found
+            - instance_mismatch
+            - rate_limited
+            - provisioning_unavailable
+            - internal_error
+        errorDescription:
+          type: string
+        requestId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+      examples:
+        - error: quota_exceeded
+          errorDescription: Instance quota reached (3).
+          requestId: req_0123456789abcdef
+          details:
+            limit: 3
+            active: 3
+
+    DeviceAuthorizeRequest:
+      type: object
+      additionalProperties: false
+      required: [client, clientVersion, platform, arch]
+      properties:
+        client:
+          type: string
+          const: cloudpit
+        clientVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+          examples: ["3.1.0"]
+        platform:
+          type: string
+          enum: [linux, darwin, win32]
+        arch:
+          type: string
+          enum: [x64, arm64]
+        instanceName:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Optional suggested name; the user may change it during approval.
+        machineId:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Optional stable local identifier (not a hardware fingerprint).
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Optional diagnostics (hostname, provider, etc.).
+
+    DeviceAuthorizeResponse:
+      type: object
+      additionalProperties: false
+      required: [deviceCode, userCode, verificationUri, expiresIn, interval]
+      properties:
+        deviceCode:
+          type: string
+          pattern: '^dc_[A-Za-z0-9_-]{20,}$'
+          description: Secret; store only its hash server-side and never log it.
+        userCode:
+          type: string
+          pattern: '^[A-Z0-9]{4}-[A-Z0-9]{4}$'
+        verificationUri:
+          type: string
+          format: uri
+        verificationUriComplete:
+          type: string
+          format: uri
+          description: Verification URI with the user code pre-filled.
+        expiresIn:
+          type: integer
+          minimum: 60
+          examples: [600]
+        interval:
+          type: integer
+          minimum: 1
+          examples: [5]
+
+    DeviceTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [deviceCode]
+      properties:
+        deviceCode:
+          type: string
+          pattern: '^dc_[A-Za-z0-9_-]{20,}$'
+
+    DeviceTokenSuccess:
+      type: object
+      additionalProperties: false
+      required:
+        - instanceId
+        - instanceName
+        - slug
+        - publicOrigin
+        - tunnelToken
+        - instanceSecret
+        - connectorApiVersion
+      properties:
+        instanceId:
+          type: string
+          format: uuid
+        instanceName:
+          type: string
+        slug:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$'
+        publicOrigin:
+          type: string
+          format: uri
+          examples: ["https://yale-7f3a.cloudpit.dev"]
+        tunnelToken:
+          type: string
+          description: Opaque Cloudflare Tunnel token. Never log or display.
+        instanceSecret:
+          type: string
+          pattern: '^cipl_[A-Za-z0-9_-]{20,}$'
+          description: Returned exactly once. Store in keychain/0600 file.
+        connectorApiVersion:
+          type: integer
+          const: 1
+
+    HeartbeatRequest:
+      type: object
+      additionalProperties: false
+      required: [sentAt, cloudflared, cloudpit]
+      properties:
+        sentAt:
+          type: string
+          format: date-time
+        cloudflared:
+          type: object
+          additionalProperties: false
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [connected, connecting, disconnected, error]
+            version:
+              type: string
+            pid:
+              type: integer
+              minimum: 1
+            lastError:
+              type: [string, 'null']
+        cloudpit:
+          type: object
+          additionalProperties: false
+          required: [version]
+          properties:
+            version:
+              type: string
+            uptimeSeconds:
+              type: integer
+              minimum: 0
+            provider:
+              type: string
+            hostname:
+              type: string
+              maxLength: 255
+        publicOrigin:
+          type: string
+          format: uri
+
+    HeartbeatResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, serverTime, nextHeartbeatSeconds, status]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        serverTime:
+          type: string
+          format: date-time
+        nextHeartbeatSeconds:
+          type: integer
+          minimum: 10
+          maximum: 300
+        status:
+          type: string
+          enum: [active, suspended, revoked]
+
+    RotateSecretRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          enum: [user_requested, suspected_leak, scheduled]
+
+    RotateSecretResponse:
+      type: object
+      additionalProperties: false
+      required: [instanceSecret, rotatedAt]
+      properties:
+        instanceSecret:
+          type: string
+          pattern: '^cipl_[A-Za-z0-9_-]{20,}$'
+        rotatedAt:
+          type: string
+          format: date-time
+
+    DisconnectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          enum: [user_requested, shutdown, error]

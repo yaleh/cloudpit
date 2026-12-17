@@ -56,13 +56,16 @@ import type * as SessionHostsModule from '@/shared/hooks/useSessionHosts';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import type { ChatMessage, SessionHostsSnapshot, ToolGroupItem, WorkSegment } from '@/shared/types';
 import { TRANSCRIPT_CLOSED_SURFACES } from '@/modules/chat/transcript/closedSurfaceInventory';
-import { TranscriptDetails } from '@/modules/chat/transcript/TranscriptDetails';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import {
+  MemoryCitations,
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+  TranscriptDetails,
+} from '@/modules/chat/transcript/content';
+import { MessageComponent, ToolGroupContainer } from '@/modules/chat/transcript/rows';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
-import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import ResidentSessionBadge from '@/modules/chat/transcript/ResidentSessionBadge';
-import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
-import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
 import { CollapsibleSection } from '@/modules/chat/tools/CollapsibleSection';
 import { CollapsibleDisplay } from '@/modules/chat/tools/CollapsibleDisplay';
 import { PlanDisplay } from '@/modules/chat/tools/PlanDisplay';
