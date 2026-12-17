@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-corpus-prereg
 title: Voice 小模型验证：冻结真实语音语料、参考、上下文档位与预注册
-status: todo
+status: ready
 labels:
   - gap
   - voice
