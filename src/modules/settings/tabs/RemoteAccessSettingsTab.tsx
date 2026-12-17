@@ -15,9 +15,9 @@ import {
   type RemoteAccessHubConfig,
   type RemoteAccessSnapshot,
   type RemoteAccessStatus,
-} from './remoteAccessApi';
-import RemoteAccessHubField from './RemoteAccessHubField';
-import { RemoteAccessConnectedPanel, RemoteAccessPendingPanel } from './RemoteAccessSessionPanels';
+} from '@/modules/settings/tabs/remoteAccessApi';
+import RemoteAccessHubField from '@/modules/settings/tabs/RemoteAccessHubField';
+import { RemoteAccessConnectedPanel, RemoteAccessPendingPanel } from '@/modules/settings/tabs/RemoteAccessSessionPanels';
 
 export type {
   RemoteAccessApi,
@@ -27,7 +27,7 @@ export type {
   RemoteAccessHubSource,
   RemoteAccessSnapshot,
   RemoteAccessStatus,
-} from './remoteAccessApi';
+} from '@/modules/settings/tabs/remoteAccessApi';
 
 type RemoteAccessSettingsTabProps = {
   /** Test seam: defaults to the /api/remote-access endpoints. */

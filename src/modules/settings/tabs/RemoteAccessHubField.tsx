@@ -10,7 +10,7 @@
 import SettingsRow from '@/modules/settings/ui/SettingsRow';
 import { Button } from '@/shared/ui';
 
-import type { RemoteAccessHubConfig, RemoteAccessStatus } from './remoteAccessApi';
+import type { RemoteAccessHubConfig, RemoteAccessStatus } from '@/modules/settings/tabs/remoteAccessApi';
 
 export type RemoteAccessHubFieldProps = {
   config: RemoteAccessHubConfig | null;

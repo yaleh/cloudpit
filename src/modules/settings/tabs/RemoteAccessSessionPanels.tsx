@@ -9,7 +9,7 @@ import { ExternalLink, Wifi, WifiOff } from 'lucide-react';
 
 import { Button } from '@/shared/ui';
 
-import type { RemoteAccessAuthorization, RemoteAccessSnapshot } from './remoteAccessApi';
+import type { RemoteAccessAuthorization, RemoteAccessSnapshot } from '@/modules/settings/tabs/remoteAccessApi';
 
 type Label = (key: string, fallback: string) => string;
 
