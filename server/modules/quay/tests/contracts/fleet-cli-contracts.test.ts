@@ -31,6 +31,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 
+import { isEphemeralProjectPath } from '@/shared/utils/workspace.js';
+
 import {
   createQuayFleetCliReader,
   locateQuayFleetCli,
@@ -481,10 +483,23 @@ const missingFleetReason = `quay-fleet was not found (checked QUAY_FLEET_BIN, PA
   + 'this contract suite is fail-closed because an unchecked contract is not a contract. '
   + 'Set CONTRACT_TESTS_ALLOW_MISSING_FLEET=1 only on a host that is known to have no fleet.';
 
+/**
+ * A temporary process HOME means the suite isolated provider state
+ * (`QUAY_SUITE_HOME_MODE=isolated`, quay's default since 0.36): the operator's
+ * `~/.quay-fleet` install is deliberately not visible, so this host has no fleet AS FAR AS THIS
+ * RUN CAN SEE. Treated exactly like the documented no-fleet host — one skipped case naming what
+ * is not checked — while a real-home host keeps the fail-closed RED.
+ */
+const SUITE_ISOLATED_HOME = isEphemeralProjectPath(process.env.HOME);
+
 if (binPath === null) {
   test('quay-fleet must be installed for the contract suite to run', (t) => {
     if (ALLOW_MISSING_FLEET) {
       t.skip(`CONTRACT_TESTS_ALLOW_MISSING_FLEET=1 — ${missingFleetReason}`);
+      return;
+    }
+    if (SUITE_ISOLATED_HOME) {
+      t.skip(`suite HOME is isolated at ${process.env.HOME} (QUAY_SUITE_HOME_MODE=isolated) — ${missingFleetReason}`);
       return;
     }
     assert.fail(missingFleetReason);

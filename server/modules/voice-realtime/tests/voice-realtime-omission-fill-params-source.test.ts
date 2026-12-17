@@ -15,7 +15,9 @@
  *      type, unknown `numeral_mode`, out-of-range H or G) falls back to the shipped values with the
  *      reason in the connection log.
  *  (c) The replay tool reads the SAME `chosen` block: `--print-chosen` prints it item for item, and
- *      the two replay gates still pass.
+ *      the two replay gates still pass on the frozen journal corpus. Under a suite-isolated HOME
+ *      (`QUAY_SUITE_HOME_MODE=isolated`) that corpus is not visible, so the gate half reports a
+ *      named skip; the print-chosen half needs only the shipped JSON and always runs.
  *  (d) tsc really emits the JSON with the build: the real server tsconfig lists the shipping file in
  *      `include`, and its own options (the same `outDir`/`rootDir` mapping the build uses) write a
  *      copy beside the compiled module (`dist-server/server/modules/voice-realtime/…`). The service
@@ -30,13 +32,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import nodeFs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';import { syncBuiltinESMExports } from 'node:module';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 import { WebSocket as WS } from 'ws';
+
+import { isEphemeralProjectPath } from '@/shared/utils/workspace.js';
 
 import type { OmissionFillParams, RealtimeToolExecutor } from '../index.js';
 import {
@@ -337,9 +341,10 @@ test('(b2) a malformed omissionFill falls back to the shipped values and records
 });
 
 /**
- * (c) The replay tool reads the SERVER file — and the gates still pass on the frozen corpus.
+ * (c) The replay tool reads the SERVER file; the frozen-corpus gates are a separate case so a
+ * suite-isolated HOME can skip only the half that needs the operator's journal corpus.
  */
-test('(c) replay_rule.py --print-chosen is the server chosen block, and both gates stay green', () => {
+test('(c) replay_rule.py --print-chosen is the server chosen block', () => {
   const run = (args: string[]): { status: number | null; stdout: string; stderr: string } =>
     spawnSync('python3', ['-I', REPLAY_RULE, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });
 
@@ -347,6 +352,25 @@ test('(c) replay_rule.py --print-chosen is the server chosen block, and both gat
   assert.equal(printed.status, 0, `--print-chosen must succeed: ${printed.stderr}`);
   const parsed = JSON.parse(printed.stdout) as Record<string, unknown>;
   assert.deepEqual(parsed, SHIPPED_CHOSEN as unknown as Record<string, unknown>, 'the replay must print the server JSON`s chosen block');
+});
+
+/**
+ * The gate half of (c): replaying the FROZEN corpus needs the operator's journal directory
+ * (`~/.cloudcli/voice-realtime-log`). A suite that isolates provider state
+ * (`QUAY_SUITE_HOME_MODE=isolated`) hides it, so the gates report a named skip instead of a red —
+ * the print-chosen half above still runs because it needs only the shipped JSON. On a real-home
+ * host the gates stay fail-closed exactly as before.
+ */
+const VOICE_REPLAY_LOG = path.join(homedir(), '.cloudcli', 'voice-realtime-log');
+const SUITE_ISOLATED_HOME = isEphemeralProjectPath(process.env.HOME);
+const replayCorpusSkip = SUITE_ISOLATED_HOME && !existsSync(VOICE_REPLAY_LOG)
+  ? `suite HOME is isolated at ${process.env.HOME} (QUAY_SUITE_HOME_MODE=isolated) — the frozen `
+    + `journal corpus ${VOICE_REPLAY_LOG} is not visible, so --check and --check-labels were not exercised`
+  : false;
+
+test('(c2) both replay gates stay green on the frozen journal corpus', { skip: replayCorpusSkip }, () => {
+  const run = (args: string[]): { status: number | null; stdout: string; stderr: string } =>
+    spawnSync('python3', ['-I', REPLAY_RULE, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });
 
   for (const gate of [['--check'], ['--check-labels']]) {
     const result = run(gate);
