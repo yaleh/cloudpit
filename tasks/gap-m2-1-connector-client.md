@@ -50,15 +50,15 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 
 ## Evidence
 
-- Canonical implementation: worker worktree `/data/home/yale/work/claudecodeui-worktrees/gap-m2-1-connector-client`, branch `task/gap-m2-1-connector-client`, base commit `39893ce47`; the main-checkout anchor was not adopted.
-- Reconciliation: the earlier 12/12 and 10/10 readings described the two pre-reconciliation copies; they are superseded by the canonical worker-worktree reading below (13/13). The worker worktree is canonical.
-- Ported (uncommitted): `vendor/connector-v1/` (12 files + VENDOR.json + check.mjs) and `PITLANE_BASE_URL` (default `https://hub.cloudpit.dev/api/connector`; dev `http://127.0.0.1:8787/api/connector`; non-localhost HTTP rejected; no hard-coding outside the default constants).
-- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → **13/13 pass**, exit 0 (worker 12 + ported PITLANE_BASE_URL 1).
-- `node vendor/connector-v1/check.mjs` → 12 files OK, exit 0; `contract-lint.mjs` → 19/19/20, exit 0; `smoke.mjs` → 27/27, exit 0; `check.mjs --self-test` → OK, exit 0 (all in the worker worktree).
-- `npm run typecheck` exit 0; `oxlint server/modules/cloud server/cloud-wiring.ts` exit 0; `architecture-ratchet` + `server-import-cycle-budget` → 25/25 pass, exit 0.
-- `PITLANE_BASE_URL` red-first: before the anchor implementation the test failed with `SyntaxError` exit 1 because `DEFAULT_PITLANE_BASE_URL` was not exported; after porting, 13/13 green.
-- Source scan: `hub.cloudpit.dev` / `api/connector` each appear only once across `server/modules/cloud/*.ts` + `server/cloud-wiring.ts`, both in the default constants in `cloud-wiring.service.ts`.
-- Not committed / not lifecycle_complete; awaiting user confirmation for commit/landing.
+- Implementation on `task/gap-m2-1-connector-client` (worker worktree `/data/home/yale/work/claudecodeui-worktrees/gap-m2-1-connector-client`): `39893ce47` (client/device-flow/credential store + tests) and `1ca0cbb8c` (composition factory split into `server/modules/cloud/cloud-wiring.service.ts`, thin root seam `server/cloud-wiring.ts`, `PITLANE_BASE_URL` override, AC5 test). The main-checkout anchor copies were not adopted; develop was merged again after the split.
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → `tests 13 / pass 13 / fail 0`, exit 0. Cases: authorize 200, authorization_pending, slow_down, expired_token, access_denied, quota_exceeded, provisioning (400 + Retry-After), provisioning_unavailable (503 + Retry-After), rotate-secret replay with the same key and no usable old secret, old secret 401 / new secret 200, missing Connector-API-Version → 426, missing Idempotency-Key on rotate → 400 invalid_request, atomic 0600 persistence before the cloudflared-start boundary, no secret in logs or argv, and the AC5 base-URL/source-scan subtest.
+- `npm run typecheck` → exit 0 (root + server + scripts). `npx oxlint server/modules/cloud server/cloud-wiring.ts` → exit 0.
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/server-import-cycle-budget.test.ts` → 25 pass / 0 fail, exit 0. The 260-line ceiling holds; `server/modules/cloud` is a new leaf directory (no new file cycle), so the unresolved-internal budget is unchanged.
+- `anti-drift-touches-check --task gap-m2-1-connector-client --merge-target develop` → `ANTI-DRIFT OK: 10 actual file(s), all within declared Touches (11 glob(s))`, run after `git merge develop`.
+- `registry-bare-filename-scan --check --root <worktree>` → exit 1 with `known-sample supervisor-bus-identity.sh not found by scan`; the identical reading is produced against the develop baseline checkout, so the canary miss is pre-existing and not task-introduced (not-applicable; no carrier is fabricated here).
+- Contract harness: the test resolves the frozen mock from `vendor/connector-v1/mock-server.mjs` when present, else `CONNECTOR_CONTRACT_DIR` / `PITLANE_CONTRACT_DIR` / the pinned Pitlane checkout (`connector-api-v1.0.0`, commit `b4d53c9`). `vendor/connector-v1/` is M2-5's deliverable (`gap-m2-5-vendor-contract`) and is NOT committed by this task; a local untracked copy is present in the worktree, and the same frozen mock passes from the pinned Pitlane path. No OpenAPI shape is copied into the repo.
+- AC5 source scan: `hub.cloudpit.dev` and `api/connector` each appear once across `server/modules/cloud/*.ts` + `server/cloud-wiring.ts`, both in the default constants.
+- Prior round's suite red (`fleet-cli-contracts.test.ts`: `quay-fleet` binary absent, plus a baseline A/B hard-red set of unrelated files) is environmental/baseline, not caused by this diff; the worker does not run the suite — the mechanical fan-in adjudicates it.
 
 ## Blocker
 
