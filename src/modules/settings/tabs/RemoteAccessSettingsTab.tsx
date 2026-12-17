@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import SettingsCard from '@/modules/settings/ui/SettingsCard';
 import SettingsRow from '@/modules/settings/ui/SettingsRow';
 import SettingsSection from '@/modules/settings/ui/SettingsSection';
+import { authenticatedFetch } from '@/shared/api';
 import { errorMessage } from '@/shared/utils';
 import { Button } from '@/shared/ui';
 
@@ -35,10 +36,13 @@ export type RemoteAccessApi = {
   disconnect(): Promise<RemoteAccessSnapshot>;
 };
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+async function requestJson<T>(path: string, init?: Parameters<typeof authenticatedFetch>[1]): Promise<T> {
+  // The four remote-access routes are mounted behind `authenticateToken`, so
+  // this must go through the same bearer/refresh plumbing as every other API
+  // call. A raw fetch here sends no Authorization header and every action
+  // (including the initial status read) answers 401.
+  const response = await authenticatedFetch(path, {
     credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
     ...init,
   });
   if (!response.ok) throw new Error(`Remote access request failed (${response.status})`);
@@ -238,9 +242,18 @@ export default function RemoteAccessSettingsTab({
             </div>
           )}
           {status === 'revoked' && (
-            <div data-testid="remote-access-revoked" className="space-y-1 px-4 py-4 text-sm">
+            <div data-testid="remote-access-revoked" className="space-y-3 px-4 py-4 text-sm">
               <div className="font-medium text-destructive">{label('revokedTitle', 'Remote access was revoked')}</div>
               <p className="text-muted-foreground">{label('revokedNotice', 'The control plane revoked this instance. Local credentials are no longer used; re-enroll to restore remote access.')}</p>
+              <Button
+                data-testid="remote-access-reconnect"
+                onClick={() => { void handleConnect(); }}
+                disabled={busy}
+                className="h-11 w-full sm:w-auto"
+              >
+                <Globe className="h-4 w-4" />
+                {label('reconnect', 'Reconnect')}
+              </Button>
             </div>
           )}
           {snapshot.lastError && (

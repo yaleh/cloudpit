@@ -21,6 +21,7 @@ import { createCloudCredentialsStore } from '../cloud-credentials.store.js';
 import { createConnectorSession } from '../remote-access.session.js';
 import { createRemoteAccessService } from '../remote-access.service.js';
 import type { StoredConnectorCredentials } from '../cloud-credentials.store.js';
+import type { DeviceAuthorization } from '../connector-contract.types.js';
 
 const TUNNEL_TOKEN = 'tunnel-token-lifecycle-secret-1234';
 const INSTANCE_SECRET = 'instance-secret-lifecycle-secret-5678';
@@ -193,5 +194,54 @@ test('boot rehydration starts from the stored credentials without a new device f
     assert.equal(stopped.status, 'disconnected');
     assert.deepEqual(tunnel.calls, ['start', 'stop']);
     await assert.rejects(stat(path.join(directory, 'credentials.json')));
+  });
+});
+
+test('a revoked instance can re-enroll: connect clears the stale credential and starts a fresh device flow', async () => {
+  await withStore(async (store) => {
+    let scheduled: (() => void) | null = null;
+    let flowStarted = 0;
+    const base = fakeWiring(() => 'revoked', store);
+    const wiring = {
+      ...base,
+      startDeviceFlow: async (
+        _input?: unknown,
+        options?: { onAuthorization?: (authorization: DeviceAuthorization) => void },
+      ): Promise<StoredConnectorCredentials> => {
+        flowStarted += 1;
+        options?.onAuthorization?.({
+          deviceCode: 'device-code-new',
+          userCode: 'NEW-CODE',
+          verificationUri: 'https://hub/activate',
+          expiresIn: 600,
+          interval: 5,
+        });
+        return new Promise<StoredConnectorCredentials>(() => {});
+      },
+    };
+    const service = createRemoteAccessService({
+      wiring: wiring as unknown as Parameters<typeof createRemoteAccessService>[0]['wiring'],
+      createTunnel: () => fakeTunnel(),
+      heartbeat: {
+        setTimeoutImpl: (handler) => {
+          scheduled = handler;
+          return { unref() {} } as unknown as ReturnType<typeof setTimeout>;
+        },
+        clearTimeoutImpl: () => {},
+      },
+    });
+    await service.start();
+    // The first heartbeat is already `revoked`, so the loop sends once and
+    // stops (it does not schedule another send).
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if ((await service.status()).status === 'revoked') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal((await service.status()).status, 'revoked');
+
+    const authorization = await service.connect();
+    assert.equal(authorization.userCode, 'NEW-CODE');
+    assert.equal(flowStarted, 1, 'a fresh enrollment flow is started');
+    assert.equal(await store.load(), null, 'the stale revoked credential is cleared before re-enrollment');
   });
 });

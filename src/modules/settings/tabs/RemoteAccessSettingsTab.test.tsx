@@ -9,6 +9,7 @@ import RemoteAccessSettingsTab, {
   type RemoteAccessApi,
   type RemoteAccessSnapshot,
 } from '@/modules/settings/tabs/RemoteAccessSettingsTab';
+import { authenticatedFetch } from '@/shared/api';
 
 /**
  * Settings → Remote Access criterion.
@@ -19,6 +20,10 @@ import RemoteAccessSettingsTab, {
  * revoked shows the notice, disconnect returns to the not-connected view, and a
  * leaky payload's tunnelToken/instanceSecret never reach the DOM or console.
  */
+
+vi.mock('@/shared/api', () => ({
+  authenticatedFetch: vi.fn(),
+}));
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactI18next>();
@@ -92,6 +97,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.clearAllMocks();
 });
 
 test('connect opens the verification URI and shows the pending user code; polling stays pending', async () => {
@@ -170,6 +176,51 @@ test('revoked poll shows the revoked notice and keeps secrets out of DOM and con
   assert.equal(view.queryByTestId('remote-access-connected'), null);
   assert.equal(view.queryByTestId('remote-access-user-code'), null);
   assertNoSecrets(view.container, consoleLines);
+});
+
+test('the default transport goes through the bearer-aware authenticatedFetch', async () => {
+  const fetchMock = vi.mocked(authenticatedFetch);
+  fetchMock
+    .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'disconnected' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(AUTH), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
+
+  const view = render(<RemoteAccessSettingsTab openBrowser={vi.fn()} />);
+  await flush();
+
+  assert.equal(fetchMock.mock.calls[0][0], '/api/remote-access/status');
+  fireEvent.click(view.getByTestId('remote-access-connect'));
+  await flush();
+
+  assert.equal(fetchMock.mock.calls[1][0], '/api/remote-access/connect');
+  assert.equal(fetchMock.mock.calls[1][1]?.method, 'POST');
+  assert.equal(view.getByTestId('remote-access-user-code').textContent, AUTH.userCode);
+});
+
+test('revoked state offers a reconnect that starts a fresh device flow', async () => {
+  const connect = vi.fn(async () => AUTH);
+  const openBrowser = vi.fn();
+  const api = makeApi({
+    status: vi.fn(async () => ({ status: 'revoked' as const })),
+    connect,
+  });
+  const view = render(<RemoteAccessSettingsTab api={api} openBrowser={openBrowser} />);
+  await flush();
+
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'revoked');
+  assert.equal(view.queryByTestId('remote-access-connect'), null);
+  fireEvent.click(view.getByTestId('remote-access-reconnect'));
+  await flush();
+
+  assert.equal(connect.mock.calls.length, 1, 'Reconnect starts a new device flow');
+  assert.equal(openBrowser.mock.calls[0][0], AUTH.verificationUriComplete);
+  assert.equal(view.getByTestId('remote-access-settings').getAttribute('data-remote-status'), 'pending');
+  assert.equal(view.getByTestId('remote-access-user-code').textContent, AUTH.userCode);
 });
 
 test('disconnect shows the disconnected view again', async () => {

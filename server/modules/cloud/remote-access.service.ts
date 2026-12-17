@@ -211,7 +211,15 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
         }));
       }
       if (connectPromise) return connectPromise;
-      connectPromise = ensureStarted().then(startConnect).finally(() => {
+      connectPromise = (async () => {
+        await ensureStarted();
+        // A hub-side revoke leaves the old credentials on disk and the local
+        // phase at `revoked`. Clear that session before starting a new Device
+        // Flow, otherwise a restart while the new flow is pending rehydrates
+        // the revoked instance and the UI falls back to `revoked` again.
+        if (phase === 'revoked') await disconnect();
+        return startConnect();
+      })().finally(() => {
         connectPromise = null;
       });
       return connectPromise;
