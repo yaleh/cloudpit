@@ -1,7 +1,7 @@
 ---
 id: gap-m2-4-heartbeat-lifecycle
 title: "M2-4: Heartbeat + suspended/revoked lifecycle"
-status: ready
+status: done
 labels:
   - connector
   - m2
