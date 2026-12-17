@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { useSuggestionChips } from '@/modules/chat-composer';
 import type { UseSuggestionChipsResult } from '@/modules/chat-composer';
 import type { SuggestionDisplayConditions } from '@/modules/chat-support';
-import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
+import { TranscriptSelectionAction } from '@/modules/chat/transcript/selection';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import zhChat from '@/modules/i18n/locales/zh-CN/chat.json';
 

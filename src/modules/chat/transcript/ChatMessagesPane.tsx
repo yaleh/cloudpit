@@ -20,15 +20,13 @@ import { useLazyRowObserver } from '@/modules/chat-transcript';
 import { findPendingForegroundTool } from '@/modules/chat-session';
 import { findLatestReplyItems, formatReplyItemUri } from '@/modules/chat-transcript';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
-import LazyMessageRow, { rowMeasurementIsTrusted } from '@/modules/chat/transcript/LazyMessageRow';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { LazyMessageRow, MessageComponent, rowMeasurementIsTrusted, rowMessageCount } from '@/modules/chat/transcript/rows';
 import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMessage';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
-import OlderHistoryBar from '@/modules/chat/transcript/OlderHistoryBar';
-import { rowMessageCount } from '@/modules/chat/transcript/rowMessageCount';
-import { TranscriptSelectionAction } from '@/modules/chat/transcript/TranscriptSelectionAction';
+import { OlderHistoryBar } from '@/modules/chat/transcript/history';
+import { TranscriptSelectionAction } from '@/modules/chat/transcript/selection';
 import { ActivityIndicator } from '@/modules/chat-support';
 
 const messageKey = (message: ChatMessage): string => getIntrinsicMessageKey(message) ?? 'message-generated'; // the one row identity: blockKey leads

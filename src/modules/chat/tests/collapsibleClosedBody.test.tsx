@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui';
 import type { ChatMessage, WorkSegment } from '@/shared/types';

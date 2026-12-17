@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-src-chat-transcript-flat-26
 title: "architecture-analysis: modules/chat/transcript is 26 direct files / 31
   entities / 5,623 lines — above the tooManyFiles floor (>=20); prior chat tasks
   fixed the tools/transcript cyc"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
