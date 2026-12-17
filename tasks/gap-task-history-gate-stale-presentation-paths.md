@@ -2,7 +2,7 @@
 id: gap-task-history-gate-stale-presentation-paths
 title: "Task-history goal gate: repoint presentation checks after the
   quay-history split and taskHistoryReportModel rename"
-status: todo
+status: ready
 labels:
   - gap
   - defect
