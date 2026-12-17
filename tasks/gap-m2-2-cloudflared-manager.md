@@ -31,8 +31,8 @@ Tests green; no secret in argv/logs; `npm run typecheck` exits 0; fake binary fi
 - server/modules/cloud/cloudflared-binary.service.ts (new)
 - server/modules/cloud/tests/cloudflared-manager.test.ts (new)
 - server/modules/cloud/tests/cloudflared-binary.test.ts (new)
-- server/modules/cloud/index.ts
-- server/cloud-wiring.ts
+- server/modules/cloud/index.ts (new)
+- server/cloud-wiring.ts (new)
 
 ## Cross-repo
 
