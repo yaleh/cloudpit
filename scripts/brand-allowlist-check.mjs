@@ -174,6 +174,9 @@ export const SCANNED_SURFACES = [
   { glob: 'src/modules/settings/tabs/AboutTab.tsx', kind: 'code' },
   { glob: 'src/modules/mcp/McpServers.tsx', kind: 'code' },
   { glob: 'server/modules/cli/cli.service.ts', kind: 'code' },
+  // The help/status renderer moved here from `cli.service.ts`; a `code` surface keeps the
+  // deprecated `@yalehwang/cloudcli` and `CloudCLI` tokens scanned there as product copy.
+  { glob: 'server/modules/cli/cli-help.ts', kind: 'code' },
   // The CLI composition root is where the self-update commands live; a missed `npm update -g`
   // target is exactly the regression this scan must catch.
   { glob: 'server/modules/cli/cli.module.ts', kind: 'code' },
