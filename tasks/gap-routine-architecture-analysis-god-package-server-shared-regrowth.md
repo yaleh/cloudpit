@@ -85,11 +85,8 @@ Move provider-conversation-search.ts and the newest root leaf(s) into the existi
 
 ## Blocker
 
-**待外部（needs-human）— 2026-12-17：本任务自身处置已完成（AC/DoD 全绿、direct=19、ratchet 下调、typecheck 绿），落地被仓库外的 develop 基线红集与损坏的自动立案挡住，纯退出会被同一签名无限重派，故按共享教训 `baseline-a-b-changed-assertion-can-be-empty-marker-artifact` §5 主动 park。**
+**2026-12-17T03:04:41.456Z — worker 未落地（exited-not-landed）**
 
-- 缺什么（绝对路径，隔离 suite HOME 未 seed）：`/home/yale/.cloudcli/auth.db`、`/home/yale/.quay-fleet/bin/quay-fleet`、`/home/yale/.cloudcli/voice-realtime-log/`。plugin 的 `provisionSuiteHome` 的 `SUITE_HOME_SEED_FILES` 只播种 provider 凭据（`.codex/auth.json`、`.claude/.credentials.json`、`.claude/settings.json`、`.claude.json`），不播种上述三项 ⇒ 隔离 HOME 下 4 个测试恒红。
-- 红在 develop 且与本任务 Touches 无交集：develop 基线重跑（日志 `.quay/fan-in-suite-…quay-task-history-regrowth~…~baseline-1797475591923-610170.log`）逐条复现同一 5 个文件；`git diff --stat develop..HEAD -- <file>` 为空；5 个测试均不 import 本任务搬迁的模块。
-- develop-red-set 状态：`develop=ceea94ab`、`state=reds`、`nonCleanSince=2026-12-16T08:36:47`、`consecutiveNonClean=23`、`ageMinutes≈1096`，`crossed=true`。
-- 为何机械 fan-in 恒判 `changed-assertion`：`compareFailureSignatures` 用 `file\0text` 精确比对；上述失败文本内嵌每轮不同的隔离 HOME 临时路径（任务侧 `/tmp/quay-suite-*/quay-run-*/home`，基线侧 `/tmp/quay-fanin-rerun-home-*`）⇒ 4 个非空断言签名恒不相等；`session-synchronizer-exclusions` 的 `Expected values to be strictly equal:` 同理。确定性，重退无用。
-- 自动修复为何没发生：`--develop-red-reading` 的 `action=filing-failed`，原因 `Cannot find module '/data/home/yale/work/claudecodeui/packages/quay-native/bin/quay-native.ts'`（本工作区无 `packages/` 目录）⇒ 阈值已越线但修复任务立不起来。
-- 解锁条件：修复 develop 基线（让 5 个测试在隔离 HOME 下转绿：补 seed 或加缺资源 skip 守卫），并修复 develop-red-set 自动立案（补 `packages/quay-native` 入口）；之后对根本任务 `recover-dispatch`（needs-human→ready）即可正常 fan-in 落地。本任务分支已就绪（9 文件 delta，全部在 Touches 内）。
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapro-hZQPVK/quay-run-mfigapro/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：40aec649-e007-47b8-8808-dd67392b6e4b
