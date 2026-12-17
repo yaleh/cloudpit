@@ -21,7 +21,7 @@ transcript 里的时间戳显示不一致：user 行始终有时间戳，但每�
 - **②b** 末尾时间戳仍放在既有的 copy/speak/fork 操作条里，不新开一行。
 - **③a** `tool_use` 行也算回合末尾——时间戳打在工具卡片下方。
 
-判定采用**位置规则**而非 `forkAnchorId`：一行是回合末尾，当且仅当它的下一条可见行不存在，或下一条是回合开头（`type === 'user'` 或 `type === UNATTENDED_TURN_MESSAGE_TYPE`）。这与 `ChatMessagesPane.tsx:408-425` 已有的回合遍历（`inFlightTurnMessages`）使用同一语义。不选 `forkAnchorId` 的理由：它只由 claude provider 在回合完成后盖在**一条** assistant 文本上（`claude-sessions.provider.ts:698-717`），进行中还会被扣住，其它 provider 根本不盖——位置规则对所有 provider 和流式状态都成立。
+判定采用**位置规则**而非 `forkAnchorId`：一行是回合末尾，当且仅当它的下一条可见行不存在，或下一条是回合开头（`type === 'user'` 或 `type === UNATTENDED_TURN_MESSAGE_TYPE`）。不选 `forkAnchorId` 的理由有四条：① **anchors 只落 assistant 文本行**——claude 只在回合末尾的一条 assistant 文本消息上盖锚点（`server/modules/providers/list/claude/sessions/claude-sessions.provider.ts:698-717`，搜集器为 `server/modules/providers/list/claude/sessions/transcript.ts:582-620`），而验收 ③a 要求 `tool_use` 行也能当回合末尾，该行没有锚点；② **覆盖面局部**——实测四家 provider 写 `forkAnchorId`：claude（`server/modules/providers/list/claude/sessions/claude-sessions.provider.ts:698-717`）、codex（`server/modules/providers/list/codex/sessions/codex-sessions.provider.ts:2291-2299`）、agy（`server/modules/providers/list/agy/sessions/agy-sessions.provider.ts:317-320`）、codebuddy（`server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts:704-714`），cursor/dsh/opencode/fake 完全不盖；③ **进行中语义各 provider 不一致**——claude/agy/codebuddy 在 `running` 时扣住最后一轮（如 `collectClaudeForkAnchorUuids(rawMessages, options.running === true)`），codex 的 `collectCodexForkAnchorRows` 无 running 抑制；④ **同一 inFlightTurnMessages 边界**——位置规则与 `src/modules/chat/transcript/ChatMessagesPane.tsx:408-425` 的 `inFlightTurnMessages` 使用同一回合边界（下一条不存在，或下一条 `type` 为 `user`/`UNATTENDED_TURN_MESSAGE_TYPE`），对所有 provider 与流式状态都成立。
 
 两条独立渲染路径必须同步改：实时面板 `ChatMessagesPane.tsx` 与静态导出 `export/TranscriptExportDocument.tsx`。导出侧不传 `isInFlightTurn`（静态导出永远视为回合已结束），若不同步补 `nextMessage`，导出里的 assistant 时间戳会整体消失。
 
@@ -85,7 +85,7 @@ transcript 里的时间戳显示不一致：user 行始终有时间戳，但每�
 - `src/modules/chat/transcript/ChatMessagesPane.tsx:408-425` — `inFlightTurnMessages` 的回合遍历，`row.type === 'user' || row.type === UNATTENDED_TURN_MESSAGE_TYPE` 即回合开头；本任务的 `isTurnLast` 复用同一语义。
 - `src/modules/chat/transcript/ChatMessagesPane.tsx:601-616` — `prevMessageFor`（WeakMap + 对 `groupedVisibleMessages` 的修复循环）；`:735/:791` 两处渲染。
 - `src/modules/chat/export/TranscriptExportDocument.tsx` — `ExportRowProps`/`ExportRow` 只转发 `message`/`prevMessage`，不传 `isInFlightTurn`；`TranscriptExportRows` 用 `groupWorkSegments(messages)` 分别处理 segment 成员与自由行。
-- `server/modules/providers/claude/claude-sessions.provider.ts:698-717` — `forkAnchorId` 每回合只盖一条 assistant 文本、进行中扣住；这是不选它作判据的原因。
+- `server/modules/providers/list/claude/sessions/claude-sessions.provider.ts:698-717` — `forkAnchorId` 每回合只盖一条 assistant 文本、进行中扣住（搜集器 `server/modules/providers/list/claude/sessions/transcript.ts:582-620`）；这是不选它作判据的原因。codex（`server/modules/providers/list/codex/sessions/codex-sessions.provider.ts:2291-2299`）、agy（`server/modules/providers/list/agy/sessions/agy-sessions.provider.ts:317-320`）、codebuddy（`server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts:704-714`）也写 `forkAnchorId`，cursor/dsh/opencode/fake 不写。
 
 ### 架构棘轮读数（实测）
 
@@ -131,3 +131,13 @@ transcript 里的时间戳显示不一致：user 行始终有时间戳，但每�
 ## ADR-007 暗轴记录
 
 该轴仍暗,理由:本任务只移动 transcript 行时间戳的渲染位置（实时面板与静态导出两条渲染路径的 nextMessage 传递），未新增或删除模块依赖边、未改 provider 运行时调用面与持久化能力，L_D/L_G 没有可量化的新读数；质量面由 TDD 红绿、typecheck、oxlint 与 architecture-ratchet 覆盖。
+
+## 更正记录
+
+日期：2026-12-17。
+
+本小节仅更正本文档中两处论证事实错误，**不影响实现，不重判 AC/DoD，不改变本任务的 done 判定**（实现 commit `6b801f961` 已在 develop）。
+
+1. **provider 路径错误**：原文在 `server/modules/providers/claude/` 下引用了 `claude-sessions.provider.ts:698-717`（缺 `list/claude/sessions/` 层级），该组合路径在 git 全历史中不存在（`git log --all -- <该路径>` 为空）。真实路径为 `server/modules/providers/list/claude/sessions/claude-sessions.provider.ts:698-717`（锚点盖章点 `:711`），搜集器本体为 `server/modules/providers/list/claude/sessions/transcript.ts:582-620`。
+2. **`forkAnchorId` 覆盖面写反**：原文把覆盖面写成 claude 独占（仅 claude 盖、其它 provider 不盖）。实测当前树有四家 provider 写 `forkAnchorId`：claude（`server/modules/providers/list/claude/sessions/claude-sessions.provider.ts:711`）、codex（`server/modules/providers/list/codex/sessions/codex-sessions.provider.ts:2293`）、agy（`server/modules/providers/list/agy/sessions/agy-sessions.provider.ts:320`）、codebuddy（`server/modules/providers/list/codebuddy/sessions/codebuddy-sessions.ts:714`）；cursor/dsh/opencode/fake 四个 provider 目录 grep 零命中。
+3. **不选 `forkAnchorId` 的理由**按 Proposal 改写为四条：① anchors 只落 assistant 文本行，覆盖不了 `tool_use` 回合末尾；② 覆盖面局部（cursor/dsh/opencode/fake 不盖）；③ 进行中语义各 provider 不一致（claude/agy/codebuddy 传 `running` 扣最后一轮，codex 无 running 抑制）；④ 位置规则与 `ChatMessagesPane.tsx:408-425` 的 `inFlightTurnMessages` 使用同一回合边界，对所有 provider 与流式状态都成立。
