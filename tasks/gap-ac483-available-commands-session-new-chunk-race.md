@@ -162,6 +162,13 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 - 真实机制落地：single-chunk 臂与两轮臂均真实 spawn fake ACP child、真实收帧、真实 `session/new` + adopt，命令从 driver 驻留会话 `readSession().availableCommands` 读回；未调大 `waitFor` 超时、未改 sleep。
 - 本次 worker 会话内未观察到 driver 把 GOAL-058/AC-483 台账翻 pass 的 gate-event/round 行（未代替 driver 写 goal store）。
 
+### 8. provider-test LOC 棘轮（上轮 fan-in 红因，本轮修）
+
+- 上轮 fan-in suite 的唯一红：`provider test LOC 107843 exceeds the 107745-line budget`（`server/modules/providers/tests/provider-runtime-contract.test.ts`）。本任务在 `agy-resident-acp.test.ts` 净增 98 行，是单 chunk 臂与 (j) 主机隔离/歧义臂的**真实行为断言**，不是复制兄弟 provider 文件，也不是共享 helper 重复。
+- 按该棘轮既有机制（`RECORDED CHANGE (date, task-id): re-pinned X → Y (+N), measured on the merged tree`）在 `provider-runtime-contract.test.ts` 追加说明并重钉 `107,745 → 107,843 (+98)`；读数取自 merge develop `f8dcb17d1` 后的树（本分支 HEAD 的合并提交 `74d378fcd`）。
+- 重钉后同一文件直跑：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → `exit=0`，`tests 10 / pass 10 / fail 0`。
+- 棘轮语义未放宽：仍只对该文件之外的全部 `.ts` 计数，only-shrinks 规则对后续仍生效。
+
 ## Touches
 
 - tasks/gap-ac483-available-commands-session-new-chunk-race.md (self)
@@ -171,7 +178,18 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 - server/modules/providers/tests/agy-resident-acp.test.ts
 - server/modules/providers/tests/fixtures/fake-agy.mjs
 - server/modules/providers/list/agy/host/resident/agy-update-attribution.ts (new)
+- server/modules/providers/tests/provider-runtime-contract.test.ts (provider-test LOC budget re-pinned with RECORDED CHANGE)
 - server/shared/tests/architecture-ratchet.baseline.json (only if the LOC ratchet actually exceeds a pin; RECORDED CHANGE in the same commit)
 
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务只修改 agy host 的 update 归因路由并新增 63 行叶子模块，架构层声明与依赖环读数不变（architecture-ratchet 9/9、server-import-cycle-budget 16/16 绿），无可采集的 L_D/L_G 变化。
+
+## Blocker
+
+**2026-12-17T11:55:53.491Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107843 exceeds the 107745-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：4fce6f9b-f47a-4b73-ba9a-6c18b54c6326
+
+**2026-12-17T20:0xZ — 续做轮处置**：真因是本任务新增的 provider 测试行为断言使合并语料越过旧 pin（107,745）。已在同一测试文件追加 RECORDED CHANGE 并重钉 107,843（见 Evidence §8），直跑该文件 10/10 绿；分支已重新 merge develop `f8dcb17d1`（合并提交 `74d378fcd`），重拧后待 driver 重跑 fan-in。
