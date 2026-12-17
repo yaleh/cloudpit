@@ -61,13 +61,49 @@ unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE DATABASE_PATH
 for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
 unset _host_env_name
 
+# ── run-private TMPDIR (same rationale as scripts/test.sh's block) ───────────────────────────
+# WHY: on this host the shared temp root carries a stray `.git` (owned by another uid) and other
+# runs' scratch trees — the providers' skill locators walk UP from a fixture to the TOPMOST `.git`
+# and then resolve a "repository root" that is not the fixture's, so files red for reasons that are
+# not code (`skills.test.ts`, measured in scripts/test.sh's comment). scripts/test.sh gives itself
+# a private TMPDIR under the first writable base whose ancestor chain has no `.git`; the npm
+# entrypoint must run the same suite under the same shape. Dashes only in the name: Claude's SDK
+# bucket name sanitises `/` to `-`, and a dot in the root makes the two disagree (test.sh's note).
+pick_tmp_base() {
+  local base probe parent clean
+  for base in /var/tmp /dev/shm "${TMPDIR:-/tmp}"; do
+    [ -d "$base" ] && [ -w "$base" ] || continue
+    probe="$(cd "$base" 2>/dev/null && pwd -P)" || continue
+    case "$probe/" in "${HOME:-/nonexistent}"/*) continue ;; esac
+    clean=1
+    while :; do
+      if [ -e "$probe/.git" ]; then clean=0; break; fi
+      parent="$(dirname "$probe")"
+      [ "$parent" = "$probe" ] && break
+      probe="$parent"
+    done
+    [ "$clean" = 1 ] && { printf '%s' "$base"; return 0; }
+  done
+  return 1
+}
+SUITE_TMP_ROOT=""
+SUITE_TMP_BASE="$(pick_tmp_base)" || SUITE_TMP_BASE=""
+if [ -n "$SUITE_TMP_BASE" ]; then
+  SUITE_TMP_ROOT="$(mktemp -d "$SUITE_TMP_BASE/cloudpit-server-suite-tmp-XXXXXX")" || SUITE_TMP_ROOT=""
+fi
+if [ -n "$SUITE_TMP_ROOT" ]; then
+  TMPDIR="$SUITE_TMP_ROOT"; export TMPDIR
+  printf 'server-suite: TMPDIR isolated to %s (no .git marker in its ancestor chain)\n' "$SUITE_TMP_ROOT" >&2
+fi
+
 # ── suite database isolation: ONE migrated, run-private file ───────────────────────────────────
 # Copied deliberately from scripts/test.sh (see its block for the full WHY). The schema is applied
 # through the production entry point, so the fixture is the real migration result, not a
 # hand-written one. Fail-open like test.sh: if provisioning fails, DATABASE_PATH stays unset and
 # the run behaves as it did before this script (the legacy-stub reds, never a silent pass).
-SUITE_DB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cloudpit-server-suite-db.XXXXXX")" \
+SUITE_DB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/suite-database-XXXXXX")" \
   || { echo "server-suite: mkdtemp failed; running without a suite database" >&2; SUITE_DB_DIR=""; }
+trap '[ -z "${SUITE_DB_DIR:-}" ] || rm -rf "$SUITE_DB_DIR"; [ -z "${SUITE_TMP_ROOT:-}" ] || rm -rf "$SUITE_TMP_ROOT"' EXIT
 SUITE_DATABASE_PATH=""
 if [ -n "$SUITE_DB_DIR" ]; then
   SUITE_DATABASE_PATH="$SUITE_DB_DIR/auth.db"
@@ -79,8 +115,6 @@ if [ -n "$SUITE_DB_DIR" ]; then
     echo "server-suite: suite database provisioning failed; leaving DATABASE_PATH unset (tests resolve the legacy path)" >&2
     unset DATABASE_PATH
   fi
-  # The run's private directory goes away with this shell. Not exec'd: a trap cannot survive exec.
-  trap '[ -z "$SUITE_DB_DIR" ] || rm -rf "$SUITE_DB_DIR"' EXIT
 fi
 
 if [ "${QUAY_SERVER_SUITE_PRINT_ENV:-}" = "1" ]; then
@@ -100,7 +134,15 @@ if [ "${QUAY_SERVER_SUITE_PRINT_ENV:-}" = "1" ]; then
   exit $?
 fi
 
+# Named files replace the globs (so a caller can run a subset through this exact env, which is how
+# the environment contract is checked); no arguments means the whole server suite.
+if [ "$#" -gt 0 ]; then
+  SUITE_FILES=("$@")
+else
+  SUITE_FILES=("server/**/*.test.ts" "server/**/*.test.js")
+fi
+
 bash "$ROOT_DIR/scripts/with-memory-cap.sh" \
   tsx --tsconfig server/tsconfig.json \
   --import ./scripts/undici-blocked-ports-preload.mjs \
-  --test --test-concurrency=4 "server/**/*.test.ts" "server/**/*.test.js" "$@"
+  --test --test-concurrency=4 "${SUITE_FILES[@]}"
