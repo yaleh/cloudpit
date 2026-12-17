@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-qwen3-asr
 title: Voice 小模型验证：Qwen3-ASR 1.7B/0.6B 的 system 上下文与识别
-status: todo
+status: ready
 labels:
   - gap
   - voice
