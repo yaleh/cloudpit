@@ -76,9 +76,9 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 
 ## Blocker
 
-**2026-12-17T01:10:37.016Z — worker 未落地（exited-not-landed）**
+**2026-12-17T01:25:29.163Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ed5ce02e20919d755e5626e264bf147b1c9e5643 observed c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. The pre-landing checks verified cf619fe6e2e4fde71418d419641c33b316f51249 on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop is now c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate cf619fe6e2e4fde71418d419641c33b316f51249 was verified on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 2c8fb7d9406593dc3f74e61c9e20c923263c3c97 observed 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. The pre-landing checks verified 133af38bff1578d89a6cf58465b3b875d7525af9 on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop is now 2ca5007e161ecbaf4470ca8bd0a72b9f3f0d91e1. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate 133af38bff1578d89a6cf58465b3b875d7525af9 was verified on base 2c8fb7d9406593dc3f74e61c9e20c923263c3c97; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：02209be3-8418-413f-8410-4ad4d3f1b777
+- session_id：744207ee-d11e-420b-9d9c-efe59f9a27b9
