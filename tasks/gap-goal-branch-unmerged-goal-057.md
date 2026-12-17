@@ -118,9 +118,9 @@ Fix `goal/GOAL-057` so the merge succeeds (resolve the conflict or make the veri
 
 ## Blocker
 
-**2026-12-17T08:07:26.698Z — worker 未落地（exited-not-landed）**
+**2026-12-17T08:19:41.778Z — worker 未落地（exited-not-landed）**
 
 - 未落地原因：step=ff: fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
 fan-in-ff-merge: measure ff_only_locked=false
 - run_id：wk-prod-anchor
-- session_id：b2605730-9d1b-485d-84af-2400aa627c79
+- session_id：810da6c1-381a-4f90-979c-36395279b354
