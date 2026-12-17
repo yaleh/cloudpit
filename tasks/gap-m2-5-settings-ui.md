@@ -1,7 +1,7 @@
 ---
 id: gap-m2-5-settings-ui
 title: "M2-5: Remote Access settings UI + vendored contract conformance"
-status: done
+status: ready
 labels:
   - connector
   - m2
