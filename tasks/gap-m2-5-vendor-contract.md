@@ -1,7 +1,7 @@
 ---
 id: gap-m2-5-vendor-contract
 title: "M2-5a: Vendor frozen Connector API v1 contract + SHA-256 checker"
-status: ready
+status: done
 labels:
   - connector
   - m2
@@ -57,3 +57,7 @@ From tag `connector-api-v1.0.0` / commit `b4d53c9`, vendor 12 files into `vendor
 - `node vendor/connector-v1/check.mjs --self-test` → `[vendor-check] self-test OK (tampered byte and extra file both rejected).` exit 0.
 - `PITLANE_CONTRACT_DIR=/nonexistent npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → 9/9 pass, exit 0, proving M2-1 uses the vendored mock.
 - `VENDOR.json`: tag `connector-api-v1.0.0`, sourceCommit `b4d53c9`, 12 files, SHA-256/bytes manifest; vendor directory has 14 files (12 + VENDOR.json + check.mjs); no `test/p0/*` / `package.json` vendored.
+- Manual fallback (not driver): worktree `/data/home/yale/work/claudecodeui-worktrees/gap-m2-5-vendor-contract`, branch `task/gap-m2-5-vendor-contract`, based on develop `97f2ad877`, commit `a0aaeb76d test(cloud): vendor frozen connector contract v1.0.0`.
+- Vendor directory has 14 files (12 frozen files + VENDOR.json + check.mjs); `VENDOR.json` tag `connector-api-v1.0.0` / sourceCommit `b4d53c9`.
+- Re-run in the worktree: `node vendor/connector-v1/check.mjs` → 12 files OK, exit 0; `contract-lint.mjs` → 19/19/20, exit 0; `smoke.mjs` → 27/27, exit 0; `check.mjs --self-test` → tampered byte + extra file both rejected, exit 0.
+- Not mixed into the M2-1 branch; M2-1 remains `ready` and not fan-in'd.
