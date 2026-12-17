@@ -169,8 +169,8 @@ export {
   DEFAULT_MAX_SECTION_CHARS,
   TASK_HISTORY_PROFILE_ID,
   taskHistoryFeatureSettings,
-} from './task-history-generation.settings.js';
-export type { TaskHistoryFeatureSettings } from './task-history-generation.settings.js';
+} from '../quay-history/index.js';
+export type { TaskHistoryFeatureSettings } from '../quay-history/index.js';
 
 import type { Express, RequestHandler } from 'express';
 import { quayRoutes as quayRoutesForComposition } from './quay.module.js';
