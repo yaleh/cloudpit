@@ -15,11 +15,11 @@ From tag `connector-api-v1.0.0` / commit `b4d53c9`, vendor 12 files into `vendor
 
 ## AC
 
-- [ ] `node vendor/connector-v1/check.mjs` exits 0: the 12 files' SHA-256/bytes match VENDOR.json, and the vendor directory contains no regular file not listed in the manifest.
-- [ ] `node vendor/connector-v1/contract-lint.mjs` exits 0: 19 codes / 19 fixtures / 20 cases.
-- [ ] `node vendor/connector-v1/smoke.mjs` exits 0: 27/27.
-- [ ] `node vendor/connector-v1/check.mjs --self-test` exits 0: after modifying one byte in a temporary copy, the child checker exits 1 and stderr contains `MISMATCH:`.
-- [ ] Red-first evidence: with the vendor directory absent, the three commands above fail first; after landing, re-running them is all green.
+- [x] `node vendor/connector-v1/check.mjs` exits 0: the 12 files' SHA-256/bytes match VENDOR.json, and the vendor directory contains no regular file not listed in the manifest.
+- [x] `node vendor/connector-v1/contract-lint.mjs` exits 0: 19 codes / 19 fixtures / 20 cases.
+- [x] `node vendor/connector-v1/smoke.mjs` exits 0: 27/27.
+- [x] `node vendor/connector-v1/check.mjs --self-test` exits 0: after modifying one byte in a temporary copy, the child checker exits 1 and stderr contains `MISMATCH:`.
+- [x] Red-first evidence: with the vendor directory absent, the three commands above fail first; after landing, re-running them is all green.
 
 ## DoD
 
@@ -47,3 +47,13 @@ From tag `connector-api-v1.0.0` / commit `b4d53c9`, vendor 12 files into `vendor
 
 - repo: pitlane#contract-m0-connector-v1
 - contract: connector-api-v1.0.0 (commit b4d53c9)
+
+## Evidence
+
+- Red-first (vendor directory absent): `node vendor/connector-v1/check.mjs` / `contract-lint.mjs` / `smoke.mjs` all failed with `MODULE_NOT_FOUND`, exit 1.
+- Green: `node vendor/connector-v1/check.mjs` → `[vendor-check] OK: 12 files match VENDOR.json; no unlisted files.` exit 0.
+- `node vendor/connector-v1/contract-lint.mjs` → 19 error codes / 19 fixtures / 20 smoke cases, exit 0.
+- `node vendor/connector-v1/smoke.mjs` → `[smoke] OK (27 cases)`, exit 0.
+- `node vendor/connector-v1/check.mjs --self-test` → `[vendor-check] self-test OK (tampered byte and extra file both rejected).` exit 0.
+- `PITLANE_CONTRACT_DIR=/nonexistent npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → 9/9 pass, exit 0, proving M2-1 uses the vendored mock.
+- `VENDOR.json`: tag `connector-api-v1.0.0`, sourceCommit `b4d53c9`, 12 files, SHA-256/bytes manifest; vendor directory has 14 files (12 + VENDOR.json + check.mjs); no `test/p0/*` / `package.json` vendored.
