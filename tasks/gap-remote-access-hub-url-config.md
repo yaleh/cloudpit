@@ -1,7 +1,7 @@
 ---
 id: gap-remote-access-hub-url-config
 title: "Remote Access: configurable Pitlane hub URL (dev/prod/self-hosted)"
-status: ready
+status: done
 labels:
   - connector
   - m2
