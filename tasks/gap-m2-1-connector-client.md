@@ -1,7 +1,7 @@
 ---
 id: gap-m2-1-connector-client
 title: "M2-1: Connector API v1 client + Device Flow"
-status: todo
+status: ready
 labels:
   - connector
   - m2
