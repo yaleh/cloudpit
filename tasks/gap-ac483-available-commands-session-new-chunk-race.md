@@ -195,10 +195,8 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 
 ## Blocker
 
-**2026-12-17T11:55:53.491Z — worker 未落地（exited-not-landed）**
+**2026-12-17T12:12:13.835Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/providers/tests/provider-runtime-contract.test.ts:   AssertionError [ERR_ASSERTION]: provider test LOC 107843 exceeds the 107745-line budget; move shared behaviour into providerRuntimeContract.ts instead of copying a provider file [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/providers/tests/provider-runtime-contract.test.ts changed=-]
+- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T12:12:13.815Z reason="another runner is already in flight (state=red, pid=3746765); re-run after it finishes" — no test was executed by this round
 - run_id：wk-prod-anchor
-- session_id：4fce6f9b-f47a-4b73-ba9a-6c18b54c6326
-
-**2026-12-17T12:10Z — 续做轮处置**：真因是本任务新增的 provider 测试行为断言使合并语料越过旧 pin（107,745）。已在同一测试文件追加 RECORDED CHANGE 并重钉 107,843（见 Evidence §8），直跑该文件 10/10 绿；分支已重新 merge develop `f8dcb17d1`（合并提交 `74d378fcd`）并再 merge 后续的 task-file 提交（HEAD `0212b7f13`），重钉后待 driver 重跑 fan-in。
+- session_id：8aecc8db-6d1e-457f-a5fb-785b89e311f3
