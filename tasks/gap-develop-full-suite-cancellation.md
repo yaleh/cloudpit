@@ -160,3 +160,11 @@ host-gated cases, and the failure counts are about the tests that actually ran.
 ### ADR-007 dark axis
 
 该轴仍暗,理由:本任务的全部判据是全量测试入口的环境/进程读数（suite、cancelled、DB、TMPDIR），本次未运行 archguard 的 L_D/L_G 轴测量，故该轴没有可记录读数。
+
+## Blocker
+
+**2026-12-17T03:45:57.262Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapde-VTlRny/quay-run-mfigapde/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
+- run_id：wk-prod-anchor
+- session_id：1cd8ee86-79d8-49f1-8dc1-7cbe6377b6d5
