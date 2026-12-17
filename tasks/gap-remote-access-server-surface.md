@@ -2,7 +2,7 @@
 id: gap-remote-access-server-surface
 title: Remote Access connector 服务端面：挂载 /api/remote-access/* + start entry +
   release tag
-status: needs-human
+status: ready
 labels:
   - connector
   - m2
