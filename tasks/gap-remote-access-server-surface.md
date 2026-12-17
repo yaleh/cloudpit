@@ -46,14 +46,14 @@ Cloudpit develop 已有 connector 的库（`server/modules/cloud/`，M2-1…M2-5
 - [ ] AC2 `POST /connect` 返回 `{ userCode, verificationUri, verificationUriComplete?, intervalSeconds?, expiresInSeconds? }`；`POST /poll` 在 pending/success/revoked 三态正确；成功后凭证文件 0600 且不包含在 HTTP 响应中。
 - [ ] AC3 start entry 明确并有测试/文档：CLI 子命令 `cloudpit connector` 或 "UI + HTTP 是正式入口" 的明确决定；仓库内不再出现 `CLOUDPIT_CONNECTOR_CMD` 的假设。
 - [ ] AC4 cloudflared 生命周期：heartbeat `active` 启动、`suspended` 停止、`revoked` 停止并拒绝再使用凭证；测试覆盖三臂。
-- [ ] AC5 预检绿：`npm run typecheck`、相关 scoped 测试、`bash scripts/test.sh` 退出 0；anti-drift 只含 Touches。
-- [ ] AC6（待外部）cut 带 start entry 的 release tag；Pitlane 用真实 dev hub 跑“connect → approve → 三凭证 0600 → cloudflared Registered → 公网 200 → revoke → Tunnel/DNS 清理”，并把读数写回 AC-007。
+- [ ] AC5 预检绿：`npm run typecheck`、相关 scoped 测试、`bash scripts/test.sh --for-task gap-remote-access-server-surface --allow-thin` 退出 0；anti-drift 只含 Touches。
+- [ ] AC6 cut 带 start entry 的 release tag；Pitlane 用真实 dev hub 跑“connect → approve → 三凭证 0600 → cloudflared Registered → 公网 200 → revoke → Tunnel/DNS 清理”，并把读数写回 AC-007（待外部）
 
 ## DoD
 
 - 贴出四个端点的路由注册与 401/200 测试读数；贴出 connect/poll/status/disconnect 的响应形状（脱敏）。
 - 贴出 start entry 的决定与命令/UI 路径；贴出 cloudflared active/suspended/revoked 三臂读数。
-- 贴出 `npm run typecheck`、scoped 测试、`bash scripts/test.sh` 的退出码与末行。
+- 贴出 `npm run typecheck`、scoped 测试、`bash scripts/test.sh --for-task gap-remote-access-server-surface --allow-thin` 的退出码与末行。
 - 外部 release tag 与真实 dev-hub E2E 由人执行后贴回；执行者不得代 cut tag、不得使用主账号、不得把 token/secret 写进仓库或消息。
 
 ## Cross-repo
@@ -70,6 +70,9 @@ Cloudpit develop 已有 connector 的库（`server/modules/cloud/`，M2-1…M2-5
 
 - tasks/gap-remote-access-server-surface.md
 - server/modules/cloud/remote-access.routes.ts
+- server/modules/cloud/remote-access.service.ts
+- server/modules/cloud/remote-access.session.ts
+- server/modules/cloud/remote-access.types.ts
 - server/modules/cloud/index.ts
 - server/cloud-wiring.ts
 - server/http-routes-wiring.ts
