@@ -1,7 +1,7 @@
 ---
 id: gap-turn-tail-citation-correction
 title: 更正 gap-turn-tail-assistant-timestamp 的 forkAnchorId 覆盖面与 provider 路径引用（纯文档）
-status: ready
+status: done
 labels:
   - docs
   - correction
