@@ -47,11 +47,11 @@ missing server/modules/quay/tests/task-history-report.test.ts
 
 ## AC
 
-- [ ] `node scripts/task-history-goal-gate.mjs --ac AC-503 --json` exit 0，`status="supported"`、`supported=true`、`reasons=[]`，`evidence.reportStates` 逐字 `["fresh","failed","stale"]`、`evidence.mechanicalSeparated=true`、`evidence.judgmentCandidateCount=2`。
-- [ ] 四个路径常量解析到的文件全部存在：`server/modules/quay-history/task-history-report.service.ts`、`server/modules/quay-history/task-history-report.routes.ts`、`src/modules/quay/taskHistoryReportModel.ts`、`server/modules/quay-history/tests/task-history-report.test.ts`（门的同一次运行 `evidence.focusedTests.exit=0` 即证）。
-- [ ] 负控：临时把任一常量指向缺失路径后，`node scripts/task-history-goal-gate.mjs --ac AC-503` exit 1 且 `status="not-evaluated"`、`reasons` 点名该缺失路径；恢复后 exit 0。贴出两次读数。
-- [ ] `node --test scripts/task-history-report.test.mjs` exit 0（AC-503 臂跑同一个门并断言 supported），贴出 `pass/fail` 计数。
-- [ ] `git show --name-only` 的落地提交只包含 `scripts/task-history-goal-gate.mjs`、`docs/evidence/THSR-004/goal-gate.json`、本任务文件；`docs/evidence/THSR-004/goal-gate.json` 内无 `/home/`、`/tmp/` 或 worktree 绝对路径。
+- [x] `node scripts/task-history-goal-gate.mjs --ac AC-503 --json` exit 0，`status="supported"`、`supported=true`、`reasons=[]`，`evidence.reportStates` 逐字 `["fresh","failed","stale"]`、`evidence.mechanicalSeparated=true`、`evidence.judgmentCandidateCount=2`。
+- [x] 四个路径常量解析到的文件全部存在：`server/modules/quay-history/task-history-report.service.ts`、`server/modules/quay-history/task-history-report.routes.ts`、`src/modules/quay/taskHistoryReportModel.ts`、`server/modules/quay-history/tests/task-history-report.test.ts`（门的同一次运行 `evidence.focusedTests.exit=0` 即证）。
+- [x] 负控：临时把任一常量指向缺失路径后，`node scripts/task-history-goal-gate.mjs --ac AC-503` exit 1 且 `status="not-evaluated"`、`reasons` 点名该缺失路径；恢复后 exit 0。贴出两次读数。
+- [x] `node --test scripts/task-history-report.test.mjs` exit 0（AC-503 臂跑同一个门并断言 supported），贴出 `pass/fail` 计数。
+- [x] `git show --name-only` 的落地提交只包含 `scripts/task-history-goal-gate.mjs`、`docs/evidence/THSR-004/goal-gate.json`、本任务文件；`docs/evidence/THSR-004/goal-gate.json` 内无 `/home/`、`/tmp/` 或 worktree 绝对路径。
 
 ## DoD
 
@@ -64,3 +64,17 @@ missing server/modules/quay/tests/task-history-report.test.ts
 - docs/evidence/THSR-004/goal-gate.json
 - scripts/task-history-report.test.mjs (covering test; AC-503 arm runs the gate)
 - server/modules/quay-history/tests/task-history-report.test.ts (focused test the gate executes)
+
+## 验证记录 (2026-12-18, worktree `task/gap-ac503-gate-path-table-stale-after-quay-history-extraction`, fork point develop `ed29dd1da`)
+
+路径表重定向已由并发任务 `gap-task-history-gate-stale-presentation-paths`（`status: done`，提交 `3778d384d`）落到 develop；本任务按 Proposal 的退化条款执行「重跑门 + 重录证据」验证轮，不重复实现脚本改动。
+
+- AC-503 门：`node scripts/task-history-goal-gate.mjs --ac AC-503 --json` → exit 0；`status: "supported"`、`supported: true`、`reasons: []`、`reportStates: ["fresh","failed","stale"]`、`checkpointCount: 3`、`mechanicalSeparated: true`、`judgmentCandidateCount: 2`、`evidenceTaskIds: ["task-alpha","task-beta"]`、`focusedTests.exit: 0`。
+- 路径常量：四个文件 stat 全部存在；`node --test scripts/task-history-goal-gate.test.mjs` → exit 0，`tests 3 / pass 3 / fail 0`（含缺文件负臂）。
+- 负控两次读数：把 `PRESENTATION_SERVICE` 临时改为 `task-history-report.service.missing.ts` → `node scripts/task-history-goal-gate.mjs --ac AC-503 --json` exit 1、`status: "not-evaluated"`、`reasons: ["missing server/modules/quay-history/task-history-report.service.missing.ts"]`；`cp` 恢复后 exit 0（`supported: true`），`git status` 仅剩证据文件改动。
+- 回归：`node --test scripts/task-history-report.test.mjs` → exit 0，`tests 15 / pass 15 / fail 0`（含 `goal gate AC-503 passes against the committed presentation evidence`）。
+- 证据重录：`node scripts/task-history-goal-gate.mjs --ac AC-503 --json --out docs/evidence/THSR-004/goal-gate.json` 后读回 `status: "supported"`；`grep -nE "/home/|/tmp/|claudecodeui-worktrees"` 零命中。落地提交 `3abf62890`（`git show --name-only`）只改 `docs/evidence/THSR-004/goal-gate.json`；它与此前已落地的 `scripts/task-history-goal-gate.mjs` 改动（`3778d384d`）及本任务文件共同构成 AC-503 的落地集，未修改展示实现、未新增/删除判据、未放宽 fail-closed。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只重跑判据并重录证据，未改动 L_D/L_G 架构深轴所测量的运行时代码。
