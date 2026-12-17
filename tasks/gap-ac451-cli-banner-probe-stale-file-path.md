@@ -2,7 +2,7 @@
 id: gap-ac451-cli-banner-probe-stale-file-path
 title: AC-451 判据 AC2 探针仍读 cli.service.ts，而 banner 已随 0d7a44679 搬进
   cli-help.ts（探针路径未 sweep）
-status: todo
+status: ready
 labels:
   - gap
   - defect
