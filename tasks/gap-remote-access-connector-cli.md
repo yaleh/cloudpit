@@ -1,7 +1,7 @@
 ---
 id: gap-remote-access-connector-cli
 title: Cloudpit connector CLI：DEVICE_AUTHORIZATION + cloudflared/heartbeat start entry
-status: ready
+status: done
 labels:
   - connector
   - m2
