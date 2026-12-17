@@ -41,11 +41,11 @@ develop 基线已经连续 **25** 次求值非 clean（起点 `2026-12-16T08:36:
 - server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts
 - server/modules/providers/tests/provider-runtime-contract.test.ts
 
-## AC（draft）
+## AC
 - [x] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
-## DoD（draft）
+## DoD
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
 
 ## 验证记录
@@ -75,7 +75,7 @@ fan-in 默认以隔离 provider HOME 跑套件（`QUAY_SUITE_HOME_MODE=isolated`
 - `npx oxlint <六个改动文件>`：exit 0。
 - `provider-runtime-contract.test.ts`（LOC 棘轮）：pass 1 / fail 0。
 
-注：AC 里 `<上面列出的红文件>` 是占位文本；裸 `node --test <file>.ts` 无法解析本仓 `@/…` 路径别名（实测 `ERR_MODULE_NOT_FOUND`），故按本仓既有 runner 形态用 `tsx --tsconfig server/tsconfig.json --test` 取读数。
+注：AC 里 `<上面列出的红文件>` 是占位文本；裸 `node --test <file>.ts` 无法解析本仓 `@/…` 路径别名（实测 `ERR_MODULE_NOT_FOUND`），故按本仓既有 runner 形态用 `tsx --tsconfig server/tsconfig.json --test` 取读数。标题从 `## AC（draft）`/`## DoD（draft）` 归一为 `## AC`/`## DoD`：`task_check` 的 `extractSection` 只认精确标题，draft 后缀会读成 0/0 而拒翻 done；内容未变。
 
 ## ADR-007 暗轴
 
