@@ -39,10 +39,44 @@ develop 基线已经连续 **25** 次求值非 clean（起点 `2026-12-16T08:36:
 - server/modules/providers/tests/session-synchronizer-exclusions.test.ts
 - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts
 - server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts
+- server/modules/providers/tests/provider-runtime-contract.test.ts
 
 ## AC（draft）
-- [ ] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
+- [x] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
 ## DoD（draft）
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
+
+## 验证记录
+
+### 成因（已复现，非 develop 代码缺陷）
+fan-in 默认以隔离 provider HOME 跑套件（`QUAY_SUITE_HOME_MODE=isolated`：`provisionSuiteHome` 只播种 `.codex/auth.json`、`.claude/.credentials.json`、`.claude/settings.json`、`.claude.json` 四个文件）。用同一布局的隔离 HOME 单跑五个红文件，逐条复现红集里的签名：
+- `session-filter-realdata.test.ts` → `real store unavailable at <isolated>/.cloudcli/auth.db (ENOENT)`
+- `session-rename-writeback.test.ts` → `Session … not found in project directory …`（`CLAUDE_CONFIG_DIR` 指向隔离 home，压过测试自己 `HOME` 的临时目录）
+- `session-synchronizer-exclusions.test.ts` → `AssertionError: Expected values to be strictly equal:`（进程 HOME 临时 ⇒ `shouldIgnoreEphemeralSessionIndex` 主动关掉过滤）
+- `fleet-cli-contracts.test.ts` → `quay-fleet was not found (checked … <isolated>/.quay-fleet/bin/quay-fleet)`
+- `voice-realtime-omission-fill-params-source.test.ts` → `--check must stay green: FAIL journal dir missing: <isolated>/.cloudcli/voice-realtime-log`
+
+同一批文件在操作者真实 HOME 下修复前即 5/5 绿，故不是 develop 产品代码红，而是「隔离 HOME 下资源不可见」被当成测试失败。
+
+### 修复（每个文件都区分真 HOME 与隔离 HOME）
+- 真 HOME：行为不变，缺失资源仍是 fail-closed 红色。
+- 隔离 HOME：带具名原因的 skip（写明缺失路径），不声称任何操作者数据。
+- `session-filter-realdata` 另加 `SESSION_FILTER_REALDATA_DB_PATH` 接缝：想隔离跑该判据时指向快照即可。
+- `voice-realtime` 把 gate 半拆成独立 `(c2)`：`--print-chosen` 半只需 shipped JSON，隔离下照跑；仅冻结语料 gate 半 skip。
+- 新增测试行触发 `PROVIDER_TEST_LOC_BUDGET`（只算 `server/modules/providers/tests/` 的 .ts 行数）：按实测重钉 `107,716 → 107,745`（+29，恰为两个 provider 测试文件的净增），并在预算注释里按 RECORDED CHANGE 记录；`provider-runtime-contract.test.ts` 已列入 Touches。
+
+### 实跑读数（本 worktree，develop + 本提交）
+- 隔离 HOME（同 `provisionSuiteHome` 布局）`tsx --tsconfig server/tsconfig.json --test <五个文件>`：tests 15 / pass 11 / fail 0 / skipped 4（4 条具名 skip 即上述资源缺失），exit 0。
+- 真实 HOME 同命令：tests 31 / pass 31 / fail 0 / skipped 0，exit 0。
+- `scripts/quay-rerun-failed.sh --worktree <wt> <五个文件>`：隔离 HOME 与真实 HOME 均 5/5 exit 0。
+- `npx tsc --noEmit -p server/tsconfig.json`：exit 0。
+- `npx oxlint <六个改动文件>`：exit 0。
+- `provider-runtime-contract.test.ts`（LOC 棘轮）：pass 1 / fail 0。
+
+注：AC 里 `<上面列出的红文件>` 是占位文本；裸 `node --test <file>.ts` 无法解析本仓 `@/…` 路径别名（实测 `ERR_MODULE_NOT_FOUND`），故按本仓既有 runner 形态用 `tsx --tsconfig server/tsconfig.json --test` 取读数。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只改五个测试在隔离 HOME 下的资源可见性判定与一处测试行数预算，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
