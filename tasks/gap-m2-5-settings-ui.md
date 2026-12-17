@@ -75,10 +75,9 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 
 ## Blocker
 
-**2026-12-17T00:59:41.152Z — worker 未落地（exited-not-landed）**
+**2026-12-17T01:10:37.016Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: suite 证书 — suite_head..tip 恰为本任务的单个 flip-done 提交（身份判定：仅 M tasks/gap-m2-5-settings-ui.md）⇒ 判惰性，⛔ 未调分类器
-fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded 4ffa5c4bb092eeea50b45f628f80ce0597ca0879 observed 7c1166fef9ad9fe6fbfff2f908da83123e9683c5. The pre-landing checks verified 7ea9191313b0be23a1a26d5105d09db54faba786 on base 4ffa5c4bb092eeea50b45f628f80ce0597ca0879; develop is now 7c1166fef9ad9fe6fbfff2f908da83123e9683c5. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
-candidate 7ea9191313b0be23a1a26d5105d09db54faba786 was verified on base 4ffa5c4bb092eeea50b45f628f80ce0597ca0879; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
+- 未落地原因：step=validated-candidate-stale: fan-in-ff-merge: VALIDATED CANDIDATE REFUSED (stale) — base-advanced: recorded ed5ce02e20919d755e5626e264bf147b1c9e5643 observed c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. The pre-landing checks verified cf619fe6e2e4fde71418d419641c33b316f51249 on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop is now c7fbe2b8b02629c6c15c914ca13dc58356bf8b17. NOT fast-forwarding: the old verification belongs to another tree and must NOT be reused. REBUILD the candidate from the new tip and re-run the pre-landing gates + suite (a fresh fan-in does exactly this).
+candidate cf619fe6e2e4fde71418d419641c33b316f51249 was verified on base ed5ce02e20919d755e5626e264bf147b1c9e5643; develop advanced before the CAS. The candidate is invalidated: rebuild it from the new tip and re-run the pre-landing gates + suite (the next fan-in does this); the previous verification is NOT reusable.
 - run_id：wk-prod-anchor
-- session_id：3eeec57c-e8d0-4291-a300-bd43137a1a45
+- session_id：02209be3-8418-413f-8410-4ad4d3f1b777
