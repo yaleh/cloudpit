@@ -1,7 +1,7 @@
 ---
 id: gap-goal-066-activate-ac531-in-scope-criterion
-title: GOAL-066 充分性 insufficient：在域 AC 集合为空（唯一 AC-531 仍 draft）——提议激活 AC-531 并把
-  expect 扩成覆盖退出条件 1–6 的可运行判据，交人裁定
+title: GOAL-066 在域 AC 集合为空（唯一 AC-531 仍 draft）：提议激活 AC-531 并把 expect 扩成覆盖退出条件 1–6
+  的可运行判据，交人裁定
 status: needs-human
 labels:
   - gap
