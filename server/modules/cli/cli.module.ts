@@ -10,6 +10,8 @@ import { findApplicationRoot, getModuleDirectory } from '@/shared/utils.js';
 import { resolveDataRoots } from '@/shared/data-root.js';
 
 import { createCliService } from './cli.service.js';
+import { createConnectorCommand } from './connector.command.js';
+import { createConnectorInstallCommand } from './connector-install.command.js';
 import { createNodeAssetMigrationFileSystem } from './asset-migration-files.js';
 import { createAssetMigrationService } from './asset-migration.service.js';
 import { createAppAssetPathStore } from './asset-migration-store.js';
@@ -64,6 +66,13 @@ export function createCliApplication(): CliApplication {
     },
     wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   });
+  // Protocol lines (DEVICE_AUTHORIZATION:, --version identity JSON, installer
+  // result JSON) are machine-read, so write them raw: the root timestamped
+  // console wrapper must not prefix them.
+  const protocolOutput = {
+    log: (message = '') => process.stdout.write(`${message}\n`),
+    error: (message = '') => process.stderr.write(`${message}\n`),
+  };
 
   return createCliService({
     applicationRoot,
@@ -89,6 +98,16 @@ export function createCliApplication(): CliApplication {
         ],
       }),
       output,
+    }),
+    connectorService: createConnectorCommand({
+      output: protocolOutput,
+      environment: process.env,
+      version: packageMetadata.version,
+      applicationRoot,
+    }),
+    cloudflaredInstallerService: createConnectorInstallCommand({
+      output: protocolOutput,
+      environment: process.env,
     }),
     getLatestPackageVersion: async () => {
       // Yield first so the default `start` command can begin loading the server

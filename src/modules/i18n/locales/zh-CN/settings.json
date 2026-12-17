@@ -999,5 +999,23 @@
       "batchSizeLabel": "批大小",
       "maxSectionCharsLabel": "章节最大字符数"
     }
+  },
+  "remoteAccess": {
+    "hub": {
+      "label": "Pitlane 控制平面",
+      "description": "此实例连接的 Pitlane 控制平面。可填写源地址或完整的 /api/connector URL。",
+      "source": {
+        "default": "默认",
+        "environment": "环境变量",
+        "saved": "已保存"
+      },
+      "test": "测试",
+      "save": "保存",
+      "reachable": "Hub 可达",
+      "unreachable": "Hub 不可达",
+      "saved": "Hub 地址已保存。连接后将在此 Hub 上注册。",
+      "locked": "此部署由 PITLANE_BASE_URL 管理。移除该环境变量覆盖后才能在此编辑。",
+      "disconnectFirst": "请先断开连接再切换 Hub。"
+    }
   }
 }

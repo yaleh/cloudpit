@@ -591,28 +591,33 @@ function ChatMessagesPane({
     getMessageKey,
   ]);
 
-  // The transcript row that precedes each message, repaired for the segment path.
+  // The transcript rows that precede and follow each message, repaired for the
+  // segment path.
   //
-  // `MessageComponent` reads it only to decide whether a row is visually grouped
-  // with the one above it. Rows a segment absorbed must keep the same predecessor
-  // they had as free rows — the member before them, or the row before the segment
-  // for its first member — so a member's own shape is the same inside a segment as
-  // out of one.
-  const prevMessageFor = useMemo(() => {
-    const predecessors = new WeakMap<ChatMessage, ChatMessage | null>();
-    let previous: ChatMessage | null = null;
+  // `MessageComponent` reads the predecessor only to decide whether a row is
+  // visually grouped with the one above it, and the successor only to decide
+  // whether the row is its turn's tail. Rows a segment absorbed must keep the
+  // neighbours they had as free rows — the member before them, or the row before
+  // the segment for its first member — so a member's own shape is the same
+  // inside a segment as out of one. One traversal of the grouped rows yields
+  // both maps; a second pass would re-walk the transcript for a reading the
+  // first already had.
+  const { prevMessageFor, nextMessageFor } = useMemo(() => {
+    const flat: ChatMessage[] = [];
     for (const item of groupedVisibleMessages) {
       if (isWorkSegment(item)) {
-        for (const member of item.messages) {
-          predecessors.set(member, previous);
-          previous = member;
-        }
+        flat.push(...item.messages);
       } else {
-        predecessors.set(item, previous);
-        previous = item;
+        flat.push(item);
       }
     }
-    return predecessors;
+    const predecessors = new WeakMap<ChatMessage, ChatMessage | null>();
+    const successors = new WeakMap<ChatMessage, ChatMessage | null>();
+    for (let index = 0; index < flat.length; index += 1) {
+      predecessors.set(flat[index], index === 0 ? null : flat[index - 1]);
+      successors.set(flat[index], index === flat.length - 1 ? null : flat[index + 1]);
+    }
+    return { prevMessageFor: predecessors, nextMessageFor: successors };
   }, [groupedVisibleMessages]);
 
   return (
@@ -735,6 +740,7 @@ function ChatMessagesPane({
                           <MessageComponent
                             message={message}
                             prevMessage={prevMessageFor.get(message) ?? null}
+                            nextMessage={nextMessageFor.get(message) ?? null}
                             createDiff={createDiff}
                             onFileOpen={onFileOpen}
                             onShowSettings={onShowSettings}
@@ -791,6 +797,7 @@ function ChatMessagesPane({
                   <MessageComponent
                     message={item}
                     prevMessage={prevMessageFor.get(item) ?? null}
+                    nextMessage={nextMessageFor.get(item) ?? null}
                     createDiff={createDiff}
                     onFileOpen={onFileOpen}
                     onShowSettings={onShowSettings}

@@ -289,6 +289,16 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/auth',
   'modules/browser-use',
   'modules/cli',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-remote-access-connector-cli):
+  // `modules/cloud` already existed as the M2 connector library directory, but its
+  // only consumer was `server/cloud-wiring.ts` at the server root, so it had never
+  // needed a manifest entry. `cloudpit connector` (in `modules/cli`) now imports
+  // the cloud barrel — the mandated one-way cross-module edge (`modules/cli ->
+  // modules/cloud`; cloud imports only `server/shared/**` and itself and sits in no
+  // SCC). Registering the directory under AC-394 (c)'s leaf escape hatch keeps the
+  // new-directory inbound rule from reading that sanctioned edge as a stray.
+  // `directoryManifest`/`nodeCount` rise 135 -> 136.
+  'modules/cloud',
   'modules/cockpit',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the god-package
