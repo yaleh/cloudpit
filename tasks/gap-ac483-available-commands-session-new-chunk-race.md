@@ -2,7 +2,7 @@
 id: gap-ac483-available-commands-session-new-chunk-race
 title: AC-483 判据红是 available_commands_update 与 session/new 同 chunk 竞态：router 在
   adopt sessionId 前丢弃控制帧（10 轮复现 1 红，单 chunk 臂可确定性复现）
-status: todo
+status: ready
 labels:
   - gap
   - defect
