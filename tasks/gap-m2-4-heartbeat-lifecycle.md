@@ -56,12 +56,3 @@ Implementation commit `319042048` on `task/gap-m2-4-heartbeat-lifecycle` (worktr
 
 - L_G server-import-cycle-budget: cycles=0 files=958 staticEdges=3898 dynamicEdges=8 sccs=[]
 - L_D architecture-lineBudget: total=314310 pinned=314310 newFileLimit=260
-
-## Blocker
-
-**2026-12-17T07:08:47.428Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: working tree not clean in /home/yale/work/claudecodeui — the merge-mode ff must run on a clean checkout (found uncommitted changes):
-fan-in-ff-merge:    M tasks/gap-routine-architecture-analysis-god-package-src-chat-transcript-flat-26.md
-- run_id：wk-prod-anchor
-- session_id：77bb38e8-e48c-4247-9796-94ce2b171cfe
