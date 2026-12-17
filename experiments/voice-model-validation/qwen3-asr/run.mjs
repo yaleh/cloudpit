@@ -23,7 +23,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -51,7 +51,21 @@ export class NotEvaluatedError extends Error {
 }
 
 export function sha256File(path) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
+  // Stream the file in bounded chunks. `readFileSync` throws ERR_FS_FILE_TOO_LARGE for the
+  // 1.7B checkpoint's first shard (4.2 GB); hashing is the same bytes either way.
+  const hash = createHash('sha256');
+  const fd = openSync(path, 'r');
+  const chunk = Buffer.allocUnsafe(8 * 1024 * 1024);
+  try {
+    for (;;) {
+      const bytes = readSync(fd, chunk, 0, chunk.length, null);
+      if (bytes === 0) break;
+      hash.update(chunk.subarray(0, bytes));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest('hex');
 }
 
 function isInside(root, path) {
