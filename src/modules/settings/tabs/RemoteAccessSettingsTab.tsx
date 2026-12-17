@@ -29,23 +29,54 @@ export type RemoteAccessAuthorization = {
   expiresInSeconds?: number;
 };
 
+/** Where the effective hub address came from (`env` is the operator lock). */
+export type RemoteAccessHubSource = 'env' | 'setting' | 'default';
+
+/** The safe hub-config view model; `problems` deliberately stays server-side. */
+export type RemoteAccessHubConfig = {
+  hubUrl: string;
+  hubOrigin: string;
+  source: RemoteAccessHubSource;
+  editable: boolean;
+  defaultHubUrl: string;
+  savedHubUrl: string | null;
+};
+
+export type RemoteAccessHubProbe = {
+  hubUrl: string;
+  hubOrigin: string;
+  reachable: boolean;
+};
+
 export type RemoteAccessApi = {
   status(): Promise<RemoteAccessSnapshot>;
   connect(): Promise<RemoteAccessAuthorization>;
   poll(): Promise<RemoteAccessSnapshot>;
   disconnect(): Promise<RemoteAccessSnapshot>;
+  config(): Promise<RemoteAccessHubConfig>;
+  saveConfig(input: { hubUrl: string; force?: boolean }): Promise<RemoteAccessHubConfig>;
+  testConfig(hubUrl: string): Promise<RemoteAccessHubProbe>;
 };
 
 async function requestJson<T>(path: string, init?: Parameters<typeof authenticatedFetch>[1]): Promise<T> {
-  // The four remote-access routes are mounted behind `authenticateToken`, so
-  // this must go through the same bearer/refresh plumbing as every other API
-  // call. A raw fetch here sends no Authorization header and every action
-  // (including the initial status read) answers 401.
+  // The remote-access routes are mounted behind `authenticateToken`, so this
+  // must go through the same bearer/refresh plumbing as every other API call. A
+  // raw fetch here sends no Authorization header and every action (including the
+  // initial status read) answers 401.
   const response = await authenticatedFetch(path, {
     credentials: 'same-origin',
     ...init,
   });
-  if (!response.ok) throw new Error(`Remote access request failed (${response.status})`);
+  if (!response.ok) {
+    let message = `Remote access request failed (${response.status})`;
+    try {
+      const payload = (await response.json()) as { error?: { message?: unknown } };
+      if (typeof payload?.error?.message === 'string') message = payload.error.message;
+    } catch {
+      // A non-JSON error body keeps the status-line message.
+    }
+    throw new Error(message);
+  }
   return (await response.json()) as T;
 }
 
@@ -54,6 +85,17 @@ const defaultRemoteAccessApi: RemoteAccessApi = {
   connect: () => requestJson<RemoteAccessAuthorization>('/api/remote-access/connect', { method: 'POST' }),
   poll: () => requestJson<RemoteAccessSnapshot>('/api/remote-access/poll', { method: 'POST' }),
   disconnect: () => requestJson<RemoteAccessSnapshot>('/api/remote-access/disconnect', { method: 'POST' }),
+  config: () => requestJson<RemoteAccessHubConfig>('/api/remote-access/config'),
+  saveConfig: (input) => requestJson<RemoteAccessHubConfig>('/api/remote-access/config', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  }),
+  testConfig: (hubUrl) => requestJson<RemoteAccessHubProbe>('/api/remote-access/config/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ hubUrl }),
+  }),
 };
 
 type RemoteAccessSettingsTabProps = {
@@ -79,12 +121,23 @@ export default function RemoteAccessSettingsTab({
   const [snapshot, setSnapshot] = useState<RemoteAccessSnapshot>({ status: 'disconnected' });
   const [pending, setPending] = useState<RemoteAccessAuthorization | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hubConfig, setHubConfig] = useState<RemoteAccessHubConfig | null>(null);
+  const [hubDraft, setHubDraft] = useState('');
+  const [hubBusy, setHubBusy] = useState(false);
+  const [hubNotice, setHubNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     void api.status().then((next) => { if (active) setSnapshot(next); }).catch((error: unknown) => {
       if (active) setSnapshot({ status: 'disconnected', lastError: errorMessage(error) });
     });
+    // The hub address is a separate reading: a server that predates it (or a
+    // transient failure) must not stop the status surface from rendering.
+    void api.config().then((next) => {
+      if (!active) return;
+      setHubConfig(next);
+      setHubDraft((current) => (current === '' ? next.hubUrl : current));
+    }).catch(() => undefined);
     return () => { active = false; };
   }, [api]);
 
@@ -144,6 +197,40 @@ export default function RemoteAccessSettingsTab({
     }
   };
 
+  const hubEditable = hubConfig?.editable !== false;
+
+  const handleTestHub = async () => {
+    setHubBusy(true);
+    setHubNotice(null);
+    try {
+      const probe = await api.testConfig(hubDraft.trim());
+      setHubNotice(probe.reachable
+        ? label('hub.reachable', 'Hub reachable')
+        : label('hub.unreachable', 'Hub unreachable'));
+    } catch (error) {
+      setHubNotice(errorMessage(error));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
+  const handleSaveHub = async () => {
+    setHubBusy(true);
+    setHubNotice(null);
+    try {
+      const next = await api.saveConfig({ hubUrl: hubDraft.trim() });
+      setHubConfig(next);
+      setHubDraft(next.hubUrl);
+      setPending(null);
+      setSnapshot({ status: 'disconnected' });
+      setHubNotice(label('hub.saved', 'Hub URL saved. Connect to enroll on this hub.'));
+    } catch (error) {
+      setHubNotice(errorMessage(error));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
   const status: RemoteAccessStatus = pending ? 'pending' : snapshot.status;
   const label = (key: string, fallback: string, options?: Record<string, string>) => (
     t(`remoteAccess.${key}`, { defaultValue: fallback, ...options })
@@ -164,6 +251,64 @@ export default function RemoteAccessSettingsTab({
               {status === 'connected' ? <Wifi className="h-3.5 w-3.5" /> : status === 'revoked' ? <ShieldAlert className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
               {statusLabel}
             </span>
+          </SettingsRow>
+          <SettingsRow
+            label={label('hub.label', 'Pitlane Hub')}
+            description={label('hub.description', 'The Pitlane control plane this instance connects to. Enter an origin or the full /api/connector URL.')}
+          >
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+              <span
+                data-testid="remote-access-hub-source"
+                data-source={hubConfig?.source ?? 'default'}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium"
+              >
+                {label(`hub.source.${hubConfig?.source ?? 'default'}`, hubConfig?.source === 'env' ? 'Environment' : hubConfig?.source === 'setting' ? 'Saved' : 'Default')}
+              </span>
+              <input
+                data-testid="remote-access-hub-url"
+                aria-label={label('hub.label', 'Pitlane Hub')}
+                value={hubDraft}
+                readOnly={!hubEditable}
+                onChange={(event) => setHubDraft(event.target.value)}
+                placeholder={hubConfig?.defaultHubUrl ?? 'https://hub.cloudpit.dev/api/connector'}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm disabled:opacity-70 sm:w-96"
+                disabled={!hubEditable}
+              />
+              {!hubEditable && (
+                <p data-testid="remote-access-hub-locked" className="max-w-96 text-xs text-muted-foreground">
+                  {label('hub.locked', 'Managed by PITLANE_BASE_URL on this deployment. Remove the environment override to edit it here.')}
+                </p>
+              )}
+              {hubEditable && (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    data-testid="remote-access-hub-test"
+                    onClick={() => { void handleTestHub(); }}
+                    disabled={hubBusy || hubDraft.trim() === ''}
+                    className="h-10"
+                  >
+                    {label('hub.test', 'Test')}
+                  </Button>
+                  <Button
+                    data-testid="remote-access-hub-save"
+                    onClick={() => { void handleSaveHub(); }}
+                    disabled={hubBusy || status !== 'disconnected' || hubDraft.trim() === ''}
+                    className="h-10"
+                  >
+                    {label('hub.save', 'Save')}
+                  </Button>
+                </div>
+              )}
+              {hubEditable && status !== 'disconnected' && (
+                <p data-testid="remote-access-hub-disconnect-first" className="max-w-96 text-xs text-muted-foreground">
+                  {label('hub.disconnectFirst', 'Disconnect first to switch hubs.')}
+                </p>
+              )}
+              {hubNotice && (
+                <p data-testid="remote-access-hub-notice" className="max-w-96 text-xs text-muted-foreground">{hubNotice}</p>
+              )}
+            </div>
           </SettingsRow>
           {status === 'disconnected' && (
             <SettingsRow
@@ -245,15 +390,26 @@ export default function RemoteAccessSettingsTab({
             <div data-testid="remote-access-revoked" className="space-y-3 px-4 py-4 text-sm">
               <div className="font-medium text-destructive">{label('revokedTitle', 'Remote access was revoked')}</div>
               <p className="text-muted-foreground">{label('revokedNotice', 'The control plane revoked this instance. Local credentials are no longer used; re-enroll to restore remote access.')}</p>
-              <Button
-                data-testid="remote-access-reconnect"
-                onClick={() => { void handleConnect(); }}
-                disabled={busy}
-                className="h-11 w-full sm:w-auto"
-              >
-                <Globe className="h-4 w-4" />
-                {label('reconnect', 'Reconnect')}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  data-testid="remote-access-reconnect"
+                  onClick={() => { void handleConnect(); }}
+                  disabled={busy}
+                  className="h-11 w-full sm:w-auto"
+                >
+                  <Globe className="h-4 w-4" />
+                  {label('reconnect', 'Reconnect')}
+                </Button>
+                <Button
+                  variant="outline"
+                  data-testid="remote-access-disconnect"
+                  onClick={() => { void handleDisconnect(); }}
+                  disabled={busy}
+                  className="h-11 w-full sm:w-auto"
+                >
+                  {label('disconnect', 'Disconnect')}
+                </Button>
+              </div>
             </div>
           )}
           {snapshot.lastError && (

@@ -271,7 +271,10 @@ test('AC1: connector flags and config file parse, override, and fail legibly whe
   assert.equal(resolveHubBaseUrl('https://dev.cloudpit.dev'), 'https://dev.cloudpit.dev/api/connector');
   assert.equal(resolveHubBaseUrl('https://dev.cloudpit.dev/'), 'https://dev.cloudpit.dev/api/connector');
   assert.equal(resolveHubBaseUrl('https://dev.cloudpit.dev/api/connector'), 'https://dev.cloudpit.dev/api/connector');
+  assert.equal(resolveHubBaseUrl('http://127.0.0.1:8788'), 'http://127.0.0.1:8788/api/connector');
   assert.throws(() => resolveHubBaseUrl('ftp://dev.cloudpit.dev'), ConnectorConfigError);
+  assert.throws(() => resolveHubBaseUrl('https://dev.cloudpit.dev/api/nope'), ConnectorConfigError);
+  assert.throws(() => resolveHubBaseUrl('http://dev.cloudpit.dev'), ConnectorConfigError);
 
   const directory = await mkdtemp(path.join(os.tmpdir(), 'connector-config-'));
   t.after(async () => { await rm(directory, { recursive: true, force: true }); });
@@ -288,6 +291,9 @@ test('AC1: connector flags and config file parse, override, and fail legibly whe
     credentialsPath: '/from/file/credentials.json',
     cloudflaredBinaryPath: '/from/file/cloudflared',
   });
+  const hubConfigPath = path.join(directory, 'connector-hub.json');
+  await writeFile(hubConfigPath, JSON.stringify({ hubUrl: 'https://from-config.example' }), 'utf8');
+  assert.equal((await loadConnectorConfigFile(hubConfigPath)).hubUrl, 'https://from-config.example');
   const resolved = await resolveConnectorConfig(parseConnectorArguments([
     '--config', configPath,
     '--hub', 'https://dev.cloudpit.dev',
@@ -297,6 +303,36 @@ test('AC1: connector flags and config file parse, override, and fail legibly whe
   assert.equal(resolved.instanceName, 'from-flag');
   assert.equal(resolved.machineId, 'machine-1');
   assert.equal(resolved.credentialsPath, '/from/file/credentials.json');
+
+  // Hub precedence: --hub > config hubUrl > PITLANE_BASE_URL > default, and
+  // --hub is optional whenever a lower source supplies a value.
+  const env = { PITLANE_BASE_URL: 'https://from-env.example' };
+  assert.equal(
+    (await resolveConnectorConfig(parseConnectorArguments(['--config', configPath]), { environment: env })).hubBaseUrl,
+    'https://from-env.example/api/connector',
+  );
+  assert.equal(
+    (await resolveConnectorConfig(parseConnectorArguments(['--config', hubConfigPath]), { environment: env })).hubBaseUrl,
+    'https://from-config.example/api/connector',
+  );
+  assert.equal(
+    (await resolveConnectorConfig(
+      parseConnectorArguments(['--config', hubConfigPath, '--hub', 'https://from-flag.example']),
+      { environment: env },
+    )).hubBaseUrl,
+    'https://from-flag.example/api/connector',
+  );
+  assert.equal(
+    (await resolveConnectorConfig(parseConnectorArguments(['--config', configPath]), { environment: {} })).hubBaseUrl,
+    'https://hub.cloudpit.dev/api/connector',
+    'with no lower source, the shipped default supplies the address',
+  );
+  const badHubConfigPath = path.join(directory, 'connector-bad-hub.json');
+  await writeFile(badHubConfigPath, JSON.stringify({ hubUrl: 'https://dev.cloudpit.dev/api/nope' }), 'utf8');
+  await assert.rejects(
+    resolveConnectorConfig(parseConnectorArguments(['--config', badHubConfigPath]), { environment: {} }),
+    /api\/connector/,
+  );
 
   const badJsonPath = path.join(directory, 'bad.json');
   await writeFile(badJsonPath, '{bad', 'utf8');
@@ -308,19 +344,16 @@ test('AC1: connector flags and config file parse, override, and fail legibly whe
     resolveConnectorConfig(parseConnectorArguments(['--hub', 'https://dev.cloudpit.dev'])),
     /--config/,
   );
-  await assert.rejects(
-    resolveConnectorConfig(parseConnectorArguments(['--config', configPath])),
-    /--hub/,
-  );
 
   const { output, logs, errors } = captureOutput();
-  const command = createConnectorCommand({ output });
+  const command = createConnectorCommand({ output, environment: {} });
   assert.notEqual(await command.execute([]), 0);
   assert.match(errors.join('\n'), /--config/);
   errors.length = 0;
   logs.length = 0;
-  assert.notEqual(await command.execute(['--config', configPath]), 0);
-  assert.match(errors.join('\n'), /--hub/);
+  // A config-supplied dead hub is rejected before any device flow starts.
+  assert.notEqual(await command.execute(['--config', badHubConfigPath]), 0);
+  assert.match(errors.join('\n'), /api\/connector/);
   assert.equal(logs.join(''), '');
 });
 

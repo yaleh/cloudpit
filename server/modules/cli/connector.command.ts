@@ -37,7 +37,7 @@ function connectorHelpText(): string {
   cloudpit connector --version
 
 Options:
-  --config <path>                    JSON config (instanceName, machineId, credentialsPath, cloudflaredBinaryPath)
+  --config <path>                    JSON config (instanceName, machineId, hubUrl, credentialsPath, cloudflaredBinaryPath)
   --hub <origin>                     Control-plane origin or full .../api/connector base URL
   --instance-name <name>             Override config instanceName
   --machine-id <id>                  Override config machineId
@@ -46,8 +46,10 @@ Options:
   --version                          Print the release identity JSON and exit
   -h, --help                         Show this help
 
-The foreground command prints one DEVICE_AUTHORIZATION: {...} line, waits for
-approval, persists credentials at 0600, runs cloudflared and the heartbeat.`;
+The hub address resolves --hub > config hubUrl > PITLANE_BASE_URL > the shipped
+default, so --hub is optional when a lower source exists. The foreground command
+prints one DEVICE_AUTHORIZATION: {...} line, waits for approval, persists
+credentials at 0600, runs cloudflared and the heartbeat.`;
 }
 
 export function createConnectorCommand(
@@ -86,7 +88,7 @@ export function createConnectorCommand(
     }
     let config: ResolvedConnectorConfig;
     try {
-      config = await resolveConnectorConfig(parsed);
+      config = await resolveConnectorConfig(parsed, { environment });
     } catch (error) {
       output.error(`connector: ${error instanceof ConnectorConfigError ? error.message : textOf(error)}`);
       return 2;

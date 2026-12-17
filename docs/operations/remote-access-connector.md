@@ -38,15 +38,19 @@ There are two supported start entries over the same `server/modules/cloud/` serv
   {
     "instanceName": "workstation",
     "machineId": "machine-1",
+    "hubUrl": "https://dev.cloudpit.dev",
     "credentialsPath": "/path/to/credentials.json",
     "cloudflaredBinaryPath": "/path/to/cloudflared"
   }
   ```
 
-  All four fields are optional; CLI flags (`--instance-name`, `--machine-id`,
-  `--credentials-path`, `--cloudflared-binary-path`) override the file. `--config`
-  and `--hub` are required for the foreground run; a missing or invalid value exits
-  non-zero with a legible error.
+  All fields are optional; CLI flags (`--instance-name`, `--machine-id`,
+  `--credentials-path`, `--cloudflared-binary-path`) override the file. The hub
+  address resolves `--hub` > config `hubUrl` > `PITLANE_BASE_URL` > the production
+  default, so `--hub` is optional whenever a lower source supplies one.
+  `--config` is always required for the foreground run; a missing or invalid value
+  exits non-zero with a legible error. See **Hub address** below for the accepted
+  URL shapes.
 
   While waiting for approval the command prints exactly one line:
 
@@ -92,6 +96,9 @@ All four are mounted behind the same `authenticateToken` guard as every other
 | `POST` | `/api/remote-access/connect` | `RemoteAccessAuthorization` |
 | `POST` | `/api/remote-access/poll` | `RemoteAccessSnapshot` |
 | `POST` | `/api/remote-access/disconnect` | `RemoteAccessSnapshot` |
+| `GET` | `/api/remote-access/config` | `RemoteAccessHubConfig` |
+| `PUT` | `/api/remote-access/config` | `RemoteAccessHubConfig` (body `{ "hubUrl": string, "force"?: boolean }`) |
+| `POST` | `/api/remote-access/config/test` | `{ hubUrl, hubOrigin, reachable }` (probes `/health` only) |
 
 `RemoteAccessAuthorization` is the pair the operator types on the hub:
 
@@ -120,6 +127,63 @@ All four are mounted behind the same `authenticateToken` guard as every other
 
 The tunnel token and the instance secret are never part of a response, a heartbeat
 payload or a log line. The credentials live only in the 0600 file described below.
+
+`RemoteAccessHubConfig` is the hub-address reading:
+
+```json
+{
+  "hubUrl": "https://dev.cloudpit.dev/api/connector",
+  "hubOrigin": "https://dev.cloudpit.dev",
+  "source": "env | setting | default",
+  "editable": true,
+  "defaultHubUrl": "https://hub.cloudpit.dev/api/connector",
+  "savedHubUrl": null
+}
+```
+
+## Hub address
+
+Decision (2026-12-18): the hub address is an instance-level setting, while a
+deployment-managed instance stays lockable.
+
+- **Saved setting** — `~/.config/cloudpit/remote-access.settings.json`, shape
+  `{ "hubUrl": "https://dev.cloudpit.dev/api/connector" }`, written atomically at
+  `0600`. Override the path for tests/deployments with
+  `CLOUDPIT_REMOTE_ACCESS_SETTINGS_PATH`. A missing file is the ordinary "no saved
+  value" state; a malformed document or URL is reported in the server's `problems`
+  reading and falls back to the default, never a boot failure.
+- **Operator lock** — `PITLANE_BASE_URL` wins when set: `source=env`,
+  `editable=false`, and `PUT /config` answers `409 HUB_URL_MANAGED_BY_ENV`. The
+  Settings field renders read-only. Existing deployments that set it keep working;
+  remove the environment override to edit the field.
+- **Server precedence** — `PITLANE_BASE_URL` (locked) > saved `hubUrl` > the
+  production default. The CLI uses `--hub` > config `hubUrl` > `PITLANE_BASE_URL`
+  > default.
+- **Accepted shapes** — an origin (`https://dev.cloudpit.dev`, optionally with a
+  trailing slash) or the full base whose path is exactly `/api/connector`. Any
+  other path is rejected rather than rewritten. `https:` is required; plain
+  `http:` is allowed only for `127.0.0.1`, `localhost` or `[::1]` (local Pitlane
+  dev). Userinfo, query strings, fragments, whitespace and overlong URLs are
+  rejected.
+- **Health probe** — `PUT /config` performs a server-side `GET <hub-origin>/health`
+  with a short timeout and rejects an unreachable hub with `502 HUB_UNREACHABLE`
+  unless the request sets `"force": true`. `POST /device/authorize` is never used
+  as a health check. `POST /config/test` exposes the same probe. No browser request
+  ever goes to the hub.
+- **Switching hubs** — allowed only while `disconnected`; otherwise
+  `409 REMOTE_ACCESS_DISCONNECT_FIRST`. A switch disconnects/revokes the old hub
+  instance (best effort), clears the 0600 credential file, rebuilds the connector
+  client against the new base, and leaves the phase `disconnected`, so the next
+  Device Flow enrolls on the new hub. One instance has exactly one hub; there is no
+  comma list and no multi-hub mode. A `revoked` instance offers Disconnect (and
+  Connect clears the stale credential before re-enrolling), so a hub switch is
+  never blocked by credentials from the old hub.
+- **Pitlane contract assumptions** — the connector API is fixed at
+  `<hub-origin>/api/connector`; `<hub-origin>/health` is the unauthenticated
+  reachability endpoint; `verificationUri` / `verificationUriComplete` are
+  server-returned and displayed/opened verbatim (never concatenated locally); the
+  connector is server-to-server (no browser CORS, the browser only calls
+  Cloudpit's `/api/remote-access/*`); `Connector-API-Version: 1` is mandatory.
 
 ## Lifecycle
 
@@ -186,8 +250,10 @@ Default path: `<directory beside the instance database>/cloud-connector/credenti
 created atomically with mode `0600`. Override for tests/deployments with
 `CLOUD_CONNECTOR_CREDENTIALS_PATH`.
 
-`PITLANE_BASE_URL` selects the control plane (`https://dev.cloudpit.dev/api/connector`
-for the dev hub; the production default is `https://hub.cloudpit.dev/api/connector`).
+`PITLANE_BASE_URL` is the deployment lock described under **Hub address**
+(`https://dev.cloudpit.dev/api/connector` for the dev hub; the production default is
+`https://hub.cloudpit.dev/api/connector`). When it is unset, the saved instance
+setting selects the hub.
 `CLOUDFLARED_BINARY_ROOT` selects the directory holding the pinned cloudflared binary;
 its SHA-256 is verified before the process is started.
 

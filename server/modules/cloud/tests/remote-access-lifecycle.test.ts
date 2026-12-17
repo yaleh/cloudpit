@@ -197,6 +197,149 @@ test('boot rehydration starts from the stored credentials without a new device f
   });
 });
 
+const OLD_HUB = 'https://old-hub.example/api/connector';
+const NEW_HUB = 'https://dev.cloudpit.dev/api/connector';
+
+function wiringAt(
+  baseUrl: string,
+  store: ReturnType<typeof createCloudCredentialsStore>,
+  flowBases: string[],
+  disconnects: string[],
+) {
+  return {
+    baseUrl,
+    store,
+    client: {
+      authorize: async () => ({ deviceCode: 'd', userCode: 'u', verificationUri: 'https://hub', expiresIn: 1, interval: 1 }),
+      pollToken: async () => ({ kind: 'pending' as const, retryAfterSeconds: 1 }),
+      heartbeat: async () => ({
+        ok: true as const,
+        serverTime: new Date().toISOString(),
+        nextHeartbeatSeconds: 30,
+        status: 'active' as const,
+      }),
+      rotateSecret: async () => ({ instanceSecret: 'r', rotatedAt: new Date().toISOString() }),
+      disconnect: async (instanceId: string) => { disconnects.push(`${baseUrl}#${instanceId}`); },
+    },
+    startDeviceFlow(
+      _input?: unknown,
+      options?: { onAuthorization?: (authorization: DeviceAuthorization) => void },
+    ): Promise<StoredConnectorCredentials> {
+      flowBases.push(baseUrl);
+      options?.onAuthorization?.({
+        deviceCode: 'device-code-new',
+        userCode: 'NEW-CODE',
+        verificationUri: 'https://dev.cloudpit.dev/device',
+        expiresIn: 600,
+        interval: 5,
+      });
+      return new Promise<StoredConnectorCredentials>(() => {});
+    },
+  };
+}
+
+test('switching hub while disconnected clears the old credentials and the next device flow uses the new base', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'remote-access-hub-switch-'));
+  try {
+    const store = createCloudCredentialsStore({ filePath: path.join(directory, 'credentials.json') });
+    const flowBases: string[] = [];
+    const wiringBases: string[] = [];
+    const disconnects: string[] = [];
+    const createWiring = (baseUrl: string) => {
+      wiringBases.push(baseUrl);
+      return wiringAt(baseUrl, store, flowBases, disconnects);
+    };
+    // Start ENROLLED on the old hub, so the switch has a real old instance to
+    // detach from rather than only an empty directory.
+    await store.save({
+      instanceId: 'instance-old-hub',
+      instanceName: 'workstation',
+      slug: 'demo',
+      publicOrigin: 'https://demo.cloudpit.dev',
+      tunnelToken: TUNNEL_TOKEN,
+      instanceSecret: INSTANCE_SECRET,
+      connectorApiVersion: 1,
+    });
+    const service = createRemoteAccessService({
+      wiring: createWiring(OLD_HUB),
+      createWiring,
+      hub: {
+        hubUrl: OLD_HUB,
+        hubOrigin: 'https://old-hub.example',
+        source: 'setting',
+        editable: true,
+        defaultHubUrl: 'https://hub.cloudpit.dev/api/connector',
+        savedHubUrl: OLD_HUB,
+        problems: [],
+      },
+      createTunnel: () => fakeTunnel(),
+      heartbeat: {
+        setTimeoutImpl: () => ({ unref() {} } as unknown as ReturnType<typeof setTimeout>),
+        clearTimeoutImpl: () => {},
+      },
+    });
+    await service.start();
+    await settle();
+    assert.equal((await service.status()).status, 'connected', 'the instance starts enrolled on the old hub');
+
+    // The operator disconnects (the documented switch order): the old hub
+    // instance is removed and its 0600 credential file cleared.
+    await service.disconnect();
+    assert.deepEqual(disconnects, [`${OLD_HUB}#instance-old-hub`], 'the old hub instance is disconnected, not reused');
+    assert.equal(await store.load(), null, 'the old credential is cleared');
+
+    // A credential minted by the old hub may still be on disk after a crash;
+    // a switch must not leave it behind for the new hub's device flow.
+    await store.save({
+      instanceId: 'instance-stale',
+      instanceName: 'workstation',
+      slug: 'demo',
+      publicOrigin: 'https://demo.cloudpit.dev',
+      tunnelToken: TUNNEL_TOKEN,
+      instanceSecret: INSTANCE_SECRET,
+      connectorApiVersion: 1,
+    });
+    assert.notEqual(await store.load(), null);
+
+    const config = await service.setHubUrl('https://dev.cloudpit.dev');
+    assert.equal(config.hubUrl, NEW_HUB);
+    assert.equal(config.hubOrigin, 'https://dev.cloudpit.dev');
+    assert.equal(config.source, 'setting');
+    assert.equal(config.editable, true);
+    assert.equal(config.savedHubUrl, NEW_HUB);
+    assert.equal(await store.load(), null, 'the old hub credential file is cleared');
+    assert.equal(wiringBases.at(-1), NEW_HUB, 'the connector client is rebuilt on the new base');
+
+    const authorization = await service.connect();
+    assert.equal(authorization.userCode, 'NEW-CODE');
+    assert.equal(flowBases.at(-1), NEW_HUB, 'the next device flow enrolls on the new hub');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a revoked instance exposes Disconnect, clearing the stale credential without re-enrolling', async () => {
+  await withStore(async (store) => {
+    const service = createRemoteAccessService({
+      wiring: fakeWiring(() => 'revoked', store),
+      createTunnel: () => fakeTunnel(),
+      heartbeat: {
+        setTimeoutImpl: () => ({ unref() {} } as unknown as ReturnType<typeof setTimeout>),
+        clearTimeoutImpl: () => {},
+      },
+    });
+    await service.start();
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if ((await service.status()).status === 'revoked') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal((await service.status()).status, 'revoked');
+
+    const snapshot = await service.disconnect();
+    assert.equal(snapshot.status, 'disconnected');
+    assert.equal(await store.load(), null, 'the stale credential of the revoked hub is cleared');
+  });
+});
 test('a revoked instance can re-enroll: connect clears the stale credential and starts a fresh device flow', async () => {
   await withStore(async (store) => {
     let scheduled: (() => void) | null = null;

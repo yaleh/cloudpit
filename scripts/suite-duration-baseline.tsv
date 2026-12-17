@@ -886,3 +886,18 @@
 # ledger round contains it yet). One isolated bare run measured 1247 ms (tsx startup included),
 # so the row keeps a real reading below the top-8 slowest probe.
 1247	server/modules/cli/tests/connector-install.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/hub-url.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the shared hub-address model criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1460 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1460	server/modules/cloud/tests/hub-url.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-settings.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the saved instance hub setting criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1505 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1505	server/modules/cloud/tests/remote-access-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-config.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the hub-config HTTP surface criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1800 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1800	server/modules/cloud/tests/remote-access-config.test.ts

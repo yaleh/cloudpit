@@ -99,8 +99,29 @@ export { DeviceFlowError, describeDeviceFlowError, runDeviceFlow } from './devic
 export type { DeviceFlowInput, DeviceFlowOptions, DeviceFlowStatus } from './device-flow.service.js';
 
 export {
+  CONNECTOR_PATH,
   DEFAULT_PITLANE_BASE_URL,
   PITLANE_BASE_URL_ENV,
+  PitlaneHubUrlError,
+  normalizePitlaneHubUrl,
+  tryNormalizePitlaneHubUrl,
+} from './hub-url.js';
+export type { PitlaneHubUrl } from './hub-url.js';
+
+export {
+  CLOUDPIT_REMOTE_ACCESS_SETTINGS_ENV,
+  createRemoteAccessSettingsStore,
+  defaultRemoteAccessSettingsPath,
+  resolveRemoteAccessHubConfig,
+} from './remote-access.settings.js';
+export type {
+  RemoteAccessHubSource,
+  RemoteAccessSettingsReading,
+  RemoteAccessSettingsStore,
+  ResolvedRemoteAccessHub,
+} from './remote-access.settings.js';
+
+export {
   createCloudWiring,
 } from './cloud-wiring.service.js';
 export type { CloudWiring, CloudWiringOptions } from './cloud-wiring.service.js';
@@ -140,11 +161,13 @@ export type {
 // The M2 server surface: the four `/api/remote-access/*` endpoints, their
 // process-local coordinator, and the enrolled-session factory.
 export { createRemoteAccessModule, createRemoteAccessRouter } from './remote-access.routes.js';
+export type { RemoteAccessConfigDeps, RemoteAccessModuleOptions } from './remote-access.routes.js';
 export { createRemoteAccessService } from './remote-access.service.js';
 export { createConnectorSession } from './remote-access.session.js';
 export type {
   ConnectorSession,
   RemoteAccessAuthorization,
+  RemoteAccessHubConfig,
   RemoteAccessLogEvent,
   RemoteAccessService,
   RemoteAccessServiceOptions,

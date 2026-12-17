@@ -13,12 +13,19 @@
  * Nothing in a snapshot can carry a secret: the tunnel token and instance secret
  * never leave the credential store or a redacted log line.
  *
+ * Hub switching (gap-remote-access-hub-url-config): the wiring is replaceable.
+ * `setHubUrl` is legal only while `disconnected` — it disconnects/revokes the old
+ * hub state, clears the 0600 credentials, rebuilds the connector client against
+ * the new base and stays disconnected, so the next device flow enrolls on the
+ * new hub instead of reusing credentials minted by the old one.
+ *
  * Leaf discipline: only node builtins, `server/shared/**` and this package.
  */
 import { hostname } from 'node:os';
 
 import { AppError } from '@/shared/utils.js';
 
+import { DEFAULT_PITLANE_BASE_URL, normalizePitlaneHubUrl } from './hub-url.js';
 import { describeDeviceFlowError } from './device-flow.service.js';
 import { redactHeartbeatSecrets } from './heartbeat.service.js';
 import { createConnectorSession } from './remote-access.session.js';
@@ -26,9 +33,11 @@ import { CLOUDFLARED_PINNED_VERSION } from './cloudflared-binary.service.js';
 import type { CloudflaredRunState } from './cloudflared-manager.service.js';
 import type { DeviceAuthorization } from './connector-contract.types.js';
 import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import type { ResolvedRemoteAccessHub } from './remote-access.settings.js';
 import type {
   ConnectorSession,
   RemoteAccessAuthorization,
+  RemoteAccessHubConfig,
   RemoteAccessService,
   RemoteAccessServiceOptions,
   RemoteAccessSnapshot,
@@ -41,7 +50,8 @@ function viewState(state: CloudflaredRunState): string {
 }
 
 export function createRemoteAccessService(options: RemoteAccessServiceOptions): RemoteAccessService {
-  const { wiring } = options;
+  let wiring = options.wiring;
+  let hub: ResolvedRemoteAccessHub | null = options.hub ?? null;
   const now = options.now ?? (() => new Date());
   const emit = options.logger ?? (() => {});
 
@@ -197,6 +207,81 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
     return snapshot();
   }
 
+  /** The effective hub reading; a service without one derives a default-only view. */
+  function currentHub(): RemoteAccessHubConfig {
+    if (hub) {
+      return {
+        hubUrl: hub.hubUrl,
+        hubOrigin: hub.hubOrigin,
+        source: hub.source,
+        editable: hub.editable,
+        defaultHubUrl: hub.defaultHubUrl,
+        savedHubUrl: hub.savedHubUrl,
+      };
+    }
+    let hubOrigin = '';
+    try {
+      hubOrigin = new URL(wiring.baseUrl).origin;
+    } catch {
+      hubOrigin = '';
+    }
+    return {
+      hubUrl: wiring.baseUrl,
+      hubOrigin,
+      source: 'default',
+      editable: true,
+      defaultHubUrl: DEFAULT_PITLANE_BASE_URL,
+      savedHubUrl: null,
+    };
+  }
+
+  async function setHubUrl(rawHubUrl: string): Promise<RemoteAccessHubConfig> {
+    let normalized: ReturnType<typeof normalizePitlaneHubUrl>;
+    try {
+      normalized = normalizePitlaneHubUrl(rawHubUrl);
+    } catch (error) {
+      throw new AppError(error instanceof Error ? error.message : String(error), {
+        code: 'INVALID_HUB_URL',
+        statusCode: 400,
+      });
+    }
+    const current = currentHub();
+    if (current.source === 'env') {
+      throw new AppError('The Pitlane hub URL is managed by PITLANE_BASE_URL on this deployment.', {
+        code: 'HUB_URL_MANAGED_BY_ENV',
+        statusCode: 409,
+      });
+    }
+    await ensureStarted();
+    if (phase !== 'disconnected') {
+      throw new AppError('Disconnect remote access before switching hubs.', {
+        code: 'REMOTE_ACCESS_DISCONNECT_FIRST',
+        statusCode: 409,
+      });
+    }
+    if (!options.createWiring) {
+      throw new AppError('Remote access cannot be reconfigured in this process.', {
+        code: 'REMOTE_ACCESS_CONFIG_UNAVAILABLE',
+        statusCode: 500,
+      });
+    }
+    // Disconnect/revoke on the OLD hub and clear its local credentials before the
+    // new client exists, so nothing minted by the old hub can be replayed.
+    await disconnect();
+    wiring = options.createWiring(normalized.hubUrl);
+    const isDefault = normalized.hubUrl === current.defaultHubUrl;
+    hub = {
+      hubUrl: normalized.hubUrl,
+      hubOrigin: normalized.hubOrigin,
+      source: isDefault ? 'default' : 'setting',
+      editable: true,
+      defaultHubUrl: current.defaultHubUrl,
+      savedHubUrl: isDefault ? null : normalized.hubUrl,
+      problems: [],
+    };
+    return currentHub();
+  }
+
   return {
     start: ensureStarted,
     async status() {
@@ -233,5 +318,10 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
       await ensureStarted();
       return session ? session.lifecycle.readCredentials() : null;
     },
+    async config() {
+      await ensureStarted();
+      return currentHub();
+    },
+    setHubUrl,
   };
 }

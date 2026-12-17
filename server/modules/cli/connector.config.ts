@@ -7,14 +7,24 @@
  *   cloudpit connector --version
  *
  * The config file is JSON:
- *   { "instanceName"?: string, "machineId"?: string,
+ *   { "instanceName"?: string, "machineId"?: string, "hubUrl"?: string,
  *     "credentialsPath"?: string, "cloudflaredBinaryPath"?: string }
  * CLI flags override the file. `--hub` accepts either an origin
  * (`https://dev.cloudpit.dev`) or a full connector base URL
  * (`https://dev.cloudpit.dev/api/connector`).
+ *
+ * Hub precedence (gap-remote-access-hub-url-config):
+ *   `--hub` > config `hubUrl` > `PITLANE_BASE_URL` > the shipped default.
+ * `--hub` is therefore optional whenever a lower source exists.
  */
 import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+
+import {
+  DEFAULT_PITLANE_BASE_URL,
+  PITLANE_BASE_URL_ENV,
+  normalizePitlaneHubUrl,
+} from '../cloud/index.js';
 
 /** The vendored contract tag this connector implements (`vendor/connector-v1/VENDOR.json`). */
 export const CONNECTOR_CONTRACT = 'connector-api-v1.0.0';
@@ -29,6 +39,7 @@ export class ConnectorConfigError extends Error {
 export type ConnectorConfig = {
   instanceName?: string;
   machineId?: string;
+  hubUrl?: string;
   credentialsPath?: string;
   cloudflaredBinaryPath?: string;
 };
@@ -58,6 +69,7 @@ export type ConnectorReleaseIdentity = {
 const CONFIG_FIELDS = [
   'instanceName',
   'machineId',
+  'hubUrl',
   'credentialsPath',
   'cloudflaredBinaryPath',
 ] as const;
@@ -164,37 +176,40 @@ export async function loadConnectorConfigFile(configPath: string): Promise<Conne
   return config;
 }
 
+/**
+ * Canonical connector base for one hub address. The shared model owns the rules
+ * (loopback http exception, fixed `/api/connector` path); the CLI keeps its own
+ * error type so existing command/exit-code paths stay unchanged.
+ */
 export function resolveHubBaseUrl(raw: string): string {
-  let url: URL;
   try {
-    url = new URL(raw);
-  } catch {
-    throw new ConnectorConfigError(`Invalid --hub URL: ${raw}`);
+    return normalizePitlaneHubUrl(raw).hubUrl;
+  } catch (error) {
+    throw new ConnectorConfigError(error instanceof Error ? error.message : String(error));
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new ConnectorConfigError(`--hub must be an http(s) URL: ${raw}`);
-  }
-  url.search = '';
-  url.hash = '';
-  const trimmedPath = url.pathname.replace(/\/+$/, '');
-  url.pathname = trimmedPath === '' ? '/api/connector' : trimmedPath;
-  return url.toString().replace(/\/+$/, '');
 }
 
 export async function resolveConnectorConfig(
   parsed: ParsedConnectorArguments,
-  options: { loadConfigFile?: (configPath: string) => Promise<ConnectorConfig> } = {},
+  options: {
+    loadConfigFile?: (configPath: string) => Promise<ConnectorConfig>;
+    environment?: Readonly<Record<string, string | undefined>>;
+  } = {},
 ): Promise<ResolvedConnectorConfig> {
   if (!parsed.configPath) throw new ConnectorConfigError('Missing required --config <path>.');
-  if (!parsed.hub) throw new ConnectorConfigError('Missing required --hub <origin>.');
   const loadConfigFile = options.loadConfigFile ?? loadConnectorConfigFile;
+  const environment = options.environment ?? process.env;
   const fileConfig = await loadConfigFile(parsed.configPath);
   const merged: ConnectorConfig = { ...fileConfig };
   for (const field of CONFIG_FIELDS) {
     const override = parsed.overrides[field];
     if (override !== undefined) merged[field] = override;
   }
-  return { hubBaseUrl: resolveHubBaseUrl(parsed.hub), ...merged };
+  const candidate = parsed.hub
+    ?? merged.hubUrl
+    ?? environment[PITLANE_BASE_URL_ENV]?.trim()
+    ?? DEFAULT_PITLANE_BASE_URL;
+  return { hubBaseUrl: resolveHubBaseUrl(candidate), ...merged };
 }
 
 export function computeConnectorReleaseIdentity(options: {
