@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-moss
 title: Voice 小模型验证：MOSS-Transcribe-Diarize 0.9B 的 hotword 上下文与输出规范化
-status: ready
+status: done
 labels:
   - gap
   - voice
