@@ -118,14 +118,11 @@ Fix `goal/GOAL-057` so the merge succeeds (resolve the conflict or make the veri
 
 ## Blocker
 
-**2026-12-17T07:37:06.489Z — worker 未落地（exited-not-landed）**
+**2026-12-17T07:55:24.051Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=catch-up-develop: Auto-merging scripts/suite-duration-baseline.tsv
-Auto-merging server/shared/tests/architecture-ratchet.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
-Auto-merging server/shared/tests/cloudpit-goal-exit-gate.baseline.json
-CONFLICT (content): Merge conflict in server/shared/tests/cloudpit-goal-exit-gate.baseline.json
-Auto-merging server/shared/tests/cloudpit-goal-exit-gate.test.ts
+- 未落地原因：step=catch-up-develop: Auto-merging server/modules/providers/tests/provider-runtime-contract.test.ts
+CONFLICT (content): Merge conflict in server/modules/providers/tests/provider-runtime-contract.test.ts
+Auto-merging server/modules/providers/tests/session-synchronizer-exclusions.test.ts
 Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：e53d3a82-3dcc-41d2-a589-c21df05d574b
+- session_id：8b56b125-11cd-431a-8d54-3028dd695de2
