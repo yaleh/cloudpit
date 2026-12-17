@@ -67,10 +67,17 @@ The `cloudpit connector` command and release shim exist, with tests for the auth
 - tasks/gap-remote-access-connector-cli.md
 - server/modules/cli/connector.config.ts (new)
 - server/modules/cli/connector.command.ts (new)
+- server/modules/cli/connector.session.ts (new)
+- server/modules/cli/connector.tunnel.ts (new)
+- server/modules/cli/cli-help.ts (new)
 - server/modules/cli/cli.service.ts
 - server/modules/cli/cli.module.ts
 - server/modules/cli/index.ts
 - server/modules/cli/tests/connector-cli.test.ts (new)
+- server/modules/cloud/tests/remote-access.routes.test.ts
+- server/shared/tests/server-import-cycle-budget.test.ts
+- server/shared/tests/server-import-cycle-budget.baseline.json
+- server/shared/tests/architecture-ratchet.baseline.json
 - scripts/connector.mjs (new release shim) or scripts/install-connector-shim.sh (new)
 - docs/operations/remote-access-connector.md
 - docs/releases/v3.2.0-m2-connector.3.md (new)
@@ -82,10 +89,10 @@ The `cloudpit connector` command and release shim exist, with tests for the auth
 - Pitlane: `gap-p0-real-account-e2e` (AC-007) — the harness's `connectorCmd` template is `node …/connector.mjs --config {configPath} --hub {hubOrigin}`; this CLI is the released artifact that makes it pass.
 - Cloudpit implementation: `gap-remote-access-server-surface` (done, code `697b2af87`); the CLI composes the same `server/modules/cloud/` services.
 - Contract: `connector-api-v1.0.0` @ `b4d53c9` (vendored under `vendor/connector-v1/`).
-- dev hub base: `https://dev.cloudpit.dev/api/connector`; prod default `https://hub.cloudpit.dev/api/connector`.
+- dev hub base: `https://dev.cloudpit.dev/api/connector`; prod default: `https://hub.cloudpit.dev/api/connector`.
 - Credentials: default `<data dir>/cloud-connector/credentials.json` (0600), override `CLOUD_CONNECTOR_CREDENTIALS_PATH`.
 - Release pin: the human will cut the tag after this lands; the CLI must report the release identity but must not cut it.
 
 ## ADR-007
 
-该轴仍暗,理由:本任务只新增一个 CLI 命令与发布 shim，复用既有 cloud 模块，不新增跨目录依赖边；L_D/L_G 图未变。
+该轴仍暗,理由:本任务只新增一个 CLI 命令与发布 shim，复用既有 cloud 模块；新增的 cli→cloud 单向边已按 AC-394 leaf 登记，目录环仍为 0。
