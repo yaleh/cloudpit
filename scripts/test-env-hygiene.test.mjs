@@ -49,7 +49,8 @@ test('npm run test:server scrubs the live-server host env and provisions a migra
     `the entrypoint must report its environment (status=${result.status}, stderr=${result.stderr})`,
   );
 
-  const reading = JSON.parse(result.stdout.trim().split('\n').at(-1));
+  const lastLine = result.stdout.trim().split('\n').at(-1) ?? '';
+  const reading = JSON.parse(lastLine);
   // DATABASE_PATH is the one family member that must be REPLACED rather than dropped (the suite
   // needs a database); it is asserted below against the suite-owned path.
   for (const name of Object.keys(POISON).filter((key) => key !== 'DATABASE_PATH')) {
