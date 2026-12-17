@@ -37,3 +37,10 @@ export type { CloudCredentialsStore, StoredConnectorCredentials } from './cloud-
 
 export { DeviceFlowError, describeDeviceFlowError, runDeviceFlow } from './device-flow.service.js';
 export type { DeviceFlowInput, DeviceFlowOptions, DeviceFlowStatus } from './device-flow.service.js';
+
+export {
+  DEFAULT_PITLANE_BASE_URL,
+  PITLANE_BASE_URL_ENV,
+  createCloudWiring,
+} from './cloud-wiring.service.js';
+export type { CloudWiring, CloudWiringOptions } from './cloud-wiring.service.js';

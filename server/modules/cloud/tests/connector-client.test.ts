@@ -23,6 +23,7 @@ import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   rmSync,
   statSync,
@@ -42,6 +43,11 @@ import {
 } from '../connector-contract.types.js';
 import { createConnectorClient } from '../connector-client.service.js';
 import { runDeviceFlow } from '../device-flow.service.js';
+import {
+  DEFAULT_PITLANE_BASE_URL,
+  PITLANE_BASE_URL_ENV,
+  createCloudWiring,
+} from '../cloud-wiring.service.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -394,5 +400,30 @@ test('AC3: the credential store refuses a group/world-readable file', async () =
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('AC5: PITLANE_BASE_URL is configurable and not hard-coded in source', () => {
+  const previous = process.env[PITLANE_BASE_URL_ENV];
+  try {
+    delete process.env[PITLANE_BASE_URL_ENV];
+    assert.equal(createCloudWiring().baseUrl, DEFAULT_PITLANE_BASE_URL);
+    process.env[PITLANE_BASE_URL_ENV] = 'http://127.0.0.1:8787/api/connector';
+    assert.equal(createCloudWiring().baseUrl, 'http://127.0.0.1:8787/api/connector');
+    assert.throws(
+      () => createCloudWiring({ baseUrl: 'http://example.com/api/connector' }),
+      /HTTPS/,
+    );
+
+    const sources = [readFileSync(path.join(REPO_ROOT, 'server/cloud-wiring.ts'), 'utf8')];
+    for (const name of readdirSync(path.join(REPO_ROOT, 'server/modules/cloud'))
+      .filter((entry) => entry.endsWith('.ts'))) {
+      sources.push(readFileSync(path.join(REPO_ROOT, 'server/modules/cloud', name), 'utf8'));
+    }
+    assert.equal(sources.flatMap((source) => source.match(/hub\.cloudpit\.dev/g) ?? []).length, 1);
+    assert.equal(sources.flatMap((source) => source.match(/api\/connector/g) ?? []).length, 1);
+  } finally {
+    if (previous === undefined) delete process.env[PITLANE_BASE_URL_ENV];
+    else process.env[PITLANE_BASE_URL_ENV] = previous;
   }
 });
