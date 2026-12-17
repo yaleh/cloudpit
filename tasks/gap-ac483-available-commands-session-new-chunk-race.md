@@ -165,9 +165,18 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 ### 8. provider-test LOC 棘轮（上轮 fan-in 红因，本轮修）
 
 - 上轮 fan-in suite 的唯一红：`provider test LOC 107843 exceeds the 107745-line budget`（`server/modules/providers/tests/provider-runtime-contract.test.ts`）。本任务在 `agy-resident-acp.test.ts` 净增 98 行，是单 chunk 臂与 (j) 主机隔离/歧义臂的**真实行为断言**，不是复制兄弟 provider 文件，也不是共享 helper 重复。
-- 按该棘轮既有机制（`RECORDED CHANGE (date, task-id): re-pinned X → Y (+N), measured on the merged tree`）在 `provider-runtime-contract.test.ts` 追加说明并重钉 `107,745 → 107,843 (+98)`；读数取自 merge develop `f8dcb17d1` 后的树（本分支 HEAD 的合并提交 `74d378fcd`）。
+- 按该棘轮既有机制（`RECORDED CHANGE (date, task-id): re-pinned X → Y (+N), measured on the merged tree`）在 `provider-runtime-contract.test.ts` 追加说明并重钉 `107,745 → 107,843 (+98)`；读数取自 merge develop `f8dcb17d1` 后的树（本分支的合并提交 `74d378fcd`），随后又 merge 了 develop 只带来 `tasks/<id>.md` 的提交，provider 测试语料未变。
 - 重钉后同一文件直跑：`npx tsx --tsconfig server/tsconfig.json --test server/modules/providers/tests/provider-runtime-contract.test.ts` → `exit=0`，`tests 10 / pass 10 / fail 0`。
 - 棘轮语义未放宽：仍只对该文件之外的全部 `.ts` 计数，only-shrinks 规则对后续仍生效。
+
+### 9. 续做轮收尾读数（HEAD `0212b7f13`，merge develop 后）
+
+- `provider-runtime-contract.test.ts`：`exit=0`，`pass 10 / fail 0`；
+- `agy-resident-acp.test.ts`：`exit=0`，`pass 12 / fail 0`；
+- `agy-contract.test.ts`：`exit=0`，`pass 12 / fail 0`；
+- `anti-drift-touches-check --merge-target develop`：`ANTI-DRIFT OK`（5 actual files，全在 9 条 Touches 内）；
+- `registry-bare-filename-scan --check`：`exit=1`，输出为 `known-sample supervisor-bus-identity.sh not found` 的扫描器自检——该已知样本 `plugin/scripts/quay-deliver.ts` 在 develop 树也不存在（`git ls-tree develop plugin/scripts/quay-deliver.ts` 空），属非 quay-shaped 根上的已知 not-applicable，不是本任务钉死的裸文件名；
+- 工作树 `git status` 干净；`pgrep -af fake-agy` 无输出。
 
 ## Touches
 
@@ -192,4 +201,4 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 - run_id：wk-prod-anchor
 - session_id：4fce6f9b-f47a-4b73-ba9a-6c18b54c6326
 
-**2026-12-17T20:0xZ — 续做轮处置**：真因是本任务新增的 provider 测试行为断言使合并语料越过旧 pin（107,745）。已在同一测试文件追加 RECORDED CHANGE 并重钉 107,843（见 Evidence §8），直跑该文件 10/10 绿；分支已重新 merge develop `f8dcb17d1`（合并提交 `74d378fcd`），重拧后待 driver 重跑 fan-in。
+**2026-12-17T12:10Z — 续做轮处置**：真因是本任务新增的 provider 测试行为断言使合并语料越过旧 pin（107,745）。已在同一测试文件追加 RECORDED CHANGE 并重钉 107,843（见 Evidence §8），直跑该文件 10/10 绿；分支已重新 merge develop `f8dcb17d1`（合并提交 `74d378fcd`）并再 merge 后续的 task-file 提交（HEAD `0212b7f13`），重钉后待 driver 重跑 fan-in。
