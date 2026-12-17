@@ -40,15 +40,38 @@ Move provider-conversation-search.ts and the newest root leaf(s) into the existi
 - recorded_at: 2026-12-17T01:57:40.140Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `god-package-server-shared-regrowth`（routine `architecture-analysis`，runId `architecture-analysis-1797472660140`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `god-package-server-shared-regrowth`（routine `architecture-analysis`，runId `architecture-analysis-1797472660140`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+
+## Evidence
+
+复核与处置（2026-12-17，worker 派发链执行；⛔ 非例程代跑）：
+
+- 复核：本任务分支上 `architecture-ratchet.test.ts` 的 `measureGodPackages`（唯一扫描器）实测 `server/shared direct=21 files=98 lines=17482 entities=769 fanOut=5 fanIn=973`，与 finding 的 21 个根级 .ts 文件一致。
+- 处置 A：`server/shared/provider-conversation-search.ts` 搬入既有 `server/shared/messages/`；4 个消费者（providers/list/{agy,claude,codex}、providers/services/sessions）改为 `@/shared/messages/provider-conversation-search.js`。
+- 处置 B：根叶子 `server/shared/composition.ts` 搬入既有 `server/shared/ports/`；`server/main.ts` 与 `composition-root-module-registration.test.ts` 改为 `@/shared/ports/composition.js`（源码文本读取路径同步）。
+- 处置后读数：`server/shared direct=19 files=98 lines=17482 entities=769 fanOut=5 fanIn=973`；`ls server/shared/*.ts | wc -l` = 19（<=19，回到 archguard tooManyFiles floor 20 之下）。
+- 棘轮下调：同提交把 `server/shared/tests/architecture-ratchet.baseline.json` 的 `godPackages["server/shared"].directFiles` 20 -> 19；未上调任何读数（lines/entities/fanOut/fanIn 保持原 pin）。
+- fanIn 残余：973 是递归 fanIn 读数，目录内搬迁不改变 relation 口径；本任务如实记录为残余，⛔ 不声称 fanIn 可借拆目录降低。
+- L_G server-import-cycle-budget: cycles=0 (files=950, staticEdges=3868, dynamicEdges=7)
+- 验证读数：`npx tsx --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` 9/9 pass（`(instrument-godPackages)` 绿）；`composition-root-module-registration.test.ts` 3/3 pass；`server-import-cycle-budget.test.ts` 19/19 pass（`sccs=[]`）；`cloudpit-goal-exit-gate.test.ts` 19/19 pass；`npx tsc --noEmit -p server/tsconfig.json` exit 0。
 
 ## Touches
-- `server/shared/provider-conversation-search.ts`
+- `server/shared/messages/provider-conversation-search.ts` (moved here)
+- `server/shared/ports/composition.ts` (moved here)
+- `server/shared/provider-conversation-search.ts` (moved out; rename source)
+- `server/shared/composition.ts` (moved out; rename source)
+- `server/main.ts`
+- `server/modules/providers/list/agy/agy-conversation-search.provider.ts`
+- `server/modules/providers/list/claude/claude-conversation-search.provider.ts`
+- `server/modules/providers/list/codex/codex-conversation-search.provider.ts`
+- `server/modules/providers/services/sessions/session-conversations-search.service.ts`
+- `server/shared/tests/composition-root-module-registration.test.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json`
 - `server/shared/import-graph.ts`
 - `server/shared/bounded-approval-ledger.ts`
 - `server/shared/index.ts`
