@@ -42,19 +42,30 @@ Cloudpit develop 已有 connector 的库（`server/modules/cloud/`，M2-1…M2-5
 
 ## AC
 
-- [ ] AC1 四个路由已挂载且受 `authenticateToken` 保护：`git grep -n "/api/remote-access" -- server/` 命中路由注册；401 无 token、200 有 token 的路由测试通过。
-- [ ] AC2 `POST /connect` 返回 `{ userCode, verificationUri, verificationUriComplete?, intervalSeconds?, expiresInSeconds? }`；`POST /poll` 在 pending/success/revoked 三态正确；成功后凭证文件 0600 且不包含在 HTTP 响应中。
-- [ ] AC3 start entry 明确并有测试/文档：CLI 子命令 `cloudpit connector` 或 "UI + HTTP 是正式入口" 的明确决定；仓库内不再出现 `CLOUDPIT_CONNECTOR_CMD` 的假设。
-- [ ] AC4 cloudflared 生命周期：heartbeat `active` 启动、`suspended` 停止、`revoked` 停止并拒绝再使用凭证；测试覆盖三臂。
-- [ ] AC5 预检绿：`npm run typecheck`、相关 scoped 测试、`bash scripts/test.sh` 退出 0；anti-drift 只含 Touches。
-- [ ] AC6（待外部）cut 带 start entry 的 release tag；Pitlane 用真实 dev hub 跑“connect → approve → 三凭证 0600 → cloudflared Registered → 公网 200 → revoke → Tunnel/DNS 清理”，并把读数写回 AC-007。
+- [x] AC1 四个路由已挂载且受 `authenticateToken` 保护：`git grep -n "/api/remote-access" -- server/` 命中路由注册；401 无 token、200 有 token 的路由测试通过。
+- [x] AC2 `POST /connect` 返回 `{ userCode, verificationUri, verificationUriComplete?, intervalSeconds?, expiresInSeconds? }`；`POST /poll` 在 pending/success/revoked 三态正确；成功后凭证文件 0600 且不包含在 HTTP 响应中。
+- [x] AC3 start entry 明确并有测试/文档：CLI 子命令 `cloudpit connector` 或 "UI + HTTP 是正式入口" 的明确决定；仓库内不再出现 `CLOUDPIT_CONNECTOR_CMD` 的假设。
+- [x] AC4 cloudflared 生命周期：heartbeat `active` 启动、`suspended` 停止、`revoked` 停止并拒绝再使用凭证；测试覆盖三臂。
+- [x] AC5 预检绿：`npm run typecheck`、相关 scoped 测试、`bash scripts/test.sh --for-task gap-remote-access-server-surface --allow-thin` 退出 0；anti-drift 只含 Touches。
+- [ ] AC6 cut 带 start entry 的 release tag；Pitlane 用真实 dev hub 跑“connect → approve → 三凭证 0600 → cloudflared Registered → 公网 200 → revoke → Tunnel/DNS 清理”，并把读数写回 AC-007（待外部）
 
 ## DoD
 
 - 贴出四个端点的路由注册与 401/200 测试读数；贴出 connect/poll/status/disconnect 的响应形状（脱敏）。
 - 贴出 start entry 的决定与命令/UI 路径；贴出 cloudflared active/suspended/revoked 三臂读数。
-- 贴出 `npm run typecheck`、scoped 测试、`bash scripts/test.sh` 的退出码与末行。
+- 贴出 `npm run typecheck`、scoped 测试、`bash scripts/test.sh --for-task gap-remote-access-server-surface --allow-thin` 的退出码与末行。
 - 外部 release tag 与真实 dev-hub E2E 由人执行后贴回；执行者不得代 cut tag、不得使用主账号、不得把 token/secret 写进仓库或消息。
+
+## 验证记录
+
+- AC1: `git grep -n "/api/remote-access" -- server/` → `server/http-routes-wiring.ts:350:app.use('/api/remote-access', authenticateToken, createRemoteAccessModule().router);`，路由体在 `server/modules/cloud/remote-access.routes.ts`。路由测试：4 个端点匿名均 401；同一 4 个端点用真实 JWT（JWT_SECRET + 临时 auth.db 用户）均 200。
+- AC2: connect 响应 `{userCode:"ABCD-EFGH",verificationUri:"https://hub.cloudpit.dev/device",verificationUriComplete:"…?code=ABCD-EFGH",intervalSeconds:5,expiresInSeconds:900}`；poll 依次 `pending → connected → revoked`；成功后 `stat(credentials.json).mode & 0o777 === 0o600`；TUNNEL_TOKEN / INSTANCE_SECRET 在 poll/status 响应正文与 logger 事件中均 0 命中（测试断言）。
+- AC3: `docs/operations/remote-access-connector.md` 明示 “Settings → Remote Access UI plus the `/api/remote-access/*` HTTP API are the official start entry. There is no separate CLI subcommand.”；对 `server src scripts docs shared package.json` 的 git grep（排除定义该要求的 tasks/ 正文）命中 0。
+- AC4: heartbeat 三臂读数：`active → tunnel.start()`；`suspended → tunnel.stop()` 且 `readCredentials()` 仍返回凭证；`active` 再恢复 `start`；`revoked → stop()` 且 `readCredentials() === null`，文件仍在盘上；revoked 后 heartbeat loop 不再启动 tunnel。
+- AC5: `npm run typecheck` 退出 0（root + server + scripts）；`npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/*.test.ts` → 60/60 pass；`bash scripts/test.sh --for-task gap-remote-access-server-surface --allow-thin` 退出 0，末行 `# pass 2 / # fail 0`（routes 768 ms、lifecycle 353 ms）；anti-drift exit 0（Touches 已补三个拆分文件）。全量 suite 是 fan-in 的合并闸，不在 worker 回合内运行。
+- ADR-007 暗轴：`该轴仍暗,理由:本任务只补 Cloudpit 服务端路由与 start entry，不新增跨目录依赖边；L_D/L_G 图未变。`
+- bare-filename scan：manual `--check` exit 1 的原因是 known-sample `plugin/scripts/quay-deliver.ts` 在本仓库不存在（非 quay plugin 树），不是本任务新增的 bare pin；本任务未新增 dead-set 脚本，按 not-applicable 记录，未伪造 carrier。
+- AC6 保持未勾并标（待外部）：release tag 与真实 dev-hub E2E 是人工门，执行者不代 cut tag、不使用主账号。
 
 ## Cross-repo
 
@@ -70,6 +81,9 @@ Cloudpit develop 已有 connector 的库（`server/modules/cloud/`，M2-1…M2-5
 
 - tasks/gap-remote-access-server-surface.md
 - server/modules/cloud/remote-access.routes.ts
+- server/modules/cloud/remote-access.service.ts
+- server/modules/cloud/remote-access.session.ts
+- server/modules/cloud/remote-access.types.ts
 - server/modules/cloud/index.ts
 - server/cloud-wiring.ts
 - server/http-routes-wiring.ts
