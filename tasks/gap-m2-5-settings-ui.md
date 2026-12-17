@@ -67,6 +67,7 @@ Checker + UI tests green; `npm run typecheck` exits 0; a mobile-viewport Playwri
 - `npm run typecheck` -> exit 0; oxlint on the new/changed frontend files -> clean.
 - `server/shared/tests/architecture-ratchet.test.ts` 9/9, `frontend-import-cycle-budget.test.ts` pass, `server-import-cycle-budget.test.ts` 16/16, `server/shared/tests/quay-test-script.test.ts` 20/20 (baseline row added for the new server test).
 - docs-check README/settings facts fixed for the new tab; the one remaining facts finding (`docs/admin/diagnostics.md` package version 3.2.0 vs 3.1.0) is pre-existing develop drift, unrelated to this task.
+- Re-verified on rebuilt base 2026-12-17 (worktree `gap-m2-5-settings-ui`, merge of develop b50254744): checker exit 0, tab vitest 5/5, tamper control exit 1 then restore exit 0, conformance 3/3, `npm run typecheck` exit 0, anti-drift Touches OK (26 files all within declared Touches), `registry-bare-filename-scan --check` exit 1 is the known non-quay-tree canary red (pre-existing, not-applicable in this repo).
 
 ## Dark axis
 
