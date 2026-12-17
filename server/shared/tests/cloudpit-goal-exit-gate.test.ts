@@ -103,6 +103,13 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // acyclic (sccs=[], cycleGroups untouched) and utilsLineCount is unchanged
   // at 116. Added here and to cloudpit-goal-exit-gate.baseline.json together,
   // exactly as the recorded-change contract requires.
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-m2-3-public-origin): the
+  // remote-access/connector tree (M2) lands in `modules/cloud`. It is a leaf:
+  // its services import only `server/shared/**` and node builtins, and no other
+  // `server/modules/**` directory imports it (the boot entry applies its
+  // posture before the composition root evaluates). Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, as the contract requires;
+  // the directory graph stays acyclic and `utilsLineCount` is unchanged.
   'modules/cloud',
   'modules/cockpit',
   // SIXTH RECORDED CHANGE (2026-11-08,

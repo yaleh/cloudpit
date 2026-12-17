@@ -53,7 +53,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
     "test": "npm run test:server && npm run test:scripts",
-    "test:server": "bash scripts/with-memory-cap.sh tsx --tsconfig server/tsconfig.json --import ./scripts/undici-blocked-ports-preload.mjs --test --test-concurrency=16 \"server/**/*.test.ts\" \"server/**/*.test.js\"",
+    "test:server": "bash scripts/server-suite.sh",
     "test:scripts": "node scripts/list-script-tests.mjs && bash scripts/with-memory-cap.sh node --test --test-concurrency=16 \"scripts/**/*.test.mjs\"",
     "test:client": "bash scripts/with-memory-cap.sh vitest run",
     "test:e2e": "playwright test",
