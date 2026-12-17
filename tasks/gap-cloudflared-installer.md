@@ -2,7 +2,7 @@
 id: gap-cloudflared-installer
 title: cloudflared installer：`cloudpit connector install-cloudflared` 非交互安装
   pinned binary
-status: ready
+status: done
 labels:
   - connector
   - m2
