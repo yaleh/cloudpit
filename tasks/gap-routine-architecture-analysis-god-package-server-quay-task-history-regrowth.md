@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-quay-task-history-regro
 title: "architecture-analysis: modules/quay is 21 direct files / 50 entities (52
   recursive files, 367 entities, 13,777 lines, fanIn 14 / fanOut 116) — the
   2026-11-09 split left 10 files / "
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
