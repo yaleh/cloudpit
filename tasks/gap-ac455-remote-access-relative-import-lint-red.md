@@ -2,7 +2,7 @@
 id: gap-ac455-remote-access-relative-import-lint-red
 title: AC-455 目标退出结构门因 remote-access 拆包的前端相对 import 违反 no-restricted-imports
   判红：6 处改走 @/ 别名并整链复验绿
-status: todo
+status: ready
 labels:
   - gap
   - defect
