@@ -57,8 +57,15 @@ Move provider-conversation-search.ts and the newest root leaf(s) into the existi
 - 处置后读数：`server/shared direct=19 files=98 lines=17482 entities=769 fanOut=5 fanIn=973`；`ls server/shared/*.ts | wc -l` = 19（<=19，回到 archguard tooManyFiles floor 20 之下）。
 - 棘轮下调：同提交把 `server/shared/tests/architecture-ratchet.baseline.json` 的 `godPackages["server/shared"].directFiles` 20 -> 19；未上调任何读数（lines/entities/fanOut/fanIn 保持原 pin）。
 - fanIn 残余：973 是递归 fanIn 读数，目录内搬迁不改变 relation 口径；本任务如实记录为残余，⛔ 不声称 fanIn 可借拆目录降低。
-- L_G server-import-cycle-budget: cycles=0 (files=950, staticEdges=3868, dynamicEdges=7)
+- L_G server-import-cycle-budget: cycles=0 (files=953, staticEdges=3875, dynamicEdges=8) —— 合并 develop `ceea94ab` 后重量；机制读数 cycles=0 不变（先前 950/3868/7）。
 - 验证读数：`npx tsx --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` 9/9 pass（`(instrument-godPackages)` 绿）；`composition-root-module-registration.test.ts` 3/3 pass；`server-import-cycle-budget.test.ts` 19/19 pass（`sccs=[]`）；`cloudpit-goal-exit-gate.test.ts` 19/19 pass；`npx tsc --noEmit -p server/tsconfig.json` exit 0。
+
+本轮续做复核（2026-12-17 合并 develop 后重测；⛔ 未改任何无关测试）：
+
+- `ls server/shared/*.ts | wc -l` = 19；`architecture-ratchet.test.ts` 9/9 pass（`server/shared direct=19 files=98 lines=17482 entities=769 fanOut=5 fanIn=978`，fanIn 因 develop 新增消费者 973→978，仍属残余）；`composition-root-module-registration.test.ts` 3/3 pass；`server-import-cycle-budget.test.ts` 16/16 pass（`sccs=[]`）；`npx tsc --noEmit -p server/tsconfig.json` exit 0。anti-drift：9 个实际改动文件全部在 `## Touches` 内。
+- 套件红与 delta 无关（已复核，非本任务引起）：上一轮 suite 红的 5 个文件 = develop 基线红集本身（`.quay/develop-red-set.json`，develop `ceea94ab`，`nonCleanSince=2026-12-16T08:36:47`，`consecutiveNonClean=23`）。同轮 develop 基线重跑日志 `.quay/fan-in-suite-gap-routine-architecture-analysis-god-package-server-quay-task-history-regrowth~wk-prod-anchor~baseline-1797475591923-610170.log` 逐条复现同一批红与同一 failure 文本（仅隔离 HOME 临时路径不同）：session-filter-realdata / fleet-cli-contracts / session-rename-writeback / voice-realtime-omission-fill-params-source / session-synchronizer-exclusions。机械 delta-relatedness 判定全部 UNRELATED，且 5 个测试均不 import 本任务搬迁的两个模块。
+- 机制级根因（本轮实测，属任务外处置面）：机械 fan-in 的 baseline A/B 用 `compareFailureSignatures` 比对 failure 文本，而上述失败文本内嵌每轮不同的隔离 HOME 临时路径 ⇒ 被判 `changed-assertion`；同时 develop-red-set 的自动修复任务立案失败 —— `--develop-red-reading` 返回 `action: filing-failed`，原因 `Cannot find module '/data/home/yale/work/claudecodeui/packages/quay-native/bin/quay-native.ts'`（该工作区无 `packages/` 目录）。⇒ 批次阻塞需在任务外修复（补 quay-native 入口使自动立案成功，或修复 develop 基线的隔离 HOME 种子），⛔ 不是本任务 delta 可处置面。
+- 死集扫描（registry-bare-filename-scan）：本 worktree 非 quay-shaped（无 `plugin/` carrier、canary sample 缺失）⇒ `--check` exit 1，`--check-delta develop` 报 "collector or the script universe is broken, not 'no such ref'"（`refs=0`）。判定 not-evaluated / not-applicable，⛔ 不造 carrier。
 
 ## Touches
 - `server/shared/messages/provider-conversation-search.ts` (moved here)
