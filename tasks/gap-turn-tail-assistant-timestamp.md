@@ -48,16 +48,16 @@ transcript 里的时间戳显示不一致：user 行始终有时间戳，但每�
 
 ## AC
 
-- [ ] AC1 【TDD 红】新增 `src/modules/chat/transcript/tests/turnTailTimestamp.test.tsx`，在实现前运行并产出失败输出；失败原因是 `nextMessage`/`isTurnLast` 不存在，而非环境或 fixture 错误。
-- [ ] AC2 【回合末尾一次】单个回合内 assistant 行（thought、`tool_use`、正文）只有**最后一行**渲染时间戳；同一回合的中间 assistant 行不渲染时间戳。user 行每行仍带时间戳（行为不变）。
-- [ ] AC3 【进行中不显示 ①a】`isInFlightTurn` 为真（回合进行中）时，末尾 assistant 行**不**渲染时间戳；回合结束后重新渲染才出现。
-- [ ] AC4 【tool_use 也算末尾 ③a】当回合最后一行是 `tool_use` 时，时间戳渲染在工具卡片**下方**；该行的操作条外层门控被放宽到能容纳这一情形（被分组的 tool 尾巴仍画出操作条）。
-- [ ] AC5 【②b 操作条内】末尾时间戳仍在既有 copy/speak/fork 操作条容器内，不新增独立的一行/独立容器。
-- [ ] AC6 【导出同步】`export/TranscriptExportDocument.tsx` 传入 `nextMessage`；静态导出中 assistant 回合末尾仍带时间戳（不会整体消失），且导出侧行为等价于「回合已结束」。
-- [ ] AC7 【单次遍历】`ChatMessagesPane.tsx` 的 `nextMessageFor` 与 `prevMessageFor` 由同一个 `useMemo`/同一次遍历产出，不对 `groupedVisibleMessages` 再遍历一遍。
-- [ ] AC8 【棘轮】`server/shared/tests/architecture-ratchet.test.ts` 全绿；`architecture-ratchet.baseline.json` 的 `note` 含本任务的 RECORDED CHANGE 条目，`oversizeFiles`/`lineBudget` 两个维度数值等于实测值；`TranscriptExportDocument.tsx` 未超 260 行新文件上限。
-- [ ] AC9 【质量门】`npm run typecheck` 退出 0；`npx oxlint` 对每个改动文件退出 0；`bash scripts/test.sh --for-task gap-turn-tail-assistant-timestamp --allow-thin` 全绿。
-- [ ] AC10 【范围】除 Touches 列出的文件外无改动；不新增 provider、不改 `useChatMessages` 的 type 词表、不动 `forkAnchorId` 语义。
+- [x] AC1 【TDD 红】新增 `src/modules/chat/transcript/tests/turnTailTimestamp.test.tsx`，在实现前运行并产出失败输出；失败原因是 `nextMessage`/`isTurnLast` 不存在，而非环境或 fixture 错误。
+- [x] AC2 【回合末尾一次】单个回合内 assistant 行（thought、`tool_use`、正文）只有**最后一行**渲染时间戳；同一回合的中间 assistant 行不渲染时间戳。user 行每行仍带时间戳（行为不变）。
+- [x] AC3 【进行中不显示 ①a】`isInFlightTurn` 为真（回合进行中）时，末尾 assistant 行**不**渲染时间戳；回合结束后重新渲染才出现。
+- [x] AC4 【tool_use 也算末尾 ③a】当回合最后一行是 `tool_use` 时，时间戳渲染在工具卡片**下方**；该行的操作条外层门控被放宽到能容纳这一情形（被分组的 tool 尾巴仍画出操作条）。
+- [x] AC5 【②b 操作条内】末尾时间戳仍在既有 copy/speak/fork 操作条容器内，不新增独立的一行/独立容器。
+- [x] AC6 【导出同步】`export/TranscriptExportDocument.tsx` 传入 `nextMessage`；静态导出中 assistant 回合末尾仍带时间戳（不会整体消失），且导出侧行为等价于「回合已结束」。
+- [x] AC7 【单次遍历】`ChatMessagesPane.tsx` 的 `nextMessageFor` 与 `prevMessageFor` 由同一个 `useMemo`/同一次遍历产出，不对 `groupedVisibleMessages` 再遍历一遍。
+- [x] AC8 【棘轮】`server/shared/tests/architecture-ratchet.test.ts` 全绿；`architecture-ratchet.baseline.json` 的 `note` 含本任务的 RECORDED CHANGE 条目，`oversizeFiles`/`lineBudget` 两个维度数值等于实测值；`TranscriptExportDocument.tsx` 未超 260 行新文件上限。
+- [x] AC9 【质量门】`npm run typecheck` 退出 0；`npx oxlint` 对每个改动文件退出 0；`bash scripts/test.sh --for-task gap-turn-tail-assistant-timestamp --allow-thin` 全绿。
+- [x] AC10 【范围】除 Touches 列出的文件外无改动；不新增 provider、不改 `useChatMessages` 的 type 词表、不动 `forkAnchorId` 语义。
 
 ## DoD
 
@@ -99,3 +99,35 @@ transcript 里的时间戳显示不一致：user 行始终有时间戳，但每�
 - 新测试放 `src/modules/chat/transcript/tests/`（同目录已有 `closedSurfaceUnmountInvariant.test.tsx`）；fixture 模式参照 `src/modules/chat/tests/forkFromAssistantReply.test.tsx`。
 - `src` 测试不在 `scripts/suite-duration-baseline.tsv` 内，无需补基线行。
 - AC 自测命令必须带 `--for-task gap-turn-tail-assistant-timestamp`，不得跑全量 suite（全量会触发 suite-scope-check 中止）。
+
+## Evidence
+
+### TDD 红 → 绿（同一命令）
+
+- 红（实现前）：`npx vitest run src/modules/chat/transcript/tests/turnTailTimestamp.test.tsx` → exit 1，`Tests 4 failed (4)`，四条均为行为缺陷、非环境/fixture 错误：
+  - `a mid-turn thought must not draw a timestamp`（当时首行未分组 ⇒ 有）
+  - `a turn in flight must not draw its tail timestamp`
+  - `the tool card ending a turn must draw the timestamp`
+  - `the export must not draw a mid-turn timestamp`
+- 绿（实现后）：同一命令 exit 0，`Test Files 1 passed (1)` / `Tests 4 passed (4)`。
+
+### 质量门
+
+- `npm run typecheck` → exit 0（tsconfig.json / server/tsconfig.json / scripts/tsconfig.json 三个工程）。
+- `npx oxlint <四个改动文件>` → exit 0（仅既有 warning，无 error）。
+- `bash scripts/test.sh --for-task gap-turn-tail-assistant-timestamp --allow-thin` → exit 0，`# pass 1` / `# fail 0`；suite-scope-check `PASS`，`__PERFILE__ ... turnTailTimestamp.test.tsx passed=true`。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → exit 0，9/9 通过。
+
+### 架构棘轮（RECORDED CHANGE）
+
+- 实测 `MessageComponent.tsx` 908 → 932、`ChatMessagesPane.tsx` 857 → 864，`lineBudget.totalLines` 314222 → 314253；`architecture-ratchet.baseline.json` 的 `note` 已追加本任务 RECORDED CHANGE 条目，`oversizeFiles` 与 `lineBudget.grandfathered` 两处数值均改为实测值，未上调任何阈值（`newFileLimit`=260、`burnDownPerRound`=1000 不变）。
+
+### 预合并检查
+
+- `git merge --no-edit develop` → `Already up to date.`（develop 自 fork 点 4a5659d94 未前进）。
+- `anti-drift-touches-check.js --task gap-turn-tail-assistant-timestamp --merge-target develop` → `ANTI-DRIFT OK`，5 个实际改动文件全部落在 Touches 内。
+- `registry-bare-filename-scan.js --check --root <worktree>` → exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`。本仓库没有 quay 的 `plugin/scripts/` carrier，canary 样本在 develop 上同样缺失（环境性 not-applicable），机械 fan-in 仅在存在 `plugin/scripts/registry-bare-filename-scan.ts` 时才判该轴；不为此在 Touches 之外造 carrier。
+
+## ADR-007 暗轴记录
+
+该轴仍暗,理由:本任务只移动 transcript 行时间戳的渲染位置（实时面板与静态导出两条渲染路径的 nextMessage 传递），未新增或删除模块依赖边、未改 provider 运行时调用面与持久化能力，L_D/L_G 没有可量化的新读数；质量面由 TDD 红绿、typecheck、oxlint 与 architecture-ratchet 覆盖。
