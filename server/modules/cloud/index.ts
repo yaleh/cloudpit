@@ -32,6 +32,17 @@ export type {
 } from './cloudflared-binary.service.js';
 
 export {
+  CLOUDFLARED_RELEASE_BASE_URL,
+  CloudflaredInstallError,
+  installCloudflared,
+} from './cloudflared-installer.service.js';
+export type {
+  CloudflaredInstallErrorCode,
+  InstallCloudflaredOptions,
+  InstalledCloudflaredBinary,
+} from './cloudflared-installer.service.js';
+
+export {
   createCloudflaredDisconnect,
   redactCloudflaredSecrets,
 } from './cloudflared-disconnect.service.js';

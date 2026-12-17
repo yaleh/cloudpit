@@ -876,3 +876,13 @@
 # criterion; no green ledger round contains it yet). One isolated bare run measured 2877 ms
 # (tsx startup included), so the row keeps a real reading below the top-8 slowest probe.
 2877	server/modules/cli/tests/connector-cli.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloudflared-installer.test.ts
+# (gap-cloudflared-installer, added 2026-12-17: the pinned-binary installer criterion; no green
+# ledger round contains it yet). One isolated bare run measured 928 ms (tsx startup included),
+# so the row keeps a real reading below the top-8 slowest probe.
+928	server/modules/cloud/tests/cloudflared-installer.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cli/tests/connector-install.test.ts
+# (gap-cloudflared-installer, added 2026-12-17: the install-cloudflared CLI criterion; no green
+# ledger round contains it yet). One isolated bare run measured 1247 ms (tsx startup included),
+# so the row keeps a real reading below the top-8 slowest probe.
+1247	server/modules/cli/tests/connector-install.test.ts

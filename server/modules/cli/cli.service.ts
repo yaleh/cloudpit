@@ -27,13 +27,8 @@ type CliServiceDependencies = {
   assetMigrationService: {
     execute(argumentsList: string[]): Promise<number>;
   };
-  /**
-   * The `connector` subcommand. Optional so the pre-existing command-level
-   * tests need no connector wiring; the composition root always supplies it.
-   */
-  connectorService?: {
-    execute(argumentsList: string[]): Promise<number>;
-  };
+  connectorService?: { execute(argumentsList: string[]): Promise<number> };
+  cloudflaredInstallerService?: { execute(argumentsList: string[]): Promise<number> };
   getLatestPackageVersion(): Promise<string>;
   updateGlobalPackage(): void;
   startServer(): Promise<void>;
@@ -161,12 +156,17 @@ export function createCliService(dependencies: CliServiceDependencies): CliAppli
           return dependencies.sandboxService.execute(parsedArguments.remainingArguments);
         case 'migrate-assets':
           return dependencies.assetMigrationService.execute(parsedArguments.remainingArguments);
-        case 'connector':
+        case 'connector': {
+          const [subcommand, ...subcommandArguments] = parsedArguments.remainingArguments;
+          if (subcommand === 'install-cloudflared' && dependencies.cloudflaredInstallerService) {
+            return dependencies.cloudflaredInstallerService.execute(subcommandArguments);
+          }
           if (!dependencies.connectorService) {
             dependencies.output.error('\n❌ The connector command is not wired in this build.');
             return 1;
           }
           return dependencies.connectorService.execute(parsedArguments.remainingArguments);
+        }
         case 'browser-use-mcp':
           await dependencies.startBrowserUseMcp();
           return 0;

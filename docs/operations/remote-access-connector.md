@@ -135,6 +135,51 @@ The control plane answers each heartbeat with one of three statuses, and
 Disconnecting from the UI stops the heartbeat and the tunnel, asks the hub to remove
 the instance (best effort), and clears the local credential file.
 
+## Installing the pinned cloudflared binary
+
+`cloudpit connector` never runs "whatever `cloudflared` is on `PATH`": it reads a
+SHA-256-pinned binary from `<rootDir>/<version>/cloudflared` and refuses bytes that do
+not match the pin. A fresh machine or a new pin therefore needs the installer, not a
+manual download:
+
+```bash
+cloudpit connector install-cloudflared
+# or, for a system-wide location (no sudo is needed by the command itself):
+cloudpit connector install-cloudflared --root /srv/cloudpit/cloudflared
+```
+
+Options:
+
+- `--root <dir>` — install root; `CLOUDFLARED_BINARY_ROOT` selects the same root when
+  `--root` is absent, and the default (`~/.cloudpit/bin/cloudflared`) is what the
+  binary resolver uses. Precedence is identical to the resolver: `--root` >
+  `CLOUDFLARED_BINARY_ROOT` > default.
+- `--version <tag>` — pinned release to install (default: the shipped pin, currently
+  `2026.12.1`).
+- `--force` — reinstall even when the installed binary already verifies. Without it a
+  corrupt existing binary is **refused**, never silently replaced. `--force` does not
+  skip the SHA-256 checks.
+- `--json` — accepted for scripting symmetry; the result is always one JSON line.
+
+The command downloads the official GitHub release asset for the current
+platform/architecture, verifies the archive SHA-256 **before writing anything**,
+extracts the executable (the darwin assets are `.tgz`) and installs it atomically at
+`<root>/<version>/cloudflared` with mode `0755`. It is idempotent: if a verified binary
+is already present the second run performs no download and no rewrite. It needs no
+sudo, no TTY and no interactive prompt, and it never reads or prints a tunnel token or
+instance secret.
+
+Success prints one line and exits 0:
+
+```json
+{"ok":true,"path":"/home/me/.cloudpit/bin/cloudflared/2026.12.1/cloudflared","version":"2026.12.1","sha256":"0b11d0…7657","platform":"linux","arch":"x64","releaseAsset":"cloudflared-linux-amd64","reused":false}
+```
+
+Failures print one JSON line on stderr (`{"ok":false,"code":…,"message":…}`) and use
+stable exit codes: `2` usage, `3` unsupported platform/version, `4` missing asset,
+`5` checksum mismatch, `6` corrupt existing binary, `7` download failure, `8` install
+failure. A checksum mismatch leaves no file behind.
+
 ## Credentials
 
 Default path: `<directory beside the instance database>/cloud-connector/credentials.json`,
