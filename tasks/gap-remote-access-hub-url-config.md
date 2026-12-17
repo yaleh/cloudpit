@@ -101,6 +101,7 @@ Pitlane has confirmed the connector contract:
 
 ## Touches
 
+- tasks/gap-remote-access-hub-url-config.md
 - server/modules/cloud/hub-url.ts (new)
 - server/modules/cloud/remote-access.settings.ts (new)
 - server/modules/cloud/tests/hub-url.test.ts (new)
