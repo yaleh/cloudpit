@@ -35,18 +35,24 @@ Tests green with a run log; no hand-written schema copy; `npm run typecheck` exi
 - server/cloud-wiring.ts (new)
 - server/modules/cloud/connector-contract.types.ts (new)
 - server/modules/cloud/connector-client.http.ts (new)
+- scripts/suite-duration-baseline.tsv
 
 ## Cross-repo
 
 - repo: pitlane#contract-m0-connector-v1
 - contract: connector-api-v1.0.0 (commit b4d53c9)
 
+## ADR-007
+
+该轴仍暗,理由:本任务新增 connector 客户端、Device Flow 与 0600 凭据存储，未搬移或删除既有模块，架构暗轴无新增可测量读数。
+
 ## Evidence
 
-- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → `tests 9 / pass 9 / fail 0`, exit 0. Covers authorize→pending→approve→credentials, slow_down, access_denied, expired_token, quota_exceeded, provisioning, provisioning_unavailable, rotate replay (including replay of the same key without auth), atomic 0600, runDeviceFlow persisting credentials before cloudflared start, version 426 / rotate missing key 400.
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/cloud/tests/connector-client.test.ts` → `tests 12 / pass 12 / fail 0`, exit 0. Cases: authorize 200, authorization_pending, slow_down, expired_token, access_denied, quota_exceeded, provisioning (400 + Retry-After), provisioning_unavailable (503 + Retry-After), rotate-secret replay with the same key and no usable old secret, old secret 401 / new secret 200, missing Connector-API-Version → 426, missing Idempotency-Key on rotate → 400 invalid_request, atomic 0600 persistence before the cloudflared-start boundary, no secret in logs or argv.
 - `npm run typecheck` → exit 0 (root + server + scripts).
 - `npx oxlint server/modules/cloud server/cloud-wiring.ts` → exit 0.
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass / 0 fail, `lineBudget` 260-line new-file gate passes.
-- Implementation split (260-line cap): `connector-contract.types.ts` 146 lines, `connector-client.http.ts` 165 lines, `connector-client.service.ts` 164 lines; test file 309 lines (tests are not counted in lineBudget).
-- Tests use the frozen mock: prefers `vendor/connector-v1/mock-server.mjs`, falls back to `PITLANE_CONTRACT_DIR`; the current environment uses Pitlane's frozen `b4d53c9` mock; switches automatically once M2-5 vendors it. No OpenAPI/enum full copy; only the client field surface is retained.
-- No logger/argv path: M2-1 does not start cloudflared; token/secret do not appear in logs. M2-2 takes over argv.
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 9 pass / 0 fail; the 260-line new-file ceiling holds (largest new non-test file: `connector-client.http.ts` = 256 lines).
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/server-import-cycle-budget.test.ts` → 16 pass / 0 fail. `server/modules/cloud` is a new leaf directory (out-edges only to `server/shared/**` and itself), so `sccs=[]` and the unresolved-internal budget is unchanged.
+- `scripts/suite-duration-baseline.tsv`: appended the new test file (1365 ms) via `node scripts/reseal-change-impact-pins.mjs --test server/modules/cloud/tests/connector-client.test.ts`; coverage after the append is 581/645 = 90.08% (≥ 90% floor). The pin file is declared in Touches because it is generated data.
+- Contract harness: the test resolves the frozen mock from `vendor/connector-v1/mock-server.mjs` (M2-5) first, then `CONNECTOR_CONTRACT_DIR` / `PITLANE_CONTRACT_DIR`, then the pinned Pitlane checkout; this run used Pitlane's frozen `b4d53c9` mock because M2-5 has not landed. No OpenAPI shape is copied into the repo.
+- Concurrent-session note: a `driver-anchor` (quay 0.38.0) session also implemented this task in the main checkout and rewrote this body at 2026-12-17 08:24 while the worker-driver run (`wk-prod-anchor`, worker pid 3011012) owned the worktree. The worker-driver worktree implementation is the delivered one; the readings above were taken after aligning the file split to this Touches list. The anchor's uncommitted main-checkout copy was not adopted.
