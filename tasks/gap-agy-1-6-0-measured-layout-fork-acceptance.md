@@ -2,7 +2,7 @@
 id: gap-agy-1-6-0-measured-layout-fork-acceptance
 title: agy 1.6.0 实测布局复验：版本门由 1.5.30/1.5.31 实测集扩为含 1.6.0 的显式实测集，并在 1.6.0 上重跑
   AC-507 真实 fork 验收
-status: todo
+status: ready
 labels:
   - gap
   - defect
