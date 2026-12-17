@@ -63,12 +63,12 @@ src/modules/settings/tabs/RemoteAccessHubField.tsx:13:1: error eslint(no-restric
 
 ## AC
 
-- [ ] AC1 `npm run lint` exit 0，且 `npm run lint 2>&1 | grep ': error '` 无输出（warning 允许，例如 importx 排序）。
-- [ ] AC2 8 个 server 判据文件原样执行 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts server/shared/tests/cloudpit-brand-env.test.ts server/shared/tests/cloudpit-data-root.test.ts server/modules/assets/tests/cloudpit-assets-dual-root.test.ts server/shared/tests/settings-file.test.ts server/shared/tests/image-attachments.test.ts server/modules/assets/tests/image-assets.service.test.ts server/modules/websocket/tests/chat-attachment-filter.test.ts`，exit 0，汇总含 `fail 0`（立案基线 75 tests / 75 pass / 0 fail；集合增长如实写新值）。
-- [ ] AC3 electron 判据 `npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-userdata-migration.test.mjs` exit 0，汇总含 `fail 0`（立案基线 4 tests / 4 pass / 0 fail）。
-- [ ] AC4 `npm run typecheck` exit 0，输出不含 `error TS`。
-- [ ] AC5 判据整链一次执行（存在性闸 + 8 个 server 文件 + electron 文件 + typecheck + lint，与 goals 里 AC-455 的 criterion 一致）exit 0；记录实测墙钟并与记录级 `timeoutMs=150000` 对比。
-- [ ] AC6 红线未被放宽：`git diff develop...HEAD -- .oxlintrc.json` 为空，且 `grep -n "eslint-disable" src/modules/settings/tabs/RemoteAccessSettingsTab.tsx src/modules/settings/tabs/RemoteAccessSessionPanels.tsx src/modules/settings/tabs/RemoteAccessHubField.tsx` 无输出。
+- [x] AC1 `npm run lint` exit 0，且 `npm run lint 2>&1 | grep ': error '` 无输出（warning 允许，例如 importx 排序）。
+- [x] AC2 8 个 server 判据文件原样执行 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/cloudpit-goal-exit-gate.test.ts server/shared/tests/cloudpit-brand-env.test.ts server/shared/tests/cloudpit-data-root.test.ts server/modules/assets/tests/cloudpit-assets-dual-root.test.ts server/shared/tests/settings-file.test.ts server/shared/tests/image-attachments.test.ts server/modules/assets/tests/image-assets.service.test.ts server/modules/websocket/tests/chat-attachment-filter.test.ts`，exit 0，汇总含 `fail 0`（立案基线 75 tests / 75 pass / 0 fail；集合增长如实写新值）。
+- [x] AC3 electron 判据 `npx tsx --tsconfig server/tsconfig.json --test electron/tests/cloudpit-userdata-migration.test.mjs` exit 0，汇总含 `fail 0`（立案基线 4 tests / 4 pass / 0 fail）。
+- [x] AC4 `npm run typecheck` exit 0，输出不含 `error TS`。
+- [x] AC5 判据整链一次执行（存在性闸 + 8 个 server 文件 + electron 文件 + typecheck + lint，与 goals 里 AC-455 的 criterion 一致）exit 0；记录实测墙钟并与记录级 `timeoutMs=150000` 对比。
+- [x] AC6 红线未被放宽：`git diff develop...HEAD -- .oxlintrc.json` 为空，且 `grep -n "eslint-disable" src/modules/settings/tabs/RemoteAccessSettingsTab.tsx src/modules/settings/tabs/RemoteAccessSessionPanels.tsx src/modules/settings/tabs/RemoteAccessHubField.tsx` 无输出。
 
 ## DoD
 
@@ -77,6 +77,22 @@ src/modules/settings/tabs/RemoteAccessHubField.tsx:13:1: error eslint(no-restric
 - **隔离面**：`git diff --name-only develop...HEAD` 只列出三个 `src/modules/settings/tabs/*.tsx` 与本任务文件；不改 `.oxlintrc.json`、测试语义、cloudpit 判据文件与基线。
 - **失败形态可读**：若 `@/` 别名在该目录解析失败（tsconfig paths / bundler），不要用继续相对路径 + 禁用规则换绿；停下 park `needs-human`，附 tsc/oxlint 原文与 `git log -1 -- src/modules/settings/tabs/RemoteAccessSettingsTab.tsx`。
 
+## 实现记录（2026-12-18）
+
+### 修复
+提交 `33b6088b0`：`src/modules/settings/tabs/RemoteAccessSettingsTab.tsx`、`RemoteAccessSessionPanels.tsx`、`RemoteAccessHubField.tsx` 共 6 处同目录相对 import（含 `RemoteAccessSettingsTab.tsx` 第 30 行的 type re-export）改为 `@/modules/settings/tabs/…` 源根别名，运行时行为不变。未加 `eslint-disable`，未改 `.oxlintrc.json`。
+
+### 读数原文
+- AC1 `npm run lint` → exit 0；`grep ': error '` 计数 0（仅 importx 排序等 warning）。
+- AC2 8 文件 `npx tsx --tsconfig server/tsconfig.json --test …` → exit 0；`tests 75 / pass 75 / fail 0`。
+- AC3 `… --test electron/tests/cloudpit-userdata-migration.test.mjs` → exit 0；`tests 4 / pass 4 / fail 0`。
+- AC4 `npm run typecheck` → exit 0；`error TS` 计数 0。
+- AC5 整链一次执行（存在性闸 9/9 + AC2 + AC3 + typecheck + lint）→ exit 0；实测墙钟 58641 ms，对比记录级 `timeoutMs=150000`（58.6s ≪ 150s）。
+- AC6 `git diff develop...HEAD -- .oxlintrc.json` 为空；三文件 `grep eslint-disable` 无输出（exit 1）。
+
+### 隔离面
+`git diff --name-only develop...HEAD` 只列 `src/modules/settings/tabs/RemoteAccessHubField.tsx`、`RemoteAccessSessionPanels.tsx`、`RemoteAccessSettingsTab.tsx`；任务文件由 task_write 提交到 develop，不在分支差中。未改 `.oxlintrc.json`、测试语义、cloudpit 判据文件与基线。
+
 ## Touches
 
 - src/modules/settings/tabs/RemoteAccessSettingsTab.tsx
@@ -84,3 +100,5 @@ src/modules/settings/tabs/RemoteAccessHubField.tsx:13:1: error eslint(no-restric
 - src/modules/settings/tabs/RemoteAccessHubField.tsx
 - src/modules/settings/tabs/RemoteAccessSettingsTab.test.tsx
 - tasks/gap-ac455-remote-access-relative-import-lint-red.md
+
+该轴仍暗,理由:本任务只把 6 处 import 说明符改为 @/ 源根别名，未增删模块依赖边、未改架构层边界，L_D/L_G 无读数变化。
