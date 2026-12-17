@@ -31,7 +31,7 @@ import {
   useChatRealtimeHandlers,
 } from '@/modules/chat-session';
 import type { SessionStore } from '@/modules/chat-session';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import { resetUserPreferences } from '@/shared/settings/userSettings';
 import type {

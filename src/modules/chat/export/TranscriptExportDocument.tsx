@@ -6,7 +6,7 @@ import {
   TranscriptRenderContext,
   useIsExportingTranscript,
 } from '@/modules/chat-session';
-import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { MessageComponent } from '@/modules/chat/transcript/rows';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
 import { getIntrinsicMessageKey } from '@/modules/chat-transcript';
 import { groupWorkSegments, isWorkSegment } from '@/modules/chat-transcript';

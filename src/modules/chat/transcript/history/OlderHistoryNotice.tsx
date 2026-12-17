@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OlderHistoryNoticeReading } from '@/modules/chat/transcript/useOlderHistoryNotice';
+import type { OlderHistoryNoticeReading } from '@/modules/chat/transcript/history/useOlderHistoryNotice';
 
 /**
  * The drawn pane-level notice.
