@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-platform-audit
 title: Voxt 验证：官方实现、许可证、模型与 Linux CPU 可运行性审计
-status: todo
+status: ready
 labels:
   - gap
   - voxt
