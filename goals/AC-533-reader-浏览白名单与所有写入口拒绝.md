@@ -1,7 +1,7 @@
 ---
 id: AC-533
 title: Reader 浏览白名单与所有写入口拒绝
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-067
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -16,6 +16,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-18T13:37:21.824Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured
