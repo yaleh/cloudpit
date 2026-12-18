@@ -105,7 +105,7 @@ const i18n = (await import('@/modules/i18n/config')).default;
 await i18n.changeLanguage('en');
 const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-library/react');
 const { AuthProvider, useAuth } = await import('@/modules/auth/context/AuthContext.tsx');
-const { fetchSharedInstance } = await import('@/modules/auth/sharedInstanceRequest');
+const { fetchSharedInstance } = await import('@/modules/auth/shared-instance/sharedInstanceRequest');
 const LoginForm = (await import('@/modules/auth/LoginForm.tsx')).default;
 
 function Probe() {

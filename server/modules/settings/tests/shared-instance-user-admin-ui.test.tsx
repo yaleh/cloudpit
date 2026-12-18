@@ -103,7 +103,7 @@ const i18n = (await import('@/modules/i18n/config')).default;
 await i18n.changeLanguage('en');
 const { render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
 const { AuthProvider } = await import('@/modules/auth/context/AuthContext.tsx');
-const { fetchSharedInstance } = await import('@/modules/auth/sharedInstanceRequest');
+const { fetchSharedInstance } = await import('@/modules/auth/shared-instance/sharedInstanceRequest');
 const SharedInstanceUsersSettingsTab = (await import(
   '@/modules/settings/tabs/SharedInstanceUsersSettingsTab'
 )).default;

@@ -8,10 +8,10 @@ import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT, clearAuthLapse,
 import type { AuthLapseReason } from '@/shared/authToken';
 import { hydrateChatDrafts, resetChatDrafts } from '@/shared/api/chatDrafts';
 import { hydrateUserPreferences, resetUserPreferences } from '@/shared/settings/userSettings';
-import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/authResponse';
-import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/authResponse';
-import { useSharedInstanceSession } from '@/modules/auth/sharedInstanceSession';
-import type { SharedInstanceRole } from '@/modules/auth/sharedInstanceSession';
+import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/shared-instance/authResponse';
+import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/shared-instance/authResponse';
+import { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import type { SharedInstanceRole } from '@/modules/auth/shared-instance/sharedInstanceSession';
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
 

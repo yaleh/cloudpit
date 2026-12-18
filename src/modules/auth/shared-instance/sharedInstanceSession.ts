@@ -17,12 +17,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { AuthActionResult, AuthUser } from '@/modules/auth/authResponse';
+import type { AuthActionResult, AuthUser } from '@/modules/auth/shared-instance/authResponse';
 import {
   SHARED_INSTANCE_PATHS,
   fetchSharedInstance,
   readSharedInstancePayload,
-} from '@/modules/auth/sharedInstanceRequest';
+} from '@/modules/auth/shared-instance/sharedInstanceRequest';
 
 /** The three shared-instance roles (GOAL-067). */
 export type SharedInstanceRole = 'reader' | 'writer' | 'owner';
