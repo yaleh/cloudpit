@@ -2,7 +2,7 @@
 id: gap-shared-instance-single-user-default-mode
 title: "Shared-instance mode is opt-in: single-user default has no
   login/role/CSRF/cookie regression"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
