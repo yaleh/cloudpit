@@ -2,7 +2,7 @@
 id: gap-develop-baseline-fix-20261218t1433z
 title: develop 基线连续 3 次非 clean（16 分钟，not-evaluated）—— 修基线，别让 baseline-red-exempt
   继续照常落地
-status: todo
+status: ready
 labels:
   - gap
   - priority:p1
