@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/modules/database/index.js';
+import { classifyEphemeralProjectPath } from '@/shared/utils.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
 import { sessionSynchronizerService } from '@/modules/providers/services/sessions/session-synchronizer.service.js';
@@ -59,14 +60,17 @@ test('AC9: the default configuration indexes no /tmp or /var/tmp project; opt-ou
   // `shouldIgnoreEphemeralSessionIndex` deliberately disables the filter when the process HOME is
   // itself temporary (an isolated suite or throw-away instance): its temp projects are then the
   // fixture's subject matter, not a real user's. This criterion is about the REAL-home default, so
-  // it pins HOME to the checkout (stable and non-ephemeral) for the duration and restores the
-  // ambient value afterwards.
+  // pin HOME to a stable non-ephemeral directory, not to a checkout that may itself be under /tmp
+  // (goal-merge worktrees are), and restore the ambient value afterwards.
   const previousHome = process.env.HOME;
-  process.env.HOME = path.resolve(import.meta.dirname, '../../../..');
+  const stableHome = process.env.CLOUDPIT_TEST_STABLE_HOME
+    ?? path.join(os.homedir(), '.cache', 'cloudpit-test-home');
+  assert.equal(classifyEphemeralProjectPath(stableHome), null, 'the test HOME must be non-ephemeral');
+  process.env.HOME = stableHome;
   try {
     await withIsolatedDatabase(async () => {
       const previousSetting = process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;
-      const realProject = path.join(process.cwd(), 'session-exclusions-real-project');
+      const realProject = path.join(stableHome, 'session-exclusions-real-project');
       const restore = stubScan(['/tmp/session-exclusions-tmp', '/var/tmp/session-exclusions-var', realProject]);
       try {
         delete process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS;

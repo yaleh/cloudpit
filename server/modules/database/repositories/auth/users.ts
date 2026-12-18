@@ -32,6 +32,36 @@ type CreateUserResult = {
   username: string;
 };
 
+/** The shared-instance roles (GOAL-067). A stored string is validated at the service edge. */
+export type AccountRole = 'reader' | 'writer' | 'owner';
+/** Account lifecycle. `disabled` rejects every cookie/token on its next use. */
+export type AccountStatus = 'active' | 'disabled';
+
+/**
+ * A full account row, including the password hash. Consumed by the shared-instance
+ * account service, which is the only caller that may see `password_hash`; every
+ * public projection drops it before it reaches a route.
+ */
+export type AccountRow = {
+  id: number;
+  username: string;
+  password_hash: string;
+  role: AccountRole;
+  status: AccountStatus;
+  session_version: number;
+  created_at: string | null;
+};
+
+export type CreateAccountInput = {
+  username: string;
+  passwordHash: string;
+  role: AccountRole;
+};
+
+/** The explicit account projection; `SELECT *` would leak future columns into public shapes. */
+const ACCOUNT_COLUMNS =
+  'SELECT id, username, password_hash, role, status, session_version, created_at FROM users';
+
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
@@ -137,4 +167,82 @@ export const userDb = {
       .get(userId) as { has_completed_onboarding: number } | undefined;
     return row?.has_completed_onboarding === 1;
   },
+
+  // -------------------------------------------------------------------------
+  // Shared-instance accounts (GOAL-067 / MU-03)
+  //
+  // These reads deliberately do NOT filter `is_active` / `status`: the account
+  // service needs the disabled row to answer "disabled" rather than "unknown",
+  // and every caller that must deny reads the returned status. The single-user
+  // accessors above are untouched, so the default install keeps its behavior.
+  // -------------------------------------------------------------------------
+
+  /** Finds an account by username regardless of status (login must see a disabled row). */
+  findAccountByUsername(username: string): AccountRow | undefined {
+    const db = getConnection();
+    return db
+      .prepare(ACCOUNT_COLUMNS + ' WHERE username = ?')
+      .get(username) as AccountRow | undefined;
+  },
+
+  /** Finds an account by id regardless of status. */
+  findAccountById(userId: number): AccountRow | undefined {
+    const db = getConnection();
+    return db
+      .prepare(ACCOUNT_COLUMNS + ' WHERE id = ?')
+      .get(userId) as AccountRow | undefined;
+  },
+
+  /** Every account, oldest first (Owner management listing). */
+  listAccounts(): AccountRow[] {
+    const db = getConnection();
+    return db.prepare(ACCOUNT_COLUMNS + ' ORDER BY id ASC').all() as AccountRow[];
+  },
+
+  /** Inserts an active account and returns the stored row (hash only; never the plaintext). */
+  createAccount(input: CreateAccountInput): AccountRow {
+    const db = getConnection();
+    const result = db
+      .prepare('INSERT INTO users (username, password_hash, role, status) VALUES (?, ?, ?, ?)')
+      .run(input.username, input.passwordHash, input.role, 'active');
+    const row = db
+      .prepare(ACCOUNT_COLUMNS + ' WHERE id = ?')
+      .get(Number(result.lastInsertRowid)) as AccountRow | undefined;
+    if (row === undefined) throw new Error('createAccount: inserted row not found');
+    return row;
+  },
+
+  /** Changes the role. Returns false when no row matched. */
+  updateAccountRole(userId: number, role: AccountRole): boolean {
+    const db = getConnection();
+    return db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, userId).changes > 0;
+  },
+
+  /**
+   * Sets lifecycle status and mirrors it onto `is_active`, so the legacy
+   * single-user readers (which filter `is_active = 1`) and the shared-instance
+   * account service agree on a disabled account.
+   */
+  updateAccountStatus(userId: number, status: AccountStatus): boolean {
+    const db = getConnection();
+    const isActive = status === 'active' ? 1 : 0;
+    return db
+      .prepare('UPDATE users SET status = ?, is_active = ? WHERE id = ?')
+      .run(status, isActive, userId).changes > 0;
+  },
+
+  /**
+   * Invalidates every outstanding session cookie for the user by bumping
+   * `session_version`; a signed cookie carries the version it was minted with.
+   * Returns the new version.
+   */
+  bumpSessionVersion(userId: number): number {
+    const db = getConnection();
+    db.prepare('UPDATE users SET session_version = session_version + 1 WHERE id = ?').run(userId);
+    const row = db
+      .prepare('SELECT session_version FROM users WHERE id = ?')
+      .get(userId) as { session_version: number } | undefined;
+    return row?.session_version ?? 0;
+  },
 };
+

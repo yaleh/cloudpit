@@ -39,6 +39,11 @@ const EXPECTED_SHAPE: Record<string, ColumnShape[]> = {
     ['git_name', 'TEXT', 0, null, 0],
     ['git_email', 'TEXT', 0, null, 0],
     ['has_completed_onboarding', 'BOOLEAN', 0, '0', 0],
+    // Shared-instance account identity (MU-03): a pre-shared-instance install
+    // is widened to an active owner by `ensureColumns`.
+    ['role', 'TEXT', 1, "'owner'", 0],
+    ['status', 'TEXT', 1, "'active'", 0],
+    ['session_version', 'INTEGER', 1, '0', 0],
   ],
   projects: [
     ['project_id', 'TEXT', 1, null, 1],

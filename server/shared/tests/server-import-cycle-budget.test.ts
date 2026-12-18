@@ -287,6 +287,14 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // RECORDED CHANGE (2026-12-18, MU-03 local-account-authentication): the
+  // shared-instance account/session/token services now have a production consumer —
+  // `modules/auth/auth.middleware.ts` and `auth.routes.ts` import the subdirectory's
+  // barrel one-way, so the child gains a single inbound edge from its parent. The
+  // subdirectory imports only `server/shared/**` and itself, no file in it imports
+  // `modules/auth` back, so the edge is one-way, `sccs=[]` and every cycle group are
+  // untouched. `directoryManifest`/`nodeCount` rise 138 -> 139.
+  'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',
   // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-remote-access-connector-cli):
