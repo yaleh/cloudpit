@@ -27,13 +27,22 @@ goal_ac: AC-543
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/transcriptHistoryOperationLifecycle.test.ts`
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older-page retry|loading manual intent"`
-- [ ] 同一失败 cursor 在 bounded retry exhausted 后被 passive scroll 锁住；显式 Retry 只开启一个新 request chain；abort 不变成 error。
+- [x] `npx vitest run src/modules/chat/tests/transcriptHistoryOperationLifecycle.test.ts`
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older-page retry|loading manual intent"`
+- [x] 同一失败 cursor 在 bounded retry exhausted 后被 passive scroll 锁住；显式 Retry 只开启一个新 request chain；abort 不变成 error。
 
 ## DoD
 
 request ledger、attempt、cursor revision 和状态转移可复核；持续失败不会在页面顶部反复请求；显式 Retry 成功后 latch 清除；同 session 数据提交与 viewport restore 的授权分别可测试。
+
+## Evidence
+
+- AC1 `npx vitest run src/modules/chat/tests/transcriptHistoryOperationLifecycle.test.ts` → `19 passed (19)`。纯 ledger 覆盖 accepted/loading/retrying/success、persistent 5xx latch、4xx/timeout 单次、zero-progress、abort、session switch、late-settle no-op；真实 store 覆盖 latch 后 automatic 读 0 次 transport、explicit Retry 恰 1 条新 chain（成功 attempt=1，再失败 attempt=2）、abort 不锁存。
+- AC2 `npx playwright test e2e/transcript-prefetch.spec.ts -g "older-page retry|loading manual intent"` → `2 passed`。`older-page retry` 读数：`{"shownBefore":20,"totalBefore":4800,"rowsBefore":15,"automaticAttempts":2,"latchedAttempts":2,"retryAttempts":1,"rowsAfter":52}` —— 失败后 4 次顶部 wheel-up 未新增请求（automatic 2 → latched 2），显式 Retry 只发 1 个新 chain 并真实 prepend。`loading manual intent` 仍为 2 请求、推进两页。
+- AC3 证据由上述两层共同给出：passive 锁存 = e2e `latchedAttempts` 不增 + store `automatic read at the latched cursor issues no transport request`；单新 chain = `retryAttempts:1` 与 requestId 1→2；abort 不变成 error = store 断言 `getOlderPageFailure === null`、`isOlderPageCursorLatched === false`、phase `aborted`。
+- Typecheck: `tsc -p tsconfig.json --noEmit` 与 `tsc -p server/tsconfig.json --noEmit` 均通过；`architecture-ratchet` 9/9 通过（lineBudget total 312747→312746，只降不升）。
+- registry-bare-filename-scan 在本仓 not-applicable：RED 的唯一原因是 quay 插件 carrier `plugin/scripts/quay-deliver.ts` 不在 claudecodeui checkout（canary sample `supervisor-bus-identity.sh` 无处可载），非本任务改动所致；不造 carrier。
+- 该轴仍暗,理由:本任务只改前端历史读取的 operation 状态机与 cursor 锁存，不新增领域数据或生成质量读数；架构层由 architecture-ratchet 全绿与 store 的无环 leaf import 承担。
 
 ## Touches
 
