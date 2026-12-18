@@ -43,10 +43,10 @@ const preregPath = resolve(flag('--prereg', 'experiments/voxt-validation/PREREG.
 const reportPath = resolve(flag('--report', 'experiments/voxt-validation/REPORT.md'));
 const dataRoot = flag('--data-root', '/data/home/yale/voice-validation-data');
 const manifestPath = resolve(flag('--manifest', 'experiments/voice-model-validation/manifest/voice-corpus.json'));
-const revisionPath = join(dataRoot, 'out', 'REVISION.jsonl');
+const revisionPath = resolve(flag('--revision', join(dataRoot, 'out', 'REVISION-final.jsonl')));
 const probePath = join(dataRoot, 'out', 'context-probe.jsonl');
 const scoresPath = join(dataRoot, 'out', 'scores.json');
-const runPath = join(dataRoot, 'out', 'REVISION.run.json');
+const runPath = join(dataRoot, 'out', 'REVISION-final.run.json');
 const adjudicationPath = join(dirname(reportPath), 'ADJUDICATION.md');
 
 for (const path of [preregPath, reportPath, adjudicationPath, manifestPath, revisionPath, probePath, scoresPath, runPath]) {
@@ -66,7 +66,7 @@ const byConfig = new Map();
 for (const row of rows) {
   if (!configIds.has(row.arm)) fail(`unknown config ${row.arm}`);
   if (!sampleIds.has(row.sampleId)) fail(`unknown sample ${row.sampleId}`);
-  for (const key of ['asrModel', 'asrContext', 'revisionMode', 'modelRevision', 'promptVersion', 'arm', 'status']) {
+  for (const key of ['asrModel', 'asrContext', 'revisionMode', 'asrRevision', 'revisionModelSha256', 'promptVersion', 'arm', 'status']) {
     if (!(key in row)) fail(`${row.arm}/${row.sampleId} missing ${key}`);
   }
   if (!('latencyMs' in row) || !('peakRssKb' in row)) fail(`${row.arm}/${row.sampleId} missing latency/RSS`);
