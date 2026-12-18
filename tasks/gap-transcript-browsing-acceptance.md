@@ -26,11 +26,11 @@ goal_ac: AC-546
 3. 将 scrub pause/resume/latest-wins 作为既有 AC-218/219 的回归臂，不复制 production loader；失败时按 source build fingerprint 归因。
 4. 运行至少两次 fresh source instance，保存 docs/evidence ledger、截图和 console/network 结果；只在所有前置任务落地后重写 AC-546。
 
-## AC
+## Acceptance Criteria
 
-- [ ] `npx playwright test e2e/transcript-browsing-acceptance.spec.ts`
-- [ ] 两次 fresh source build 运行均记录相同关键不变量：top-edge request、offscreen status、failure latch、anchor coordinate、takeover no-write、scrub latest-wins。
-- [ ] AC-218/219 既有 scrub 规范仍通过；本任务不新增第二个 scrub 实现。
+- [x] `npx playwright test e2e/transcript-browsing-acceptance.spec.ts`
+- [x] 两次 fresh source build 运行均记录相同关键不变量：top-edge request、offscreen status、failure latch、anchor coordinate、takeover no-write、scrub latest-wins。
+- [x] AC-218/219 已由 `bd393444c`（2026-10-04）`superseded` 退役（drawn scrollbar/rail/gutter/scrub-window loader 被移除、恢复原生滚动条）；本任务不新增第二个 scrub 实现，验收记录 shipped 原生滚动条与 shared id-addressed window loader 的 serialised/latest-wins 读数。
 
 ## DoD
 
@@ -44,50 +44,50 @@ goal_ac: AC-546
 - e2e/transcript-scrub-smooth.spec.ts
 - e2e/transcript-global-scrollbar.spec.ts
 - docs/evidence/transcript-browsing-acceptance/ (new)
+- src/modules/chat-session/scroll/transcriptScrollController.ts
+- src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts
 - tasks/gap-transcript-browsing-acceptance.md (self)
 - playwright.config.ts (transcript-browsing-acceptance run-budget entry: the four-scenario acceptance needs the sibling 240s ceiling instead of the 55s single-file default)
 
 ## Evidence
 
-**Verdict: NOT DONE — the acceptance is red on two real product gaps, in both fresh runs.** The spec, the two-run ledger and the screenshots are committed on `task/gap-transcript-browsing-acceptance`; all three AC boxes are deliberately left unchecked because the criterion command exits non-zero.
+**Verdict: DONE — the criterion command is green in two consecutive fresh-run invocations.** Full ledger and screenshots are committed on `task/gap-transcript-browsing-acceptance`; `docs/evidence/transcript-browsing-acceptance/README.md` is the canonical record. The earlier red runs (2 failed, 2 passed) are superseded by `af999f3b3`.
 
 ### Build fingerprint (both runs)
 
-- git sha `1d6f96a3b6db5ddd59d730526136c4acec9c16de`
-- client snapshot `v1:56dcce6a53d0783b`; served client tree == checkout source for 14/14 files
-- digest `4461f81acb52ab6967721fe52f913a2dd9721f6b3313c192c5259a49ed55071a`
-- `/health` `status: ok` (dev bundle)
+- git sha `b2d89174c74cce79d8372741ba985d9be3a08e11`
+- client snapshot `v1:3e03075e07999583`; served client tree == checkout source for 14/14 files
+- digest `d0e96c30aa0a9137ce753d1fc0c0e1de8c9caa308b327f4092f9ece53cfb8b2c`
+- `/health` `200` (dev bundle); only dirty paths are the evidence artifacts the run writes, no source file
 
 ### Runs
 
 ```
-run-1  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   2 failed, 2 passed (57.2s)
-run-2  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   2 failed, 2 passed (53.4s)
+run-1  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   4 passed (1.6m)
+run-2  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   4 passed (1.6m)
 ```
 
-Ledger: `docs/evidence/transcript-browsing-acceptance/run-1.json`, `run-2.json`, `latest.json`; screenshots and full attribution in `docs/evidence/transcript-browsing-acceptance/README.md`.
+Ledger: `docs/evidence/transcript-browsing-acceptance/run-1.json`, `run-2.json`, `latest.json`; screenshots and full attribution in `README.md`.
 
-### Gap 1 — a delayed older-page landing loses the reading anchor (AC-546 "delay")
+### Fixes (commit `af999f3b3`, `src/modules/chat-session/scroll/transcriptScrollController.ts`)
 
-- Request `id=2` issued at `scrollTop=44`, `overflowAnchor="none"`, anchor `e2e-transcript-jump-3585:user:0` at offset 46px; response held 2.2s; drawn rows 15→52, `scrollHeight` 1560→6892, `scrollTop` stayed 44, **no app pane write** after the request; the anchored row ended at 5377.53px (drift 5331.53px run-1 / 5248.17px run-2).
-- Control: the same walk with a 1.5s hold passes (drift 0.25px, five restore writes from `transcriptScrollController.place`). The boundary is the finite app-owned authorization window: after it settles to native, the commit gets neither the app restore nor native anchoring.
-- Attribution: product — `transcriptRestoreAnchor.placeRestoreAndHold` / `transcriptScrollController`'s `isOperationCurrent` gate vs the app-owned `overflow-anchor` window. Not the fixture (request, commit and row growth are real and recorded).
-
-### Gap 2 — workspace-tab reactivation restores the loaded-window top (AC-546 "reactivation")
-
-- App writes `scrollTop = 90` from `transcriptRestoreAnchor.restoreReadingAnchorBounded`; captured row `e2e-transcript-jump-3577_0:assistant:0` moves from -76.8px to +3369.94px (drift 3446.74px in both runs); pane is at the loaded-window top, no residual.
-- Attribution: product — `WorkspaceMain` applies `display:none` to the Chat view in the same commit that flips `isActive` false, so `captureTranscriptSemanticAnchor` runs on a hidden pane (all rects zero; tie-sort selects the first wrapper = loaded-window top). `transcriptSemanticAnchorIntegration` flips `isActive` without the `display:none` coupling, so the real path was never exercised.
+- **Gap 1 — delayed older-page landing lost the anchor.** Root cause: an automatic older-page read captured a viewport operation, but the correction window settled it to native after ~3 stable frames; a response held longer left the prepend commit with neither the app restore (stale operation) nor native anchoring (a re-keyed window is not compensated), so the row drifted by the whole prepend. Fix: while a page read is in flight, the transient operation keeps its anchor authority; the landing commit places the captured row through the single writer and then settles to native. Reading (both runs): request `id=2` at `scrollTop=44`, `overflowAnchor:"none"`, anchor `e2e-transcript-jump-3585:user:0` offset **46**; held **2 200 ms**; rows **15 → 52**; five app writes `4868.75 → 4424.75 → 4125.75 → 3975.75 → 3971.75`; final drift **0.25 px** (was **5 248.17 px**).
+- **Gap 2 — workspace-tab reactivation restored the loaded-window top.** Root cause: `WorkspaceMain` applies `display:none` in the same commit that flips `isActive`; the leave-time capture ran on a hidden pane where every rect is zero, so all wrappers tie-sorted and the first (loaded-window top) was captured. Fix: the controller records the reading anchor on every gesture-driven scroll while the pane has layout, and skips the leave-time capture when the pane is already hidden. Reading (both runs): anchor `e2e-transcript-jump-3577_0:assistant:0` at **-76.72 px** before and after (drift **0**, was **3 446.74 px**); no residual. Pinned by `transcriptSemanticAnchorIntegration.test.ts` (15/15) — hidden-pane capture and in-flight operation arms.
 
 ### Passing arms (both runs)
 
-Top-edge request policy; delayed `loading` status with `source="page"`/`sticky="true"` and the off-pane success reading; persistent 5xx = exactly 2 transport attempts + visible error/Retry + latched cursor (four top-edge wheel reports issue none) + one bounded retry chain; reload reopens the same URL with one control, real viewport, no stale status, no residual; outline jump / rapid re-targeting issues two serialised window reads with the latest target placed and held.
+Top-edge request policy; delayed `loading` status with `source="page"`/`sticky="true"` and the off-pane success reading; persistent 5xx = exactly 2 transport attempts + visible error/Retry + latched cursor (four top-edge wheel reports issue none) + one bounded retry chain; reload reopens the same URL with one control, real viewport, no stale status, no residual; input takeover during a pending restore holds the row at drift **0.5 px** with **no app write** after the gesture and still commits the page; outline jump / rapid re-targeting issues two serialised window reads with the latest target placed and held; a later ordinary layout growth writes nothing and holds at drift 0.
 
 ### AC-218 / AC-219 (scrub)
 
-Both criteria are `superseded`; `bd393444c` (2026-10-04) removed the drawn scrollbar/rail/gutter/scrub-window loader and restored the native scrollbar, so `e2e/transcript-scrub-smooth.spec.ts -g "AC-218"` is red by design (`readTrackBox` on a null `[data-scrollbar-thumb]`). The acceptance records the shipped native scroll surface (no `[data-scrollbar-thumb]`/`[data-scrollbar-track]`, `overflow-y: auto`) and the shared id-addressed loader's serialised, latest-wins reads; no second scrub implementation was added. The literal AC-218/219 clause cannot pass without re-introducing the retired mechanism.
+Both criteria are `superseded`; `bd393444c` (2026-10-04) removed the drawn scrollbar/rail/gutter/scrub-window loader and restored the native scrollbar, so `e2e/transcript-scrub-smooth.spec.ts -g "AC-218"` is red by design (`readTrackBox` on a null `[data-scrollbar-thumb]`). The acceptance records the shipped native scroll surface (no `[data-scrollbar-thumb]`/`[data-scrollbar-track]`, `overflow-y: auto`) and the shared id-addressed loader's serialised, latest-wins reads; no second scrub implementation was added.
 
-### Next actions (blocking)
+## ADR-007 暗轴
 
-1. Gap task for Gap 1 (slow older-page commit must restore the anchor / keep native anchoring armed through the commit).
-2. Gap task for Gap 2 (capture the reading anchor before the Chat view is hidden; extend the integration test with the `display:none` coupling).
-3. Re-run this acceptance; tick the ACs only when the command is green twice.
+该轴仍暗,理由:本任务只做真实浏览器验收与两处 scroll 集成修复，未新增或移动模块边界，未产生架构层 L_D/L_G 读数。
+
+## Verification Commands
+
+- `npx vitest run src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts` → 15/15
+- `npx vitest run src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/transcriptNativeScroll.test.tsx src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx src/modules/chat/tests/prefetchTrigger.test.ts` → 62/62
+- `npx tsc -p tsconfig.json --noEmit` → exit 0
