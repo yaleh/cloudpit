@@ -3,7 +3,7 @@ id: gap-ac537-criterion-red-is-main-checkout-landing-lag
 title: AC-537 判据红是主检出落地滞后：MU-09 账本 46126d787 只在 develop（fan-in c188bb294 @
   21:08:33），主检出 author 仍停 20:40:50 的 d0053da50；净 develop worktree 直跑 5/5 pass ——
   verification-only 归因，不重新实现账本
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
