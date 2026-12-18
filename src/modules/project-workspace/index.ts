@@ -1,4 +1,7 @@
 export { default as ProjectWorkspaceRoute } from '@/modules/project-workspace/ProjectWorkspaceRoute';
+// The workspace shell itself, exported so a criterion can mount the shipped tree
+// (chat pane included) rather than a hand-built stand-in.
+export { default as WorkspaceMain } from '@/modules/project-workspace/WorkspaceMain';
 // The workspace tab strip's host, exposed for the architecture module's tab
 // criterion: that reading has to verify the gate → tab-list wiring through the
 // real header rather than restating WorkspaceTabs' source.

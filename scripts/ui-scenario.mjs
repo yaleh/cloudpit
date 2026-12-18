@@ -962,8 +962,49 @@ export function expectationFailures(expect, reading, previous = {}) {
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
+      case 'chatMessageCountAtLeast': {
+        // A non-empty transcript reading without pinning an exact fixture size: a blank chat
+        // panel is the failure this arm exists to catch.
+        const actual = Array.isArray(reading.chat?.messages) ? reading.chat.messages.length : null;
+        if (typeof expected !== 'number' || typeof actual !== 'number' || actual < expected) {
+          fail(key, expected, actual);
+        }
+        break;
+      }
       case 'chatMessageCount': {
         const actual = Array.isArray(reading.chat?.messages) ? reading.chat.messages.length : null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'discussionReadOnlyBanner': {
+        // The discussion PAGE's own marker, read from the DOM. It is deliberately not the
+        // sidebar row's read-only marker: the two acceptance surfaces are independent.
+        const actual = reading.discussion?.readOnlyBanner === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'discussionEditControlCount': {
+        const actual = typeof reading.discussion?.editControlCount === 'number'
+          ? reading.discussion.editControlCount
+          : null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'discussionSessionNotFoundCount': {
+        // 404s observed on `/api/providers/sessions/*`. A discussion's first navigation by the
+        // application id must not produce one.
+        const actual = typeof reading.discussionSessionNotFoundCount === 'number'
+          ? reading.discussionSessionNotFoundCount
+          : null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'discussionRecordCount': {
+        // Read from the server's own list route, not from the page: "exactly one discussion
+        // record" is the server's fact, and a client-side filter cannot satisfy it.
+        const actual = typeof reading.discussionRecordCount === 'number'
+          ? reading.discussionRecordCount
+          : null;
         if (actual !== expected) fail(key, expected, actual);
         break;
       }
@@ -1423,7 +1464,9 @@ const SESSION_ROUTE = /\/session\/[^/]+/;
  * @param {string} authToken
  */
 async function resolveSessionId(page, target, authToken) {
-  const response = await page.request.get('/api/projects', {
+  // `skipSynchronization=1`: a large copied database otherwise spends its provider scan here and
+  // the lookup times out before the scenario starts (the rows are still the server's own).
+  const response = await page.request.get('/api/projects?skipSynchronization=1', {
     headers: { Authorization: `Bearer ${authToken}` },
   });
   if (!response.ok()) return null;
@@ -1931,6 +1974,27 @@ async function runScenario(browser, scenario, options) {
   );
 
   const page = await context.newPage();
+  /**
+   * Session-read 404s the page received. A discussion's first navigation is by the application
+   * session id, which is NOT a sessions-table row; a 404 here is exactly the blank/placeholder
+   * failure this scenario exists to catch. Counted at the network layer so a page that merely
+   * hid the failure cannot pass.
+   */
+  const sessionRead404s = { count: 0, paths: /** @type {string[]} */ ([]) };
+  page.on('response', (response) => {
+    if (response.status() !== 404) return;
+    const pathname = new URL(response.url()).pathname;
+    if (/\/api\/providers\/sessions\//.test(pathname)) {
+      sessionRead404s.count += 1;
+      sessionRead404s.paths.push(pathname);
+    }
+  });
+  /** The mainline session the scenario opened (distinct from any discussion session id).
+   * @type {string | null} */
+  let sourceSessionId = null;
+  /** How many discussion records the server holds for that mainline, once queried.
+   * @type {number | null} */
+  let discussionRecordCount = null;
   if (options.skipProjectSync === true) {
     // A locally-injected reading, like `--mock-gateway`: the projects listing is asked to skip its
     // provider-session synchronization, which on a large copied database scans every provider store
@@ -1981,6 +2045,9 @@ async function runScenario(browser, scenario, options) {
         ...reading,
         draftRewriteRequests: gatewayCounter.count,
         debugLogLines: countDebugLogLines(debugLogFile),
+        discussionSessionNotFoundCount: sessionRead404s.count,
+        discussionSessionNotFoundPaths: [...sessionRead404s.paths],
+        ...(discussionRecordCount === null ? {} : { discussionRecordCount }),
       }
   );
   /** @type {StepResult[]} */
@@ -2141,6 +2208,12 @@ async function runScenario(browser, scenario, options) {
             continue;
           }
           await execute();
+          // The FIRST session route the scenario opens is the mainline; a discussion opened later
+          // lives under a different application id, so it must not replace this reading.
+          if (sourceSessionId === null) {
+            const match = new URL(page.url()).pathname.match(/\/session\/([^/?#]+)/);
+            if (match !== null) sourceSessionId = decodeURIComponent(match[1]);
+          }
           // An opener that also sets `waitForChat` waits for the route's own history fetch, the
           // same way the reload leg does. Without this the first reading of a session step can
           // land between the mount and the history response.
@@ -2360,7 +2433,44 @@ async function runScenario(browser, scenario, options) {
         await flushBatch();
         const [kind, wanted] = step.waitFor.split(':');
         let waitFailure = null;
-        if (wanted === undefined) {
+        if (kind === 'discussion') {
+          // The lane entry's press navigates to the application session id asynchronously. Wait
+          // for the discussion PAGE itself (URL + its own banner), then read the server's record
+          // count for the mainline the scenario opened first.
+          if (wanted !== 'readonly') {
+            waitFailure = `unsupported waitFor ${JSON.stringify(step.waitFor)}`;
+          } else {
+            try {
+              await page.waitForFunction(
+                () => {
+                  const doc = /** @type {any} */ (globalThis).document;
+                  const surface = /** @type {any} */ (globalThis).__cloudpitScenario;
+                  const onSession = /** @type {any} */ (globalThis).location.pathname.includes('/session/');
+                  const rows = Array.isArray(surface?.read?.().chat?.messages)
+                    ? surface.read().chat.messages.length
+                    : 0;
+                  // The fork transcript must be DRAWN, not merely requested: a blank panel is the
+                  // other half of the failure this wait exists to tell apart from a slow fetch.
+                  return onSession && doc.querySelector('[data-discussion-readonly-banner]') !== null && rows > 0;
+                },
+                undefined,
+                { timeout: typeof step.timeoutMs === 'number' ? step.timeoutMs : BOOT_TIMEOUT_MS },
+              );
+            } catch {
+              waitFailure = 'the discussion page never reached its read-only state';
+            }
+            if (waitFailure === null && sourceSessionId !== null) {
+              const response = await page.request.get(
+                `/api/discussions?sourceSessionId=${encodeURIComponent(sourceSessionId)}`,
+                { headers: { Authorization: `Bearer ${options.authToken}` } },
+              );
+              if (response.ok()) {
+                const body = await response.json().catch(() => null);
+                if (body !== null && Array.isArray(body.discussions)) discussionRecordCount = body.discussions.length;
+              }
+            }
+          }
+        } else if (wanted === undefined) {
           waitFailure = `unsupported waitFor ${JSON.stringify(step.waitFor)}`;
         } else if (kind === 'draftRewrite') {
           try {

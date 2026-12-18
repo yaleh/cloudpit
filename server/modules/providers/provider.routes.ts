@@ -12,6 +12,7 @@ import { providerSkillsService } from '@/modules/providers/services/skills.servi
 import { bindProviderLaunchMetadata } from '@/modules/providers/services/resident-launch-options.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/sessions/index.js';
 import { sessionsService } from '@/modules/providers/services/sessions/index.js';
+import { discussionDetails, discussionSessionFor, readDiscussionMessages, readDiscussionOutline } from '@/modules/providers/services/discussion-session-read.service.js';
 import { uiLastOpenedSessionService } from '@/modules/providers/services/sessions/ui-last-opened-session.service.js';
 import type {
   CustomProviderModelEffort,
@@ -472,19 +473,7 @@ const parseSessionEffortPayload = (payload: unknown): string => {
   return effort;
 };
 
-/**
- * The lifecycle-mode vocabulary, as a runtime list.
- *
- * `HostMode` is the definition and this is the same two values in a form a
- * request body can be checked against. Duplicating a two-element union of a
- * *shared type* in the route that parses it is the transport's own job — the
- * repository's matching list is private to the database module and would be a
- * cross-module deep import — and keeping it here is what lets the route answer
- * `LIFECYCLE_MODE_UNKNOWN` for a typo instead of letting the write throw an
- * untagged `Error`. The capability question ("does this provider implement the
- * mode?") is a different refusal with a different code, and is answered by the
- * service.
- */
+/** The lifecycle-mode vocabulary: the shared `HostMode` union in runtime form, so a typo answers `LIFECYCLE_MODE_UNKNOWN`. */
 const HOST_MODES: readonly HostMode[] = ['per-run', 'resident'];
 
 /**
@@ -1138,6 +1127,18 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
     assertDshSessionOwner(req, sessionId);
+    // A discussion's app id has no sessions row; its spend is not a `/cost` target. Answer the
+    // first-class zero reading instead of a 404, so opening the page never reports a missing session.
+    if ((await discussionSessionFor(sessionId)) !== null) {
+      res.json(createApiSuccessResponse({
+        used: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        sessionSpend: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        breakdown: { input: 0, output: 0 },
+      }));
+      return;
+    }
     const result = await providerTokenUsageService.getSessionTokenUsage(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1150,6 +1151,11 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
     assertDshSessionOwner(req, sessionId);
+    const discussion = await discussionSessionFor(sessionId);
+    if (discussion !== null) {
+      res.json(createApiSuccessResponse(discussionDetails(discussion)));
+      return;
+    }
     const result = sessionsService.getSessionDetailsById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
@@ -1243,6 +1249,14 @@ router.get(
     const limit = parseBoundedIntegerQuery(req.query.limit, 'limit', null, 0);
     const offset = parseBoundedIntegerQuery(req.query.offset, 'offset', 0, 0);
 
+    // A discussion is read under its APP id from the forked transcript; the app id never
+    // enters the sessions table, so this is the one place the two identities meet.
+    const discussion = await discussionSessionFor(sessionId);
+    if (discussion !== null) {
+      res.json(createApiSuccessResponse(await readDiscussionMessages(discussion, sessionId, limit, offset)));
+      return;
+    }
+
     const result = await sessionsService.fetchHistory(sessionId, {
       limit,
       offset,
@@ -1268,6 +1282,11 @@ router.get(
     // recorded as opened here too. The write is idempotent — opening an already
     // open session only moves its `opened_at`.
     uiLastOpenedSessionService.recordOpenedSession(sessionId);
+    const discussion = await discussionSessionFor(sessionId);
+    if (discussion !== null) {
+      res.json(createApiSuccessResponse(await readDiscussionOutline(discussion, sessionId)));
+      return;
+    }
     const result = await sessionsService.fetchOutline(sessionId);
     res.json(createApiSuccessResponse(result));
   }),

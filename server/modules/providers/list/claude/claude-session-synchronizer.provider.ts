@@ -11,6 +11,7 @@ import {
   readTranscriptLastActivity,
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
+import { readDiscussionForkSessionIds } from '@/shared/ports/discussion-fork-sessions.port.js';
 import {
   readAiTitleEntry,
   readTranscriptWindow,
@@ -283,6 +284,11 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
       since ?? null
     );
 
+    // A discussion fork is a copy of the mainline transcript under a new
+    // provider id. It is read through the discussion's APPLICATION id, so
+    // indexing it here would list it as an editable duplicate in the sidebar.
+    const discussionForks = await readDiscussionForkSessionIds();
+
     let processed = 0;
     for (const filePath of files) {
       if (this.isSubagentTranscript(filePath)) {
@@ -290,7 +296,7 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
       }
 
       const parsed = await this.processSessionFile(filePath, nameMap);
-      if (!parsed) {
+      if (!parsed || discussionForks.has(parsed.sessionId)) {
         continue;
       }
 
@@ -315,6 +321,11 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
     const nameMap = await buildLookupMap(path.join(this.home, 'history.jsonl'), 'sessionId', 'display');
     const parsed = await this.processSessionFile(filePath, nameMap);
     if (!parsed) {
+      return null;
+    }
+    // The watcher reaches a fork the same way the full scan does; both entry
+    // points must skip it or a discussion reappears as an ordinary session.
+    if ((await readDiscussionForkSessionIds()).has(parsed.sessionId)) {
       return null;
     }
 

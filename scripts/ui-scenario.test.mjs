@@ -120,6 +120,51 @@ test('provider-picker expectations read the drawn groups, models, and selection'
   }, reading), []);
 });
 
+/**
+ * The discussion-lane scenario's readings.
+ *
+ * The page's own read-only banner, the absent edit/resend control, the zero
+ * session-read 404s, and the exactly-one server record are four INDEPENDENT
+ * checks; a blank transcript is a failure, not an empty pass.
+ */
+test('discussion expectations read the page banner, edit controls, 404s, and the server record count', () => {
+  const reading = {
+    discussion: { readOnlyBanner: true, editControlCount: 0 },
+    discussionSessionNotFoundCount: 0,
+    discussionRecordCount: 1,
+    chat: { messages: [{ text: 'first answer' }, { text: 'a follow-up' }] },
+  };
+  assert.deepEqual(expectationFailures({
+    discussionReadOnlyBanner: true,
+    discussionEditControlCount: 0,
+    discussionSessionNotFoundCount: 0,
+    discussionRecordCount: 1,
+    chatMessageCountAtLeast: 1,
+  }, reading), []);
+});
+
+test('discussion expectations fail a writable page, an edit control, a 404, and a blank transcript', () => {
+  const reading = {
+    discussion: { readOnlyBanner: false, editControlCount: 1 },
+    discussionSessionNotFoundCount: 1,
+    discussionRecordCount: 2,
+    chat: { messages: [] },
+  };
+  assert.deepEqual(expectationFailures({
+    discussionReadOnlyBanner: true,
+    discussionEditControlCount: 0,
+    discussionSessionNotFoundCount: 0,
+    discussionRecordCount: 1,
+    chatMessageCountAtLeast: 1,
+  }, reading), [
+    'discussionReadOnlyBanner: expected true, read false',
+    'discussionEditControlCount: expected 0, read 1',
+    'discussionSessionNotFoundCount: expected 0, read 1',
+    'discussionRecordCount: expected 1, read 2',
+    'chatMessageCountAtLeast: expected 1, read 0',
+  ]);
+});
+
 test('provider-picker expectations fail a visible-but-empty group and a stale selection', () => {
   const reading = {
     providerGroups: ['claude', 'codebuddy'],
