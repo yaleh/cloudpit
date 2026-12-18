@@ -1,7 +1,7 @@
 ---
 id: AC-541
 title: Voxt 验证：官方平台判定、48 样本 ASR 上下文与本地 LLM 修订消融可按预注册门槛复核
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-068
 criterion: node experiments/voxt-validation/check-goal.mjs --prereg
@@ -27,8 +27,14 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-18T05:55:08.352Z
+    from: active
+    to: achieved
+    actor: goal-cli
+    reason: ""
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
   at: 2026-12-18T05:08:10.913Z
+timeoutMs: 120000
 ---

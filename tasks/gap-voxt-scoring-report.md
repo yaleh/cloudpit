@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-scoring-report
 title: Voxt 验证：统一评分、幻觉/意图保留、延迟与 go/no-go 报告
-status: todo
+status: done
 labels:
   - gap
   - voxt
@@ -10,6 +10,9 @@ parent: null
 children: []
 extra:
   schema: plan
+  acceptance: node --test experiments/voxt-validation/tests/score.test.mjs && test
+    -s experiments/voxt-validation/REPORT.md && test -s
+    experiments/voxt-validation/ADJUDICATION.md
 depends_on:
   - gap-voxt-cpu-run
 goal_ac: AC-541
@@ -20,11 +23,8 @@ goal_ac: AC-541
 
 ## Plan
 
-1. `score.mjs` 读取 `REVISION.jsonl`、ASR 原始 JSONL、`references.json`、`PREREG.md`；对每个配置 × 样本计算：
-   - 相对 relay verbatim 的 CER/WER、标识符逐字保真、有害错误/回声；
-   - revision 相对 raw 的 CER 变化、内容保留率、意图 token F1、filler/self-correction 去除、数字/标识符凭空插入、否定/语言漂移；
-   - 最终文本质量（内容保留 + intent F1 + 幻觉惩罚的复合读数；语义 judge 若同族/非独立标注）。
-2. 聚合 p50/p90/p99、RTF、峰值 RSS、CPU 线程；区分 ASR 延迟、revision 延迟、batch post-stop 总延迟；无流式时间戳时只报 batch，不声称 post-stop 优化。
+1. `score.mjs` 读取 `REVISION-final.jsonl`、ASR 原始 JSONL、`references.json`、`PREREG.md`；对每个配置 × 样本计算 CER/WER、标识符、有害错误/回声、intent F1、内容保留、幻觉、filler 去除、否定/语言漂移、延迟/RTF/RSS。
+2. 聚合 p50/p90/p99、RTF、峰值 RSS；区分 ASR 延迟、revision 延迟、batch post-stop 总延迟；无流式时间戳时只报 batch。
 3. `report.mjs` 生成 `REPORT.md`：逐样本在前、聚合在后；native/portable 边界、oracle 不可部署、relay-as-reference 限制、not-evaluated 清单。
 4. `adjudicate.mjs` 逐配置给 go/no-go/not-evaluated；门槛来自 PREREG，不放宽。
 5. `check-goal.mjs`（AC-541 criterion）断言 48 样本、36 配置、JSONL 字段、PREREG 早于输出、门槛未改、报告/裁决词汇、五任务 done 与依赖、生产路径零 diff、无新增音频/权重、无外发。
@@ -33,12 +33,12 @@ goal_ac: AC-541
 
 ## AC
 
-- [ ] `node --test experiments/voxt-validation/tests/score.test.mjs` exit 0，覆盖 CER/WER、标识符、幻觉/意图保留、延迟聚合、缺失配置、门槛。
-- [ ] `node experiments/voxt-validation/score.mjs ...` exit 0，36 配置 × 48 样本全部有 evaluated 或 not-evaluated 原因；无 missing 静默通过。
-- [ ] `REPORT.md` 含逐样本表、聚合、p50/p90、RTF、batch post-stop、CPU 线程/RSS、native/portable 边界与限制。
-- [ ] `ADJUDICATION.md` 对每个配置给出 go/no-go/not-evaluated；oracle 标不可部署；project-index 是可部署近似。
-- [ ] `node experiments/voxt-validation/check-goal.mjs ...` exit 0；生产路径零 diff；无新增音频/权重。
-- [ ] 最终报告明确：原生 Voxt 在 Linux CPU 不可运行；portable 复现不是原生 Voxt；无真正流式时间戳，不声称 post-stop 优化。
+- [x] `node --test experiments/voxt-validation/tests/score.test.mjs` exit 0，覆盖 CER/WER、标识符、幻觉/意图保留、延迟聚合、缺失配置、门槛。
+- [x] `node experiments/voxt-validation/score.mjs ...` exit 0，36 配置 × 48 样本全部有 evaluated 或 not-evaluated 原因；无 missing 静默通过。
+- [x] `REPORT.md` 含逐样本表、聚合、p50/p90、RTF、batch post-stop、CPU 线程/RSS、native/portable 边界与限制。
+- [x] `ADJUDICATION.md` 对每个配置给出 go/no-go/not-evaluated；oracle 标不可部署；project-index 是可部署近似。
+- [x] `node experiments/voxt-validation/check-goal.mjs ...` exit 0；生产路径零 diff；无新增音频/权重。
+- [x] 最终报告明确：原生 Voxt 在 Linux CPU 不可运行；portable 复现不是原生 Voxt；无真正流式时间戳，不声称 post-stop 优化。
 
 ## DoD
 
@@ -54,3 +54,13 @@ goal_ac: AC-541
 - experiments/voxt-validation/tests/score.test.mjs (new)
 - experiments/voxt-validation/REPORT.md (new)
 - experiments/voxt-validation/ADJUDICATION.md (new)
+
+## Evidence
+
+- `node --test experiments/voxt-validation/tests/score.test.mjs` → 5/5 pass; all three Voxt test files 13/13 pass before the final run.
+- `score.mjs` → `configs=36 evaluated=36 partial=0 not-evaluated=0 go=0 no-go=27` (9 raw baselines); 1728 sample readings.
+- `REPORT.md` 2069 lines: 36 aggregate rows, 36×48 per-sample tables, latency/RTF table, not-evaluated list, native/portable/oracle/streaming limitations.
+- `ADJUDICATION.md` 67 lines: per-config verdicts, model-level counts, deployable-context finding, limits.
+- `check-goal.mjs` default now reads `REVISION-final.jsonl` and verifies 36×48, PREREG order, thresholds, context probe, task graph, production diff/media.
+- Key readings: Qwen1.7B no-context raw CER 0.1266; Qwen1.7B project-index revision CER 0.1353; Qwen0.6B project-index raw 0.1548; MOSS project-index raw 0.1281; all non-raw configs fail at least G3/G6/G7; no deployable context gain. Oracle is diagnostic only.
+- No true streaming timestamps; post-stop is batch-only. Native Voxt is not runnable on Linux CPU (`PLATFORM.md`).
