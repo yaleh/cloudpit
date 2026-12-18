@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-prereg-corpus
 title: Voxt 验证：冻结 48 样本、ASR 上下文与 LLM 修订消融的预注册
-status: ready
+status: done
 labels:
   - gap
   - voxt
@@ -70,3 +70,9 @@ node experiments/voxt-validation/check-prereg.mjs --prereg experiments/voxt-vali
 ```
 
 - 该轴仍暗,理由:本任务只新增 experiments/voxt-validation 下的预注册文档与只读校验脚本，未触碰 server/src/shared/package.json 的模块依赖面，L_D/L_G 无可测架构读数。
+
+- PREREG committed at `1827dfb1d`; 48-sample corpus and five frozen inputs hashed in `PREREG.md` §1.
+- `node --test experiments/voxt-validation/tests/prereg.test.mjs` → 2/2 pass.
+- `node experiments/voxt-validation/check-prereg.mjs --prereg experiments/voxt-validation/PREREG.md --out-dir /data/home/yale/voxt-validation-data/out` → PASS; sections=9, hashes=5, matrix=36, revisionOutput=absent.
+- 36 configurations = 3 ASR models × 3 ASR contexts × 4 revision modes; oracle marked not deployable; native Voxt/macOS/MLX boundary explicit.
+- Production paths zero diff; no audio/weights added.
