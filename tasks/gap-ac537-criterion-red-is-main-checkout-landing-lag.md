@@ -62,10 +62,7 @@ goal store 最近 evidence：`2026-12-18T13:20:33.963Z`（本地 21:20:33）`ver
 ## Touches
 
 - tasks/gap-ac537-criterion-red-is-main-checkout-landing-lag.md (self)
-- server/modules/auth/tests/shared-instance-audit.test.ts (read-only: criterion body)
-- server/modules/auth/tests/shared-instance-approval-ledger.test.ts (read-only: append-only/query/idempotency readings)
-- server/modules/auth/shared-instance/approval-ledger.ts (read-only: ledger implementation)
-- server/modules/auth/shared-instance/approval-ledger.store.ts (read-only: store)
-- server/modules/database/shared-instance-approval-ledger.schema.ts (read-only: append-only triggers)
+- server/modules/auth/tests/shared-instance-audit.test.ts (read-only: criterion body, lands on develop)
+- server/modules/auth/tests/shared-instance-approval-ledger.test.ts (read-only: append-only/query/idempotency readings, lands on develop)
 - goals/AC-537-授权与操作可追溯的独立账本.md (read-only: criterion/expect source)
 - tasks/MU-09.md (read-only: prior claim)
