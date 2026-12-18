@@ -7,9 +7,9 @@
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
 import type { ChatMessage } from '@/shared/types';
 import { buildVoiceRunOutput } from '@/modules/chat-voice/utils/voice/voiceContextPack';
-import { voiceLog, type ServerFrame } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
-import type { VoiceSegmentation } from '@/modules/chat-voice/voice-realtime/voiceRealtimeSegmentController';
-import type { NarratorTtsRuntime } from '@/modules/chat-voice/voice-realtime/voiceRealtimeTtsController';
+import { voiceLog, type ServerFrame } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
+import type { VoiceSegmentation } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeSegmentController';
+import type { NarratorTtsRuntime } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeTtsController';
 
 export type VoiceSignalArgs = {
   socket: WebSocket;

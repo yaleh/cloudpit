@@ -6,9 +6,9 @@
  * Extracted verbatim from `voiceRealtimeController.ts`.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
-import { sortCaptionsInSpokenOrder, unclaimedSegment } from '@/modules/chat-voice/voice-realtime/captionOrdering';
-import type { ServerFrame } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
+import { sortCaptionsInSpokenOrder, unclaimedSegment } from '@/modules/chat-voice/voice-realtime/captions/captionOrdering';
+import type { ServerFrame } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 export type VoiceCaptionArgs = {
   captionsRef: MutableRef<VoiceRealtimeCaption[]>;

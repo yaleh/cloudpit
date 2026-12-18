@@ -5,13 +5,13 @@
  * Extracted verbatim from `voiceRealtimeController.ts`.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import type { VoiceRealtimeAudioFrame, VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
-import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
-import { countUnshownUtterances } from '@/modules/chat-voice/voice-realtime/placeCaptions';
-import { playVoiceExitCue } from '@/modules/chat-voice/voice-realtime/soundCue';
+import type { VoiceRealtimeAudioFrame, VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
+import { countUnshownUtterances } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
+import { playVoiceExitCue } from '@/modules/chat-voice/voice-realtime/audio/soundCue';
 import type { ChatMessage } from '@/shared/types';
-import type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/voiceRealtimeSessionTypes';
-import { voiceLog } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+import type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeSessionTypes';
+import { voiceLog } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 export type VoiceTeardownArgs = {
   socketRef: MutableRef<WebSocket | null>;

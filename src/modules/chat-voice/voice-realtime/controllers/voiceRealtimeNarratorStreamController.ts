@@ -15,9 +15,9 @@ import {
   releaseNarratorStream,
   type NarratorStream,
   type NarratorWavHeader,
-} from '@/modules/chat-voice/voice-realtime/narratorWav';
-import type { ServerFrame } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
-import { voiceLog } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+} from '@/modules/chat-voice/voice-realtime/audio/narratorWav';
+import type { ServerFrame } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
+import { voiceLog } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 export type NarratorStreamArgs = {
   narratorStreamRef: MutableRef<NarratorStream | null>;

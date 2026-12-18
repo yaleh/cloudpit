@@ -6,17 +6,17 @@
  * Extracted verbatim from `voiceRealtimeController.ts`.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import { continuousAudioFrame } from '@/modules/chat-voice/voice-realtime/audioFrameEncoding';
-import { microphoneAudioSource, type VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audioSource';
-import { countUnshownUtterances } from '@/modules/chat-voice/voice-realtime/placeCaptions';
-import { segmentedRelayOffer } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
-import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
+import { continuousAudioFrame } from '@/modules/chat-voice/voice-realtime/audio/audioFrameEncoding';
+import { microphoneAudioSource, type VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+import { countUnshownUtterances } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
+import { segmentedRelayOffer } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
+import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
 import type { ChatMessage } from '@/shared/types';
 import {
   VOICE_RECONNECT_DELAYS_MS,
   voiceLog,
   type ServerFrame,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 type Segmentation = {
   resetSegmentation: () => void;
