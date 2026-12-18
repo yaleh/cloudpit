@@ -43,5 +43,6 @@ goal_ac: AC-541
 ## Touches
 
 - tasks/gap-voxt-cpu-run.md
-- experiments/voxt-validation/run-revision.mjs (new)
-- experiments/voxt-validation/context-probe.mjs (new)
+- experiments/voxt-validation/run-revision.mjs (modify)
+- experiments/voxt-validation/context-probe.mjs (modify)
+- experiments/voxt-validation/lib/revision.mjs (modify)
