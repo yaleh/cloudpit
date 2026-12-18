@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-offscreen-history-status
 title: 旧页加载与错误反馈移出滚动内容生命周期
-status: ready
+status: done
 labels:
   - gap
   - ui
@@ -58,11 +58,3 @@ goal_ac: AC-544
 - src/modules/i18n/locales/*/chat.json
 - docs/evidence/older-history-status/ (new)
 - tasks/gap-transcript-offscreen-history-status.md (self)
-
-## Blocker
-
-**2026-12-18T17:19:41.608Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312730 measured=312736 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：db17582e-2dc4-4225-8c2a-f330fec4d142
