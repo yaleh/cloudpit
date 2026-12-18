@@ -79,6 +79,12 @@ export type OlderHistoryInput = {
   totalMessages: number;
   /** Set when the last older-page read failed; cleared by the next attempt. */
   olderPageError?: OlderPageFailureCode | null;
+  /**
+   * Which read failed — one network older page or the full transcript. The
+   * status surface reports the failure the reader actually asked for, so
+   * "older messages" and "all messages" never share one failure sentence.
+   */
+  olderPageFailureSource?: OlderPageFailureSource;
 };
 
 export type OlderHistoryReading = {
@@ -103,6 +109,8 @@ export type OlderHistoryReading = {
   remaining: number;
   /** The localized reason the bar renders in the `error` state. */
   error?: OlderPageFailureCode | null;
+  /** The read the failure belongs to (`older` page vs `all`); always present. */
+  failureSource: OlderPageFailureSource;
 };
 
 const countOf = (value: number | undefined): number => {
@@ -145,5 +153,6 @@ export function selectOlderHistory(input: OlderHistoryInput): OlderHistoryReadin
     total,
     remaining: Math.max(0, reachable - shown),
     error: input.olderPageError ?? null,
+    failureSource: input.olderPageFailureSource ?? 'older',
   };
 }

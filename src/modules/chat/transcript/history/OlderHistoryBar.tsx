@@ -9,38 +9,14 @@ import { useOlderHistoryNotice } from '@/modules/chat/transcript/history/useOlde
 /**
  * The single older-history control at the top of the transcript.
  *
- * One state selector feeds this component, and it renders exactly one surface
- * per pane, carrying its state on `data-older-history` so a test or an e2e
- * reading never has to match the copy. The four states are the selector's, not
- * a second decision made here:
- *
- * - `loading` — a press is already on its way; the bar reports it with a
- *   spinner and keeps the actions drawn but `aria-disabled` (a slow automatic
- *   prefetch must not leave the reader without a manual entry — a press that
- *   lands in this window is queued by the dispatcher, never fired twice). A
- *   full-transcript read is not a page the dispatcher can queue behind, so it
- *   shows the spinner alone.
- * - `error` — the last older-page read failed. The last count stays on screen
- *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
- * - `page` — a network older page remains. `Load earlier messages` reads one
- *   page; `Load all messages` reads the rest.
- * - `local` — every row is already held and only the drawn window is narrower
- *   than the held rows. `Show earlier messages` / `Show all messages` widen it
- *   without a network read.
- * - `exhausted` — nothing older is left. The marker stays (a zero-height
- *   element) because "no older page" is a reading too, and readers of the
- *   instrument (the AC-110 e2e case) assert it directly.
- *
- * Visually it is a quiet History capsule: a count chip with a History icon, a
- * tabular `{loaded} / {total}` reading and a thin progress track, then an
- * outlined primary pill with an up-arrow and a ghost secondary action. Every
- * colour is a design token, so light and dark read from the same classes.
- *
- * The progress numerator is `loaded` — raw persisted rows held — not `shown`,
- * the folded rows the transcript draws. Folding (thinking bursts, Monitor runs)
- * is a rendering detail: a 319-row session can draw 222 rows, and a progress
- * reading off `shown` would never reach its total. `shown` stays on the marker
- * as `data-older-history-shown` for readers that need the drawn count.
+ * One selector feeds this component and it renders exactly one surface per
+ * pane, carrying its state on `data-older-history`. The states are the
+ * selector's: `loading` keeps the actions drawn but `aria-disabled` (a press
+ * here is queued by the dispatcher, never fired twice), `error` keeps the last
+ * count and offers `Retry`, `page` reads one network page or the rest,
+ * `local` widens the drawn window over held rows, and `exhausted` leaves a
+ * zero-height marker (itself a reading the e2e case asserts).
+ * The progress numerator is `loaded` (raw persisted rows held), never `shown`; the marker keeps the drawn count.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -91,17 +67,21 @@ export default function OlderHistoryBar({
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, resting, loaded, shown, total } = olderHistory;
+  const { state, resting, loaded, shown, total, failureSource } = olderHistory;
   const errorCode = olderHistory.error ?? 'failed';
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
-  // only supplies the reading and the ref the hook reads to decide whether a
-  // page load left the control on screen.
+  // only supplies the operation reading and the ref the hook reads to decide
+  // whether a page load left the control on screen.
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const { notice, markExplicitLoad } = useOlderHistoryNotice({
+  const { notice, markExplicitLoad, markLocalReveal } = useOlderHistoryNotice({
     state,
+    resting,
     shown,
     total,
+    isLoadingAllMessages,
+    errorCode: olderHistory.error ?? null,
+    failureSource,
     loadAllJustFinished,
     rootRef,
   });
@@ -115,6 +95,21 @@ export default function OlderHistoryBar({
     markExplicitLoad();
     onLoadAllMessages();
   }, [markExplicitLoad, onLoadAllMessages]);
+  const handleRetry = useCallback(() => {
+    markExplicitLoad();
+    onRetry?.();
+  }, [markExplicitLoad, onRetry]);
+
+  // Local reveals widen the drawn window over rows already held; marking them
+  // lets the status surface report held-row copy instead of a network success.
+  const handleShowEarlier = useCallback(() => {
+    markLocalReveal('earlier');
+    onShowEarlier();
+  }, [markLocalReveal, onShowEarlier]);
+  const handleShowAll = useCallback(() => {
+    markLocalReveal('all');
+    onShowAll();
+  }, [markLocalReveal, onShowAll]);
 
   const loadedOf = t('session.messages.loadedOf', { loaded, total });
   const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
@@ -160,11 +155,11 @@ export default function OlderHistoryBar({
   const primary =
     actionState === 'page'
       ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
-      : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
+      : { label: t('session.messages.showEarlier'), onClick: handleShowEarlier };
   const secondary =
     actionState === 'page'
       ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
-      : { label: t('session.messages.showAll'), onClick: onShowAll };
+      : { label: t('session.messages.showAll'), onClick: handleShowAll };
   const buttonBusy = actionsBusy ? busyButtonClass : '';
 
   return (
@@ -221,7 +216,7 @@ export default function OlderHistoryBar({
                 </span>
                 <button
                   type="button"
-                  onClick={onRetry}
+                  onClick={handleRetry}
                   aria-disabled={actionsBusy || undefined}
                   className={`${primaryButtonClass} ${buttonBusy}`}
                 >
@@ -254,7 +249,12 @@ export default function OlderHistoryBar({
           </div>
         )}
       </div>
-      {notice !== null && <OlderHistoryNotice reading={notice} />}
+      {notice !== null && (
+        <OlderHistoryNotice
+          reading={notice}
+          onRetry={onRetry !== undefined ? handleRetry : undefined}
+        />
+      )}
     </>
   );
 }

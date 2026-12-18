@@ -312,6 +312,9 @@
       "showAll": "Show all messages",
       "olderPageError": "Couldn't load older messages",
       "olderPageErrorNoProgress": "Couldn't load older messages — the history is still changing",
+      "olderPageErrorAll": "Couldn't load all messages",
+      "showingHeld": "Showing {{shown}} of {{total}} messages already loaded",
+      "allShown": "All messages shown",
       "retry": "Retry"
     }
   },

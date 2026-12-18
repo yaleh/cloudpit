@@ -15,11 +15,10 @@ import { groupWorkSegments, isWorkSegment } from '@/modules/chat-transcript';
 import { findSearchTargetIndex } from '@/modules/chat-transcript';
 import { nextPxPerMessage } from '@/modules/chat-transcript';
 
-import type { ContentRowInput } from '@/modules/chat-transcript';
+import type { ContentRowInput, ReplyItemRenderContext } from '@/modules/chat-transcript';
 import { useLazyRowObserver } from '@/modules/chat-transcript';
 import { findPendingForegroundTool } from '@/modules/chat-session';
 import { findLatestReplyItems, formatReplyItemUri } from '@/modules/chat-transcript';
-import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
 import { LazyMessageRow, MessageComponent, rowMeasurementIsTrusted, rowMessageCount } from '@/modules/chat/transcript/rows';
 import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMessage';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
@@ -32,8 +31,7 @@ import { ActivityIndicator } from '@/modules/chat-support';
 const messageKey = (message: ChatMessage): string => getIntrinsicMessageKey(message) ?? 'message-generated'; // the one row identity: blockKey leads
 /**
  * How many of the newest rows mount with real content on the first commit,
- * before the lazy-row observer has had a chance to report what is actually
- * near the viewport. Covers a bit more than one screen of typical rows.
+ * before the lazy-row observer reports what is near the viewport.
  */
 const INITIAL_MOUNTED_TAIL_ROWS = 30;
 
@@ -235,6 +233,8 @@ type ChatMessagesPaneProps = {
   loadAllJustFinished: boolean;
   /** Last older-page failure (the bar shows the reason + Retry) and its replay. */
   olderPageError?: 'failed' | 'zero-progress' | null;
+  /** Which failed read the Retry replays (`older` page vs `all`). */
+  olderPageFailureSource?: 'older' | 'all';
   onRetryOlderPage?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
@@ -319,6 +319,7 @@ function ChatMessagesPane({
   isLoadingAllMessages,
   loadAllJustFinished,
   olderPageError,
+  olderPageFailureSource,
   onRetryOlderPage,
   createDiff,
   onWithdrawResidentCommand,
@@ -469,6 +470,7 @@ function ChatMessagesPane({
       loadedMessageCount: loadedMessagesCount,
       totalMessages,
       olderPageError,
+      olderPageFailureSource,
     }),
     [
       allMessagesLoaded,
@@ -476,6 +478,7 @@ function ChatMessagesPane({
       isLoadingAllMessages,
       isLoadingMoreMessages,
       olderPageError,
+      olderPageFailureSource,
       sessionMessagesCount,
       loadedMessagesCount,
       totalMessages,
@@ -682,10 +685,7 @@ function ChatMessagesPane({
           />
         ) : (
           <>
-            {/* The single older-history surface. Its state (loading / page /
-                local / exhausted) comes from the one selector, and it is the
-                only thing at the top of the transcript that offers older
-                rows — there is no second row, pill or overlay. */}
+            {/* The single older-history surface; its state comes from the one selector. */}
             <OlderHistoryBar
               olderHistory={olderHistory}
               isLoadingAllMessages={isLoadingAllMessages}

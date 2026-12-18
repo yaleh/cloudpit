@@ -267,6 +267,9 @@
       "showAll": "显示所有消息",
       "olderPageError": "无法加载更早的消息",
       "olderPageErrorNoProgress": "无法加载更早的消息 — 历史仍在变化",
+      "olderPageErrorAll": "无法加载全部消息",
+      "showingHeld": "显示已加载的 {{shown}} / {{total}} 条消息",
+      "allShown": "已显示全部消息",
       "retry": "重试"
     }
   },
