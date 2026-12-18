@@ -46,10 +46,12 @@ A default single-user install boots and serves the same auth, project, session a
 
 - Criterion: `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts` → 3 pass / 0 fail (exit 0).
 - Negative control: resolver default flipped to `{ enabled: true }` for an unset variable → criterion exit 1 (AC1/AC3/AC5 red); mutation reverted → exit 0.
-- AC8: `git diff --name-only develop...HEAD` → `.env.example`, `server/modules/auth/shared-instance/mode.ts`, `server/modules/auth/tests/shared-instance-single-user.test.ts` (plus this task file); sibling auth tests 10 pass / 0 fail (exit 0).
+- AC8: `git diff --name-only develop...HEAD` → `.env.example`, `server/modules/auth/shared-instance/mode.ts`, `server/modules/auth/tests/shared-instance-single-user.test.ts`, `server/shared/tests/cloudpit-goal-exit-gate.test.ts`, `server/shared/tests/cloudpit-goal-exit-gate.baseline.json`; sibling auth tests 10 pass / 0 fail (exit 0).
 - Typecheck: `npx tsc --noEmit -p server/tsconfig.json` exit 0; `npx oxlint` on both new files exit 0.
 
 - Gate fix (2026-12-18, recorded change): the new leaf directory `modules/auth/shared-instance` was registered in `cloudpit-goal-exit-gate.baseline.json.moduleDirectories` AND in `GATE_DIRECTORY_PIN` (cloudpit-goal-exit-gate.test.ts) in the same reviewed change, as the AC-455 recorded-change ratchet requires. Gate criterion: 3 pass / 0 fail (exit 0); task criterion: 3 pass / 0 fail (exit 0).
+
+- Bare-filename scan (`registry-bare-filename-scan.js --check`): exit 1 — the known-sample canary `supervisor-bus-identity.sh` is absent from this non-quay tree (there is no `plugin/scripts/quay-deliver.ts` carrier here); the same exit 1 reproduces on the untouched develop checkout, so it is pre-existing/environmental and fan-in records it `not-applicable`. No carrier was fabricated.
 
 ## Touches
 
