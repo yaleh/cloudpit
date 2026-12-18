@@ -4,8 +4,9 @@
  * Native Voxt is not runnable here; this harness is a portable analogue, not MLX.
  */
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
-import { cpus, hostname, totalmem } from 'node:os';
+import { cpus, hostname, loadavg, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
   ASR_MODELS,
@@ -43,6 +44,7 @@ const logPath = resolve(flag('--log', join(dataRoot, 'out', 'REVISION.server.log
 const serverBin = flag('--server-bin', '/data/home/yale/tools/llama-b11960/llama-server');
 const modelPath = resolve(flag('--model', '/data/home/yale/models/voxt-validation/qwen3-4b-instruct-2507-gguf/' + REVISION_MODEL_FILE));
 const baseUrl = flag('--base-url', null);
+const port = Number(flag('--port', '18081'));
 const threads = Number(flag('--threads', '32'));
 const ctxSize = Number(flag('--ctx-size', '4096'));
 const maxTokens = Number(flag('--max-tokens', '512'));
@@ -59,6 +61,7 @@ if (has('--help')) {
   console.log('  --sample-limit N   run first N samples (smoke)');
   console.log('  --fresh            truncate an existing REVISION.jsonl');
   console.log('  --base-url URL     use an already-running loopback llama-server');
+  console.log('  --port N           loopback port for the managed llama-server (default 18081)');
   process.exit(0);
 }
 
@@ -95,10 +98,41 @@ function sha256File(path) {
   return hash.digest('hex');
 }
 
+/** Host CPU model string (kept verbatim so the reading is reproducible off-host). */
+function readCpuModel() {
+  try {
+    const info = readFileSync('/proc/cpuinfo', 'utf8');
+    const match = info.match(/^model name\s*:\s*(.+)$/m);
+    return match ? match[1].trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** llama-server build banner, so the run metadata names the exact binary. */
+function readLlamaBuild(bin) {
+  const result = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 30000 });
+  const raw = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+  if (result.error) return { error: String(result.error.message), raw };
+  return {
+    version: raw.match(/version:\s*(\S+)/)?.[1] ?? null,
+    build: raw.match(/build\s+(\d+)/)?.[1] ?? null,
+    commit: raw.match(/commit\s+([0-9a-f]+)/)?.[1] ?? null,
+    raw,
+  };
+}
+
+function shellQuote(value) {
+  return /[\s"']/.test(value) ? JSON.stringify(value) : value;
+}
+
 if (!existsSync(modelPath)) fail(`missing revision model ${modelPath}`);
 const modelBytes = statSync(modelPath).size;
 const modelSha = sha256File(modelPath);
 if (modelSha !== REVISION_MODEL_SHA256) fail(`revision model hash mismatch: ${modelSha} != ${REVISION_MODEL_SHA256}`);
+
+const llamaBuild = readLlamaBuild(serverBin);
+const rerunCommand = [process.execPath, ...process.argv.slice(1)].map(shellQuote).join(' ');
 
 const existing = new Set();
 if (existsSync(outPath) && statSync(outPath).size > 0) {
@@ -108,7 +142,11 @@ if (existsSync(outPath) && statSync(outPath).size > 0) {
 let server = null;
 try {
   if (!baseUrl) {
-    server = await startLlamaServer({ serverBin, modelPath, port: 18081, threads, ctxSize, logPath });
+    server = await startLlamaServer({ serverBin, modelPath, port, threads, ctxSize, logPath });
+    // Guard against a foreign service squatting the port: /props must name our model.
+    if (server.props?.model_path !== modelPath) {
+      fail(`port ${port} is not our llama-server: model_path=${JSON.stringify(server.props?.model_path ?? null)}`);
+    }
     console.error(`run-revision: llama-server pid=${server.pid} url=${server.baseUrl}`);
   }
   const activeUrl = baseUrl || server.baseUrl;
@@ -202,13 +240,40 @@ try {
     schemaVersion: 1,
     nativeVoxt: false,
     portableAnalogue: true,
+    deployment: 'linux-cpu',
+    production: false,
+    deploymentNote: 'CPU-only portable analogue of Voxt mechanisms; not native Voxt and non-production',
     postStop: 'batch-only; no true streaming timestamps',
     streaming: false,
     startedAt,
     finishedAt,
-    host: { hostname: hostname(), platform: process.platform, arch: process.arch, cpus: cpus().length, memoryBytes: totalmem() },
+    rerunCommand,
+    host: {
+      hostname: hostname(),
+      platform: process.platform,
+      arch: process.arch,
+      cpus: cpus().length,
+      cpuModel: readCpuModel(),
+      memoryBytes: totalmem(),
+      loadavg: loadavg(),
+    },
     node: process.version,
-    llamaCpp: { serverBin, modelPath, modelBytes, modelSha256: modelSha, threads, ctxSize, maxTokens, baseUrl: activeUrl, props: server?.props ?? null },
+    llamaCpp: {
+      serverBin,
+      build: llamaBuild,
+      modelPath,
+      modelBytes,
+      modelRevision: REVISION_MODEL_SHA256,
+      modelSha256: modelSha,
+      threads,
+      threadsBatch: threads,
+      ctxSize,
+      maxTokens,
+      parallel: 1,
+      baseUrl: activeUrl,
+      serverPeakRssKb: peakRssKb,
+      props: server?.props ?? null,
+    },
     configs: configs.length,
     samples: samples.length,
     expectedRows,
