@@ -66,7 +66,7 @@
     "src/modules/chat-session/hooks/useChatMessages.ts": 880,
     "src/modules/chat-session/hooks/useChatProviderState.ts": 1431,
     "src/modules/chat-session/scroll/transcriptScrollController.ts": 1254,
-    "src/modules/chat-session/store/sessionStore.ts": 1224,
+    "src/modules/chat-session/store/sessionStore.ts": 251,
     "src/modules/chat-tool-configs/configs/toolConfigs.ts": 881,
     "src/modules/chat-voice/hooks/useVoiceInput.ts": 1602,
     "src/modules/chat-voice/utils/voice/voiceContextPack.ts": 821,
@@ -199,7 +199,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 314253,
+    "totalLines": 313304,
     "grandfathered": {
       "server/http-routes-wiring.ts": 409,
       "server/knowledge-facts-wiring.ts": 842,
@@ -603,7 +603,7 @@
       "src/modules/chat-session/hooks/useSessionActivity.ts": 280,
       "src/modules/chat-session/scroll/transcriptScrollController.ts": 1254,
       "src/modules/chat-session/scroll/useTranscriptScrollIntentListeners.ts": 311,
-      "src/modules/chat-session/store/sessionStore.ts": 1200,
+      "src/modules/chat-session/store/sessionStore.ts": 251,
       "src/modules/chat-session/utils/session/freshness/activityDockView.ts": 293,
       "src/modules/chat-session/utils/session/history/sessionMessagePagination.ts": 359,
       "src/modules/chat-session/utils/session/history/turnEchoMembership.ts": 338,
