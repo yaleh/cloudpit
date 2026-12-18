@@ -107,6 +107,8 @@ const wait = (ms: number): Promise<void> =>
 export type OlderPageReadOptions = {
   /** Overrides the ~500 ms±jitter pause; tests pass `0`. */
   retryDelayMs?: number;
+  /** Called before each attempt with its 1-based number (1, then 2). */
+  onAttempt?: (attempt: number) => void;
 };
 
 export type OlderPageReadResult<T> =
@@ -125,6 +127,7 @@ export async function readOlderPageWithRetry<T>(
   options: OlderPageReadOptions = {},
 ): Promise<OlderPageReadResult<T>> {
   try {
+    options.onAttempt?.(1);
     return { value: await read(), failure: null };
   } catch (error) {
     const first = classifySessionHistoryError(error);
@@ -132,6 +135,7 @@ export async function readOlderPageWithRetry<T>(
     const base = options.retryDelayMs ?? RETRY_BASE_DELAY_MS;
     await wait(base > 0 ? base + Math.floor(Math.random() * (base / 2)) : 0);
     try {
+      options.onAttempt?.(2);
       return { value: await read(), failure: null };
     } catch (secondError) {
       return { failure: classifySessionHistoryError(secondError) };

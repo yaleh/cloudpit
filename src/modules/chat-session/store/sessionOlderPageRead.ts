@@ -58,6 +58,8 @@ export type OlderPageReadOptions = {
   limit?: number;
   /** Overrides the automatic retry pause; tests pass `0`. */
   retryDelayMs?: number;
+  /** Reports each transport attempt to the operation ledger. */
+  onAttempt?: (attempt: number) => void;
 };
 
 export type OlderPageReadDeps = {
@@ -111,7 +113,7 @@ export async function readOlderPage(
           limit: options.limit ?? SESSION_MESSAGES_PAGE_SIZE,
           offset: slot.offset,
         }),
-        { retryDelayMs: options.retryDelayMs },
+        { retryDelayMs: options.retryDelayMs, onAttempt: options.onAttempt },
       );
       if (!('value' in read)) {
         failure = read.failure;
@@ -178,6 +180,8 @@ export type OlderWindowReadOptions = {
   limit?: number;
   canRequest?: CanRequestHistory;
   retryDelayMs?: number;
+  /** Reports each transport attempt to the operation ledger. */
+  onAttempt?: (attempt: number) => void;
 };
 
 /**
@@ -207,7 +211,7 @@ export async function readOlderWindow(
         before: options.limit ?? SESSION_MESSAGES_PAGE_SIZE,
         after: 0,
       }),
-      { retryDelayMs: options.retryDelayMs },
+      { retryDelayMs: options.retryDelayMs, onAttempt: options.onAttempt },
     );
     if (!('value' in read)) {
       if (!read.failure.aborted) deps.setFailure('failed');

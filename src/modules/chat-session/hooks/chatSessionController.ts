@@ -440,15 +440,14 @@ function chatSessionBody(
         try {
           const read = await sessionStore.loadBefore(selectedSession.id, {
             limit: OLDER_MESSAGES_PAGE_SIZE,
+            origin: source === 'control' ? 'explicit' : 'automatic',
             canRequest: () => isActiveRef.current
               && activeSessionIdRef.current === selectedSession.id
               && (!windowRestore?.operationAuthorization
                 || isOperationDataCurrent(windowRestore.operationAuthorization)),
           });
-          if (
-            windowRestore?.operationAuthorization
-            && !isOperationDataCurrent(windowRestore.operationAuthorization)
-          ) return false;
+          if (windowRestore?.operationAuthorization
+            && !isOperationDataCurrent(windowRestore.operationAuthorization)) return false;
           if (read?.aborted || read?.failure) return false;
           const after = sessionStore.getSessionSlot(selectedSession.id);
           if (after) {
@@ -471,12 +470,12 @@ function chatSessionBody(
       isLoadingMoreRef.current = true;
       setIsLoadingMoreMessages(true);
       const scrollRestoreState = captureReadingPosition(container, source === 'control' ? 'explicit-page' : null);
-      const viewportAuthorization = scrollRestoreState?.operationAuthorization
-        ?? beginOperation('prefetch');
+      const viewportAuthorization = scrollRestoreState?.operationAuthorization ?? beginOperation('prefetch');
 
       try {
         const result = await sessionStore.fetchMore(selectedSession.id, {
           limit: OLDER_MESSAGES_PAGE_SIZE,
+          origin: source === 'control' ? 'explicit' : 'automatic',
           canRequest: () => (
             isActiveRef.current
             && activeSessionIdRef.current === selectedSession.id

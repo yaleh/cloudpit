@@ -10,6 +10,11 @@ import type { NormalizedMessage } from '@/shared/types';
 import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
 import { readOlderPage, type OlderPageFetchResult } from '@/modules/chat-session/store/sessionOlderPageRead';
 import {
+  runOlderPageOperation,
+  type OlderPageOperationLedgerStore,
+  type OlderPageOperationOrigin,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+import {
   applyTurnInterrupted,
   recomputeMergedIfNeeded,
 } from '@/modules/chat-session/store/sessionStoreWindow';
@@ -23,7 +28,10 @@ import { refreshLatestSlotFromServer } from '@/modules/chat-session/store/sessio
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 
-export function createHistoryCommands(context: SessionStoreContext) {
+export function createHistoryCommands(
+  context: SessionStoreContext,
+  operations: OlderPageOperationLedgerStore,
+) {
   const { getSlot, notify, setOlderPageFailure, clearOlderPageFailure } = context;
 
   /**
@@ -131,22 +139,29 @@ export function createHistoryCommands(context: SessionStoreContext) {
       canRequest?: CanRequestHistory;
       /** Overrides the automatic retry pause; tests pass `0`. */
       retryDelayMs?: number;
+      /** A passive path is latched after a final failure; an explicit press is not. */
+      origin?: OlderPageOperationOrigin;
     } = {},
   ): Promise<OlderPageFetchResult> => {
     const slot = getSlot(sessionId);
     const canRequest = opts.canRequest ?? (() => true);
-    return enqueueHistoryMutation(slot, () => readOlderPage(
-      sessionId,
-      slot,
-      { limit: opts.limit, retryDelayMs: opts.retryDelayMs },
-      {
-        canRequest,
-        notify,
-        refreshLatest: refreshLatestSlotFromServer,
-        setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
-        clearFailure: () => clearOlderPageFailure(sessionId),
-      },
-    ));
+    return enqueueHistoryMutation(slot, async () => {
+      const run = await runOlderPageOperation(operations, sessionId, slot, 'older', opts.origin ?? 'automatic',
+        (onAttempt) => readOlderPage(
+          sessionId,
+          slot,
+          { limit: opts.limit, retryDelayMs: opts.retryDelayMs, onAttempt },
+          {
+            canRequest, notify,
+            refreshLatest: refreshLatestSlotFromServer,
+            setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
+            clearFailure: () => clearOlderPageFailure(sessionId),
+          },
+        ),
+      );
+      // A suppressed automatic read issues no request: the latched failure stands.
+      return run.admitted ? run.result : { slot, prependedCount: 0, failure: null, aborted: false };
+    });
   };
 
   /**

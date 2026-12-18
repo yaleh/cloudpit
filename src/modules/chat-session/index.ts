@@ -66,6 +66,22 @@ export { planLatestPageBridge } from '@/modules/chat-session/utils/session/histo
 export { planOlderPageTopEdge } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 export type { OlderHistoryInput, OlderHistoryReading, OlderHistoryState } from '@/modules/chat-session/utils/session/history/olderHistoryState';
 export { selectOlderHistory } from '@/modules/chat-session/utils/session/history/olderHistoryState';
+export {
+  admitOlderPageOperation,
+  createOlderPageOperationLedger,
+  createOlderPageOperationLedgerStore,
+  isOlderPageOperationLatched,
+  isOlderPageReadLatched,
+  noteOlderPageAttempt,
+  olderPageCursorRevision,
+  settleOlderPageOperation,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+export type {
+  OlderPageOperationKey,
+  OlderPageReadStrategy,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+export type { OlderPageFetchResult } from '@/modules/chat-session/store/sessionOlderPageRead';
+export { createEmptySlot } from '@/modules/chat-session/store/sessionStoreSlot';
 export { previewOf } from '@/modules/chat-session/store/sessionOutline';
 export { projectInputOutline } from '@/modules/chat-session/store/sessionOutline';
 export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
