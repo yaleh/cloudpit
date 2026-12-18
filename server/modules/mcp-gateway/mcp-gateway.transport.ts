@@ -35,7 +35,8 @@ import type { McpToolInputSchema, McpToolRegistrar } from './mcp-gateway.audit.j
 import { installMcpCallDispatcher, withMcpAudit } from './mcp-gateway.audit.js';
 import { createMcpAuthMiddleware, readMcpPrincipal } from './tools/shared/mcp-gateway.auth.js';
 import type { McpOauthSeam, McpPrincipal } from './tools/shared/mcp-gateway.auth.js';
-import { MCP_GATEWAY_PATH, readMcpGatewayGate } from './mcp-gateway.gate.js';
+import { MCP_GATEWAY_PATH, assertSharedInstanceToolCall, readMcpGatewayGate } from './mcp-gateway.gate.js';
+import type { SharedInstanceToolGate } from './mcp-gateway.gate.js';
 import { createMcpLoopbackGuard } from './tools/shared/mcp-gateway.loopback.js';
 import { registerMcpCockpitTools } from './tools/cockpit/mcp-cockpit-tools.js';
 import type { McpCockpitToolDeps, McpCockpitToolSeam } from './tools/cockpit/mcp-cockpit-tools.js';
@@ -56,46 +57,25 @@ import { readMcpToolErrorCodes } from './mcp-tool-error-codes.js';
 import type { McpWriteNotification } from './mcp-write-notification.js';
 
 /**
- * The MCP gateway's production assembly (AC-240). The consumer is
- * `server/index.ts`, which mounts it BEFORE the static-assets middleware.
+ * The MCP gateway's production assembly (AC-240), mounted by `server/index.ts`
+ * BEFORE the static-assets middleware. `/mcp` is a STATELESS Streamable HTTP
+ * endpoint: every POST builds its own transport and `McpServer`, so two requests
+ * are independent exchanges; `GET`/`DELETE` answer 405 in JSON-RPC.
  *
- * `/mcp` is a STATELESS Streamable HTTP endpoint: every POST builds its own
- * `StreamableHTTPServerTransport` with no session generator and its own
- * `McpServer`, connects them, and hands the request to the transport. Two
- * consecutive requests from one client are therefore two independent exchanges,
- * neither carrying an `Mcp-Session-Id`. `GET`/`DELETE` answer 405 in JSON-RPC,
- * following the SDK's stateless recipe.
+ * Mount ORDER is load-bearing: after the static layer the SPA catch-all would
+ * answer `/mcp` with `200 text/html`, so a criterion scans for the order.
  *
- * Mount ORDER is load-bearing, not cosmetic: mounted after the static layer the
- * SPA catch-all would answer `/mcp` with `200 text/html` and no MCP client would
- * ever reach the transport — which is why the mount call sits before
- * `createStaticAssetsMiddleware` and a criterion scans for that order.
- *
- * The gate decides AT MOUNT TIME. When `MCP_ENABLED` is not truthy nothing is
- * attached — no `app.post`/`app.get`/`app.delete` layer exists at the path — so
- * the path is ABSENT rather than forbidden. `authorize` is a seam: the default
- * refuses every request (fail-closed 401), while supplying `tokens` (and, once
- * OAuth is on, `oauth`) lets this mount build the real AC-241/AC-263 auth
- * middleware in front of the transport.
+ * The gate decides AT MOUNT TIME: when `MCP_ENABLED` is not truthy nothing is
+ * attached (the path is ABSENT rather than forbidden). `authorize` is a seam:
+ * the fail-closed default refuses every request; supplying `tokens`/`oauth`
+ * builds the real AC-241/AC-263 auth middleware.
  */
 
 /**
- * Advertised to MCP clients in the `initialize` handshake.
- *
- * `name` and `title` are what an MCP client DISPLAYS: Gemini title-cases
- * `cloudpit-mcp-gateway` into "Cloudpit Mcp Gateway" and prefers `title` when
- * the SDK advertises it. Keep both on the Cloudpit brand — the pre-3.0 name
- * `claudecodeui-mcp-gateway` survived the brand sweep because that sweep only
- * renamed the client-side config key and the token env var, not this wire
- * identity, and nothing pinned it. The leg in `mcp-transport.test.ts` (f) now
- * does.
- *
- * `version` is the version of the code actually running, read ONCE at module
- * load from the application root's `package.json` (the same source and the same
- * freshness rule as `RUNNING_VERSION` in `server/index.ts`: a long-lived process
- * keeps the version it started with even after an update replaces the file). It
- * was a literal `0.1.0` while the package was 3.x; a literal drifts, the package
- * cannot.
+ * Advertised in the `initialize` handshake. `name`/`title` are what a client
+ * DISPLAYS, so both stay on the Cloudpit brand; `version` is read ONCE at module
+ * load from the application root's `package.json` (a long-lived process keeps
+ * the version it started with, like `RUNNING_VERSION`).
  */
 const SERVER_VERSION = (() => {
   try {
@@ -170,7 +150,8 @@ function createMcpServer(
   cockpitTools: McpCockpitToolDeps | undefined,
   resolveDeps: McpResolveDeps | undefined,
   selfTarget: SelfTargetDeps | undefined,
-  writeNotifications: McpWriteNotification | undefined
+  writeNotifications: McpWriteNotification | undefined,
+  sharedInstance: SharedInstanceToolGate | undefined
 ): McpServer {
   const server = new McpServer(SERVER_INFO, { capabilities: { tools: {} } });
   if (registerTools) {
@@ -211,6 +192,7 @@ function createMcpServer(
     // a substring-only target. It is read here, off `readMcpToolAnnotations(name)`
     // just below, never kept as a second hand-maintained write-name list.
     const guarded = resolveDeps === undefined ? handle : resolveInputTargets(handle, resolveDeps, name);
+    const annotations = readMcpToolAnnotations(name);
     withMcpAudit(
       {
         name,
@@ -220,14 +202,21 @@ function createMcpServer(
         // Every production tool's declaration hints come from the one table
         // (AC1–AC7). Annotations are metadata only and are attached OUTSIDE the
         // target gate and the scope check, so they cannot alter either.
-        annotations: readMcpToolAnnotations(name),
+        annotations,
         // AC-285: the tool's declared error-code set comes from the one
         // `MCP_TOOL_ERROR_CODES` table and rides `tools/list` as `_meta`. Like
         // the annotations, it is metadata only — declared OUTSIDE the target gate
         // and the scope check — so it cannot widen or narrow what a caller may do.
         meta: { 'cloudcli/errorCodes': readMcpToolErrorCodes(name) },
         requiredScopes: [requiredScope],
-        handler: (args) => guarded(args as Record<string, unknown>),
+        // MU-06: the injected shared-instance role gate runs BEFORE the tool body,
+        // over the SAME `readOnlyHint` split this registration already carries, so
+        // a denied call never reaches a service — and an unclassified tool is
+        // refused for every role.
+        handler: (args) => {
+          assertSharedInstanceToolCall(sharedInstance, principal, name, annotations?.readOnlyHint ?? null);
+          return guarded(args as Record<string, unknown>);
+        },
       },
       // AC-303's notification seam is handed every registration; it classifies
       // each call itself (a read-only tool never notifies), so the write/read
@@ -339,7 +328,8 @@ function attachTransport(
   cockpitTools: McpCockpitToolDeps | undefined,
   resolveDeps: McpResolveDeps | undefined,
   selfTarget: SelfTargetDeps | undefined,
-  writeNotifications: McpWriteNotification | undefined
+  writeNotifications: McpWriteNotification | undefined,
+  sharedInstance: SharedInstanceToolGate | undefined
 ): void {
   const loopbackGuard = createMcpLoopbackGuard(env);
 
@@ -356,6 +346,7 @@ function attachTransport(
       resolveDeps,
       selfTarget,
       writeNotifications,
+      sharedInstance,
     );
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
@@ -522,6 +513,13 @@ export type McpGatewayDeps = {
    * production assembly built by `createMcpWriteNotification`.
    */
   writeNotifications?: McpWriteNotification;
+  /**
+   * MU-06's shared-instance role gate. When supplied, every tool registration is
+   * checked before its body runs, using the same `readOnlyHint` split the audit
+   * wrapper already reads; a Reader can call read tools and is refused every write
+   * and every unclassified tool. Absent keeps the single-user mount byte-identical.
+   */
+  sharedInstance?: SharedInstanceToolGate;
 };
 
 /** Whether the gateway attached anything, and the gate's own reason. */
@@ -555,7 +553,8 @@ export function mountMcpGateway(app: Express, deps: McpGatewayDeps = {}): McpGat
     deps.cockpitTools,
     deps.resolveDeps,
     deps.selfTarget,
-    deps.writeNotifications
+    deps.writeNotifications,
+    deps.sharedInstance
   );
   return { mounted: true, reason: gate.reason };
 }
@@ -590,6 +589,7 @@ export type McpGatewayModuleDeps = {
   cockpitTools?: McpGatewayDeps['cockpitTools'];
   /** AC-303's write-call notification seam; flows straight through to the mount. */
   writeNotifications?: McpGatewayDeps['writeNotifications'];
+  sharedInstance?: McpGatewayDeps['sharedInstance'];
   /** The single chat control service every front end shares (AC-233/AC-253). */
   control: McpWriteToolDeps['control'];
   /**

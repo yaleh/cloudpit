@@ -69,6 +69,8 @@ test('the contract declares the four roles and the shared class vocabulary', () 
 
 test('the Reader whitelist is an explicit browse table with no write capability', () => {
   assert.deepEqual(Object.keys(READER_WHITELIST).sort(), [
+    'files.read',
+    'mcp.tool.read',
     'metadata.read',
     'projects.detail',
     'projects.list',
@@ -108,7 +110,7 @@ test('every catalogued operation is classified with declared values', () => {
     names,
     [...Object.keys(READER_WHITELIST), ...Object.keys(WRITER_OPERATIONS), ...Object.keys(OWNER_OPERATIONS)].sort(),
   );
-  assert.equal(names.length, 27);
+  assert.equal(names.length, 29);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);
