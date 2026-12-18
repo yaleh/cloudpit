@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-cpu-run
 title: Voxt 验证：Linux CPU 上运行 36 配置 ASR context × LLM 修订消融
-status: ready
+status: done
 labels:
   - gap
   - voxt
