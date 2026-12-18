@@ -1,15 +1,15 @@
 {
   "label": "run-2",
-  "startedAt": "2026-12-18T18:01:05.171Z",
+  "startedAt": "2026-12-18T18:15:43.463Z",
   "command": "npx playwright test e2e/transcript-browsing-acceptance.spec.ts",
   "fingerprint": {
-    "gitSha": "1d6f96a3b6db5ddd59d730526136c4acec9c16de",
-    "gitDirty": "M playwright.config.ts\n?? docs/evidence/transcript-browsing-acceptance/\n?? e2e/transcript-browsing-acceptance.spec.ts",
-    "clientRoot": "/data/home/yale/work/claudecodeui-worktrees/.gap-transcript-browsing-acceptance-clientroot-cache/56dcce6a53d0783b",
+    "gitSha": "648ec9310ce0ab73e3ed54b0b54417f1f436276c",
+    "gitDirty": "M docs/evidence/transcript-browsing-acceptance/failure-latched-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/failure-retry-resolved-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/latest.json\n M docs/evidence/transcript-browsing-acceptance/outline-jump-latest-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/reactivation-restored-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/run-1.json\n M docs/evidence/transcript-browsing-acceptance/top-edge-loading-offscreen-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/top-edge-settled-1200x460.png\n M docs/evidence/transcript-browsing-acceptance/top-edge-takeover-1200x460.png\n M src/modules/chat-session/scroll/transcriptScrollController.ts\n M src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts\n?? docs/evidence/transcript-browsing-acceptance/verify-1.json",
+    "clientRoot": "/data/home/yale/work/claudecodeui-worktrees/.gap-transcript-browsing-acceptance-clientroot-cache/3e03075e07999583",
     "clientRootIsSnapshot": true,
-    "clientRootKey": "v1:56dcce6a53d0783b",
+    "clientRootKey": "v1:3e03075e07999583",
     "servedEqualsCheckout": true,
-    "digest": "4461f81acb52ab6967721fe52f913a2dd9721f6b3313c192c5259a49ed55071a",
+    "digest": "d0e96c30aa0a9137ce753d1fc0c0e1de8c9caa308b327f4092f9ece53cfb8b2c",
     "files": [
       {
         "path": "src/modules/chat-session/scroll/olderPageDispatcher.ts",
@@ -28,8 +28,8 @@
       },
       {
         "path": "src/modules/chat-session/scroll/transcriptScrollController.ts",
-        "checkout": "324e79a82b56225b9fa7675ab34aa3f678ab12aa8e0ee17316021a389aecf6f5",
-        "served": "324e79a82b56225b9fa7675ab34aa3f678ab12aa8e0ee17316021a389aecf6f5"
+        "checkout": "5d425f72c0aa575490c9bd0f4143e4b198103b018cbdb7ffa0393bf320c11dca",
+        "served": "5d425f72c0aa575490c9bd0f4143e4b198103b018cbdb7ffa0393bf320c11dca"
       },
       {
         "path": "src/modules/chat-session/scroll/transcriptSemanticAnchor.ts",
@@ -102,6 +102,265 @@
     }
   },
   "scenarios": {
+    "topEdge": {
+      "opened": {
+        "scrollTop": 1627,
+        "clientHeight": 236,
+        "rows": 15
+      },
+      "shownBefore": 20,
+      "firstRequest": {
+        "t": 20951.9,
+        "offset": 20,
+        "limit": 50,
+        "scrollTop": 44,
+        "anchor": {
+          "kind": "message",
+          "identity": "e2e-transcript-jump-3585:user:0",
+          "offset": 46
+        }
+      },
+      "loadingStatus": {
+        "kind": "loading",
+        "source": "page",
+        "sticky": "true",
+        "barVisibleAtTakeover": false
+      },
+      "landing": {
+        "rowsAfterFirst": 52,
+        "shownAfterFirst": 120
+      },
+      "prependDriftPx": 0.25,
+      "restoreWrites": [
+        {
+          "value": 4868.75,
+          "t": 23192.2,
+          "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+        },
+        {
+          "value": 4424.75,
+          "t": 23203.9,
+          "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+        },
+        {
+          "value": 4125.75,
+          "t": 23223.1,
+          "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+        },
+        {
+          "value": 3975.75,
+          "t": 23238.3,
+          "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+        },
+        {
+          "value": 3971.75,
+          "t": 23254.3,
+          "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+        }
+      ],
+      "layoutGrowth": {
+        "grew": [
+          {
+            "before": 90,
+            "after": 330
+          }
+        ],
+        "anchorOffsetBefore": -5.25,
+        "anchorOffsetAfter": -5.25,
+        "driftPx": 0,
+        "appWrites": 0
+      },
+      "takeover": {
+        "input": {
+          "t": 64681.1,
+          "kind": "wheel",
+          "key": null,
+          "deltaY": 640,
+          "sequence": 77
+        },
+        "barVisible": false,
+        "anchorOffsetAtTakeover": -44,
+        "anchorOffsetAfterLanding": -44.5,
+        "driftPx": 0.5,
+        "appWritesAfterInput": [],
+        "rowsAfterSecond": 90,
+        "olderRequests": [
+          {
+            "id": 2,
+            "t": 20951.9,
+            "offset": 20,
+            "limit": 50,
+            "scrollTop": 44,
+            "anchor": {
+              "kind": "message",
+              "identity": "e2e-transcript-jump-3585:user:0",
+              "offset": 46
+            }
+          },
+          {
+            "id": 3,
+            "t": 64583.3,
+            "offset": 70,
+            "limit": 50,
+            "scrollTop": 75,
+            "anchor": {
+              "kind": "work-segment-header",
+              "identity": "e2e-transcript-jump-3547_1:assistant:0",
+              "offset": 15
+            }
+          }
+        ],
+        "paneWrites": [
+          {
+            "value": 1773,
+            "t": 8146,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:374:7 | at step (http://127.0.0.1:30561/src/modules/chat"
+          },
+          {
+            "value": 1324,
+            "t": 8171,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 1623,
+            "t": 8183.9,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 1627,
+            "t": 8199,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 4868.75,
+            "t": 23192.2,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 4424.75,
+            "t": 23203.9,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 4125.75,
+            "t": 23223.1,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 3975.75,
+            "t": 23238.3,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          },
+          {
+            "value": 3971.75,
+            "t": 23254.3,
+            "stack": "at http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:94:25 | at place (http://127.0.0.1:30561/src/modules/chat-session/scroll/transcriptScrollController.ts:153:9) | at http://127.0.0.1:30561/src/modules/ch"
+          }
+        ],
+        "inputSequence": 77,
+        "residual": null
+      }
+    },
+    "persistentFailure": {
+      "shownBefore": 20,
+      "rowsBefore": 15,
+      "attemptsToExhaust": 2,
+      "latchedAttemptsAtWheelStorm": 2,
+      "errorStatus": {
+        "barState": "error",
+        "noticeSource": "older",
+        "retryVisible": true
+      },
+      "retryAttempts": 1,
+      "rowsAfterRetry": 52,
+      "requests": [
+        {
+          "id": 1,
+          "t": 2201.9,
+          "status": 200,
+          "endedAt": 2482.8,
+          "offset": 0,
+          "limit": 20
+        },
+        {
+          "id": 2,
+          "t": 3085.9,
+          "status": 503,
+          "endedAt": 3095.3,
+          "offset": 20,
+          "limit": 50
+        },
+        {
+          "id": 3,
+          "t": 3788.7,
+          "status": 503,
+          "endedAt": 3792.6,
+          "offset": 20,
+          "limit": 50
+        },
+        {
+          "id": 4,
+          "t": 5581.5,
+          "status": 200,
+          "endedAt": 5592.5,
+          "offset": 20,
+          "limit": 50
+        }
+      ]
+    },
+    "reloadAndReactivation": {
+      "beforeReload": {
+        "anchor": {
+          "kind": "message",
+          "identity": "e2e-transcript-jump-3583_0:assistant:0",
+          "offset": -67.22
+        },
+        "url": "/session/e2e-transcript-jump",
+        "scrollTop": 4094,
+        "visibleRows": 52,
+        "requests": 2
+      },
+      "afterReload": {
+        "anchor": {
+          "kind": "message",
+          "identity": "e2e-transcript-jump-3598_0:assistant:0",
+          "offset": -66
+        },
+        "url": "/session/e2e-transcript-jump",
+        "scrollTop": 1627,
+        "residual": null,
+        "barCount": 1,
+        "barState": "page",
+        "loadingNotice": false,
+        "requests": [
+          {
+            "id": 1,
+            "t": 1516.7,
+            "status": 200,
+            "offset": 0,
+            "limit": 20,
+            "around": null
+          }
+        ]
+      },
+      "reactivation": {
+        "anchorBefore": {
+          "kind": "message",
+          "identity": "e2e-transcript-jump-3577_0:assistant:0",
+          "offset": -76.72
+        },
+        "anchorOffsetAfter": -76.72,
+        "driftPx": 0,
+        "switchReading": {
+          "scrollTop": 3242,
+          "scrollHeight": 5177,
+          "clientHeight": 236,
+          "residual": null
+        },
+        "appWritesDuringSwitch": [],
+        "writesBeforeSwitch": 8
+      }
+    },
     "outlineJump": {
       "scrollSurface": {
         "drawnThumb": false,
@@ -112,28 +371,28 @@
         "earlier": {
           "id": "e2e-transcript-jump-1080",
           "index": 1440,
-          "timestamp": "2026-12-18T18:18:20.054Z",
+          "timestamp": "2026-12-18T18:33:41.706Z",
           "preview": "Turn 361. The transcript keeps a short paragraph here so no late reflow moves a "
         },
         "later": {
           "id": "e2e-transcript-jump-2700",
           "index": 3600,
-          "timestamp": "2026-12-18T18:45:20.054Z",
+          "timestamp": "2026-12-18T19:00:41.706Z",
           "preview": "Turn 901. The transcript keeps a short paragraph here so no late reflow moves a "
         }
       },
       "aroundRequests": [
         {
           "id": 2,
-          "t": 3517.7,
-          "endedAt": 5049.7,
+          "t": 3133.6,
+          "endedAt": 4665.4,
           "around": "e2e-transcript-jump-1080",
           "status": 200
         },
         {
           "id": 3,
-          "t": 5069.1,
-          "endedAt": 6594.4,
+          "t": 4686.2,
+          "endedAt": 6213.4,
           "around": "e2e-transcript-jump-2700",
           "status": 200
         }
@@ -142,7 +401,7 @@
       "topAnchorAfterJumps": {
         "kind": "message",
         "identity": "e2e-transcript-jump-2698_0:assistant:0",
-        "offset": -85.48
+        "offset": -84.7
       },
       "requests": 3
     }
