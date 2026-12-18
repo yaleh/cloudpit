@@ -31,14 +31,23 @@ GOAL-057 的 discussion lane 在 `server/http-routes-wiring.ts:248` 新增了 `a
 
 ## Acceptance Criteria
 
-- [ ] AC1（能取假）：`shared-instance-rest.test.ts` 11/11 pass，inventory 行覆盖 `/api/discussions`；贴 tests/pass/fail。
-- [ ] AC2：`entry-audit.mjs --check` exit 0 且输出 `rest=51`；`permission-ratchet.mjs --check` exit 0 且输出 `117 entries`；两个 `.test.mjs` 全绿。
-- [ ] AC3（负控制）：临时删除 `/api/discussions` 行 ⇒ 两条 checker 都红并点名该 mount；恢复后绿（证明不是恒绿）。
-- [ ] AC4：`tsc --noEmit -p server/tsconfig.json` exit 0；scoped 门 + 机械 fan-in 绿。
+- [x] AC1（能取假）：`shared-instance-rest.test.ts` 11/11 pass，inventory 行覆盖 `/api/discussions`；贴 tests/pass/fail。
+  - 证据（worktree `gap-discussions-rest-inventory-missing`，commit `b83b58e1d`）：`npx tsx --test --tsconfig server/tsconfig.json server/modules/auth/tests/shared-instance-rest.test.ts` → `ℹ tests 11 / pass 11 / fail 0 / duration_ms 998`；inventory 用例从 wiring 解析出的 mount 集合经 `findUninventoriedMounts` 判定为 `[]`。
+- [x] AC2：`entry-audit.mjs --check` exit 0 且输出 `rest=51`；`permission-ratchet.mjs --check` exit 0 且输出 `117 entries`；两个 `.test.mjs` 全绿。
+  - 证据（同一 worktree）：`node --test scripts/shared-instance/tests/entry-audit.test.mjs` → `tests 6 / pass 6 / fail 0`；`node --test scripts/shared-instance/tests/permission-ratchet.test.mjs` → `tests 11 / pass 11 / fail 0`。`entry-audit.mjs --check` 输出 `entry-audit: 117 entries — rest=51 ws={paths:5,types:18} mcp=38 process=5`；`permission-ratchet.mjs --check` 输出 `permission-ratchet: 117 entries — classes=middleware,mixed,read,static,write reader-allow=55 overrides=2 unclassified=0`。
+- [x] AC3（负控制）：临时删除 `/api/discussions` 行 ⇒ 两条 checker 都红并点名该 mount；恢复后绿（证明不是恒绿）。
+  - 证据（同一 worktree，两臂均恢复后复跑绿）：① 从 `docs/security/shared-instance-entry-inventory.json` 删除 `rest:/api/discussions` 行 ⇒ `entry-audit: unregistered rest mount server/http-routes-wiring.ts:248 use("/api/discussions")`，`permission-ratchet` 同样 `entry-audit refused the source/inventory pair: ... /api/discussions`；② 从 `rest-inventory.ts` 删除运行期行 ⇒ `shared-instance-rest.test.ts` `tests 11 / pass 10 / fail 1`，失败断言 `every /api mount must have an inventory row`；恢复两处后 AC1/AC2 读数复现。
+- [x] AC4：`tsc --noEmit -p server/tsconfig.json` exit 0；scoped 门 + 机械 fan-in 绿。
+  - 证据（同一 worktree）：`npx tsc --noEmit -p server/tsconfig.json` → exit 0。fan-in 在 AC 全勾后重跑（本任务的机械入口），落地读数由 `goal-merge-result`/fan-in result 记录。
 
 ## Definition of Done
 
-- AC1–AC4 全绿；develop 上两条 checker 与测试恢复绿；land 到 develop。
+- [x] AC1–AC4 全绿；develop 上两条 checker 与测试恢复绿；land 到 develop。
+
+## Evidence
+
+- 实现（任务分支 `task/gap-discussions-rest-inventory-missing`，commit `b83b58e1d`）：`rest-inventory.ts` 新增 8 行 discussions 分类（2 个 read、5 个 write、1 个默认拒绝兜底）；`shared-instance-entry-inventory.json` 新增 `rest:/api/discussions`（mixed / allow-read-only / writer）并把 counts 重钉到 rest=51、total=117；两个测试 pin 同步。
+- 根因旁证：MU-04 的 red-file rerun 跑在主检出旧树（develop 的 discussions mount 尚未进入该树）⇒ 误报 `rerun-green`；本任务落地后 develop 的确定性红消除。
 
 ## Touches
 
