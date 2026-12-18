@@ -20,7 +20,7 @@ import {
   CloudflaredBinaryError,
   resolveCloudflaredBinary,
   type CloudflaredBinaryPin,
-} from '../cloudflared-binary.service.js';
+} from '../cloudflared/cloudflared-binary.service.js';
 
 function sha256(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');

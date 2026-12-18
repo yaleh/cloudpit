@@ -121,6 +121,18 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // cloudpit-goal-exit-gate.baseline.json together, as the contract requires;
   // the directory graph stays acyclic and `utilsLineCount` is unchanged.
   'modules/cloud',
+  // RECORDED CHANGE (2026-12-18,
+  // gap-routine-architecture-analysis-god-package-server-modules-cloud-all-four-thresh):
+  // the cloud god-package split created `modules/cloud/cloudflared` (cloudflared
+  // binary/installer/disconnect/manager + the suspended/revoked lifecycle) and
+  // `modules/cloud/contract` (connector contract types + the 0600 credential
+  // store). The edges are one-way only (root -> both children, cloudflared ->
+  // contract; contract imports nothing inside the package), so the directory graph
+  // stays acyclic (sccs=[], cycleGroups untouched) and `utilsLineCount` is
+  // unchanged at 116. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires.
+  'modules/cloud/cloudflared',
+  'modules/cloud/contract',
   'modules/cockpit',
   // SIXTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the cockpit

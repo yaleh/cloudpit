@@ -17,7 +17,7 @@
  * without this leaf importing the manager (or its process machinery). Repeated
  * identical statuses are idempotent: one stop, one start, one transition.
  */
-import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import type { StoredConnectorCredentials } from '../contract/cloud-credentials.store.js';
 
 export type CloudLifecycleStatus = 'active' | 'suspended' | 'revoked';
 

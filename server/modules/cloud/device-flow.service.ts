@@ -17,8 +17,8 @@ import {
   toConnectorErrorShape,
   type ConnectorClient,
   type DeviceAuthorization,
-} from './connector-contract.types.js';
-import type { CloudCredentialsStore, StoredConnectorCredentials } from './cloud-credentials.store.js';
+} from './contract/connector-contract.types.js';
+import type { CloudCredentialsStore, StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 
 export type DeviceFlowStatus = 'pending' | 'slow_down' | 'provisioning' | 'retrying';
 
