@@ -1,7 +1,7 @@
 ---
 id: gap-bash-running-row-expand-gated-on-output
 title: 运行中的 Bash 命令行不可展开：展开能力与「有输出」解耦（P0）+ 空输出边界态（P1）
-status: todo
+status: ready
 labels:
   - gap
   - defect
