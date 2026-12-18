@@ -197,7 +197,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312723,
+    "totalLines": 312715,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -579,7 +579,7 @@
       "src/modules/architecture/render/viewport/useCanvasPointerInteractions.ts": 383,
       "src/modules/architecture/render/viewport/useCanvasSurfaceBindings.ts": 262,
       "src/modules/architecture/render/viewport/usePlantUmlDrawing.ts": 478,
-      "src/modules/auth/context/AuthContext.tsx": 527,
+      "src/modules/auth/context/AuthContext.tsx": 523,
       "src/modules/browser-use/BrowserUsePanel.tsx": 554,
       "src/modules/chat-composer/composer/ChatComposer.tsx": 1721,
       "src/modules/chat-composer/composer/menus/CommandMenu.tsx": 330,
@@ -703,7 +703,7 @@
       "src/modules/settings/hooks/useAgyServiceProfiles.ts": 277,
       "src/modules/settings/hooks/useCredentialsSettings.ts": 312,
       "src/modules/settings/hooks/useSettingsController.ts": 371,
-      "src/modules/settings/Settings.tsx": 299,
+      "src/modules/settings/Settings.tsx": 295,
       "src/modules/settings/tabs/agents-settings/sections/content/AgyCustomEndpointContent.tsx": 281,
       "src/modules/settings/tabs/agents-settings/sections/content/AgyServiceProfilesContent.tsx": 331,
       "src/modules/settings/tabs/agents-settings/sections/content/CodebuddyModelsContent.tsx": 269,

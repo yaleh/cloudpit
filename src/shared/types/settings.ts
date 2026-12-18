@@ -34,7 +34,7 @@ export type CockpitSessionStartSettingsReading = {
   restartRequired: boolean;
 };
 
-export type SettingsMainTab = 'agents' | 'appearance' | 'thisDevice' | 'git' | 'api' | 'remoteAccess' | 'voice' | 'tasks' | 'browser' | 'notifications' | 'plugins' | 'about' | 'cockpit' | 'diagnostics' | 'inference';
+export type SettingsMainTab = 'agents' | 'appearance' | 'thisDevice' | 'git' | 'api' | 'remoteAccess' | 'voice' | 'tasks' | 'browser' | 'notifications' | 'plugins' | 'about' | 'cockpit' | 'diagnostics' | 'inference' | 'sharedInstanceUsers';
 
 /** The coding-agent CLI a settings screen is configuring, aliasing LLMProvider so agent-scoped settings read as being about an agent rather than a chat model. */
 export type AgentProvider = LLMProvider;

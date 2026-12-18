@@ -3,10 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ProviderLoginModal } from '@/modules/provider-auth';
-import { Button } from '@/shared/ui';
-import SettingsSidebar from '@/modules/settings/SettingsSidebar';
-import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab';
-import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
+import { useAuth } from '@/modules/auth'; import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab'; import { Button } from '@/shared/ui'; import SettingsSidebar from '@/modules/settings/SettingsSidebar'; import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab'; import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
 import ThisDeviceSettingsTab from '@/modules/settings/tabs/ThisDeviceSettingsTab';
 import CredentialsSettingsTab from '@/modules/settings/tabs/api-settings/CredentialsSettingsTab';
 import VoiceSettingsTab from '@/modules/settings/tabs/VoiceSettingsTab';
@@ -30,16 +27,13 @@ type SettingsProps = {
   /** The project whose board opened Settings, so the task-history block can name its override. */
   projectId?: string | null;
 };
-type DesktopNotificationsState = {
-  enabled: boolean;
-  supported: boolean;
-  connectedCount?: number;
-  targetCount?: number;
-  lastError?: string | null;
-};
+type DesktopNotificationsState = { enabled: boolean; supported: boolean; connectedCount?: number; targetCount?: number; lastError?: string | null };
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
+  const { sharedInstance, sharedInstanceRole } = useAuth();
+  // UI hiding is convenience, not authorization: the server gate still refuses a Writer/Reader with 403.
+  const canManageSharedInstanceUsers = sharedInstance && sharedInstanceRole === 'owner';
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
       ? null
@@ -212,7 +206,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
         {/* Body: sidebar + content */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} />
+          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} canManageSharedInstanceUsers={canManageSharedInstanceUsers} />
 
           {/* Content */}
           <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -268,6 +262,8 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
               )}
 
               {activeTab === 'api' && <CredentialsSettingsTab />}
+
+              {activeTab === 'sharedInstanceUsers' && canManageSharedInstanceUsers && <SharedInstanceUsersSettingsTab />}
 
               {activeTab === 'voice' && <VoiceSettingsTab />}
 
