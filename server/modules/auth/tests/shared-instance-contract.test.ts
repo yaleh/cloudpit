@@ -69,6 +69,8 @@ test('the contract declares the four roles and the shared class vocabulary', () 
 
 test('the Reader whitelist is an explicit browse table with no write capability', () => {
   assert.deepEqual(Object.keys(READER_WHITELIST).sort(), [
+    'files.read',
+    'mcp.tool.read',
     'metadata.read',
     'projects.detail',
     'projects.list',
@@ -108,9 +110,10 @@ test('every catalogued operation is classified with declared values', () => {
     names,
     [...Object.keys(READER_WHITELIST), ...Object.keys(WRITER_OPERATIONS), ...Object.keys(OWNER_OPERATIONS)].sort(),
   );
-  // 27 from MU-02 plus MU-09's three transport-scoped approval decisions
+  // MU-02's 27, plus the two Reader rows (files.read / mcp.tool.read) that landed
+  // after this branch forked, plus MU-09's three transport-scoped approval decisions
   // (`approvals.decide.rest|ws|mcp`, all `message.write`).
-  assert.equal(names.length, 30);
+  assert.equal(names.length, 32);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

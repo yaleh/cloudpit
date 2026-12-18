@@ -1,0 +1,351 @@
+/**
+ * AC (MU-04, GOAL-067 / AC-533): the shared-instance REST authorization gate.
+ *
+ * A real Express app over a real temp database mounts the shipped production wiring
+ * (`mountSharedInstanceRestGate`), which installs the shared-instance identity
+ * router and the one REST gate ahead of representative handlers for the real
+ * route shapes. The criterion pins:
+ *
+ *   · the inventory covers every `/api` mount in `server/http-routes-wiring.ts`,
+ *     every row carries a contract operation class, and a synthetic new mount is
+ *     reported as uninventoried (the default-deny ratchet);
+ *   · Reader browses the whitelist (projects, sessions, transcripts, live output,
+ *     metadata) and is refused 403 on project/session/message/file/settings/plugin
+ *     writes WITHOUT reaching the handler;
+ *   · Writer keeps project/session/message operations while account management
+ *     stays Owner-only (Writer/Reader get 403 from the account routes);
+ *   · an unclassified route is refused 403 for every role and the refusal body
+ *     carries no path or internal reason;
+ *   · single-user mode mounts nothing, so its REST behavior is unchanged.
+ */
+
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test, { after } from 'node:test';
+
+import express from 'express';
+import type { NextFunction, Request as ExpressRequest, Response as ExpressResponse } from 'express';
+
+process.env.NODE_ENV = 'test';
+process.env.SHARED_INSTANCE = '1';
+const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-rest-'));
+process.env.DATABASE_PATH = path.join(tempDirectory, 'rest.db');
+
+const { closeConnection, initializeDatabase } = await import('@/modules/database/index.js');
+await initializeDatabase();
+
+const { AppError } = await import('@/shared/utils.js');
+const { mountSharedInstanceRestGate } = await import('../shared-instance-rest-wiring.js');
+const { REST_ROUTE_RULES, findUninventoriedMounts } = await import('../shared-instance/rest-inventory.js');
+const { resolveOperation } = await import('../shared-instance/contract.js');
+const { authorize } = await import('../shared-instance/gate.js');
+
+const counters: Record<string, number> = {};
+function counter(name: string): number {
+  counters[name] ??= 0;
+  return counters[name];
+}
+
+const app = express();
+app.use(express.json());
+
+const wires = mountSharedInstanceRestGate(app);
+assert.ok(wires !== null, 'shared-instance mode must install the REST surface');
+
+/** Mounts a handler AFTER the gate, so reaching it proves the decision allowed. */
+function mountRoute(method: 'get' | 'post' | 'put' | 'delete', route: string, name: string): void {
+  const register = app[method] as unknown as (
+    path: string,
+    handler: (request: ExpressRequest, response: ExpressResponse) => void,
+  ) => void;
+  register.call(app, route, (_request, response) => {
+    counters[name] = counter(name) + 1;
+    response.json({ success: true, handler: name });
+  });
+}
+
+const READER_GETS: readonly [string, string][] = [
+  ['/api/projects', 'projects-list'],
+  ['/api/projects/archived', 'projects-archived'],
+  ['/api/projects/p1/sessions', 'project-sessions'],
+  ['/api/projects/p1/taskmaster', 'project-detail'],
+  ['/api/providers/sessions/recent', 'sessions-recent'],
+  ['/api/providers/sessions/s1/messages', 'transcripts-read'],
+  ['/api/providers/sessions/s1', 'session-detail'],
+  ['/api/sessions/s1/activity', 'realtime-activity'],
+  ['/api/settings/features', 'metadata-features'],
+  ['/api/system/info', 'metadata-system'],
+  ['/api/commands', 'metadata-commands'],
+  ['/api/user', 'metadata-user'],
+  ['/api/assets/a.png', 'transcript-asset'],
+  ['/api/git/status', 'project-git-status'],
+];
+for (const [route, name] of READER_GETS) mountRoute('get', route, name);
+
+const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
+  ['post', '/api/projects/create-project', 'project-create'],
+  ['delete', '/api/projects/p1', 'project-delete'],
+  ['post', '/api/providers/sessions', 'session-create'],
+  ['put', '/api/providers/sessions/s1', 'session-update'],
+  ['delete', '/api/providers/sessions/s1', 'session-delete'],
+  ['post', '/api/providers/sessions/s1/messages', 'message-write'],
+  ['put', '/api/file-tree/projects/p1/file', 'file-write'],
+  ['post', '/api/file-tree/projects/p1/files/upload', 'file-upload'],
+  ['put', '/api/settings/credentials', 'settings-write'],
+  ['post', '/api/plugins/install', 'plugin-write'],
+];
+for (const [method, route, name] of WRITES) mountRoute(method, route, name);
+
+mountRoute('post', '/api/fixture-unclassified', 'fixture-unclassified');
+mountRoute('get', '/api/oauth/token-info', 'pat-self-check');
+
+app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
+  if (error instanceof AppError) {
+    response.status(error.statusCode).json({ success: false, error: { code: error.code, message: error.message } });
+    return;
+  }
+  response.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } });
+});
+
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+after(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  closeConnection();
+  await rm(tempDirectory, { recursive: true, force: true });
+});
+
+const BOOTSTRAP = { userId: 'bootstrap', role: 'owner' as const, authMethod: 'session' as const };
+const PASSWORD = 'shared-instance-rest-password';
+
+async function createAccounts(): Promise<void> {
+  assert.ok(wires !== null);
+  for (const role of ['owner', 'writer', 'reader'] as const) {
+    await wires.accounts.createAccount(BOOTSTRAP, { username: role, password: PASSWORD, role });
+  }
+}
+
+function cookieFrom(response: globalThis.Response): string {
+  const setCookies = (response.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
+  const raw = setCookies[0] ?? response.headers.get('set-cookie') ?? '';
+  return raw.split(';')[0];
+}
+
+type Session = { cookie: string; csrf: string; role: string };
+
+async function login(username: string): Promise<Session> {
+  const response = await fetch(`${base}/api/shared-instance/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: PASSWORD }),
+  });
+  assert.equal(response.status, 200, `${username} must be able to log in`);
+  const body = (await response.json()) as { role: string; csrfToken: string };
+  return { cookie: cookieFrom(response), csrf: body.csrfToken, role: body.role };
+}
+
+function headers(session: Session, withCsrf: boolean): Record<string, string> {
+  const result: Record<string, string> = { cookie: session.cookie };
+  if (withCsrf) result['x-csrf-token'] = session.csrf;
+  return result;
+}
+
+test('setup: owner, writer and reader accounts exist', async () => {
+  await createAccounts();
+  assert.ok(wires !== null);
+  assert.equal(wires.accounts.listAccounts(BOOTSTRAP).length, 3);
+});
+
+test('inventory: every wiring mount is classified and rows agree with the contract', async () => {
+  const source = await readFile(new URL('../../../http-routes-wiring.ts', import.meta.url), 'utf8');
+  const mounts = [...new Set(
+    [...source.matchAll(/app\.use\(\s*'(\/api(?:\/[^']*)?)'/g)].map((match) => match[1]),
+  )];
+  assert.ok(mounts.length >= 20, `the wiring file must expose its /api mounts, saw ${mounts.length}`);
+  assert.deepEqual(findUninventoriedMounts(mounts), [], 'every /api mount must have an inventory row');
+
+  const classes = new Set(['read', 'write', 'middleware', 'mixed', 'static']);
+  for (const rule of REST_ROUTE_RULES) {
+    assert.ok(classes.has(rule.operationClass), `${rule.mount} carries a declared operation class`);
+    if (rule.operation === null) continue;
+    const definition = resolveOperation(rule.operation);
+    assert.ok(definition !== null, `${rule.mount} names a catalogued operation (${rule.operation})`);
+    assert.equal(rule.operationClass, definition.operationClass, `${rule.mount} class must match the catalog`);
+    assert.equal(rule.surface, definition.surface, `${rule.mount} surface must match the catalog`);
+  }
+
+  // Negative control: a newly mounted router without a row is reported, not admitted.
+  assert.deepEqual(
+    findUninventoriedMounts(['/api/fixture-unclassified']),
+    ['/api/fixture-unclassified'],
+    'an unclassified mount must be reported so the criterion reds',
+  );
+});
+
+test('Reader browses the whitelist over REST', async () => {
+  const reader = await login('reader');
+  for (const [route, name] of READER_GETS) {
+    const response = await fetch(`${base}${route}`, { headers: { cookie: reader.cookie } });
+    assert.equal(response.status, 200, `Reader GET ${route} must be allowed`);
+    assert.equal(((await response.json()) as { handler: string }).handler, name);
+  }
+});
+
+test('Reader writes are refused 403 before any handler runs', async () => {
+  const reader = await login('reader');
+  for (const [method, route, name] of WRITES) {
+    const before = counter(name);
+    const response = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(reader, true), body: '{}' });
+    assert.equal(response.status, 403, `Reader ${method.toUpperCase()} ${route} must be refused`);
+    assert.equal(counter(name), before, `${route} must not reach its handler`);
+  }
+
+  const sample = await fetch(`${base}/api/projects/create-project`, { method: 'POST', headers: headers(reader, true), body: '{}' });
+  const sampleText = await sample.text();
+  assert.equal(sample.status, 403);
+  assert.equal((JSON.parse(sampleText) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+  assert.ok(!sampleText.includes('/api/'), 'a refusal must not echo the internal path');
+});
+
+test('Writer keeps project/session/file operations; Reader stays refused', async () => {
+  const writer = await login('writer');
+  const reader = await login('reader');
+  const allowedWrites: [('post' | 'put' | 'delete'), string, string][] = [
+    ['post', '/api/projects/create-project', 'project-create'],
+    ['delete', '/api/projects/p1', 'project-delete'],
+    ['post', '/api/providers/sessions', 'session-create'],
+    ['put', '/api/providers/sessions/s1', 'session-update'],
+    ['delete', '/api/providers/sessions/s1', 'session-delete'],
+    ['put', '/api/file-tree/projects/p1/file', 'file-write'],
+  ];
+  for (const [method, route, name] of allowedWrites) {
+    const writerResponse = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(writer, true), body: '{}' });
+    assert.equal(writerResponse.status, 200, `Writer ${method.toUpperCase()} ${route} must be allowed`);
+
+    const afterWriter = counter(name);
+    const readerResponse = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(reader, true), body: '{}' });
+    assert.equal(readerResponse.status, 403, `Reader ${method.toUpperCase()} ${route} must stay refused`);
+    assert.equal(counter(name), afterWriter, 'only the Writer request may reach the handler');
+  }
+
+  // Message writes travel over WS (MU-05); the same gate already decides them.
+  const writerPrincipal = { userId: '2', role: 'writer' as const, authMethod: 'token' as const };
+  const readerPrincipal = { userId: '3', role: 'reader' as const, authMethod: 'token' as const };
+  for (const operation of ['messages.send', 'messages.edit', 'messages.stop']) {
+    assert.equal(authorize(writerPrincipal, { operation, operationClass: 'write' }).allowed, true, `Writer keeps ${operation}`);
+    assert.equal(authorize(readerPrincipal, { operation, operationClass: 'write' }).allowed, false, `Reader loses ${operation}`);
+  }
+});
+
+test('a write without CSRF is refused before the handler', async () => {
+  const writer = await login('writer');
+  const before = counter('project-create');
+  const response = await fetch(`${base}/api/projects/create-project`, {
+    method: 'POST',
+    headers: { cookie: writer.cookie, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(response.status, 403);
+  assert.equal(((await response.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_CSRF_INVALID');
+  assert.equal(counter('project-create'), before);
+});
+
+test('account management is Owner-only', async () => {
+  const owner = await login('owner');
+  const writer = await login('writer');
+  const reader = await login('reader');
+
+  const writerAttempt = await fetch(`${base}/api/shared-instance/accounts`, {
+    method: 'POST',
+    headers: { ...headers(writer, true), 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'writer-made', password: 'writer-made-password', role: 'reader' }),
+  });
+  assert.equal(writerAttempt.status, 403, 'Writer must not create accounts');
+  assert.equal(((await writerAttempt.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+
+  const readerList = await fetch(`${base}/api/shared-instance/accounts`, { headers: { cookie: reader.cookie } });
+  assert.equal(readerList.status, 403, 'Reader must not list accounts');
+
+  const ownerAttempt = await fetch(`${base}/api/shared-instance/accounts`, {
+    method: 'POST',
+    headers: { ...headers(owner, true), 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'owner-made', password: 'owner-made-password', role: 'reader' }),
+  });
+  assert.equal(ownerAttempt.status, 201, 'Owner may create accounts');
+});
+
+test('the PAT self-check stays public; the OAuth consent API does not', async () => {
+  const selfCheck = await fetch(`${base}/api/oauth/token-info`);
+  assert.equal(selfCheck.status, 200, 'the token self-check verifies its own bearer credential');
+
+  const owner = await login('owner');
+  const consent = await fetch(`${base}/api/oauth/authorize/context`, {
+    method: 'POST',
+    headers: headers(owner, true),
+  });
+  assert.equal(consent.status, 403, 'the OAuth consent API is not a public shared-instance surface');
+});
+
+test('an unclassified route is refused for every role and leaks no path', async () => {
+  const owner = await login('owner');
+  const before = counter('fixture-unclassified');
+  const response = await fetch(`${base}/api/fixture-unclassified`, {
+    method: 'POST',
+    headers: { ...headers(owner, true), 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(response.status, 403);
+  assert.equal(counter('fixture-unclassified'), before, 'the unclassified handler must never run');
+
+  const text = await response.text();
+  const body = JSON.parse(text) as { success: boolean; error: { code: string; message: string } };
+  assert.deepEqual(Object.keys(body).sort(), ['error', 'success']);
+  assert.deepEqual(Object.keys(body.error).sort(), ['code', 'message']);
+  assert.equal(body.error.code, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+  assert.ok(!text.includes('/api/'), 'the refusal must not echo the request path');
+  assert.ok(!text.includes('reader-not-whitelisted'), 'the refusal must not expose the internal reason');
+
+  const unauthenticated = await fetch(`${base}/api/fixture-unclassified`, { method: 'POST' });
+  assert.equal(unauthenticated.status, 403, 'an unauthenticated unclassified request is still refused');
+});
+
+test('a classified route without a Principal is refused 401', async () => {
+  const response = await fetch(`${base}/api/projects`);
+  assert.equal(response.status, 401);
+});
+
+test('single-user mode mounts no gate', async () => {
+  const previous = process.env.SHARED_INSTANCE;
+  process.env.SHARED_INSTANCE = '0';
+  try {
+    const plain = express();
+    plain.use(express.json());
+    assert.equal(mountSharedInstanceRestGate(plain), null, 'single-user mode must not build the shared surface');
+
+    let calls = 0;
+    plain.post('/api/projects/create-project', (_request, response) => {
+      calls += 1;
+      response.json({ success: true });
+    });
+    const listener = plain.listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const port = (listener.address() as AddressInfo).port;
+    const response = await fetch(`http://127.0.0.1:${port}/api/projects/create-project`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 200, 'the single-user path must behave exactly as before');
+    assert.equal(calls, 1);
+    await new Promise<void>((resolve) => listener.close(() => resolve()));
+  } finally {
+    if (previous === undefined) delete process.env.SHARED_INSTANCE;
+    else process.env.SHARED_INSTANCE = previous;
+  }
+});

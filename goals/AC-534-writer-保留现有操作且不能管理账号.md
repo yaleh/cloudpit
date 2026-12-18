@@ -1,7 +1,7 @@
 ---
 id: AC-534
 title: Writer 保留现有操作且不能管理账号
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-067
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -15,6 +15,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-18T12:31:07.397Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: not-evaluated
   reason: no judge configured

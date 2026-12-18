@@ -3,8 +3,11 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ProviderLoginModal } from '@/modules/provider-auth';
+import { useAuth } from '@/modules/auth';
+import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab';
 import { Button } from '@/shared/ui';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
+import { READER_SETTINGS_TABS, useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab';
 import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
 import ThisDeviceSettingsTab from '@/modules/settings/tabs/ThisDeviceSettingsTab';
@@ -30,16 +33,13 @@ type SettingsProps = {
   /** The project whose board opened Settings, so the task-history block can name its override. */
   projectId?: string | null;
 };
-type DesktopNotificationsState = {
-  enabled: boolean;
-  supported: boolean;
-  connectedCount?: number;
-  targetCount?: number;
-  lastError?: string | null;
-};
+type DesktopNotificationsState = { enabled: boolean; supported: boolean; connectedCount?: number; targetCount?: number; lastError?: string | null };
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
+  const { sharedInstance, sharedInstanceRole } = useAuth();
+  // UI hiding is convenience, not authorization: the server gate still refuses a Writer/Reader with 403.
+  const canManageSharedInstanceUsers = sharedInstance && sharedInstanceRole === 'owner';
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
       ? null
@@ -80,6 +80,15 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     subscribe: pushSubscribe,
     unsubscribe: pushUnsubscribe,
   } = useWebPush();
+
+  // A shared-instance Reader may only land on a tab that cannot write server state;
+  // the sidebar offers just those, and a deep-linked write tab is clamped here too.
+  const access = useSharedInstanceAccess();
+  useEffect(() => {
+    if (access.readOnly && !(READER_SETTINGS_TABS as readonly string[]).includes(activeTab)) {
+      setActiveTab('about');
+    }
+  }, [access.readOnly, activeTab, setActiveTab]);
 
   const handleEnablePush = async () => {
     await pushSubscribe();
@@ -195,6 +204,13 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
         {/* Header */}
         <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-3 md:px-5">
           <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
+          {access.readOnly && (
+            <p data-settings-reader-layout="true" data-reader-role={access.role ?? ''} className="truncate text-xs text-muted-foreground">
+              {t('sharedInstanceReader.readOnlyNotice', {
+                defaultValue: 'Read-only access: only appearance, device and about settings are available.',
+              })}
+            </p>
+          )}
           <div className="flex items-center gap-2">
             {saveStatus === 'success' && (
               <span className="animate-in fade-in text-xs text-muted-foreground">{t('saveStatus.success')}</span>
@@ -212,7 +228,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
         {/* Body: sidebar + content */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} />
+          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} canManageSharedInstanceUsers={canManageSharedInstanceUsers} />
 
           {/* Content */}
           <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -268,6 +284,8 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
               )}
 
               {activeTab === 'api' && <CredentialsSettingsTab />}
+
+              {activeTab === 'sharedInstanceUsers' && canManageSharedInstanceUsers && <SharedInstanceUsersSettingsTab />}
 
               {activeTab === 'voice' && <VoiceSettingsTab />}
 

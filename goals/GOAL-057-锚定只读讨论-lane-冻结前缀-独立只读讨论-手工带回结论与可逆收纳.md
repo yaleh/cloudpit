@@ -1,7 +1,7 @@
 ---
 id: GOAL-057
 title: 锚定只读讨论 lane：冻结前缀、独立只读讨论、手工带回结论与可逆收纳
-status: active
+status: achieved
 kind: goal
 origin: 人 yale 2026-11-29：采纳充分性提案；退出条件 1–6 分别绑定
   AC-472、AC-474、AC-475、AC-476/477/480、AC-478、AC-479；AC-480 为应用内可达性集成门，先于人工验收。
@@ -12,6 +12,11 @@ statusLog:
     to: active
     actor: goal-cli
     reason: ""
+  - at: 2026-12-18T09:49:49.653Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 branch: true
 ---
 ## 背景

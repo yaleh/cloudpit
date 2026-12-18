@@ -147,9 +147,11 @@ test('an adapter declaration that disagrees with the catalog is denied', () => {
   );
 });
 
-test('Reader is allowed exactly the seven browse operations', () => {
+test('Reader is allowed exactly the declared browse operations', () => {
   const reader = PRINCIPALS.reader;
   assert.deepEqual(Object.keys(READER_WHITELIST).sort(), [
+    'files.read',
+    'mcp.tool.read',
     'metadata.read',
     'projects.detail',
     'projects.list',

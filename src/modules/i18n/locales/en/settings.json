@@ -228,7 +228,8 @@
     "about": "About",
     "cockpit": "Cockpit",
     "inference": "Inference",
-    "diagnostics": "Diagnostics"
+    "diagnostics": "Diagnostics",
+    "sharedInstanceUsers": "Users & Roles"
   },
   "notifications": {
     "title": "Notifications",
@@ -1292,6 +1293,14 @@
       "maxSectionCharsLabel": "Max section characters"
     }
   },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Read-only access: only appearance, device and about settings are available.",
+    "tabs": {
+      "appearance": "Appearance",
+      "thisDevice": "This device",
+      "about": "About"
+    }
+  },
   "remoteAccess": {
     "hub": {
       "label": "Pitlane Hub",
@@ -1308,6 +1317,43 @@
       "saved": "Hub URL saved. Connect to enroll on this hub.",
       "locked": "Managed by PITLANE_BASE_URL on this deployment. Remove the environment override to edit it here.",
       "disconnectFirst": "Disconnect first to switch hubs."
+    }
+  },
+  "sharedInstanceUsers": {
+    "title": "Users & Roles",
+    "description": "Manage the local accounts of this shared instance. Readers can only browse; writers keep the project operations; owners manage accounts.",
+    "username": "Username",
+    "password": "Password",
+    "role": "Role",
+    "roleFor": "Role for {{username}}",
+    "create": "Create user",
+    "creating": "Creating...",
+    "loading": "Loading users...",
+    "empty": "No accounts yet.",
+    "roles": {
+      "reader": "Reader",
+      "writer": "Writer",
+      "owner": "Owner"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "disable": "Disable",
+    "enable": "Enable",
+    "revokeTokens": "Revoke tokens",
+    "revoked": "Revoked {{count}} token(s).",
+    "created": "Created {{username}}.",
+    "roleUpdated": "Updated {{username}}'s role.",
+    "statusUpdated": "Updated {{username}}'s status.",
+    "notOwner": "Only an owner can manage accounts.",
+    "errors": {
+      "load": "Could not load accounts.",
+      "create": "Could not create the account.",
+      "update": "Could not update the account.",
+      "revoke": "Could not revoke tokens.",
+      "forbidden": "You are not allowed to manage accounts.",
+      "credentials": "Username must be at least 3 characters and password at least 6."
     }
   }
 }

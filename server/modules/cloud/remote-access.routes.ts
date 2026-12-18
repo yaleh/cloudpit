@@ -20,6 +20,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { AppError, asyncHandler } from '@/shared/utils.js';
+import { createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 
 import { createCloudWiring, type CloudWiringOptions } from './cloud-wiring.service.js';
 import {
@@ -102,6 +103,8 @@ export function createRemoteAccessRouter(
   deps: RemoteAccessConfigDeps = {},
 ): express.Router {
   const router = express.Router();
+  // MU-06: every remote-access/proxy entry is a write-class proxy request; Reader is refused.
+  router.use(createSharedInstanceSurfaceGate(() => ({ operation: 'proxy.request', operationClass: 'write' })));
   const fetchImpl = deps.fetchImpl ?? fetch;
   const healthTimeoutMs = deps.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS;
 
