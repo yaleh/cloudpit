@@ -28,13 +28,25 @@ goal_ac: AC-545
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts`
-- [ ] `npx vitest run src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/transcriptNativeScroll.test.tsx`
-- [ ] prepend、late geometry、regroup、remount、reactivation、takeover 和 stale completion 均保持 anchor coordinate；unresolved 不假称成功。
+- [x] `npx vitest run src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts`
+- [x] `npx vitest run src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/transcriptNativeScroll.test.tsx`
+- [x] prepend、late geometry、regroup、remount、reactivation、takeover 和 stale completion 均保持 anchor coordinate；unresolved 不假称成功。
 
 ## DoD
 
 没有第二个 writer、没有全局 overflow-anchor hack、没有 height-delta fallback 作为 canonical identity。真实浏览器和 focused tests 都能区分 data commit 与 viewport correction authorization，并记录有界 residual。
+
+## Evidence
+
+- Focused：`transcriptSemanticAnchorIntegration.test.ts` 13/13；三个既有所有权测试 55/55；`src/modules/chat{,-session}/tests` 179 文件 1489/1489；`tsc -p tsconfig.json` clean。
+- 真实 Chromium：`npx playwright test e2e/transcript-follow.spec.ts --grep "AC-110"` 通过；读数 identity `e2e-transcript-follow-turn-4:user:0`，pane-relative offset 90→90，older page 20→24 行提交，window 内 downward app writes 为空。
+- 未解决锚点：`data-transcript-anchor-residual` 记录 `{kind,identity,framesWaited}`（上限 `UNRESOLVED_ANCHOR_WAIT_FRAMES`）；新输入按 stale 取消，不写 residual。
+- 完整 real-browser matrix（延迟/失败、status、reload/reactivation ledger）由依赖本任务的 AC-546 `gap-transcript-browsing-acceptance` 承担。
+- 细节：`docs/evidence/transcript-anchor-integration/README.md`。同 spec 的 `first open geometry settle` 用例在本环境 pristine develop 上以同样 ~4px 漂移失败，属既有基线红，非本任务引入。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只涉及前端 semantic-anchor/viewport owner 与 focused/真实浏览器验证，未运行 ArchGuard 分层轴扫描，故该轴无读数。
 
 ## Touches
 
@@ -45,11 +57,12 @@ goal_ac: AC-545
 - src/modules/chat-session/scroll/transcriptAnchorPolicy.ts
 - src/modules/chat/transcript/rows/LazyMessageRow.tsx
 - src/modules/chat/transcript/content/lazyRowIntrinsicGeometry.ts
-- src/modules/chat/tests/transcriptSemanticAnchorIntegration.test.ts (new)
+- src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts (new)
 - src/modules/chat-session/tests/transcriptSemanticAnchor.test.ts
 - src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx
 - src/modules/chat/tests/transcriptScrollOwnership.test.tsx
 - src/modules/chat/tests/transcriptNativeScroll.test.tsx
 - e2e/transcript-follow.spec.ts
 - docs/evidence/transcript-anchor-integration/ (new)
+- server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-transcript-semantic-anchor-integration.md (self)

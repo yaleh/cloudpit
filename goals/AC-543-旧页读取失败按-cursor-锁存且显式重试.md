@@ -1,7 +1,7 @@
 ---
 id: AC-543
 title: 旧页读取失败按 cursor 锁存且显式重试
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-069
 criterion: npx vitest run
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-18T16:57:37.954Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
