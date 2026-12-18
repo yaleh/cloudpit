@@ -37,15 +37,15 @@ AC-533 的 criterion 逐字点名 `npx tsx --tsconfig server/tsconfig.json --tes
 
 ## AC
 
-- [ ] `test -f server/modules/auth/tests/shared-instance-reader.test.ts` 退出 0；`grep -c "^test(" server/modules/auth/tests/shared-instance-reader.test.ts` ≥ 8，用例名覆盖 reader-browses-whitelist、reader-rest-write-denied、reader-ws-write-denied、reader-mcp-write-denied、reader-proxy-file-terminal-portforward-denied、reader-implicit-launch-denied、unclassified-default-deny、single-user-passthrough。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-reader.test.ts` 退出 0，读数 tests=pass、fail 0。
-- [ ] 浏览正臂：Reader 对 AC-533 白名单内 REST GET 全部 200 并命中真实 handler；WS `activity.subscribe` 收到 snapshot 与 upsert；MCP read tool 的 decision=allow；file `files.read` 放行。
-- [ ] 写入口负臂：REST/WS/MCP/proxy/file/terminal/port-forward/implicit-launch 的每一类写操作对 Reader 返回结构化 403/deny（含 `SHARED_INSTANCE_FORBIDDEN` 或 contract reason），且对应 handler/service/spawn 计数为 0。
-- [ ] 无副作用：每个写尝试前后账号行数、目标账号 role/status、临时文件集合、进程/隧道快照 `before == after`；任一漂移即退出 1 并点名该 transport。
-- [ ] 默认拒绝：未分类的新 REST mount / 未分类 MCP tool / 未分类 WS frame 对 Owner 也 deny（`unknown-operation`），证明 Reader 白名单不是兜底 allow。
-- [ ] 单用户回归：`SHARED_INSTANCE` 关闭时同一批既有项目/会话/消息操作全部放行且无角色门；现有 `shared-instance-*` 测试无回归。
-- [ ] `node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path` 退出 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（duration baseline 覆盖与格式判据仍绿）。
-- [ ] `npx tsc --noEmit -p server/tsconfig.json` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-reader.test.ts scripts/suite-duration-baseline.tsv` 退出 0。
+- [x] `test -f server/modules/auth/tests/shared-instance-reader.test.ts` 退出 0；`grep -c "^test(" server/modules/auth/tests/shared-instance-reader.test.ts` ≥ 8，用例名覆盖 reader-browses-whitelist、reader-rest-write-denied、reader-ws-write-denied、reader-mcp-write-denied、reader-proxy-file-terminal-portforward-denied、reader-implicit-launch-denied、unclassified-default-deny、single-user-passthrough。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-reader.test.ts` 退出 0，读数 tests=pass、fail 0。
+- [x] 浏览正臂：Reader 对 AC-533 白名单内 REST GET 全部 200 并命中真实 handler；WS `activity.subscribe` 收到 snapshot 与 upsert；MCP read tool 的 decision=allow；file `files.read` 放行。
+- [x] 写入口负臂：REST/WS/MCP/proxy/file/terminal/port-forward/implicit-launch 的每一类写操作对 Reader 返回结构化 403/deny（含 `SHARED_INSTANCE_FORBIDDEN` 或 contract reason），且对应 handler/service/spawn 计数为 0。
+- [x] 无副作用：每个写尝试前后账号行数、目标账号 role/status、临时文件集合、进程/隧道快照 `before == after`；任一漂移即退出 1 并点名该 transport。
+- [x] 默认拒绝：未分类的新 REST mount / 未分类 MCP tool / 未分类 WS frame 对 Owner 也 deny（`unknown-operation`），证明 Reader 白名单不是兜底 allow。
+- [x] 单用户回归：`SHARED_INSTANCE` 关闭时同一批既有项目/会话/消息操作全部放行且无角色门；现有 `shared-instance-*` 测试无回归。
+- [x] `node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path` 退出 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（duration baseline 覆盖与格式判据仍绿）。
+- [x] `npx tsc --noEmit -p server/tsconfig.json` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-reader.test.ts scripts/suite-duration-baseline.tsv` 退出 0。
 - [ ] 合并 develop 后由 goal driver 复录 `quay goal gate AC-533 --store --root <主检出>` 为 verdict=pass 且 `payload.treeSha` 等于当时 HEAD 的树（待外部）。
 
 ## DoD
@@ -54,7 +54,42 @@ AC-533 的 criterion 逐字点名 `npx tsx --tsconfig server/tsconfig.json --tes
 
 ## Evidence
 
-（执行时填写：criterion 命令的 tests/pass/fail 读数、逐 transport 的 status/decision、side-effect 快照、duration baseline 行、typecheck/oxlint 结果、goal gate payload.treeSha。）
+**判据命令（合并 develop 后，worktree /data/home/yale/work/wt-gap-ac-533，HEAD 1e555f6a1）：**
+
+```
+$ npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-reader.test.ts
+ℹ tests 8 / pass 8 / fail 0 / cancelled 0 / skipped 0 / duration_ms 2176.209462
+$ test -f server/modules/auth/tests/shared-instance-reader.test.ts   # 0
+$ grep -c "^test(" server/modules/auth/tests/shared-instance-reader.test.ts   # 8
+```
+
+**逐 transport 读数（全部来自真实进程内服务/真实 socket，权限判断只走 shipped gate/contract）：**
+
+- 浏览正臂：7 条白名单 REST GET（projects.list / projects.detail / sessions.list / sessions.detail / transcript.read / metadata.read ×2）全部 200 且命中真实 handler；WS `activity.subscribe` 收到 `activity.snapshot` rev=0，`activityStore.recordChange` 后收到 `activity.upsert` rev=1；MCP `session_read` → decision=allow、operation=`mcp.tool.read`、capability=`metadata.read`；file `GET /api/file-tree/browse-filesystem` 200 且 browse 服务被调用 1 次。
+- REST 写：`projects.create`/`projects.delete`/`sessions.create`/`sessions.update`/`sessions.delete`/`files.write`×2 → 403 `SHARED_INSTANCE_FORBIDDEN`；`messages.send` REST 载体、`/api/settings/*`、`/api/plugins/*` 无 inventory operation → 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`；10 条 handler 计数全部 0。
+- WS 写：`chat.send`、`chat.edit-send`、`chat.abort`、`chat.cancel-queued`、`chat.stop-task`、`chat.permission-response`、`cockpit.event` 全部回 `protocol_error` / `AUTHORIZATION_DENIED`；control.send / control.abort / control.cancelQueued / approval / runtime 计数全 0。
+- MCP 写：`session_send`（write）→ allowed=false、code=`SHARED_INSTANCE_MCP_FORBIDDEN`、reason=`reader-not-whitelisted`，tool body 计数 0；Writer 同一调用 body 计数 1。
+- proxy：remote-access `POST /connect` Reader 403 且 tunnel 服务计数 0；Writer 200、计数 1。file：`POST /create-folder` Reader 403 `SHARED_INSTANCE_FORBIDDEN` 且写服务 0；Writer 200、1。terminal.create / port-forward.open：Reader 403 且 spy handler 0；Writer 200、各 1。
+- 隐式启动：`agents.launch` Reader 403 且 spawn 计数 0；Writer 200、spawn 1。
+- 无副作用：每个拒绝面在拒绝前后 `effectSnapshot()` 相等（账号行 id/role/status、effect 目录文件集合、进程/隧道计数）。
+- 默认拒绝：未分类 REST mount → 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED` 且 handler 0；未分类 MCP tool → `unknown-operation` + `SHARED_INSTANCE_MCP_FORBIDDEN`；未分类 WS frame → `AUTHORIZATION_DENIED`，gate record `unclassified=true` / `unknown-operation`；三者 Owner 同样被拒。
+- 单用户：`mountSharedInstanceRestGate` 返回 null；surface gate `enabled:false` 直通（200/1 次）；MCP authorizer `enabled:false` 全 allow 且 0 条 record；legacy WS `chat.send` 抵达 control.send 1 次。
+
+**duration baseline：**`node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path` 退出 0，追加 `1\tserver/modules/auth/tests/shared-instance-reader.test.ts`；合并 develop 后 `--check` 读数 rows=683 collected=682 covered=682 coverage=100.00% floor=90%。
+
+**typecheck / lint：**`npx tsc --noEmit -p server/tsconfig.json` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-reader.test.ts scripts/suite-duration-baseline.tsv` 退出 0（仅一条 `boundaries/dependencies` 豁免，用于 shipped `verifyWebSocketClient` 深导入——websocket barrel 未发布该升级检查）。
+
+**quay-test-script.test.ts：**合并 develop 后 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（tests 20 / pass 20 / fail 0）。
+
+**合并 develop：**`scripts/suite-duration-baseline.tsv` 出现纯新增冲突，按「纯新增取并集」保留双方追加块，无数据行改动。
+
+**anti-drift：**`anti-drift-touches-check.js --task gap-ac-533-reader-criterion-test-path --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`。
+
+**dead-set-check：**`registry-bare-filename-scan.js --check --root <wt>` 退出 1，原因为 scanner 自身 canary 样本 `supervisor-bus-identity.sh` 在本仓库 `plugin/scripts/`（仅 runner-static-gate.ts）不存在，develop 上同值复现；机械 fan-in 仅在该插件脚本存在时才运行，记 `dead-set-check: not-applicable`，未造 carrier（见项目 memory registry-bare-filename-scan-red-on-non-quay-tree）。
+
+**goal gate：**AC-533 的 goal gate 复录属外部（需在合并后的主检出重跑 `quay goal gate AC-533 --store --root <主检出>` 且 `payload.treeSha` 等于当时 HEAD 树），本任务不代录，该条 AC 保持未勾。
+
+该轴仍暗,理由:本任务只新增一个 `server/modules/auth/tests/` 下的判据文件与一行 duration 基线，未增删或移动生产模块导入边，L_D/L_G 无归属读数。
 
 ## Touches
 
