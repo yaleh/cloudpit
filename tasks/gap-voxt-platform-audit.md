@@ -27,12 +27,12 @@ goal_ac: AC-541
 
 ## AC
 
-- [ ] 官方仓库固定 commit 与 Voxt 目录存在，记录 `git rev-parse HEAD`、LICENSE 首行、Apache-2.0。
-- [ ] `bash Voxt/scripts/build-omni.sh` 在 Linux 上 exit 1，stderr 含 `the Omni runtime builds on an Apple silicon Mac`；证据文件保存 stdout/stderr/exit code。
-- [ ] `sglang_omni_mlx/native/CMakeLists.txt` 的 `find_package(MLX ...)`、`-framework CoreFoundation`、`.dylib`/`mlx.metallib` 安装证据被引用；`docs/development.md` 的 Apple silicon/macOS 15/Xcode 要求被引用。
-- [ ] 模型审计含 Qwen3-ASR 1.7B/0.6B、MOSS、DFlash 的 license/revision/平台限制；明确 DFlash 模型卡未在 Linux CPU 上测量。
-- [ ] `experiments/voxt-validation/PLATFORM.md` 明确区分原生 Voxt 与 portable 复现，未把模拟实现称作原生 Voxt。
-- [ ] `git diff --name-only develop -- server src shared package.json` 为空；未新增音频/权重。
+- [x] 官方仓库固定 commit 与 Voxt 目录存在，记录 `git rev-parse HEAD`、LICENSE 首行、Apache-2.0。
+- [x] `bash Voxt/scripts/build-omni.sh` 在 Linux 上 exit 1，stderr 含 `the Omni runtime builds on an Apple silicon Mac`；证据文件保存 stdout/stderr/exit code。
+- [x] `sglang_omni_mlx/native/CMakeLists.txt` 的 `find_package(MLX ...)`、`-framework CoreFoundation`、`.dylib`/`mlx.metallib` 安装证据被引用；`docs/development.md` 的 Apple silicon/macOS 15/Xcode 要求被引用。
+- [x] 模型审计含 Qwen3-ASR 1.7B/0.6B、MOSS、DFlash 的 license/revision/平台限制；明确 DFlash 模型卡未在 Linux CPU 上测量。
+- [x] `experiments/voxt-validation/PLATFORM.md` 明确区分原生 Voxt 与 portable 复现，未把模拟实现称作原生 Voxt。
+- [x] `git diff --name-only develop -- server src shared package.json` 为空；未新增音频/权重。
 
 ## DoD
 
@@ -44,3 +44,14 @@ goal_ac: AC-541
 - experiments/voxt-validation/PLATFORM.md (new)
 - experiments/voxt-validation/evidence/platform-build.log (new, external or ignored)
 - experiments/voxt-validation/README.md (new)
+
+## Evidence
+
+- Official repo: `https://github.com/sgl-project/sglang-omni.git` @ `6f74c278c5d2399ef1fe091e2d53ace4a09111b2`; `Voxt/`; Apache-2.0; NOTICE `VoxtNew Copyright 2026 ActNow ... SGLang-Omni Team`.
+- Native build attempt: `bash Voxt/scripts/build-omni.sh` → **exit 1**, stderr `the Omni runtime builds on an Apple silicon Mac: scripts/mac.sh scripts/build-omni.sh`.
+  Evidence: `/data/home/yale/voxt-validation/evidence/build-omni.{stdout,stderr}.log`, `build-omni.exit.txt`.
+- Platform coupling: `sglang_omni_mlx/native/CMakeLists.txt:16` `find_package(MLX ... REQUIRED ...)`, `:87` `-framework CoreFoundation`, `:168-173` `libmlx.dylib`/`mlx.metallib`; `Voxt/docs/development.md:14` Apple silicon/macOS 15/Xcode; `:57` Linux tests use fakes of helper/runtimes.
+- WSL recipe is `sglang-omni serve` on WSL2 + NVIDIA GPU, not native Voxt and not CPU (`Voxt/scripts/wsl-inference/README.md`).
+- Model audit: Qwen3-ASR 1.7B `7278e1e...`, 0.6B `5eb1441...`, MOSS `10304d9...`, DFlash draft `d62bd40...`; all Apache-2.0; DFlash card says 0.4B BF16, trained on two H200s, and results “have not been measured on a serving runtime (vLLM, MLX) or with a quantized target”.
+- `PLATFORM.md` distinguishes native Apple optimisations (MLX/Metal, FP16 encoder, fused ops, quantization) from portable mechanisms (ASR context, decoupled revision, live preview/KV, speculative/turn-based revision) and explicitly says the portable analogue is not native Voxt.
+- Production paths: `git diff --name-only develop -- server src shared package.json` empty; no audio/weights added.
