@@ -803,6 +803,109 @@ function readOrCreateJwtSecret(stateRoot) {
 export const FIXTURE_PROJECT_NAME = 'Acceptance Fixture Project';
 export const FIXTURE_SESSION_PROMPT = 'Acceptance fixture conversation';
 export const FIXTURE_SESSION_REPLY = 'The isolated acceptance environment is reachable.';
+/**
+ * The assistant row's model in the private fixture transcript. It is the fallback when
+ * `--fixture-model` is not given; when it is, the same token is written to BOTH the transcript
+ * and the session row so a discussion launch copies it instead of falling back to
+ * `claude-opus-5-5`.
+ */
+export const FIXTURE_SESSION_MODEL = 'claude-sonnet-5-5';
+/** A model name is a single opaque token — never a command, path or shell fragment. */
+export const FIXTURE_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+/**
+ * The ONLY environment variables a private provider env file may inject into the isolated
+ * instance. Endpoint + one of the two credential spellings is all a real Anthropic-compatible
+ * gateway needs; anything else would widen the secret surface this feature exists to keep narrow.
+ */
+export const PROVIDER_ENV_ALLOWED_KEYS = Object.freeze([
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+]);
+
+/**
+ * Reads a 0600 `KEY=VALUE` file without ever returning or logging the secret values.
+ *
+ * The returned `env` is what `buildIsolatedEnv` receives as `extra`; `variables` + `endpoint`
+ * are the only facts the ownership manifest may record. Fail-closed on every ambiguity:
+ * a relative path, a non-file, a mode other than 0600, an unknown key, an empty/oversized value,
+ * a malformed endpoint, or duplicate assignment.
+ *
+ * @param {string} filePath @returns {{env: Record<string,string>, variables: string[], endpoint: string|null}}
+ */
+export function loadProviderEnvFile(filePath) {
+  if (typeof filePath !== 'string' || filePath.trim() === '') {
+    fail('provider-env-file-required', '--provider-env-file requires a path');
+  }
+  if (!path.isAbsolute(filePath)) {
+    fail('provider-env-file-not-absolute', `--provider-env-file must be absolute: ${filePath}`);
+  }
+  const resolved = path.resolve(filePath);
+  /** @type {import('node:fs').Stats|null} */
+  let stats = null;
+  try {
+    stats = fs.statSync(resolved);
+  } catch {
+    fail('provider-env-file-missing', `no provider env file at ${resolved}`);
+  }
+  if (!stats || !stats.isFile()) fail('provider-env-file-not-file', `${resolved} is not a regular file`);
+  if ((stats.mode & 0o777) !== 0o600) {
+    fail('provider-env-file-mode', `${resolved} must be mode 0600 (found 0${(stats.mode & 0o777).toString(8)})`);
+  }
+
+  let raw = '';
+  try {
+    raw = fs.readFileSync(resolved, 'utf8');
+  } catch {
+    fail('provider-env-file-unreadable', `${resolved} could not be read`);
+  }
+
+  /** @type {Record<string,string>} */
+  const env = {};
+  const variables = [];
+  let endpoint = null;
+  for (const [index, line] of raw.split(/\r?\n/).entries()) {
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    const separator = trimmed.indexOf('=');
+    if (separator <= 0) {
+      fail('provider-env-line-invalid', `line ${index + 1} is not KEY=VALUE`);
+    }
+    const key = trimmed.slice(0, separator).trim();
+    const value = trimmed.slice(separator + 1).trim();
+    if (!PROVIDER_ENV_ALLOWED_KEYS.includes(key)) {
+      fail('provider-env-key-unknown', `line ${index + 1} sets an unsupported variable: ${key}`);
+    }
+    if (Object.prototype.hasOwnProperty.call(env, key)) {
+      fail('provider-env-key-duplicate', `line ${index + 1} re-assigns ${key}`);
+    }
+    if (value === '' || /[\r\n]/.test(value) || value.length > 4096) {
+      fail('provider-env-value-invalid', `${key} must be a single non-empty value of at most 4096 characters`);
+    }
+    env[key] = value;
+    variables.push(key);
+    if (key === 'ANTHROPIC_BASE_URL') {
+      let parsed = null;
+      try {
+        parsed = new URL(value);
+      } catch {
+        fail('provider-env-url-invalid', 'ANTHROPIC_BASE_URL must be an absolute URL');
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        fail('provider-env-url-invalid', 'ANTHROPIC_BASE_URL must use http or https');
+      }
+      if (parsed.username !== '' || parsed.password !== '') {
+        fail('provider-env-url-credentials', 'ANTHROPIC_BASE_URL must not embed credentials');
+      }
+      endpoint = parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+    }
+  }
+  if (variables.length === 0) {
+    fail('provider-env-empty', `${resolved} declares no provider environment variables`);
+  }
+  return { env, variables, endpoint };
+}
 
 /**
  * Writes the private fixture transcript BEFORE the server boots, so the initial transcript scan
@@ -811,8 +914,8 @@ export const FIXTURE_SESSION_REPLY = 'The isolated acceptance environment is rea
  * A transcript is left untouched when it exists: that is what makes a restart keep the SAME
  * private session instead of replacing it with a fresh one.
  */
-/** @param {{stateRoot:string, sessionId:string}} args @returns {any} */
-export function ensureFixtureTranscript({ stateRoot, sessionId }) {
+/** @param {{stateRoot:string, sessionId:string, model?:string}} args @returns {any} */
+export function ensureFixtureTranscript({ stateRoot, sessionId, model = FIXTURE_SESSION_MODEL }) {
   const projectDir = path.join(stateRoot, 'projects', 'acceptance-fixture-project');
   fs.mkdirSync(projectDir, { recursive: true, mode: 0o700 });
   const claudeHome = path.join(stateRoot, 'home', '.claude');
@@ -839,7 +942,7 @@ export function ensureFixtureTranscript({ stateRoot, sessionId }) {
         timestamp,
         message: {
           role: 'assistant',
-          model: 'claude-sonnet-5-5',
+          model,
           content: [{ type: 'text', text: FIXTURE_SESSION_REPLY }],
         },
       },
@@ -853,7 +956,79 @@ export function ensureFixtureTranscript({ stateRoot, sessionId }) {
     transcriptPath,
     prompt: FIXTURE_SESSION_PROMPT,
     reply: FIXTURE_SESSION_REPLY,
+    model,
   };
+}
+
+/**
+ * Writes the model onto the fixture SESSION ROW of the private database.
+ *
+ * The transcript alone is not enough: the discussion lane compiles `launch.model` from the
+ * session row (`discussion.routes.ts` `resolveSourceSession` → `row.model`), so a row whose
+ * `model` is NULL makes the provider fall back to `claude-opus-5-5` — which a local gateway
+ * rejects as `Invalid model name`. This is a target-only UPDATE of the one fixture session; a
+ * restart re-runs it and writes the same value. The model token is not a secret, but it is
+ * still the only thing written here.
+ *
+ * @param {{stateRoot:string, sessionId:string, model:string}} args @returns {Promise<any>}
+ */
+export async function seedFixtureSessionModel({ stateRoot, sessionId, model }) {
+  if (typeof model !== 'string' || !FIXTURE_MODEL_PATTERN.test(model)) {
+    fail('fixture-model-invalid', `--fixture-model must be a single model token: ${String(model)}`);
+  }
+  const databasePath = path.join(stateRoot, 'cloudpit', 'auth.db');
+  if (!fs.existsSync(databasePath)) {
+    fail('fixture-database-missing', `the isolated database is not present at ${databasePath}`);
+  }
+
+  /** @type {any} */
+  let Database = null;
+  try {
+    ({ default: Database } = await import('better-sqlite3'));
+  } catch {
+    fail('fixture-database-driver-missing', 'better-sqlite3 is not resolvable from the acceptance script');
+  }
+
+  /** @type {any} */
+  let database = null;
+  try {
+    database = new Database(databasePath, { timeout: 5_000 });
+    database.pragma('busy_timeout = 5000');
+    const table = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get();
+    if (!table) {
+      fail('fixture-sessions-table-missing', `${databasePath} has no sessions table`);
+    }
+    const before = database.prepare('SELECT model FROM sessions WHERE session_id = ?').get(sessionId);
+    if (!before) {
+      fail('fixture-session-row-missing', `the fixture session ${sessionId} has no row in ${databasePath}`);
+    }
+    const result = database.prepare(
+      'UPDATE sessions SET model = ?, updated_at = CURRENT_TIMESTAMP WHERE session_id = ?',
+    ).run(model, sessionId);
+    if (result.changes !== 1) {
+      fail('fixture-session-row-missing', `the fixture session ${sessionId} could not be updated (changes=${result.changes})`);
+    }
+    return {
+      databasePath,
+      sessionId,
+      model,
+      previousModel: before.model ?? null,
+      changes: result.changes,
+    };
+  } catch (error) {
+    if (error instanceof AcceptanceError) throw error;
+    fail(
+      'fixture-database-error',
+      `could not seed the fixture session row: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  } finally {
+    try {
+      database?.close();
+    } catch {
+      // Closing a connection that was never opened is not a failure of the seeding itself.
+    }
+  }
+  return null;
 }
 
 // ---------------------------- API FIXTURE PROVISIONING ----------------------------
@@ -880,7 +1055,7 @@ function sessionIdOf(entry) {
 
 /** Logs in (or registers the first private user) and ensures the fixture project + session. */
 /** @param {any} options @returns {Promise<any>} */
-export async function ensureFixtureApi({ baseUrl, stateRoot, sessionId, forceAuthFailure = false, timeoutMs = 30_000 }) {
+export async function ensureFixtureApi({ baseUrl, stateRoot, sessionId, forceAuthFailure = false, fixtureModel = null, timeoutMs = 30_000 }) {
   const { credentialsPath, credentials } = readOrCreateCredentials(stateRoot, { rotate: forceAuthFailure === false && false });
 
   if (forceAuthFailure) {
@@ -969,6 +1144,12 @@ export async function ensureFixtureApi({ baseUrl, stateRoot, sessionId, forceAut
     );
   }
 
+  // The API has confirmed the row exists, so the scanner's INSERT has landed. Only now write the
+  // model onto it: the lane reads the row, not the transcript, when it compiles launch.model.
+  const seeded = fixtureModel === null || fixtureModel === undefined
+    ? null
+    : await seedFixtureSessionModel({ stateRoot, sessionId, model: String(fixtureModel) });
+
   return {
     credentialsPath,
     username: credentials.username,
@@ -976,6 +1157,8 @@ export async function ensureFixtureApi({ baseUrl, stateRoot, sessionId, forceAut
     projectDir,
     sessionId,
     tokenPresent: true,
+    sessionModel: seeded?.model ?? null,
+    previousSessionModel: seeded?.previousModel ?? null,
   };
 }
 // ---------------------------- GIT AND WORKTREE ---------------------------------
@@ -1074,6 +1257,7 @@ function manifestBase({
   snapshot,
   env,
   fixture,
+  providerEnv,
   credentialsPath,
   settingsPath,
   secretsPath,
@@ -1102,7 +1286,9 @@ function manifestBase({
       transcriptPath: fixture?.transcriptPath ?? null,
       prompt: fixture?.prompt ?? FIXTURE_SESSION_PROMPT,
       reply: fixture?.reply ?? FIXTURE_SESSION_REPLY,
+      model: fixture?.model ?? FIXTURE_SESSION_MODEL,
     },
+    providerEnv: providerEnv ?? null,
     credentialsPath,
     settingsPath,
     secretsPath,
@@ -1152,11 +1338,26 @@ export async function startInstance(options, deps = {}) {
     }
   }
 
+  // Read the private provider environment BEFORE anything boots. Only the variable names and
+  // the non-sensitive endpoint are ever persisted; the credential values travel solely in the
+  // `env -i` entry list of the owned unit.
+  const providerEnv = options.providerEnvFile === undefined || options.providerEnvFile === null
+    ? null
+    : loadProviderEnvFile(String(options.providerEnvFile));
+  const providerExtra = providerEnv?.env ?? {};
+  const fixtureModel = options.fixtureModel === undefined || options.fixtureModel === null
+    ? null
+    : String(options.fixtureModel).trim();
+  if (fixtureModel !== null && !FIXTURE_MODEL_PATTERN.test(fixtureModel)) {
+    fail('fixture-model-invalid', `--fixture-model must be a single model token: ${String(options.fixtureModel)}`);
+  }
+
   const envProbe = buildIsolatedEnv({
     stateRoot,
     port: 0,
     jwtSecret: 'probe',
     binaries,
+    extra: providerExtra,
   });
   if (!previous && fs.existsSync(envProbe.mutable.DATABASE_PATH)) {
     fail(
@@ -1174,7 +1375,7 @@ export async function startInstance(options, deps = {}) {
   // The isolation artifact, written before the server boots: there is no window in which the
   // server could read a different value.
   atomicWriteJson(settingsPath, { residentRestore: { enabled: false } });
-  const fixtureTranscript = ensureFixtureTranscript({ stateRoot, sessionId });
+  const fixtureTranscript = ensureFixtureTranscript({ stateRoot, sessionId, model: fixtureModel ?? FIXTURE_SESSION_MODEL });
   const snapshot = buildSnapshot({
     worktree,
     candidate,
@@ -1187,7 +1388,7 @@ export async function startInstance(options, deps = {}) {
 
   let port = options.port === undefined || options.port === null ? await pickFreePort() : Number(options.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail('port-invalid', `invalid --port: ${options.port}`);
-  const env = buildIsolatedEnv({ stateRoot, port, jwtSecret, binaries });
+  const env = buildIsolatedEnv({ stateRoot, port, jwtSecret, binaries, extra: providerExtra });
   for (const value of Object.values(env.mutable)) {
     const directory = value.endsWith('.json') || value.endsWith('.db') ? path.dirname(value) : value;
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -1238,6 +1439,7 @@ export async function startInstance(options, deps = {}) {
       snapshot,
       env,
       fixture: { ...fixtureTranscript, username: null, projectId: null },
+      providerEnv: providerEnv === null ? null : { variables: providerEnv.variables, endpoint: providerEnv.endpoint },
       credentialsPath: path.join(stateRoot, 'credentials.json'),
       settingsPath,
       secretsPath,
@@ -1330,6 +1532,7 @@ export async function startInstance(options, deps = {}) {
       stateRoot,
       sessionId,
       forceAuthFailure: options.fault === 'auth-failure',
+      fixtureModel,
     });
     manifest = {
       ...manifest,
@@ -1339,6 +1542,8 @@ export async function startInstance(options, deps = {}) {
         projectId: fixture.projectId,
         projectDir: fixture.projectDir,
         sessionId: fixture.sessionId,
+        model: fixture.sessionModel ?? manifest.fixture.model,
+        previousModel: fixture.previousSessionModel,
       },
       updatedAt: new Date().toISOString(),
     };
@@ -1370,6 +1575,7 @@ export async function startInstance(options, deps = {}) {
       resources: identity.resources,
       buildSha,
       fixture: manifest.fixture,
+      providerEnv: manifest.providerEnv,
       env: env.mutable,
       settingsPath,
       credentialsPath: fixture.credentialsPath,
@@ -1583,6 +1789,13 @@ start also accepts:
   --rebuild          force a NEW versioned snapshot instead of reusing the candidate's
   --port <n>         bind an explicit loopback port (an occupied port is a named failure)
   --fault <arm>      inject one owned-instance failure: after-spawn | after-auth | auth-failure
+  --fixture-model <m> name the fixture transcript's assistant model AND write it onto the fixture
+                     session row (the discussion's source model); omitted means the transcript
+                     default and the row is left untouched
+  --provider-env-file <abs-0600>
+                     inject ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN into the
+                     isolated unit's env -i list. The file must be absolute and mode 0600; only the
+                     variable names and endpoint are recorded in instance.json, never the values.
 
 Environment seams (tests only): ACCEPTANCE_SYSTEMD_RUN_BIN, ACCEPTANCE_SYSTEMCTL_BIN,
 ACCEPTANCE_NODE_BIN, ACCEPTANCE_NPM_BIN, ACCEPTANCE_GIT_BIN, ACCEPTANCE_BUILD_SERVER_CMD,
@@ -1594,7 +1807,7 @@ export function parseArgv(argv) {
   const options = {};
   /** @type {string[]} */
   const positional = [];
-  const takesValue = new Set(['worktree', 'state-dir', 'candidate', 'port', 'fault']);
+  const takesValue = new Set(['worktree', 'state-dir', 'candidate', 'port', 'fault', 'provider-env-file', 'fixture-model']);
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (!token.startsWith('--')) {

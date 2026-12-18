@@ -286,11 +286,18 @@ export async function getSessionMessages(
   providerSessionId: string,
   limit: number | null,
   offset: number,
+  /**
+   * A transcript path the caller already resolved. A discussion's application
+   * session id has no sessions-table row by design, so the DB lookup below
+   * cannot answer for it; the lane passes the forked file instead. Ordinary
+   * callers omit it and keep the row lookup.
+   */
+  jsonlPathOverride?: string,
 ): Promise<ClaudeHistoryMessagesResult> {
   try {
     // The DB row is keyed by the app-facing session id, while the JSONL rows
     // on disk carry the provider-native id — both ids are needed here.
-    const jsonLPath = sessionsDb.getSessionById(sessionId)?.jsonl_path;
+    const jsonLPath = jsonlPathOverride ?? sessionsDb.getSessionById(sessionId)?.jsonl_path;
 
     if (!jsonLPath) {
       return { messages: [], total: 0, hasMore: false };
