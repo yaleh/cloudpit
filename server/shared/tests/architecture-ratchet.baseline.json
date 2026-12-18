@@ -197,7 +197,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312939,
+    "totalLines": 312677,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -214,7 +214,6 @@
       "server/modules/architecture/scope-hygiene.ts": 620,
       "server/modules/architecture/seed-extraction.ts": 556,
       "server/modules/architecture/service.ts": 1732,
-      "server/modules/auth/shared-instance/contract.ts": 262,
       "server/modules/browser-use/browser-use.service.ts": 950,
       "server/modules/cli/browser-use-mcp.ts": 398,
       "server/modules/cli/sandbox.service.ts": 413,
