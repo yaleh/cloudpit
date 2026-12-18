@@ -260,14 +260,31 @@ const ACL_PATTERNS = [
   ['multi-tenant', 'multi[ _-]?tenant'],
   ['tenant-id', 'tenant[ _-]?id'],
 ];
+// The IMPLEMENTATION surface (the audit's own prose is deliberately not scanned:
+// the report names these concepts while asserting their absence).
 const FEATURE_ACL_PATHS = [
-  'server/modules/auth/shared-instance',
   'server/modules/auth',
-  'scripts/shared-instance',
-  'docs/security',
+  ':(exclude)server/modules/auth/**/tests/**',
+  'server/modules/websocket',
+  ':(exclude)server/modules/websocket/**/tests/**',
+  'src',
+  ':(exclude)src/**/tests/**',
+  'shared',
+  ':(exclude)shared/**/tests/**',
+  ':(exclude)**/*.test.*',
 ];
 /** The one line allowed to name the non-goals: the contract's own declaration. */
 const ACL_ALLOWED = /NON-GOALS|doesNotMatch|no project ACL/i;
+/**
+ * The pre-existing remote-access/Pitlane connector UI. Pitlane is this product's
+ * outbound hub, not a project-isolation mechanism; these files predate GOAL-067.
+ * They are counted and reported, never silently dropped.
+ */
+const PRE_EXISTING_PITLANE = new Set([
+  'src/modules/i18n/locales/en/settings.json',
+  'src/modules/i18n/locales/zh-CN/settings.json',
+  'src/modules/settings/tabs/RemoteAccessHubField.tsx',
+]);
 
 /**
  * @typedef {{
@@ -610,8 +627,15 @@ function checkNoAcl(root) {
     }
   }
   const pitlane = gitGrep(root, 'pitlane', FEATURE_ACL_PATHS);
+  let preExistingPitlane = 0;
   for (const line of pitlane.lines) {
-    if (!ACL_ALLOWED.test(line)) hits.push(`pitlane: ${line}`);
+    if (ACL_ALLOWED.test(line)) continue;
+    const path = line.split(':')[0];
+    if (PRE_EXISTING_PITLANE.has(path)) {
+      preExistingPitlane += 1;
+      continue;
+    }
+    hits.push(`pitlane: ${line}`);
   }
   return {
     id: 'no-acl',
@@ -620,7 +644,8 @@ function checkNoAcl(root) {
     ok: hits.length === 0,
     reading:
       hits.length === 0
-        ? 'no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface (non-goal comment only)'
+        ? 'no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface ' +
+          `(non-goal comment only; ${preExistingPitlane} pre-existing remote-access connector reference(s) excluded)`
         : `${hits.length} hit(s)`,
     detail: hits.join('\n'),
   };
@@ -890,14 +915,21 @@ function renderMarkdown(report, title) {
   lines.push('');
   lines.push('## Non-goals: no project ACL / Workspace / multi-tenant / Pitlane');
   lines.push('');
-  lines.push('The shared-instance surface is scanned with `git grep`; the only allowed hit is the contract\'s own');
-  lines.push('non-goal declaration. Pitlane exists in this product only as the pre-existing remote-access hub');
-  lines.push('connector (`server/modules/cloud`, `server/modules/cli`), which is not a project-isolation mechanism;');
-  lines.push('the shared-instance change set touched `remote-access.routes.ts` only to add the surface gate.');
+  lines.push('The shared-instance implementation surface (auth, WebSocket, src, shared; test files excluded) is');
+  lines.push('scanned with `git grep`; the only allowed hit is the contract\'s own non-goal declaration.');
+  lines.push('Pitlane exists in this product only as the pre-existing remote-access hub connector UI');
+  lines.push('(`src/modules/i18n/locales/*/settings.json`, `src/modules/settings/tabs/RemoteAccessHubField.tsx`)');
+  lines.push('and its server connector (`server/modules/cloud`, `server/modules/cli`), which is not a');
+  lines.push('project-isolation mechanism; those pre-existing hits are counted and excluded by exact path, never');
+  lines.push('silently dropped, and the shared-instance change set touched `remote-access.routes.ts` only to add');
+  lines.push('the surface gate.');
   lines.push('');
   lines.push('```');
   lines.push("git grep -nEi 'project[ _-]?acl|multi[ _-]?tenant|tenant[ _-]?id|pitlane' \\");
-  lines.push('  -- server/modules/auth/shared-instance server/modules/auth scripts/shared-instance docs/security');
+  lines.push("  -- server/modules/auth ':(exclude)server/modules/auth/**/tests/**' \\");
+  lines.push("     server/modules/websocket ':(exclude)server/modules/websocket/**/tests/**' \\");
+  lines.push("     src ':(exclude)src/**/tests/**' shared ':(exclude)shared/**/tests/**' \\");
+  lines.push("     ':(exclude)**/*.test.*'");
   lines.push('```');
   lines.push('');
   lines.push('## Single-user regression');

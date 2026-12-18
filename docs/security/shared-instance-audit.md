@@ -174,7 +174,7 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | mcp-gate-wiring | `git grep -nE 'createMcpToolAuthorizer' -- server/mcp-gateway-oauth-wiring.ts` | 0 | 2 production reference(s) |
 | surface-gate-wiring | `git grep -nE 'createSharedInstanceSurfaceGate' -- server/modules/file-tree/file-tree.module.ts server/modules/cloud/remote-access.routes.ts server/modules/browser-use/browser-use.routes.ts` | 0 | 4 production reference(s) |
 | ws-gate-wiring | `git grep -nE 'authorizeSharedInstance\|createWsGate' -- server/websocket-wiring.ts server/index.ts` | 1 | no production reference |
-| no-acl | `git grep -nEi 'project[ _-]?acl\|multi[ _-]?tenant\|tenant[ _-]?id\|pitlane' -- server/modules/auth/shared-instance server/modules/auth scripts/shared-instance docs/security` | 0 | no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface (non-goal comment only) |
+| no-acl | `git grep -nEi 'project[ _-]?acl\|multi[ _-]?tenant\|tenant[ _-]?id\|pitlane' -- server/modules/auth :(exclude)server/modules/auth/**/tests/** server/modules/websocket :(exclude)server/modules/websocket/**/tests/** src :(exclude)src/**/tests/** shared :(exclude)shared/**/tests/** :(exclude)**/*.test.*` | 0 | no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface (non-goal comment only; 11 pre-existing remote-access connector reference(s) excluded) |
 | secret-scan | `scan the generated report + shared-instance runtime for secret-shaped values` | 0 | report and runtime carry no secret-shaped value; no password/token/cookie/csrf VALUE is logged |
 
 ## Negative controls (executed)
@@ -206,7 +206,7 @@ Each row is a control the goal names; the "observed" column is the test that act
 | C21 | REST/WS/MCP | Writer keeps operations; Owner-only account admin | pass | ✔ writer-retains-existing-ops: REST browse, WS send ack, MCP read tool · file exit=0 |
 | C22 | REST | Owner positive control | pass | ✔ owner-positive-control: Owner performs all four account actions and the target changes · file exit=0 |
 | C23 | all | Unclassified ratchet goes red on a fixture | pass | ✔ negative control (REST route): an added unclassified mount is named, then green once removed · file exit=0 |
-| C24 | source | No project ACL / Workspace / tenant / Pitlane mechanism | pass | no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface (non-goal comment only) |
+| C24 | source | No project ACL / Workspace / tenant / Pitlane mechanism | pass | no project ACL / Workspace / multi-tenant / Pitlane implementation on the shared-instance surface (non-goal comment only; 11 pre-existing remote-access connector reference(s) excluded) |
 | C25 | single-user | Legacy single-user auth (register/login/refresh) unchanged | pass | ✔ register hashes credentials and commits through injected dependencies · file exit=0 |
 | C26 | secret | Auth request log carries no credential | pass | ✔ AC3: no credential a request carries appears in any line · file exit=0 |
 
@@ -231,14 +231,21 @@ Each row is a control the goal names; the "observed" column is the test that act
 
 ## Non-goals: no project ACL / Workspace / multi-tenant / Pitlane
 
-The shared-instance surface is scanned with `git grep`; the only allowed hit is the contract's own
-non-goal declaration. Pitlane exists in this product only as the pre-existing remote-access hub
-connector (`server/modules/cloud`, `server/modules/cli`), which is not a project-isolation mechanism;
-the shared-instance change set touched `remote-access.routes.ts` only to add the surface gate.
+The shared-instance implementation surface (auth, WebSocket, src, shared; test files excluded) is
+scanned with `git grep`; the only allowed hit is the contract's own non-goal declaration.
+Pitlane exists in this product only as the pre-existing remote-access hub connector UI
+(`src/modules/i18n/locales/*/settings.json`, `src/modules/settings/tabs/RemoteAccessHubField.tsx`)
+and its server connector (`server/modules/cloud`, `server/modules/cli`), which is not a
+project-isolation mechanism; those pre-existing hits are counted and excluded by exact path, never
+silently dropped, and the shared-instance change set touched `remote-access.routes.ts` only to add
+the surface gate.
 
 ```
 git grep -nEi 'project[ _-]?acl|multi[ _-]?tenant|tenant[ _-]?id|pitlane' \
-  -- server/modules/auth/shared-instance server/modules/auth scripts/shared-instance docs/security
+  -- server/modules/auth ':(exclude)server/modules/auth/**/tests/**' \
+     server/modules/websocket ':(exclude)server/modules/websocket/**/tests/**' \
+     src ':(exclude)src/**/tests/**' shared ':(exclude)shared/**/tests/**' \
+     ':(exclude)**/*.test.*'
 ```
 
 ## Single-user regression
