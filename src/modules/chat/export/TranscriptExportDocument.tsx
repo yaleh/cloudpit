@@ -21,6 +21,15 @@ type TranscriptExportDocumentProps = {
 type ExportRowProps = {
   message: ChatMessage;
   prevMessage: ChatMessage | null;
+  /**
+   * The next drawn row, so the row can tell whether it is its turn's tail.
+   *
+   * An export is a static document — there is no running turn and therefore no
+   * in-flight suppression — so the tail timestamp belongs in the file exactly
+   * as it belongs on a settled screen. Without this prop every assistant row
+   * would read as "next row absent" and the whole turn would print timestamps.
+   */
+  nextMessage: ChatMessage | null;
   createDiff: (oldStr: string, newStr: string) => DiffLine[];
   provider: LLMProvider | string;
   selectedProject?: Project | null;
@@ -40,12 +49,13 @@ type ExportRowProps = {
  *
  * Not exported: it is the export document's own drawing of a row.
  */
-function ExportRow({ message, prevMessage, createDiff, provider, selectedProject }: ExportRowProps) {
+function ExportRow({ message, prevMessage, nextMessage, createDiff, provider, selectedProject }: ExportRowProps) {
   return (
     <div data-message-key={getIntrinsicMessageKey(message) ?? undefined}>
       <MessageComponent
         message={message}
         prevMessage={prevMessage}
+        nextMessage={nextMessage}
         createDiff={createDiff}
         showRawParameters={false}
         showThinking
@@ -80,6 +90,19 @@ function TranscriptExportRows({ messages, createDiff, provider, selectedProject 
   const items = groupWorkSegments(messages);
   let previousMessage: ChatMessage | null = null;
 
+  /**
+   * The first drawn row of the item after `index`, or `null` on the last item.
+   *
+   * A segment stands for its members, so the row after it is its first member —
+   * the same flattening the pane's own predecessor/successor maps use. The
+   * segment's own last member answers from the member list directly.
+   */
+  const nextRowAfter = (index: number): ChatMessage | null => {
+    const nextItem = items[index + 1];
+    if (!nextItem) return null;
+    return isWorkSegment(nextItem) ? (nextItem.messages[0] ?? null) : nextItem;
+  };
+
   return (
     <div className="chat-export-transcript">
       {items.map((item, index) => {
@@ -96,6 +119,7 @@ function TranscriptExportRows({ messages, createDiff, provider, selectedProject 
                 <ExportRow
                   message={message}
                   prevMessage={memberIndex > 0 ? item.messages[memberIndex - 1] : segmentPreviousMessage}
+                  nextMessage={item.messages[memberIndex + 1] ?? nextRowAfter(index)}
                   createDiff={createDiff}
                   provider={provider}
                   selectedProject={selectedProject}
@@ -113,6 +137,7 @@ function TranscriptExportRows({ messages, createDiff, provider, selectedProject 
             key={getIntrinsicMessageKey(item) ?? `message-${index}`}
             message={item}
             prevMessage={messagePreviousMessage}
+            nextMessage={nextRowAfter(index)}
             createDiff={createDiff}
             provider={provider}
             selectedProject={selectedProject}

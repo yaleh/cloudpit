@@ -30,6 +30,14 @@ import {
 type MessageComponentProps = {
   message: ChatMessage;
   prevMessage: ChatMessage | null;
+  /**
+   * The row drawn after this one, or `null` on the last row.
+   *
+   * Read only to decide whether this row is its turn's tail — the row that
+   * carries the turn's one timestamp. Absence means "last row", so a caller
+   * that cannot look ahead (a single-row render) still draws the tail.
+   */
+  nextMessage?: ChatMessage | null;
   createDiff: (oldStr: string, newStr: string) => DiffLine[];
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -221,7 +229,7 @@ function readDividerLabel(
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onEditAsNewMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onEditAsNewMessage, onForkFromMessage, onRetryMessage, isInFlightTurn, replyItems }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // What this build knows about the message's provider. Absent for an id the
   // table cannot describe (the debug agent's runtime id, an id from a newer
@@ -258,6 +266,22 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       (prevMessage.type === 'user') ||
       (prevMessage.type === 'tool') ||
       (prevMessage.type === 'error'));
+  /**
+   * Whether this row is its turn's tail — the one row that carries the turn's
+   * timestamp.
+   *
+   * A turn ends where the next turn opens (`user` or `unattended`), the same
+   * boundary the pane's in-flight walk uses, so this is a fact about position
+   * rather than a provider-stamped anchor. A turn still being written has no
+   * tail yet: its last row becomes the tail once the run is over, which is why
+   * an in-flight row draws no timestamp at all.
+   */
+  const isTurnLast = Boolean(
+    !isInFlightTurn
+    && (!nextMessage
+      || nextMessage.type === 'user'
+      || nextMessage.type === UNATTENDED_TURN_MESSAGE_TYPE),
+  );
   const messageRef = useRef<HTMLDivElement | null>(null);
   const userCopyContent = String(message.content || '');
   const formattedMessageContent = useMemo(
@@ -898,7 +922,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <MemoryCitations citations={message.memoryCitations} />
             )}
 
-            {(shouldShowAssistantCopyControl || shouldShowStartDiscussion || !isGrouped) && (
+            {(shouldShowAssistantCopyControl || shouldShowStartDiscussion || !isGrouped || isTurnLast) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
@@ -942,7 +966,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     <MessagesSquare className="h-3.5 w-3.5" />
                   </button>
                 )}
-                {!isGrouped && <span>{formattedTime}</span>}
+                {isTurnLast && <span>{formattedTime}</span>}
               </div>
             )}
           </div>

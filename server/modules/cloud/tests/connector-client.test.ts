@@ -36,11 +36,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createCloudCredentialsStore,
   type StoredConnectorCredentials,
-} from '../cloud-credentials.store.js';
+} from '../contract/cloud-credentials.store.js';
 import {
   ConnectorRequestError,
   type HeartbeatPayload,
-} from '../connector-contract.types.js';
+} from '../contract/connector-contract.types.js';
 import { createConnectorClient } from '../connector-client.service.js';
 import { runDeviceFlow } from '../device-flow.service.js';
 import {

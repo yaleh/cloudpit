@@ -1291,5 +1291,23 @@
       "batchSizeLabel": "Batch size",
       "maxSectionCharsLabel": "Max section characters"
     }
+  },
+  "remoteAccess": {
+    "hub": {
+      "label": "Pitlane Hub",
+      "description": "The Pitlane control plane this instance connects to. Enter an origin or the full /api/connector URL.",
+      "source": {
+        "default": "Default",
+        "environment": "Environment",
+        "saved": "Saved"
+      },
+      "test": "Test",
+      "save": "Save",
+      "reachable": "Hub reachable",
+      "unreachable": "Hub unreachable",
+      "saved": "Hub URL saved. Connect to enroll on this hub.",
+      "locked": "Managed by PITLANE_BASE_URL on this deployment. Remove the environment override to edit it here.",
+      "disconnectFirst": "Disconnect first to switch hubs."
+    }
   }
 }

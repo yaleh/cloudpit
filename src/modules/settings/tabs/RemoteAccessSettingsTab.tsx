@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Globe, ShieldAlert, Wifi, WifiOff } from 'lucide-react';
+import { Globe, ShieldAlert, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import SettingsCard from '@/modules/settings/ui/SettingsCard';
@@ -8,49 +8,26 @@ import SettingsSection from '@/modules/settings/ui/SettingsSection';
 import { errorMessage } from '@/shared/utils';
 import { Button } from '@/shared/ui';
 
-export type RemoteAccessStatus = 'disconnected' | 'pending' | 'connected' | 'revoked';
+import {
+  defaultRemoteAccessApi,
+  type RemoteAccessApi,
+  type RemoteAccessAuthorization,
+  type RemoteAccessHubConfig,
+  type RemoteAccessSnapshot,
+  type RemoteAccessStatus,
+} from '@/modules/settings/tabs/remoteAccessApi';
+import RemoteAccessHubField from '@/modules/settings/tabs/RemoteAccessHubField';
+import { RemoteAccessConnectedPanel, RemoteAccessPendingPanel } from '@/modules/settings/tabs/RemoteAccessSessionPanels';
 
-/** The safe view model the tab renders. Secrets are never part of this shape. */
-export type RemoteAccessSnapshot = {
-  status: RemoteAccessStatus;
-  publicUrl?: string | null;
-  qrCodeDataUrl?: string | null;
-  cloudflaredState?: string | null;
-  cloudflaredVersion?: string | null;
-  lastError?: string | null;
-};
-
-export type RemoteAccessAuthorization = {
-  userCode: string;
-  verificationUri: string;
-  verificationUriComplete?: string;
-  intervalSeconds?: number;
-  expiresInSeconds?: number;
-};
-
-export type RemoteAccessApi = {
-  status(): Promise<RemoteAccessSnapshot>;
-  connect(): Promise<RemoteAccessAuthorization>;
-  poll(): Promise<RemoteAccessSnapshot>;
-  disconnect(): Promise<RemoteAccessSnapshot>;
-};
-
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    ...init,
-  });
-  if (!response.ok) throw new Error(`Remote access request failed (${response.status})`);
-  return (await response.json()) as T;
-}
-
-const defaultRemoteAccessApi: RemoteAccessApi = {
-  status: () => requestJson<RemoteAccessSnapshot>('/api/remote-access/status'),
-  connect: () => requestJson<RemoteAccessAuthorization>('/api/remote-access/connect', { method: 'POST' }),
-  poll: () => requestJson<RemoteAccessSnapshot>('/api/remote-access/poll', { method: 'POST' }),
-  disconnect: () => requestJson<RemoteAccessSnapshot>('/api/remote-access/disconnect', { method: 'POST' }),
-};
+export type {
+  RemoteAccessApi,
+  RemoteAccessAuthorization,
+  RemoteAccessHubConfig,
+  RemoteAccessHubProbe,
+  RemoteAccessHubSource,
+  RemoteAccessSnapshot,
+  RemoteAccessStatus,
+} from '@/modules/settings/tabs/remoteAccessApi';
 
 type RemoteAccessSettingsTabProps = {
   /** Test seam: defaults to the /api/remote-access endpoints. */
@@ -75,12 +52,23 @@ export default function RemoteAccessSettingsTab({
   const [snapshot, setSnapshot] = useState<RemoteAccessSnapshot>({ status: 'disconnected' });
   const [pending, setPending] = useState<RemoteAccessAuthorization | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hubConfig, setHubConfig] = useState<RemoteAccessHubConfig | null>(null);
+  const [hubDraft, setHubDraft] = useState('');
+  const [hubBusy, setHubBusy] = useState(false);
+  const [hubNotice, setHubNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     void api.status().then((next) => { if (active) setSnapshot(next); }).catch((error: unknown) => {
       if (active) setSnapshot({ status: 'disconnected', lastError: errorMessage(error) });
     });
+    // The hub address is a separate reading: a server that predates it (or a
+    // transient failure) must not stop the status surface from rendering.
+    void api.config().then((next) => {
+      if (!active) return;
+      setHubConfig(next);
+      setHubDraft((current) => (current === '' ? next.hubUrl : current));
+    }).catch(() => undefined);
     return () => { active = false; };
   }, [api]);
 
@@ -140,6 +128,38 @@ export default function RemoteAccessSettingsTab({
     }
   };
 
+  const handleTestHub = async () => {
+    setHubBusy(true);
+    setHubNotice(null);
+    try {
+      const probe = await api.testConfig(hubDraft.trim());
+      setHubNotice(probe.reachable
+        ? label('hub.reachable', 'Hub reachable')
+        : label('hub.unreachable', 'Hub unreachable'));
+    } catch (error) {
+      setHubNotice(errorMessage(error));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
+  const handleSaveHub = async () => {
+    setHubBusy(true);
+    setHubNotice(null);
+    try {
+      const next = await api.saveConfig({ hubUrl: hubDraft.trim() });
+      setHubConfig(next);
+      setHubDraft(next.hubUrl);
+      setPending(null);
+      setSnapshot({ status: 'disconnected' });
+      setHubNotice(label('hub.saved', 'Hub URL saved. Connect to enroll on this hub.'));
+    } catch (error) {
+      setHubNotice(errorMessage(error));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
   const status: RemoteAccessStatus = pending ? 'pending' : snapshot.status;
   const label = (key: string, fallback: string, options?: Record<string, string>) => (
     t(`remoteAccess.${key}`, { defaultValue: fallback, ...options })
@@ -161,6 +181,17 @@ export default function RemoteAccessSettingsTab({
               {statusLabel}
             </span>
           </SettingsRow>
+          <RemoteAccessHubField
+            config={hubConfig}
+            draft={hubDraft}
+            onChange={setHubDraft}
+            status={status}
+            busy={hubBusy}
+            notice={hubNotice}
+            onTest={() => { void handleTestHub(); }}
+            onSave={() => { void handleSaveHub(); }}
+            label={label}
+          />
           {status === 'disconnected' && (
             <SettingsRow
               label={label('connectLabel', 'Enable remote access')}
@@ -178,69 +209,41 @@ export default function RemoteAccessSettingsTab({
             </SettingsRow>
           )}
           {pending && (
-            <div className="space-y-3 px-4 py-4" data-testid="remote-access-pending">
-              <div className="text-sm font-medium text-foreground">{label('pendingTitle', 'Enter this code on Cloudpit Hub')}</div>
-              <code data-testid="remote-access-user-code" className="inline-block rounded-lg border border-border bg-muted px-3 py-2 font-mono text-lg tracking-widest">
-                {pending.userCode}
-              </code>
-              <div className="break-all text-sm text-muted-foreground" data-testid="remote-access-verification-url">{pending.verificationUri}</div>
-              <Button
-                variant="outline"
-                data-testid="remote-access-open-browser"
-                onClick={() => openUrl(pending.verificationUriComplete || pending.verificationUri)}
-                className="h-11 w-full sm:w-auto"
-              >
-                <ExternalLink className="h-4 w-4" />
-                {label('openBrowser', 'Open browser')}
-              </Button>
-            </div>
+            <RemoteAccessPendingPanel pending={pending} openUrl={openUrl} label={label} />
           )}
           {connected && (
-            <div className="space-y-4 px-4 py-4" data-testid="remote-access-connected">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="text-sm font-medium text-foreground">{label('publicUrlLabel', 'Public URL')}</div>
-                  <code data-testid="remote-access-public-url" className="block break-all rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm">
-                    {snapshot.publicUrl}
-                  </code>
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span
-                      data-testid="remote-access-connection-state"
-                      data-connection-state={online ? 'online' : 'offline'}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium"
-                    >
-                      {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                      {online ? label('online', 'Online') : label('offline', 'Offline')}
-                    </span>
-                    <span data-testid="remote-access-cloudflared-version" className="text-muted-foreground">
-                      {label('cloudflaredVersion', 'cloudflared')}: {snapshot.cloudflaredVersion || label('unknown', 'unknown')}
-                    </span>
-                  </div>
-                </div>
-                {snapshot.qrCodeDataUrl && (
-                  <img
-                    data-testid="remote-access-qr"
-                    src={snapshot.qrCodeDataUrl}
-                    alt={label('qrAlt', `QR code for ${snapshot.publicUrl ?? ''}`)}
-                    className="h-40 w-40 max-w-full self-center rounded-lg border border-border bg-white p-2 sm:self-start"
-                  />
-                )}
-              </div>
-              <Button
-                variant="outline"
-                data-testid="remote-access-disconnect"
-                onClick={() => { void handleDisconnect(); }}
-                disabled={busy}
-                className="h-11 w-full sm:w-auto"
-              >
-                {label('disconnect', 'Disconnect')}
-              </Button>
-            </div>
+            <RemoteAccessConnectedPanel
+              snapshot={snapshot}
+              online={online}
+              busy={busy}
+              onDisconnect={() => { void handleDisconnect(); }}
+              label={label}
+            />
           )}
           {status === 'revoked' && (
-            <div data-testid="remote-access-revoked" className="space-y-1 px-4 py-4 text-sm">
+            <div data-testid="remote-access-revoked" className="space-y-3 px-4 py-4 text-sm">
               <div className="font-medium text-destructive">{label('revokedTitle', 'Remote access was revoked')}</div>
               <p className="text-muted-foreground">{label('revokedNotice', 'The control plane revoked this instance. Local credentials are no longer used; re-enroll to restore remote access.')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  data-testid="remote-access-reconnect"
+                  onClick={() => { void handleConnect(); }}
+                  disabled={busy}
+                  className="h-11 w-full sm:w-auto"
+                >
+                  <Globe className="h-4 w-4" />
+                  {label('reconnect', 'Reconnect')}
+                </Button>
+                <Button
+                  variant="outline"
+                  data-testid="remote-access-disconnect"
+                  onClick={() => { void handleDisconnect(); }}
+                  disabled={busy}
+                  className="h-11 w-full sm:w-auto"
+                >
+                  {label('disconnect', 'Disconnect')}
+                </Button>
+              </div>
             </div>
           )}
           {snapshot.lastError && (

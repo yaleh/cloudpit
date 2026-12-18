@@ -289,6 +289,27 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/auth',
   'modules/browser-use',
   'modules/cli',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-remote-access-connector-cli):
+  // `modules/cloud` already existed as the M2 connector library directory, but its
+  // only consumer was `server/cloud-wiring.ts` at the server root, so it had never
+  // needed a manifest entry. `cloudpit connector` (in `modules/cli`) now imports
+  // the cloud barrel — the mandated one-way cross-module edge (`modules/cli ->
+  // modules/cloud`; cloud imports only `server/shared/**` and itself and sits in no
+  // SCC). Registering the directory under AC-394 (c)'s leaf escape hatch keeps the
+  // new-directory inbound rule from reading that sanctioned edge as a stray.
+  // `directoryManifest`/`nodeCount` rise 135 -> 136.
+  'modules/cloud',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-18,
+  // gap-routine-architecture-analysis-god-package-server-modules-cloud-all-four-thresh):
+  // the cloud god-package split created two subpackage leaves. `modules/cloud/cloudflared`
+  // holds the cloudflared binary/installer/disconnect/manager services and the
+  // suspended/revoked lifecycle; `modules/cloud/contract` holds the connector contract
+  // types and the 0600 credential store. Edges are one-way only (root -> both children,
+  // cloudflared -> contract, contract imports nothing inside the package), no child
+  // imports the root back, so the directory graph stays acyclic (`sccs=[]`) and every
+  // cycle group is untouched. `directoryManifest`/`nodeCount` rise 136 -> 138.
+  'modules/cloud/cloudflared',
+  'modules/cloud/contract',
   'modules/cockpit',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the god-package

@@ -16,7 +16,7 @@ export {
   CloudflaredBinaryError,
   defaultCloudflaredBinaryRoot,
   resolveCloudflaredBinary,
-} from '@/modules/cloud/cloudflared-binary.service.js';
+} from '@/modules/cloud/cloudflared/cloudflared-binary.service.js';
 export type {
   CloudflaredArch,
   CloudflaredBinaryErrorCode,
@@ -24,20 +24,20 @@ export type {
   CloudflaredPlatform,
   ResolveCloudflaredBinaryOptions,
   ResolvedCloudflaredBinary,
-} from '@/modules/cloud/cloudflared-binary.service.js';
+} from '@/modules/cloud/cloudflared/cloudflared-binary.service.js';
 
 export {
   CONNECTOR_API_VERSION,
   CONNECTOR_VERSION_HEADER,
   createCloudflaredDisconnect,
   redactCloudflaredSecrets,
-} from '@/modules/cloud/cloudflared-disconnect.service.js';
+} from '@/modules/cloud/cloudflared/cloudflared-disconnect.service.js';
 export type {
   CloudflaredDisconnectOptions,
   CloudflaredDisconnectResult,
-} from '@/modules/cloud/cloudflared-disconnect.service.js';
+} from '@/modules/cloud/cloudflared/cloudflared-disconnect.service.js';
 
-export { CLOUDFLARED_TOKEN_ENV, createCloudflaredManager } from '@/modules/cloud/cloudflared-manager.service.js';
+export { CLOUDFLARED_TOKEN_ENV, createCloudflaredManager } from '@/modules/cloud/cloudflared/cloudflared-manager.service.js';
 export type {
   CloudflaredLogLine,
   CloudflaredLogStream,
@@ -46,7 +46,7 @@ export type {
   CloudflaredManagerSnapshot,
   CloudflaredRestartPolicy,
   CloudflaredRunState,
-} from '@/modules/cloud/cloudflared-manager.service.js';
+} from '@/modules/cloud/cloudflared/cloudflared-manager.service.js';
 
 export {
   DEFAULT_PITLANE_BASE_URL,
@@ -66,10 +66,21 @@ export type {
   HeartbeatStatus,
 } from '@/modules/cloud/heartbeat.service.js';
 
-export { createCloudLifecycle } from '@/modules/cloud/cloud-lifecycle.service.js';
+export { createCloudLifecycle } from '@/modules/cloud/cloudflared/cloud-lifecycle.service.js';
 export type {
   CloudLifecycle,
   CloudLifecycleOptions,
   CloudLifecycleStatus,
   CloudTunnel,
-} from '@/modules/cloud/cloud-lifecycle.service.js';
+} from '@/modules/cloud/cloudflared/cloud-lifecycle.service.js';
+
+export { createRemoteAccessModule, createRemoteAccessRouter } from '@/modules/cloud/remote-access.routes.js';
+export { createRemoteAccessService } from '@/modules/cloud/remote-access.service.js';
+export type {
+  RemoteAccessAuthorization,
+  RemoteAccessService,
+  RemoteAccessServiceOptions,
+  RemoteAccessSnapshot,
+  RemoteAccessStatus,
+  RemoteAccessTunnel,
+} from '@/modules/cloud/remote-access.types.js';

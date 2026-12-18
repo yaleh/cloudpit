@@ -25,7 +25,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -82,6 +82,7 @@ const REQUIRED_SURFACES = [
   'src/modules/settings/tabs/AboutTab.tsx',
   'src/modules/mcp/McpServers.tsx',
   'server/modules/cli/cli.service.ts',
+  'server/modules/cli/cli-help.ts',
   'server/modules/cli/cli.module.ts',
   'server/modules/cli/sandbox.service.ts',
   'server/modules/system/system.service.ts',
@@ -134,9 +135,32 @@ test('AC2: the visible product surfaces carry the Cloudpit value', () => {
     'the About product name must come from BRAND.name',
   );
 
-  const cli = read('server/modules/cli/cli.service.ts');
-  assert.match(cli, /Cloudpit - Command Line Tool/, 'the CLI banner must read Cloudpit');
-  assert.match(cli, /Cloudpit - Status/, 'CLI status must read Cloudpit');
+  // Read the module boundary that actually renders the banner and status, not one pinned file.
+  // `0d7a44679` moved `showHelp`/`showStatus` out of `cli.service.ts` into `cli-help.ts`; a probe
+  // pinned to the old path then went red for a reason unrelated to the product copy. Scanning
+  // every top-level `server/modules/cli/*.ts` keeps the assertion on the rendered values while
+  // surviving the next split — and still goes red when the strings disappear entirely (AC4).
+  const cliModuleFiles = readdirSync(path.join(ROOT, 'server', 'modules', 'cli'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+    .map((entry) => entry.name)
+    .sort();
+  assert.ok(cliModuleFiles.length > 0, 'the CLI module directory must contain TS sources');
+  const cliModules = cliModuleFiles.map((name) => ({
+    file: `server/modules/cli/${name}`,
+    text: read(`server/modules/cli/${name}`),
+  }));
+  const scannedCliFiles = cliModules.map(({ file }) => file).join(', ');
+  for (const [needle, description] of [
+    ['Cloudpit - Command Line Tool', 'the CLI banner'],
+    ['Cloudpit - Status', 'CLI status'],
+  ]) {
+    const carriers = cliModules.filter(({ text }) => text.includes(needle)).map(({ file }) => file);
+    assert.ok(
+      carriers.length > 0,
+      `${description} must read Cloudpit in a file under server/modules/cli/*.ts; ` +
+        `"${needle}" was not found (scanned: ${scannedCliFiles})`,
+    );
+  }
 
   const electron = read('electron/main.js');
   assert.match(electron, /const APP_NAME = 'Cloudpit';/, 'Electron APP_NAME must be the Cloudpit value');

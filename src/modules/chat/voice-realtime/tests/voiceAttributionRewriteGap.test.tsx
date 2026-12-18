@@ -61,7 +61,7 @@ type FakeSource = VoiceRealtimeAudioSource & {
   stopped: number;
 };
 const sources: FakeSource[] = [];
-vi.mock('@/modules/chat-voice/voice-realtime/audioSource', () => {
+vi.mock('@/modules/chat-voice/voice-realtime/audio/audioSource', () => {
   const make = (): FakeSource => {
     let onFrame: ((frame: VoiceRealtimeAudioFrame) => void) | null = null;
     let onSuspension: ((event: VoiceRealtimeMicSuspension) => void) | null = null;
