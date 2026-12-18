@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
@@ -8,6 +8,12 @@ import { closeConnection, initializeDatabase, projectsDb, sessionsDb } from '@/m
 import { getProjectsWithSessions } from '@/modules/projects/services/projects-with-sessions-fetch.service.js';
 import { previewProjectMaintenance } from '@/modules/projects/services/project-maintenance.service.js';
 import { classifyEphemeralProjectPath } from '@/shared/utils.js';
+
+// The suite may run from a /tmp goal-merge worktree; a 'real' project fixture must
+// live under a stable home, not under process.cwd(), or the ephemeral classifier
+// correctly labels it 'tmp' and the AC1 expectation becomes a false red.
+const STABLE_FIXTURE_ROOT = process.env.CLOUDPIT_TEST_NONEPHEMERAL_ROOT
+  ?? path.join(homedir(), '.cache', 'cloudpit-test-fixtures');
 
 async function withIsolatedDatabase(run: () => Promise<void>): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -43,7 +49,9 @@ test('project classification covers tmp, var-tmp, baseline worktrees and leaves 
 
 test('AC1: /api/projects rows carry ephemeralKind and dirMissing', async () => {
   await withIsolatedDatabase(async () => {
-    const realDirectory = await mkdtemp(path.join(process.cwd(), 'maint-real-'));
+    assert.equal(classifyEphemeralProjectPath(STABLE_FIXTURE_ROOT), null, 'the test fixture root must be non-ephemeral');
+    await mkdir(STABLE_FIXTURE_ROOT, { recursive: true });
+    const realDirectory = await mkdtemp(path.join(STABLE_FIXTURE_ROOT, 'maint-real-'));
     try {
       const realProject = path.join(realDirectory, 'project');
       await mkdir(realProject);
