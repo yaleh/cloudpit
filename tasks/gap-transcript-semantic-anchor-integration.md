@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-semantic-anchor-integration
 title: 补齐语义锚点与 history operation 集成边界
-status: todo
+status: ready
 labels:
   - gap
   - defect
