@@ -1000,6 +1000,14 @@
       "maxSectionCharsLabel": "章节最大字符数"
     }
   },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "只读访问：仅可使用外观、本设备与关于设置。",
+    "tabs": {
+      "appearance": "外观",
+      "thisDevice": "本设备",
+      "about": "关于"
+    }
+  },
   "remoteAccess": {
     "hub": {
       "label": "Pitlane 控制平面",

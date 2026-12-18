@@ -1292,6 +1292,14 @@
       "maxSectionCharsLabel": "Max section characters"
     }
   },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Read-only access: only appearance, device and about settings are available.",
+    "tabs": {
+      "appearance": "Appearance",
+      "thisDevice": "This device",
+      "about": "About"
+    }
+  },
   "remoteAccess": {
     "hub": {
       "label": "Pitlane Hub",

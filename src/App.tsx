@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { OAUTH_CONSENT_SPA_PATH } from '@shared/oauthConsent';
 import { ThemeProvider } from '@/shared/context/ThemeContext';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
-import { AuthProvider, ProtectedRoute, useAuth } from '@/modules/auth';
+import { AuthProvider, ProtectedRoute, SharedInstanceAccessGate, useAuth } from '@/modules/auth';
 import { TaskMasterProvider } from '@/modules/task-master/context/TaskMasterContext';
 import { TasksSettingsProvider } from '@/modules/task-master/context/TasksSettingsContext';
 import { WebSocketProvider } from '@/shared/context/WebSocketContext';
@@ -204,6 +204,7 @@ export default function App() {  const routerBasename = detectRouterBasename();
       <ThemeProvider>
         <UiPreferencesProvider>
         <AuthProvider>
+          <SharedInstanceAccessGate>
           <AuthenticatedWebSocket>
             <PluginsProvider>
               <TasksSettingsProvider>
@@ -264,6 +265,7 @@ export default function App() {  const routerBasename = detectRouterBasename();
               </TasksSettingsProvider>
             </PluginsProvider>
           </AuthenticatedWebSocket>
+          </SharedInstanceAccessGate>
         </AuthProvider>
         </UiPreferencesProvider>
       </ThemeProvider>

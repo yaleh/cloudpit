@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ProviderLoginModal } from '@/modules/provider-auth';
 import { Button } from '@/shared/ui';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
+import { READER_SETTINGS_TABS, useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab';
 import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
 import ThisDeviceSettingsTab from '@/modules/settings/tabs/ThisDeviceSettingsTab';
@@ -80,6 +81,15 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     subscribe: pushSubscribe,
     unsubscribe: pushUnsubscribe,
   } = useWebPush();
+
+  // A shared-instance Reader may only land on a tab that cannot write server state;
+  // the sidebar offers just those, and a deep-linked write tab is clamped here too.
+  const access = useSharedInstanceAccess();
+  useEffect(() => {
+    if (access.readOnly && !(READER_SETTINGS_TABS as readonly string[]).includes(activeTab)) {
+      setActiveTab('about');
+    }
+  }, [access.readOnly, activeTab, setActiveTab]);
 
   const handleEnablePush = async () => {
     await pushSubscribe();
@@ -195,6 +205,13 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
         {/* Header */}
         <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-3 md:px-5">
           <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
+          {access.readOnly && (
+            <p data-settings-reader-layout="true" data-reader-role={access.role ?? ''} className="truncate text-xs text-muted-foreground">
+              {t('sharedInstanceReader.readOnlyNotice', {
+                defaultValue: 'Read-only access: only appearance, device and about settings are available.',
+              })}
+            </p>
+          )}
           <div className="flex items-center gap-2">
             {saveStatus === 'success' && (
               <span className="animate-in fade-in text-xs text-muted-foreground">{t('saveStatus.success')}</span>

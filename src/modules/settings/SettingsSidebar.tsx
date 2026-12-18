@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
 import { PillBar, Pill } from '@/shared/ui';
+import { READER_SETTINGS_TABS, useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import type { SettingsMainTab } from '@/shared/types';
 
 type SettingsSidebarProps = {
@@ -43,13 +44,23 @@ const NAV_ITEMS: NavItem[] = [
 /** Rendered by Settings to switch between the settings dialog's main sections. */
 export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebarProps) {
   const { t } = useTranslation('settings');
+  // A shared-instance Reader keeps only the tabs that cannot change server state. The
+  // server gate refuses the write either way; this only stops advertising it.
+  const access = useSharedInstanceAccess();
+  const items = access.readOnly
+    ? NAV_ITEMS.filter((item) => (READER_SETTINGS_TABS as readonly string[]).includes(item.id))
+    : NAV_ITEMS;
+  const roleLayout = access.mode === 'shared-instance' ? access.role ?? 'unauthenticated' : undefined;
 
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden w-56 flex-shrink-0 border-r border-border bg-muted/30 md:flex md:flex-col">
+      <aside
+        data-settings-role-layout={roleLayout}
+        className="hidden w-56 flex-shrink-0 border-r border-border bg-muted/30 md:flex md:flex-col"
+      >
         <nav className="flex flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
 
@@ -74,9 +85,12 @@ export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebar
       </aside>
 
       {/* Mobile horizontal nav — pill bar */}
-      <div className="flex-shrink-0 border-b border-border px-3 py-2 md:hidden">
+      <div
+        data-settings-role-layout={roleLayout}
+        className="flex-shrink-0 border-b border-border px-3 py-2 md:hidden"
+      >
         <PillBar className="scrollbar-hide w-full overflow-x-auto">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
 
             return (
