@@ -26,6 +26,20 @@ export { validateApiKey } from './auth.middleware.js';
 // middleware refuses — leaves one secret-free line.
 export { createAuthRequestLogger } from './auth-request-log.service.js';
 
+// The shared-instance approval/operation ledger (MU-09). Re-exported through the
+// module barrel because every approval surface (REST, WebSocket, MCP) lives
+// outside `modules/auth` and the boundaries rule forbids deep cross-module
+// imports.
+export { approvalLedger, createApprovalLedger, APPROVAL_OPERATIONS } from './shared-instance/approval-ledger.js';
+export type {
+  ApprovalDecideInput,
+  ApprovalDecideOutcome,
+  ApprovalLedgerEntry,
+  ApprovalLedgerQuery,
+  ApprovalLedgerStore,
+  ApprovalResult,
+  ApprovalSurface,
+} from './shared-instance/approval-ledger.js';
 // The shared-instance services (GOAL-067). The composition root that turns the mode
 // on builds ONE set of these (login route, REST middleware, WebSocket gate), and the
 // WebSocket criterion drives the same services over a real temp database — so they

@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 
 import { sessionTurnSupersessionsDb, sessionsDb } from '@/modules/database/index.js';
+import { handlePermissionResponse } from '@/modules/websocket/services/dispatch/chat-permission-response.service.js';
 import {
   providerCapabilitiesService,
   readSessionForegroundToolUseId,
@@ -1352,24 +1353,6 @@ function handleUiNavigateResult(
 }
 
 /**
- * Handles `chat.permission-response`: forwards a tool-approval decision to the
- * pending approval resolver (provider-neutral; a valid `scope:'always'` rides
- * through verbatim for providers that grant one).
- */
-function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDependencies): void {
-  if (typeof data.requestId !== 'string' || data.requestId.length === 0) {
-    return;
-  }
-
-  dependencies.runtime.resolveToolApproval(data.requestId, {
-    allow: Boolean(data.allow),
-    updatedInput: data.updatedInput,
-    message: typeof data.message === 'string' ? data.message : undefined,
-    rememberEntry: data.rememberEntry, scope: data.scope === 'once' || data.scope === 'always' ? data.scope : undefined,
-  });
-}
-
-/**
  * Handles authenticated chat websocket messages used by the main chat panel.
  *
  * Inbound protocol (client to server):
@@ -1532,7 +1515,7 @@ export function handleChatConnection(
           await cockpitHub?.handleEvent(ws, userId, data);
           return;
         case 'chat.permission-response':
-          handlePermissionResponse(data, resolvedDependencies);
+          await handlePermissionResponse(ws, data, userId, resolvedDependencies);
           return;
         default:
           sendProtocolError(ws, 'UNKNOWN_MESSAGE_TYPE', `Unknown message type "${messageType}".`);

@@ -34,6 +34,7 @@ import {
   UI_LAST_OPENED_TABLE_SCHEMA_SQL,
   VOICE_USER_IDENTIFIERS_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
+import { SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL } from '@/modules/database/shared-instance-approval-ledger.schema.js';
 const SQLITE_UUID_SQL = `
 lower(hex(randomblob(4))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
@@ -1271,6 +1272,7 @@ export const runMigrations = (db: Database) => {
     ]);
 
     db.exec(APP_CONFIG_TABLE_SCHEMA_SQL);
+    db.exec(SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL);
     db.exec(USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL);
     db.exec(VAPID_KEYS_TABLE_SCHEMA_SQL);
     db.exec(PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL);

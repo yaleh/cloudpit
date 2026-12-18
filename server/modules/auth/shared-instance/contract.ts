@@ -15,11 +15,9 @@
  * fails when a row carries an undeclared class or its Reader decision escapes the
  * explicit whitelist.
  *
- * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in
- * `OPERATION_CATALOG`, and `gate.ts` turns that into a deny — a new surface stays refused
- * until it is named here. `READER_WHITELIST` is the complete literal browse table;
- * `READER_READABLE_CLASSES` says which classes may carry a readable row, and a
- * `write`-class row is readable only when named in `READER_ENTRY_ALLOWLIST`.
+ * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`
+ * (denied by `gate.ts`), so a new surface stays refused until named here; `READER_WHITELIST`
+ * is the browse table and `READER_ENTRY_ALLOWLIST` gates write-class rows.
  *
  * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
@@ -152,6 +150,9 @@ export const WRITER_OPERATIONS = {
   'proxy.request': { capability: 'project.write', surface: 'proxy' },
   'mcp.tool.write': { capability: 'project.write', surface: 'mcp' },
   'agents.launch': { capability: 'message.write', surface: 'implicit-launch' },
+  'approvals.decide.rest': { capability: 'message.write', surface: 'rest' },
+  'approvals.decide.ws': { capability: 'message.write', surface: 'ws' },
+  'approvals.decide.mcp': { capability: 'message.write', surface: 'mcp' },
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 
 /** Owner operations: account creation, role changes, disabling and revocation. */

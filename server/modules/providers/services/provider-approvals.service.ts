@@ -18,8 +18,11 @@
  * Consumed by `provider.routes.ts` (`GET /api/providers/:provider/approvals`)
  * and its route test.
  */
+import { approvalLedger } from '@/modules/auth/index.js';
+import type { ApprovalResult } from '@/modules/auth/index.js';
 import type { ApprovalSessionDigest } from '@/modules/providers/shared/base/approval-digest.js';
 import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
+import { AppError, readOptionalString } from '@/shared/utils.js';
 
 /**
  * The structural capability a host driver's permission facet may mount.
@@ -37,6 +40,113 @@ export type ApprovalDigestFacet = {
 export type ProviderApprovalsReadout = {
   sessions: ApprovalSessionDigest[];
 };
+
+/** The provider protocol decision the REST surface forwards. */
+export type ProviderApprovalDecision = {
+  readonly allow: boolean;
+  readonly scope?: 'once' | 'always';
+  readonly updatedInput?: unknown;
+  readonly message?: string;
+};
+
+/** What a REST decision did, before the shared ledger records it. */
+export type ProviderApprovalDecisionOutcome = 'applied' | 'idempotent' | 'expired';
+
+/** @returns true when the provider runtime already recorded a decision for `requestId`. */
+export function hasDecidedApproval(providerName: string, requestId: string): boolean {
+  const provider = readProviderRegistryPort().resolveProvider(providerName);
+  return (provider.runtime.permissions?.readApprovalDecision?.(requestId) ?? null) !== null;
+}
+
+/**
+ * Settles one pending approval through the provider's own permission facet.
+ *
+ * The runtime keeps the pending registry and the decision ledger, so this
+ * service only asks it. A request the runtime already decided is reported
+ * `idempotent` (the caller's repeat is a no-op), and a provider that mounts no
+ * permission facet is `expired` — the conservative reading that never claims a
+ * decision landed somewhere it could not.
+ */
+export function decideApproval(
+  providerName: string,
+  requestId: string,
+  decision: ProviderApprovalDecision,
+  decidedBy: string | null,
+): ProviderApprovalDecisionOutcome {
+  const provider = readProviderRegistryPort().resolveProvider(providerName);
+  const permissions = provider.runtime.permissions;
+  if (!permissions || typeof permissions.resolve !== 'function') return 'expired';
+  const alreadyDecided = permissions.readApprovalDecision?.(requestId) ?? null;
+  if (alreadyDecided !== null) return 'idempotent';
+  permissions.resolve(requestId, decision, decidedBy);
+  return 'applied';
+}
+
+/** What a settled REST decision reports back to the caller. */
+export type RestApprovalDecisionPayload = {
+  requestId: string;
+  decision: 'allow' | 'deny';
+  status: ApprovalResult;
+};
+
+/**
+ * Validates and settles one approval decision over REST (MU-09).
+ *
+ * Extracted from the route so the route stays a thin transport adapter and the
+ * provider module's line budget is untouched. The decision is attributed to the
+ * authenticated Principal and recorded in the shared approval ledger inside
+ * `approvalLedger.decide`; a Reader is refused with `SHARED_INSTANCE_FORBIDDEN`
+ * before the runtime is reached, and a repeated idempotency key returns the
+ * first row's status instead of deciding twice.
+ */
+export async function decideRestApproval(
+  providerName: string,
+  rawRequestId: unknown,
+  body: unknown,
+  userId: number | null,
+): Promise<RestApprovalDecisionPayload> {
+  const requestId = typeof rawRequestId === 'string' ? rawRequestId.trim() : '';
+  if (requestId.length === 0) {
+    throw new AppError('requestId is required.', { code: 'INVALID_REQUEST_ID', statusCode: 400 });
+  }
+  const payload = (body ?? null) as Record<string, unknown> | null;
+  if (payload === null || typeof payload.allow !== 'boolean') {
+    throw new AppError('Request body must carry a boolean "allow".', {
+      code: 'INVALID_REQUEST_BODY',
+      statusCode: 400,
+    });
+  }
+  const scope: 'once' | 'always' | undefined =
+    payload.scope === 'once' || payload.scope === 'always' ? payload.scope : undefined;
+  const message = readOptionalString(payload.message);
+  const idempotencyKey = readOptionalString(payload.idempotencyKey) ?? requestId;
+  const decision: ProviderApprovalDecision = {
+    allow: payload.allow,
+    ...(scope === undefined ? {} : { scope }),
+    ...(payload.answers === undefined ? {} : { updatedInput: payload.answers }),
+    ...(message === undefined ? {} : { message }),
+  };
+  const outcome = await approvalLedger.decide(
+    {
+      userId,
+      authMethod: 'session',
+      surface: 'rest',
+      target: requestId,
+      idempotencyKey,
+      decision: payload.allow ? 'allow' : 'deny',
+    },
+    () => decideApproval(providerName, requestId, decision, userId === null ? null : String(userId)),
+    () => (hasDecidedApproval(providerName, requestId) ? 'idempotent' : null),
+  );
+  if (outcome.status === 'denied') {
+    throw new AppError('The caller is not allowed to decide approvals.', {
+      code: 'SHARED_INSTANCE_FORBIDDEN',
+      statusCode: 403,
+      details: { reason: outcome.reason },
+    });
+  }
+  return { requestId, decision: payload.allow ? 'allow' : 'deny', status: outcome.status };
+}
 
 /**
  * Reads the approval digests one provider currently holds.
