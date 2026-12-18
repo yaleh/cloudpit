@@ -63,10 +63,12 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - 正臂：同一 runner 上用 stub `npm`（typecheck 打印 `concurrency-harness.mjs(88,26): error TS7006 …` 并 exit 1）跑 `QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh`，日志含 `not ok - static/typecheck: …` ⇒ `{"evaluated":true,"files":["static/typecheck"]}`；`parseFailureSignatures` 同一日志 ⇒ `evaluated:true`，signatures = `typecheck` + `static/typecheck`（与基线侧同形，A/B 可比）。
 
 ### 套件读数（本 worktree）
-- `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts`：合并 develop 前 `# tests 1 / # pass 1 / # fail 0`（128.1s，exit 0）；合并后复跑同一条：1/1（125.6s，exit 0）。含新增的 lint 归属与 3 条 rerun 分发判据。
+- `bash scripts/test.sh --for-task gap-develop-baseline-fix-20261218t1433z`（声明的 AC 自测，抽到 `server/shared/tests/quay-test-script.test.ts`）：`# tests 1 / # pass 1 / # fail 0`，exit 0（124.9s），在合并 develop 后的树上跑。
+- 同一文件的显式位置参数运行（合并前 128.1s / 合并后 125.6s）也都是 1/1、exit 0 —— 与 `--for-task` 读数一致。
 - `bash scripts/suite-infra-attribution-check.sh`：`CHECK PASS`（`__PERFILE__`/`__PERFILE_KIND__`/`__PERFILE_FAILURE__` 旧形状与一次失败一条 token 的契约未动）。
+- `bash scripts/suite-scope-check.sh`：`PASS — 7 active task(s) scanned …`（本任务 Touches 含 `*.test.*`，AC 自测带 `--for-task`）。
 - `npm run typecheck`（client + server + scripts 三份 tsconfig）：合并前后均 exit 0。
-- `oxlint scripts/test.sh scripts/quay-rerun-failed.sh server/shared/tests/quay-test-script.test.ts`：exit 0。
+- `npm run lint`：exit 0（仅既存 importx 警告）；`oxlint` 三个改动文件：exit 0。
 - `bash -n scripts/test.sh && bash -n scripts/quay-rerun-failed.sh`：通过。
 - 行预算/架构棘轮不受影响：`architecture-ratchet.baseline.json` 的 `lineBudget.grandfathered` 只含源文件（不含 `server/**/tests/`，也不含 `scripts/`），本任务未新增文件。
 
@@ -75,15 +77,15 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - 新判据「red lint stage is attributed to static/lint」：`__PERFILE__ … lint passed=false` / `__PERFILE_KIND__ file=lint kind=assert` 保持，归属头是 `static/lint`。
 - 新判据「rerun dispatcher」三条：`static/typecheck` ⇒ `stop=stages` + `--root <wt>`（无位置参数）；`server/.../x.test.ts` ⇒ 位置参数进 server/client 车道；`src/.../message.ts`（非测试）⇒ 静态阶段，**绝不**进 vitest 车道。
 
-### 合并 develop + 门读数（commit 1b2da468b）
-- `git merge --no-edit develop`：无冲突（14 files changed）。develop 上 MU-10 已落地 `scripts/shared-instance/concurrency-harness.mjs` —— 原始那三处 TS7006/TS2571 在 develop 上已随修复提交消失（合并树 `npm run typecheck` exit 0）。
-- 机械 fan-in 的同一道 anti-drift 预检：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
+### 合并 develop + 门读数
+- `git merge --no-edit develop`（commit 1b2da468b，随后再合并 def249248 取任务文件）：无冲突。develop 上 MU-10 已落地 `scripts/shared-instance/concurrency-harness.mjs` —— 原始那三处 TS7006/TS2571 在 develop 上已随修复提交消失（合并树 `npm run typecheck` exit 0）。
+- 机械 fan-in 的同一道 anti-drift 预检（合并后复跑）：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
 - `registry-bare-filename-scan.js --check --root <wt>`：exit 1，但读数归因为**已知样本 canary**（`known-sample supervisor-bus-identity.sh not found`；本树没有 quay 的 `plugin/scripts/quay-deliver.ts` 承载）——非本 delta 的裸文件名违规。同树实质读数 `--scan`：`0 script(s) referenced by bare filename in 198 carrier(s) (universe 1)`，exit 0。
 - `worker-driver.js --verify-run`：`classification=not-evaluated, reason=no-scoped-command-declared`（本任务未声明 scoped 命令 ⇒ fan-in 直接走全量 suite）；`--verify-rerun`：`state=not-evaluated, reason=verify-state-missing`（无 must-fix 文件可重跑）。
 
 ### AC/DoD 标题归一 + 自测作用域
 - `## AC（draft）`/`## DoD（draft）` 改成裸 `## AC`/`## DoD`，内容未变：Provider 的 `task_check` 用 `sectionAfterHeading(body, ["AC","Acceptance Criteria"])` 定位，draft 后缀读成 `acTotal=0`（实测 `0/0 AC checkboxes checked`），裸标题读数 `acTotal=2 acChecked=1 dodTotal=1 dodChecked=0`（未勾的两条正是带（待外部）的外层验证项，机械 fan-in 的 `fan-in-ac-completion-gate` 判 `pass-external`）。
-- AC 自测命令改用 `bash scripts/test.sh --for-task gap-develop-baseline-fix-20261218t1433z`：本任务 Touches 含 `*.test.*`，`scripts/suite-scope-check.sh` 的前置守卫要求这条自测必须带 `--for-task <自身 id>`（不带就是「全量套件当自测」，会在本任务自己的 fan-in 轮里红）；`--for-task` 从 Touches 抽出同一份 `server/shared/tests/quay-test-script.test.ts`，读数等价。
+- AC 自测命令带 `--for-task gap-develop-baseline-fix-20261218t1433z`：本任务 Touches 含 `*.test.*`，`scripts/suite-scope-check.sh` 的前置守卫要求这条自测必须带 `--for-task <自身 id>`（不带就是「全量套件当自测」，会在本任务自己的 fan-in 轮里红）；`--for-task` 从 Touches 抽出同一份 `server/shared/tests/quay-test-script.test.ts`，读数等价。
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只改套件静态阶段的归属行与失败重跑分发（bash）及一个既有 server 测试文件的断言，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
