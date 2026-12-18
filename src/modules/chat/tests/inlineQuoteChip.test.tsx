@@ -372,8 +372,13 @@ describe('locale key sets', () => {
   // added `session.messages.loadedOf` for the bar, while the completed-read notice
   // keeps the drawn-row `showingOf` copy (task
   // gap-older-history-progress-raw-row-units). The pin still catches an accidental add.
-  const EN_KEY_SET_DIGEST = '9130a9f2bd3c06d8a9505d0f488a696c224f78243a49735b139c9478ca59631f';
-  const ZH_KEY_SET_DIGEST = 'e1e6241708d85728f81d874e8fefe0fc1bff0a022de25853abc5115e351aaca3';
+  // Re-measured again on 2026-12-18 when the running Bash row's expand gate was
+  // decoupled from output: the expanded empty-output body added `misc.noOutput`
+  // and `misc.waitingForOutput` to English and Simplified Chinese (task
+  // gap-bash-running-row-expand-gated-on-output); the pin still catches any
+  // later accidental add.
+  const EN_KEY_SET_DIGEST = '81fb30070b89fa4ca63ee1d0221c3f59ff5f82a8aa42e8a10ce775a8a4505762';
+  const ZH_KEY_SET_DIGEST = 'c37aa66fad6aefba561b1bd8b68236aeec6cc41f20cc33328b6fa8c3b0054496';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');
