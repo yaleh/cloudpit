@@ -303,6 +303,9 @@
       "showAll": "Tampilkan semua pesan",
       "olderPageError": "Tidak dapat memuat pesan sebelumnya",
       "olderPageErrorNoProgress": "Tidak dapat memuat pesan sebelumnya — riwayat masih berubah",
+      "olderPageErrorAll": "Tidak dapat memuat semua pesan",
+      "showingHeld": "Menampilkan {{shown}} dari {{total}} pesan yang sudah dimuat",
+      "allShown": "Semua pesan ditampilkan",
       "retry": "Coba lagi"
     }
   },

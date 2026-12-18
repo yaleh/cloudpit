@@ -1490,6 +1490,7 @@ function ChatInterface({
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
             olderPageError={olderPageError}
+            olderPageFailureSource={sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') ?? 'older'}
             onRetryOlderPage={retryOlderPage}
             createDiff={createDiff}
             onFileOpen={onFileOpen}

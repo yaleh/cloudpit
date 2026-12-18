@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
@@ -1170,7 +1172,7 @@ test.describe('transcript prefetch before the edge', () => {
       'a transient 5xx gets exactly one automatic retry (2 attempts total)',
     ).toBe(2);
     await expect(
-      page.getByRole('button', { name: 'Retry' }),
+      marker.getByRole('button', { name: 'Retry' }),
       'the failed bar must offer a manual Retry',
     ).toBeVisible();
     expect(await marker.getAttribute('data-older-history-shown'), 'the last count is kept through the failure').toBe(shownBefore);
@@ -1206,7 +1208,7 @@ test.describe('transcript prefetch before the edge', () => {
       if (isOlderPageRead(new URL(route.request().url()))) retryAttempts += 1;
       await route.continue();
     });
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await marker.getByRole('button', { name: 'Retry' }).click();
     await expect(marker, 'a successful retry leaves the error state').toHaveAttribute(
       'data-older-history',
       'page',
@@ -1657,4 +1659,208 @@ test.describe('transcript prefetch before the edge', () => {
     })}`);
     await page.screenshot({ path: 'docs/evidence/older-history-feedback/auto-page-1200x460.png' });
   });
+
+  /**
+   * The pane-level operation status.
+   *
+   * The in-flow bar is the only older-history control, and the prepend's anchor
+   * restore can move it out of the pane while a read is still pending. This case
+   * reads the status surface itself, not the bar:
+   *
+   * - `loading` is on screen while the delayed request is still held, so it is
+   *   the accepted operation rather than the settled window;
+   * - it remains on screen after the bar has left the viewport, and the landing
+   *   reports the success reading from the same out-of-scroller surface;
+   * - a persistent 5xx opens `error` with the manual Retry, survives ordinary
+   *   scrolling, and stays readable at the phone width;
+   * - the status Retry is the bounded replay: one new request chain, and the
+   *   error reading is replaced rather than added to.
+   */
+  test('older history status: loading and failure stay visible after the bar leaves the pane', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    const opened = await waitForSettledPane(page);
+    expect(
+      opened.scrollTop,
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX})`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
+
+    /** Whether the in-flow control has a box inside the pane right now. */
+    const readBarVisible = () => page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement;
+      const bar = document.querySelector('[data-older-history]') as HTMLElement | null;
+      if (!bar) return false;
+      const paneBox = pane.getBoundingClientRect();
+      const barBox = bar.getBoundingClientRect();
+      return barBox.height > 0 && barBox.bottom > paneBox.top && barBox.top < paneBox.bottom;
+    });
+
+    // The automatic page is held open, so the loading reading is a real window
+    // and the status can be read before the window grows.
+    const OLDER_DELAY_MS = 6_000;
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      const url = new URL(route.request().url());
+      const isOlderPage = url.searchParams.get('limit') !== null && Number(url.searchParams.get('offset') ?? '0') > 0;
+      if (isOlderPage) await new Promise((resolve) => { setTimeout(resolve, OLDER_DELAY_MS); });
+      await route.continue();
+    });
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await pointAtPane(page);
+
+    const step = Math.max(80, Math.round(opened.clientHeight / 3));
+    let older: HistoryRequest[] = [];
+    for (let attempt = 0; attempt < 100 && older.length === 0; attempt += 1) {
+      await page.mouse.wheel(0, -step);
+      await page.waitForTimeout(120);
+      older = await readOlderPageRequests(page);
+    }
+    expect(older.length, 'the walk to the top must issue the automatic older page').toBe(1);
+
+    // The reading is the accepted operation: the notice is up while the route
+    // still holds the request, and it names the network page read.
+    const loading = page.locator('[data-older-history-notice="loading"]');
+    await expect(loading, 'the accepted read must report loading immediately').toBeVisible({ timeout: 5_000 });
+    await expect(loading).toHaveAttribute('data-older-history-notice-source', 'page');
+    await expect(loading).toHaveAttribute('data-older-history-notice-sticky', 'true');
+    const loadingReading = await page.evaluate(() => {
+      const notice = document.querySelector('[data-older-history-notice]') as HTMLElement | null;
+      const bar = document.querySelector('[data-older-history]') as HTMLElement | null;
+      return {
+        now: Math.round(performance.now()),
+        kind: notice?.getAttribute('data-older-history-notice') ?? null,
+        source: notice?.getAttribute('data-older-history-notice-source') ?? null,
+        text: notice?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
+        barState: bar?.getAttribute('data-older-history') ?? null,
+      };
+    });
+    const shownAtLoading = await page.evaluate(() => {
+      const marker = document.querySelector('[data-older-history-shown]');
+      return marker ? Number(marker.getAttribute('data-older-history-shown')) : null;
+    });
+    expect(loadingReading.kind, 'the held request must be the loading status').toBe('loading');
+    expect(
+      loadingReading.now,
+      `the loading status must be up while the request is held (request at ${older[0].t}, status read at ${loadingReading.now})`,
+    ).toBeGreaterThan(older[0].t);
+
+    // Take the pane back while the read is still pending: the bar leaves the
+    // viewport, the sticky status does not.
+    await pointAtPane(page);
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(250);
+    const barVisibleDuringLoading = await readBarVisible();
+    expect(barVisibleDuringLoading, 'the scroll must carry the in-flow bar out of the pane').toBe(false);
+    await expect(loading, 'the pending operation must stay readable off-pane').toBeVisible();
+    await expect(loading).toBeInViewport();
+    await page.screenshot({ path: 'docs/evidence/older-history-status/loading-offscreen-1200x460.png' });
+
+    // The same out-of-scroller surface carries the success reading when the
+    // held page lands, and the control still exists exactly once.
+    const pageSuccess = page.locator('[data-older-history-notice="page"]');
+    await expect(pageSuccess, 'the landing must report its success outside the scroller').toBeVisible({ timeout: 20_000 });
+    await expect(pageSuccess).toContainText('Showing');
+    expect(await page.locator('[data-older-history]').count(), 'exactly one older-history control').toBe(1);
+    await page.screenshot({ path: 'docs/evidence/older-history-status/success-offscreen-1200x460.png' });
+    await waitForSettledPane(page);
+
+    // The failure arm: every older-page read is refused. The status must name
+    // the failure and offer the replay even after the bar scrolls away.
+    await page.unroute('**/api/providers/sessions/*/messages*');
+    let failureAttempts = 0;
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      const url = new URL(route.request().url());
+      const isOlderPage = url.searchParams.get('limit') !== null && Number(url.searchParams.get('offset') ?? '0') > 0;
+      if (isOlderPage) {
+        failureAttempts += 1;
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: false, error: 'injected older-page failure' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    // Place the pane at the loaded top without a history-triggering gesture, so
+    // the failure under test is the explicit press (the automatic top read was
+    // read in the loading phase above).
+    await page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+      if (pane) pane.scrollTop = 0;
+    });
+    await page.waitForTimeout(400);
+    await waitForSettledPane(page);
+    const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
+    await expect(loadEarlier, 'the loaded top must offer the network older page').toBeVisible({ timeout: 15_000 });
+    // Ordinary scrolling may have left the previous success notice on screen;
+    // clear it so the failure reading below is the next status drawn.
+    await page.evaluate(() => { window.dispatchEvent(new Event('pointerdown')); });
+    await loadEarlier.click();
+
+    const errorNotice = page.locator('[data-older-history-notice="error"]');
+    await expect(errorNotice, 'the exhausted failure must surface as error').toBeVisible({ timeout: 15_000 });
+    await expect(errorNotice).toHaveAttribute('data-older-history-notice-source', 'older');
+    await expect(errorNotice).toHaveAttribute('data-older-history-notice-sticky', 'true');
+    await expect(
+      errorNotice.locator('button'),
+      'the unresolved failure must offer the bounded manual Retry off-pane',
+    ).toBeVisible();
+    expect(failureAttempts, 'the transient 5xx gets one automatic retry (2 attempts)').toBe(2);
+    expect(await page.locator('[data-older-history]').count(), 'exactly one older-history control').toBe(1);
+
+    // Ordinary scrolling is not a dismissal of an unresolved failure.
+    await pointAtPane(page);
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(300);
+    expect(await readBarVisible(), 'the scroll must carry the in-flow bar out of the pane').toBe(false);
+    await expect(errorNotice, 'the failure must survive ordinary scrolling').toBeVisible();
+    await expect(errorNotice).toBeInViewport();
+    await page.screenshot({ path: 'docs/evidence/older-history-status/error-offscreen-1200x460.png' });
+
+    // The phone width still reads the same operation status.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(errorNotice, 'the failure must stay readable at the phone width').toBeInViewport({ timeout: 5_000 });
+    await page.screenshot({ path: 'docs/evidence/older-history-status/error-offscreen-390x844.png' });
+
+    // The status Retry is the bounded replay: one new request chain, and the
+    // error reading is replaced by the landing rather than added to it.
+    await page.unroute('**/api/providers/sessions/*/messages*');
+    let retryAttempts = 0;
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      const url = new URL(route.request().url());
+      const isOlderPage = url.searchParams.get('limit') !== null && Number(url.searchParams.get('offset') ?? '0') > 0;
+      if (isOlderPage) retryAttempts += 1;
+      await route.continue();
+    });
+    await errorNotice.locator('button').click();
+    await expect(page.locator('[data-older-history]'), 'a successful retry leaves the error state').not.toHaveAttribute(
+      'data-older-history',
+      'error',
+      { timeout: 20_000 },
+    );
+    await expect(page.locator('[data-older-history-notice="error"]'), 'the failure reading is replaced').toHaveCount(0);
+    expect(retryAttempts, 'the status Retry opens exactly one bounded request chain').toBe(1);
+    expect(await page.locator('[data-older-history]').count(), 'exactly one older-history control after Retry').toBe(1);
+    await page.screenshot({ path: 'docs/evidence/older-history-status/retry-resolved-390x844.png' });
+
+    const timeline = {
+      viewport: VIEWPORT,
+      phone: { width: 390, height: 844 },
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight) },
+      requestedAt: older.map((request) => ({ offset: request.offset, t: request.t })),
+      loading: { ...loadingReading, shown: shownAtLoading },
+      barVisibleDuringLoading,
+      automaticAttempts: failureAttempts,
+      retryAttempts,
+    };
+    fs.writeFileSync(
+      'docs/evidence/older-history-status/timeline.json',
+      `${JSON.stringify(timeline, null, 2)}\n`,
+    );
+    console.log(`older history status readings ${JSON.stringify(timeline)}`);
+  });
 });
+

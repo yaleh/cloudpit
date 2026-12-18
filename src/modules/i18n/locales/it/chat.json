@@ -251,6 +251,9 @@
       "showAll": "Mostra tutti i messaggi",
       "olderPageError": "Impossibile caricare i messaggi precedenti",
       "olderPageErrorNoProgress": "Impossibile caricare i messaggi precedenti — la cronologia è ancora in aggiornamento",
+      "olderPageErrorAll": "Impossibile caricare tutti i messaggi",
+      "showingHeld": "Visualizzati {{shown}} di {{total}} messaggi già caricati",
+      "allShown": "Tutti i messaggi visualizzati",
       "retry": "Riprova"
     }
   },

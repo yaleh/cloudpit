@@ -235,6 +235,8 @@ type ChatMessagesPaneProps = {
   loadAllJustFinished: boolean;
   /** Last older-page failure (the bar shows the reason + Retry) and its replay. */
   olderPageError?: 'failed' | 'zero-progress' | null;
+  /** Which failed read the Retry replays (`older` page vs `all`). */
+  olderPageFailureSource?: 'older' | 'all';
   onRetryOlderPage?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
@@ -319,6 +321,7 @@ function ChatMessagesPane({
   isLoadingAllMessages,
   loadAllJustFinished,
   olderPageError,
+  olderPageFailureSource,
   onRetryOlderPage,
   createDiff,
   onWithdrawResidentCommand,
@@ -469,6 +472,7 @@ function ChatMessagesPane({
       loadedMessageCount: loadedMessagesCount,
       totalMessages,
       olderPageError,
+      olderPageFailureSource,
     }),
     [
       allMessagesLoaded,
@@ -476,6 +480,7 @@ function ChatMessagesPane({
       isLoadingAllMessages,
       isLoadingMoreMessages,
       olderPageError,
+      olderPageFailureSource,
       sessionMessagesCount,
       loadedMessagesCount,
       totalMessages,

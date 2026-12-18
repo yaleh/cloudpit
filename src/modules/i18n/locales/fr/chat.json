@@ -252,6 +252,9 @@
       "showAll": "Afficher tous les messages",
       "olderPageError": "Impossible de charger les messages précédents",
       "olderPageErrorNoProgress": "Impossible de charger les messages précédents — l'historique change encore",
+      "olderPageErrorAll": "Impossible de charger tous les messages",
+      "showingHeld": "Affichage de {{shown}} sur {{total}} messages déjà chargés",
+      "allShown": "Tous les messages affichés",
       "retry": "Réessayer"
     }
   },

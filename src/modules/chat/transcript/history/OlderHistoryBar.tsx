@@ -91,17 +91,21 @@ export default function OlderHistoryBar({
   onShowAll,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
-  const { state, resting, loaded, shown, total } = olderHistory;
+  const { state, resting, loaded, shown, total, failureSource } = olderHistory;
   const errorCode = olderHistory.error ?? 'failed';
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
-  // only supplies the reading and the ref the hook reads to decide whether a
-  // page load left the control on screen.
+  // only supplies the operation reading and the ref the hook reads to decide
+  // whether a page load left the control on screen.
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const { notice, markExplicitLoad } = useOlderHistoryNotice({
+  const { notice, markExplicitLoad, markLocalReveal } = useOlderHistoryNotice({
     state,
+    resting,
     shown,
     total,
+    isLoadingAllMessages,
+    errorCode: olderHistory.error ?? null,
+    failureSource,
     loadAllJustFinished,
     rootRef,
   });
@@ -115,6 +119,21 @@ export default function OlderHistoryBar({
     markExplicitLoad();
     onLoadAllMessages();
   }, [markExplicitLoad, onLoadAllMessages]);
+  const handleRetry = useCallback(() => {
+    markExplicitLoad();
+    onRetry?.();
+  }, [markExplicitLoad, onRetry]);
+
+  // Local reveals widen the drawn window over rows already held; marking them
+  // lets the status surface report held-row copy instead of a network success.
+  const handleShowEarlier = useCallback(() => {
+    markLocalReveal('earlier');
+    onShowEarlier();
+  }, [markLocalReveal, onShowEarlier]);
+  const handleShowAll = useCallback(() => {
+    markLocalReveal('all');
+    onShowAll();
+  }, [markLocalReveal, onShowAll]);
 
   const loadedOf = t('session.messages.loadedOf', { loaded, total });
   const progressPercent = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
@@ -160,11 +179,11 @@ export default function OlderHistoryBar({
   const primary =
     actionState === 'page'
       ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
-      : { label: t('session.messages.showEarlier'), onClick: onShowEarlier };
+      : { label: t('session.messages.showEarlier'), onClick: handleShowEarlier };
   const secondary =
     actionState === 'page'
       ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
-      : { label: t('session.messages.showAll'), onClick: onShowAll };
+      : { label: t('session.messages.showAll'), onClick: handleShowAll };
   const buttonBusy = actionsBusy ? busyButtonClass : '';
 
   return (
@@ -221,7 +240,7 @@ export default function OlderHistoryBar({
                 </span>
                 <button
                   type="button"
-                  onClick={onRetry}
+                  onClick={handleRetry}
                   aria-disabled={actionsBusy || undefined}
                   className={`${primaryButtonClass} ${buttonBusy}`}
                 >
@@ -254,7 +273,12 @@ export default function OlderHistoryBar({
           </div>
         )}
       </div>
-      {notice !== null && <OlderHistoryNotice reading={notice} />}
+      {notice !== null && (
+        <OlderHistoryNotice
+          reading={notice}
+          onRetry={onRetry !== undefined ? handleRetry : undefined}
+        />
+      )}
     </>
   );
 }
