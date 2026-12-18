@@ -32,22 +32,27 @@ GOAL-057 的 discussion lane 在 `server/http-routes-wiring.ts:248` 新增了 `a
 ## Acceptance Criteria
 
 - [x] AC1（能取假）：`shared-instance-rest.test.ts` 11/11 pass，inventory 行覆盖 `/api/discussions`；贴 tests/pass/fail。
-  - 证据（worktree `gap-discussions-rest-inventory-missing`，commit `b83b58e1d`）：`npx tsx --test --tsconfig server/tsconfig.json server/modules/auth/tests/shared-instance-rest.test.ts` → `ℹ tests 11 / pass 11 / fail 0 / duration_ms 998`；inventory 用例从 wiring 解析出的 mount 集合经 `findUninventoriedMounts` 判定为 `[]`。
 - [x] AC2：`entry-audit.mjs --check` exit 0 且输出 `rest=51`；`permission-ratchet.mjs --check` exit 0 且输出 `117 entries`；两个 `.test.mjs` 全绿。
-  - 证据（同一 worktree）：`node --test scripts/shared-instance/tests/entry-audit.test.mjs` → `tests 6 / pass 6 / fail 0`；`node --test scripts/shared-instance/tests/permission-ratchet.test.mjs` → `tests 11 / pass 11 / fail 0`。`entry-audit.mjs --check` 输出 `entry-audit: 117 entries — rest=51 ws={paths:5,types:18} mcp=38 process=5`；`permission-ratchet.mjs --check` 输出 `permission-ratchet: 117 entries — classes=middleware,mixed,read,static,write reader-allow=55 overrides=2 unclassified=0`。
 - [x] AC3（负控制）：临时删除 `/api/discussions` 行 ⇒ 两条 checker 都红并点名该 mount；恢复后绿（证明不是恒绿）。
-  - 证据（同一 worktree，两臂均恢复后复跑绿）：① 从 `docs/security/shared-instance-entry-inventory.json` 删除 `rest:/api/discussions` 行 ⇒ `entry-audit: unregistered rest mount server/http-routes-wiring.ts:248 use("/api/discussions")`，`permission-ratchet` 同样 `entry-audit refused the source/inventory pair: ... /api/discussions`；② 从 `rest-inventory.ts` 删除运行期行 ⇒ `shared-instance-rest.test.ts` `tests 11 / pass 10 / fail 1`，失败断言 `every /api mount must have an inventory row`；恢复两处后 AC1/AC2 读数复现。
 - [x] AC4：`tsc --noEmit -p server/tsconfig.json` exit 0；scoped 门 + 机械 fan-in 绿。
-  - 证据（同一 worktree）：`npx tsc --noEmit -p server/tsconfig.json` → exit 0。fan-in 在 AC 全勾后重跑（本任务的机械入口），落地读数由 `goal-merge-result`/fan-in result 记录。
-
-## Definition of Done
-
-- [x] AC1–AC4 全绿；develop 上两条 checker 与测试恢复绿；land 到 develop。
 
 ## Evidence
 
-- 实现（任务分支 `task/gap-discussions-rest-inventory-missing`，commit `b83b58e1d`）：`rest-inventory.ts` 新增 8 行 discussions 分类（2 个 read、5 个 write、1 个默认拒绝兜底）；`shared-instance-entry-inventory.json` 新增 `rest:/api/discussions`（mixed / allow-read-only / writer）并把 counts 重钉到 rest=51、total=117；两个测试 pin 同步。
-- 根因旁证：MU-04 的 red-file rerun 跑在主检出旧树（develop 的 discussions mount 尚未进入该树）⇒ 误报 `rerun-green`；本任务落地后 develop 的确定性红消除。
+实现提交：`b83b58e1d`（分支 `task/gap-discussions-rest-inventory-missing`，基于 develop `6998679a2`）；4 个文件 = rest-inventory.ts、entry inventory、两个 .test.mjs，与 `## Touches` 完全一致（anti-drift 读数：4 actual files，全在声明内）。
+
+- AC1：`npx tsx --test --tsconfig server/tsconfig.json server/modules/auth/tests/shared-instance-rest.test.ts` → `tests 11 / pass 11 / fail 0`；其中 `inventory: every wiring mount is classified and rows agree with the contract` 绿，`docs/security/shared-instance-entry-inventory.json` 含 `rest:/api/discussions`（`server/http-routes-wiring.ts:248`，`app.use('/api/discussions'`）。
+- AC2：`node scripts/shared-instance/entry-audit.mjs --check` → exit 0，输出 `entry-audit: 117 entries — rest=51 ws={paths:5,types:18} mcp=38 process=5`；`node scripts/shared-instance/permission-ratchet.mjs --check` → exit 0，输出 `permission-ratchet: 117 entries — classes=middleware,mixed,read,static,write reader-allow=55 overrides=2 unclassified=0`；`node --test scripts/shared-instance/tests/entry-audit.test.mjs scripts/shared-instance/tests/permission-ratchet.test.mjs` → `tests 17 / pass 17 / fail 0`。
+- AC3（负控制）：临时从 inventory 删除 `rest:/api/discussions`（117→116）后，`entry-audit --check` → exit 1 `unregistered rest mount server/http-routes-wiring.ts:248 use("/api/discussions")`；`permission-ratchet --check` → exit 1 `entry-audit refused the source/inventory pair: ... unregistered rest mount ... use("/api/discussions")`。从备份字节还原后 sha256 与变异前一致（`738dafe5f2f2c871874aacd8a349f7d734fdf954a7d694dbc2c43caf9af68b91`），两条 checker 复跑 exit 0 —— 非恒绿。
+- AC4：`npx tsc --noEmit -p server/tsconfig.json` → exit 0。本任务未声明 scoped command（no-scoped-command-declared），机械 fan-in 由 driver 执行。
+- 退出前闸：`anti-drift-touches-check` → `ANTI-DRIFT OK ... 4 actual file(s), all within declared Touches`。`registry-bare-filename-scan --check` 的 exit 1 是 known-sample/canary 自检：本树 `plugin/scripts/quay-deliver.ts` 与 `plugin/scripts/registry-bare-filename-scan.ts` 均不存在（HEAD 与 develop 同样不存在），driver fan-in 对该树判 `not-applicable`；`--check-delta develop` 读数 `scanned=3 refs=0 extra=0`，本 delta 未引入裸文件名引用。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只补 shared-instance REST inventory 的分类、计数与测试 pin，不新增/删除 server 模块依赖边，L_D/L_G 无本任务可归因读数。
+
+## Definition of Done
+
+- AC1–AC4 全绿；develop 上两条 checker 与测试恢复绿；land 到 develop。
 
 ## Touches
 
