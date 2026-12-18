@@ -28,11 +28,11 @@ docs/admin/diagnostics.md:19: version-mismatch-package-3.2.0 3.1.0
 
 ## AC
 
-- [ ] AC1：`npm run docs:check` 退出 0；输出含 `docs-check facts: ok`（package 版本等于 `package.json` 的 `3.2.0`）；`docs/admin/diagnostics.md` 的 `/health` 示例 `"version"` 与 `node -p "require('./package.json').version"` 一致（grep/`node -e` 可复现）。
-- [ ] AC2：`node scripts/docs-check.mjs --self-test` 退出 0；links-bad、images-bad、facts-bad 三臂各自退出 1，stderr 分别包含 `docs/guide.md`、`docs/guide.md`、`docs/admin/diagnostics.md`（负控未被削弱）。
-- [ ] AC3：发布期同步落地——`node scripts/docs/sync-version.mjs --check` 在干净树上退出 0；`node --test scripts/docs-check.test.mjs` 退出 0，且测试证明：临时副本把 package.json 版本设为 `9.9.9` 后运行同步器，`/health` 示例被改写为 `9.9.9`、`validateFacts` 不再报 `version-mismatch`，第二次运行是 no-op；`.release-it.json` 的 `hooks` 含 `after:version:bump` 且其命令调用该同步器（JSON 可解析并由测试断言）。
-- [ ] AC4：无新增 npm 依赖；新增/改动的脚本均 ≤260 行；`npx tsc --noEmit -p scripts/tsconfig.json` 退出 0，`npx oxlint` 对改动文件退出 0（或在仓库既有 oxlint 配置下的等价命令）。
-- [ ] AC5：`git diff --name-only develop...HEAD` 只列 `## Touches` 中的文件；不修改 `server/`、`src/`、`shared/` 产品运行时代码。
+- [x] AC1：`npm run docs:check` 退出 0；输出含 `docs-check facts: ok`（package 版本等于 `package.json` 的 `3.2.0`）；`docs/admin/diagnostics.md` 的 `/health` 示例 `"version"` 与 `node -p "require('./package.json').version"` 一致（grep/`node -e` 可复现）。
+- [x] AC2：`node scripts/docs-check.mjs --self-test` 退出 0；links-bad、images-bad、facts-bad 三臂各自退出 1，stderr 分别包含 `docs/guide.md`、`docs/guide.md`、`docs/admin/diagnostics.md`（负控未被削弱）。
+- [x] AC3：发布期同步落地——`node scripts/docs/sync-version.mjs --check` 在干净树上退出 0；`node --test scripts/docs-check.test.mjs` 退出 0，且测试证明：临时副本把 package.json 版本设为 `9.9.9` 后运行同步器，`/health` 示例被改写为 `9.9.9`、`validateFacts` 不再报 `version-mismatch`，第二次运行是 no-op；`.release-it.json` 的 `hooks` 含 `after:version:bump` 且其命令调用该同步器（JSON 可解析并由测试断言）。
+- [x] AC4：无新增 npm 依赖；新增/改动的脚本均 ≤260 行；`npx tsc --noEmit -p scripts/tsconfig.json` 退出 0，`npx oxlint` 对改动文件退出 0（或在仓库既有 oxlint 配置下的等价命令）。
+- [x] AC5：`git diff --name-only develop...HEAD` 只列 `## Touches` 中的文件；不修改 `server/`、`src/`、`shared/` 产品运行时代码。
 
 ## DoD
 
@@ -51,3 +51,7 @@ docs/admin/diagnostics.md:19: version-mismatch-package-3.2.0 3.1.0
 - package.json
 - docs/operations/releasing.md
 - docs/development/docs.md
+
+## ADR-007 dark axis
+
+该轴仍暗,理由:本任务只同步 docs 的 /health 版本钉并接入 release-it 钩子，不改动架构分层或 import 环，无 L_D/L_G 读数可记。
