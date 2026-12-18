@@ -2,7 +2,7 @@
 id: gap-discussions-rest-inventory-missing
 title: discussion lane 的 /api/discussions mount 未进 REST inventory —— develop 上
   shared-instance / entry-audit / permission-ratchet 三处确定性红
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -61,3 +61,12 @@ GOAL-057 的 discussion lane 在 `server/http-routes-wiring.ts:248` 新增了 `a
 - scripts/shared-instance/tests/entry-audit.test.mjs
 - scripts/shared-instance/tests/permission-ratchet.test.mjs
 - tasks/gap-discussions-rest-inventory-missing.md
+
+## Blocker
+
+**2026-12-18T10:23:39.849Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+- run_id：wk-prod-anchor
+- session_id：68bd0b03-5b86-44a5-a2fd-3694e06cba18
