@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-offscreen-history-status
 title: 旧页加载与错误反馈移出滚动内容生命周期
-status: todo
+status: ready
 labels:
   - gap
   - ui
