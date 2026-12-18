@@ -29,10 +29,10 @@ import { describeDeviceFlowError } from './device-flow.service.js';
 import { redactHeartbeatSecrets } from './heartbeat.service.js';
 import { createConnectorSession } from './remote-access.session.js';
 import { createRemoteAccessHubController } from './remote-access.hub.js';
-import { CLOUDFLARED_PINNED_VERSION } from './cloudflared-binary.service.js';
-import type { CloudflaredRunState } from './cloudflared-manager.service.js';
-import type { DeviceAuthorization } from './connector-contract.types.js';
-import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import { CLOUDFLARED_PINNED_VERSION } from './cloudflared/cloudflared-binary.service.js';
+import type { CloudflaredRunState } from './cloudflared/cloudflared-manager.service.js';
+import type { DeviceAuthorization } from './contract/connector-contract.types.js';
+import type { StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 import type {
   ConnectorSession,
   RemoteAccessAuthorization,

@@ -1,13 +1,20 @@
 ---
 id: GOAL-066
 title: Voice input 小模型验证：LFM3 / Qwen3-ASR / MOSS 在真实语音与上下文条件下的可用性
-status: active
+status: achieved
 kind: goal
 origin: 用户 2026-12-17 会话决定：先不修改生产代码，用最近 voice input 历史验证
   LFM3-Omni/Audio-2B、Qwen3-ASR 0.6B/1.7B、MOSS-Transcribe-Diarize 0.9B
   的识别与上下文能力，并建立 quay goal/tasks 执行。研究依据：本轮对最近 3 个月小模型、项目 voice-data
   记录、dashscope-omni-relay 实际调用形式的检查。
 activatedAt: 2026-12-17T02:57:24.793Z
+statusLog:
+  - at: 2026-12-17T18:32:22.417Z
+    from: active
+    to: achieved
+    actor: goal-cli
+    reason: ""
+timeoutMs: 120000
 ---
 ## 背景
 当前 voice input 的最近实际使用是 `dashscope-omni-relay` 调用 `qwen3.8-omni-flash`：浏览器上传 WAV，服务端代理到 DashScope compatible-mode chat completions，system 放 relay 指令与可选 context，user 只放 `input_audio`。最近 30 天 33 条记录全部为该 provider；最近 7 天 9 条，p50 约 2.95s、p90 约 7.3s。现在要验证三个候选是否能作为本地/可替换方案：LFM3-Omni/Audio-2B（形态最接近）、Qwen3-ASR 1.7B/0.6B（ASR 时上下文最好）、MOSS-Transcribe-Diarize 0.9B（hotword prompt 可用），并按预注册门槛给出 go/no-go。

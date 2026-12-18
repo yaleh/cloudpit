@@ -9,15 +9,15 @@
  * verificationUri always come from the server response rather than local
  * concatenation.
  */
-import { createCloudCredentialsStore } from './cloud-credentials.store.js';
+import { createCloudCredentialsStore } from './contract/cloud-credentials.store.js';
 import { createConnectorClient } from './connector-client.service.js';
 import { runDeviceFlow } from './device-flow.service.js';
 import {
   DEFAULT_PITLANE_BASE_URL,
   PITLANE_BASE_URL_ENV,
 } from './hub-url.js';
-import type { CloudCredentialsStore, StoredConnectorCredentials } from './cloud-credentials.store.js';
-import type { ConnectorClient } from './connector-contract.types.js';
+import type { CloudCredentialsStore, StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
+import type { ConnectorClient } from './contract/connector-contract.types.js';
 import type { DeviceFlowInput, DeviceFlowOptions } from './device-flow.service.js';
 import type { ResolvedRemoteAccessHub } from './remote-access.settings.js';
 

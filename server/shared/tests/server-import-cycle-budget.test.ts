@@ -287,6 +287,14 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // RECORDED CHANGE (2026-12-18, MU-03 local-account-authentication): the
+  // shared-instance account/session/token services now have a production consumer —
+  // `modules/auth/auth.middleware.ts` and `auth.routes.ts` import the subdirectory's
+  // barrel one-way, so the child gains a single inbound edge from its parent. The
+  // subdirectory imports only `server/shared/**` and itself, no file in it imports
+  // `modules/auth` back, so the edge is one-way, `sccs=[]` and every cycle group are
+  // untouched. `directoryManifest`/`nodeCount` rise 138 -> 139.
+  'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',
   // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-remote-access-connector-cli):
@@ -299,6 +307,17 @@ const MANIFEST_PIN: readonly string[] = [
   // new-directory inbound rule from reading that sanctioned edge as a stray.
   // `directoryManifest`/`nodeCount` rise 135 -> 136.
   'modules/cloud',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-18,
+  // gap-routine-architecture-analysis-god-package-server-modules-cloud-all-four-thresh):
+  // the cloud god-package split created two subpackage leaves. `modules/cloud/cloudflared`
+  // holds the cloudflared binary/installer/disconnect/manager services and the
+  // suspended/revoked lifecycle; `modules/cloud/contract` holds the connector contract
+  // types and the 0600 credential store. Edges are one-way only (root -> both children,
+  // cloudflared -> contract, contract imports nothing inside the package), no child
+  // imports the root back, so the directory graph stays acyclic (`sccs=[]`) and every
+  // cycle group is untouched. `directoryManifest`/`nodeCount` rise 136 -> 138.
+  'modules/cloud/cloudflared',
+  'modules/cloud/contract',
   'modules/cockpit',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the god-package

@@ -538,6 +538,10 @@
     "alwaysAccept": "总是接受",
     "alwaysReject": "总是拒绝"
   },
+  "misc": {
+    "noOutput": "无输出。",
+    "waitingForOutput": "正在等待输出——命令结束后会显示在这里。"
+  },
   "messageNotFound": "没有找到这条消息。",
   "modelLibrary": {
     "effortLevels": "推理强度",

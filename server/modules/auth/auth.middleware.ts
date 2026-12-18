@@ -5,6 +5,8 @@ import { IS_PLATFORM } from '@/shared/utils.js';
 
 import { userDb, appConfigDb } from '../database/index.js';
 
+import { SHARED_CSRF_HEADER, SHARED_SESSION_COOKIE, constantTimeEquals, parseCookies } from './shared-instance/sessions.js';
+
 // Use env var if set, otherwise auto-generate a unique secret per installation
 const JWT_SECRET = process.env.JWT_SECRET || appConfigDb.getOrCreateJwtSecret();
 
@@ -169,3 +171,79 @@ export {
   authenticateWebSocket,
   JWT_SECRET
 };
+
+/** Methods that never mutate state and therefore need no CSRF proof. */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Shared-instance HTTP authorization (GOAL-067 / MU-03).
+ *
+ * `authenticate` resolves the session cookie OR the bearer token to the SAME
+ * `Principal` the gate consumes and denies a missing/expired/revoked identity with
+ * 401. `requireCsrf` then refuses an unsafe request that authenticates by cookie
+ * without the matching `X-CSRF-Token`. A bearer token (CLI/MCP) is not ambient and
+ * skips CSRF — it cannot be sent cross-site by a browser without CORS.
+ *
+ * MU-04 mounts this pair; the single-user app never does, which is why the default
+ * install keeps its existing JWT behavior.
+ */
+export function createSharedInstanceAuth(dependencies) {
+  const { sessions, tokens } = dependencies;
+
+  function resolve(req) {
+    const session = sessions.resolve(parseCookies(req.headers.cookie)[SHARED_SESSION_COOKIE]);
+    if (session !== null) return { principal: session.principal, csrf: session.claims.csrf };
+    const header = req.headers.authorization;
+    const raw = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const token = tokens.resolve(raw);
+    if (token !== null) return { principal: token.principal, csrf: null };
+    return null;
+  }
+
+  const authenticate = (req, res, next) => {
+    const resolved = resolve(req);
+    if (resolved === null) {
+      res.status(401).json({
+        success: false,
+        error: { code: 'SHARED_INSTANCE_UNAUTHENTICATED', message: 'Authentication required' },
+      });
+      return;
+    }
+    req.sharedInstancePrincipal = resolved.principal;
+    req.sharedInstanceCsrf = resolved.csrf;
+    next();
+  };
+
+  const requireCsrf = (req, res, next) => {
+    if (SAFE_METHODS.has(req.method)) {
+      next();
+      return;
+    }
+    const principal = req.sharedInstancePrincipal;
+    if (principal === undefined) {
+      res.status(401).json({
+        success: false,
+        error: { code: 'SHARED_INSTANCE_UNAUTHENTICATED', message: 'Authentication required' },
+      });
+      return;
+    }
+    // A CLI/MCP token is an explicit header, not an ambient cookie: CSRF cannot apply.
+    if (principal.authMethod !== 'session') {
+      next();
+      return;
+    }
+    const expected = req.sharedInstanceCsrf;
+    const provided = req.headers[SHARED_CSRF_HEADER];
+    if (typeof expected !== 'string' || typeof provided !== 'string' || !constantTimeEquals(expected, provided)) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'SHARED_INSTANCE_CSRF_INVALID', message: 'CSRF token required' },
+      });
+      return;
+    }
+    next();
+  };
+
+  return { authenticate, requireCsrf, resolve };
+}
+

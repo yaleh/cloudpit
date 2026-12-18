@@ -25,11 +25,11 @@ import { gzipSync } from 'node:zlib';
 import {
   defaultCloudflaredBinaryRoot,
   type CloudflaredBinaryPin,
-} from '../cloudflared-binary.service.js';
+} from '../cloudflared/cloudflared-binary.service.js';
 import {
   CloudflaredInstallError,
   installCloudflared,
-} from '../cloudflared-installer.service.js';
+} from '../cloudflared/cloudflared-installer.service.js';
 
 const VERSION = '2026.12.1';
 

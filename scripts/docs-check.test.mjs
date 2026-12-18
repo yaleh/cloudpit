@@ -54,7 +54,10 @@ function factsFixture(dir) {
     path.join(dir, 'docs/user/providers-and-models.md'),
     '# Providers\n\n| Provider | Runtime id |\n| --- | --- |\n| **Claude** | `claude` |\n',
   );
-  write(path.join(dir, 'docs/admin/diagnostics.md'), '# Diagnostics\n\n```json\n{\n  "version": "1.2.3"\n}\n```\n');
+  write(
+    path.join(dir, 'docs/admin/diagnostics.md'),
+    '# Diagnostics\n\n## `GET /health`\n\n```json\n{\n  "version": "1.2.3"\n}\n```\n',
+  );
   write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
 }
 
@@ -123,6 +126,52 @@ test('.github/workflows/docs.yml parses and runs npm run docs:check on the right
   assert.equal(nodeStep.with['node-version'], 22);
 });
 
+test('release hook keeps the /health example in sync with package.json', () => {
+  const sync = path.join(ROOT, 'scripts', 'docs', 'sync-version.mjs');
+  /** @param {string[]} args */
+  const runSync = (args) => spawnSync(process.execPath, [sync, ...args], { encoding: 'utf8' });
+  /** @param {string} dir */
+  const diagnostics = (dir) => path.join(dir, 'docs/admin/diagnostics.md');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-sync-version-'));
+  try {
+    factsFixture(dir);
+    const clean = runSync(['--check', '--root', dir]);
+    assert.equal(clean.status, 0, `${clean.stdout}${clean.stderr}`);
+    assert.match(clean.stdout, /already at 1\.2\.3/);
+
+    // release-it bumps package.json only; the documented example is now stale.
+    write(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '9.9.9' }));
+    const drift = runSync(['--check', '--root', dir]);
+    assert.equal(drift.status, 1);
+    assert.match(drift.stderr, /version 1\.2\.3 != package\.json 9\.9\.9/);
+    const red = runCli(['--scope', 'facts', '--root', dir]);
+    assert.equal(red.status, 1);
+    assert.match(red.stderr, /version-mismatch-package-9\.9\.9 1\.2\.3/);
+
+    // The hook rewrites exactly the /health version, restoring the facts pin.
+    const rewrite = runSync(['--root', dir]);
+    assert.equal(rewrite.status, 0, rewrite.stderr);
+    assert.match(rewrite.stdout, /docs\/admin\/diagnostics\.md 1\.2\.3 -> 9\.9\.9/);
+    assert.match(fs.readFileSync(diagnostics(dir), 'utf8'), /"version": "9\.9\.9"/);
+    const green = runCli(['--scope', 'facts', '--root', dir]);
+    assert.equal(green.status, 0, green.stderr);
+
+    // A second run is a no-op: the bytes do not change and nothing is rewritten.
+    const before = fs.readFileSync(diagnostics(dir), 'utf8');
+    const again = runSync(['--root', dir]);
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /already at 9\.9\.9/);
+    assert.equal(fs.readFileSync(diagnostics(dir), 'utf8'), before);
+
+    // release-it must actually invoke the synchronizer after the bump.
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, '.release-it.json'), 'utf8'));
+    const commands = [config.hooks['after:version:bump'] ?? []].flat();
+    assert.ok(commands.some((/** @type {string} */ command) => command.includes('scripts/docs/sync-version.mjs')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('scripts stay within 260 lines, import only Node built-ins/local modules, and docs pin the hooks', () => {
   const limited = [
     'scripts/docs-check.mjs',
@@ -134,6 +183,7 @@ test('scripts stay within 260 lines, import only Node built-ins/local modules, a
     'scripts/docs/selftest.mjs',
     'scripts/docs/fact-readers.mjs',
     'scripts/docs/readme-contract.mjs',
+    'scripts/docs/sync-version.mjs',
   ];
   for (const relative of limited) {
     const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');

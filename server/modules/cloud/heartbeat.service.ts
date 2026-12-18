@@ -16,7 +16,7 @@ import {
   type ConnectorErrorShape,
   type HeartbeatPayload,
   type HeartbeatResult,
-} from './connector-contract.types.js';
+} from './contract/connector-contract.types.js';
 
 export const HEARTBEAT_MIN_SECONDS = 30;
 export const HEARTBEAT_MAX_SECONDS = 60;

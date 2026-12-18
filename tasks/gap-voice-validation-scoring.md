@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-scoring
 title: Voice 小模型验证：统一打分、配对比较与报告
-status: ready
+status: done
 labels:
   - gap
   - voice
