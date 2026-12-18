@@ -3,7 +3,7 @@
 // module graph is the server's TypeScript, not this file's; typing it here would
 // re-derive those signatures in JSDoc without adding a reading. Runtime behaviour is
 // pinned by the four groups in the sibling criterion
-// (server/modules/auth/tests/shared-instance-writer-role-matrix.test.ts).
+// (server/modules/auth/tests/shared-instance-writer.test.ts).
 /**
  * writer-role-probe.mjs — AC (GOAL-067 / AC-534) executable Writer/Owner matrix.
  *
@@ -420,7 +420,7 @@ async function main() {
   }
 
   const reading = {
-    probe: 'shared-instance-writer-role-matrix',
+    probe: 'shared-instance-writer-probe',
     goalAc: 'AC-534',
     buildSha: build,
     server: {
