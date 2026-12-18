@@ -25,3 +25,18 @@ export { validateApiKey } from './auth.middleware.js';
 // `/api/auth` ahead of the auth router so every request — including one the
 // middleware refuses — leaves one secret-free line.
 export { createAuthRequestLogger } from './auth-request-log.service.js';
+
+// The shared-instance approval/operation ledger (MU-09). Re-exported through the
+// module barrel because every approval surface (REST, WebSocket, MCP) lives
+// outside `modules/auth` and the boundaries rule forbids deep cross-module
+// imports.
+export { approvalLedger, createApprovalLedger, APPROVAL_OPERATIONS } from './shared-instance/approval-ledger.js';
+export type {
+  ApprovalDecideInput,
+  ApprovalDecideOutcome,
+  ApprovalLedgerEntry,
+  ApprovalLedgerQuery,
+  ApprovalLedgerStore,
+  ApprovalResult,
+  ApprovalSurface,
+} from './shared-instance/approval-ledger.js';

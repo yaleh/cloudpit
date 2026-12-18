@@ -108,7 +108,9 @@ test('every catalogued operation is classified with declared values', () => {
     names,
     [...Object.keys(READER_WHITELIST), ...Object.keys(WRITER_OPERATIONS), ...Object.keys(OWNER_OPERATIONS)].sort(),
   );
-  assert.equal(names.length, 27);
+  // 27 from MU-02 plus MU-09's three transport-scoped approval decisions
+  // (`approvals.decide.rest|ws|mcp`, all `message.write`).
+  assert.equal(names.length, 30);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

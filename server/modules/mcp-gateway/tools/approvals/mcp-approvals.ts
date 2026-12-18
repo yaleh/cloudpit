@@ -59,6 +59,8 @@ import { MCP_CORRELATION_ID_DESCRIPTION, MCP_CORRELATION_ID_INPUT_FIELD } from '
 import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
 import type { McpPrincipal } from '../shared/mcp-gateway.auth.js';
 
+import { buildApprovalAnswer } from './approval-answer.js';
+
 // Position within AC-243's single scope vocabulary, in the order the constant
 // declares and `access-token-scopes.test.ts` pins: read, session:send,
 // session:create, session:control, approve.
@@ -348,66 +350,9 @@ export async function buildApprovalsList(
 }
 
 // --------------------------- buildApprovalAnswer ---------------------------
-
-/**
- * Decides one pending approval, forwarding `allow` / `message` / `answers`.
- *
- * `answers` reaches the runtime as the decision's `updatedInput` — the control
- * service does that mapping — and `message` rides alongside it. BOTH refusals
- * are THROWN as `isError` envelopes (AC-287): a request the control service
- * reports as no longer pending becomes `APPROVAL_NOT_FOUND` carrying the
- * control plane's `details.reason` (`'expired'` vs `'never_issued'`), and a
- * refusal the control service attributes to access becomes `FORBIDDEN`
- * (AC-232's vocabulary). Neither is an `ok:false` success any more — a
- * reference that names no live request is an error, not a reading.
- *
- * Consumers: `registerMcpApprovalTools` (the registered handler) and this
- * module's criterion, which drives it through the real mount.
- */
-export async function buildApprovalAnswer(
-  input: McpApprovalAnswerInput,
-  ctx: { principal: McpPrincipal },
-  deps: McpApprovalsDeps,
-): Promise<ApprovalAnswerPayload> {
-  const caller: McpControlCaller = { userId: ctx.principal.userId, via: 'mcp' };
-  const result = await deps.control.answerApproval(caller, {
-    requestId: input.requestId,
-    allow: input.allow,
-    ...(input.scope === undefined ? {} : { scope: input.scope }),
-    ...(input.answers === undefined ? {} : { answers: input.answers }),
-    ...(input.message === undefined ? {} : { message: input.message }),
-  });
-
-  if (result.ok) {
-    return { ok: true, requestId: result.requestId, decision: input.allow ? 'allow' : 'deny' };
-  }
-
-  if (result.code === 'APPROVAL_EXPIRED_OR_NOT_FOUND') {
-    // AC-287: a reference that points at no live request is an ERROR, not an
-    // `ok:false` success. The control plane's `reason` rides as
-    // `details.reason`, so the caller can tell a request that timed out
-    // (`expired`) from one this process never minted (`never_issued`).
-    throw new McpToolError(MCP_ERROR_CODES.APPROVAL_NOT_FOUND, result.message, false, {
-      reason: result.reason,
-    });
-  }
-
-  if (result.code === 'ALREADY_DECIDED') {
-    // The request WAS live and another caller settled it first. This is NOT
-    // `APPROVAL_NOT_FOUND`: the id existed and was answered, so reporting
-    // "expired or does not exist" would be false. The code is forwarded from
-    // the control service's own vocabulary (like `UNSUPPORTED_PROVIDER`,
-    // `LIFECYCLE_MODE_*`) and is deliberately NOT a member of `MCP_ERROR_CODES`
-    // — it is that service's word, not this envelope's. `decidedBy`/`decidedAt`
-    // ride as details so the loser can report who beat it.
-    throw new McpToolError('ALREADY_DECIDED', result.message, false, {
-      decidedBy: result.decidedBy,
-      decidedAt: result.decidedAt,
-    });
-  }
-
-  throw new McpToolError(MCP_ERROR_CODES.FORBIDDEN, result.message);
-}
+// The ledger wrapper lives in `approval-answer.ts` so this module's line budget
+// is unchanged; re-exported here because existing importers read it from this module.
+export { buildApprovalAnswer };
 
 // --------------------------- registration ---------------------------
 
