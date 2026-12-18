@@ -52,20 +52,51 @@ extra:
 
 ## AC
 
-- [ ] AC1 P0 渲染判据：新增 `src/modules/chat/tests/bashRunningRow.test.tsx`，运行 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/bashRunningRow.test.tsx` 退出 0。用例至少读数：
+- [x] AC1 P0 渲染判据：新增 `src/modules/chat/tests/bashRunningRow.test.tsx`，运行 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/bashRunningRow.test.tsx` 退出 0。用例至少读数：
   (a) `status="running"` 且无 toolResult：header `role=button`、`tabindex=0`、`aria-expanded=false`；命令 span 的 `title` 等于完整命令；chevron 不含 `opacity-0`；点击后 `aria-expanded=true`、命令 span class 含 `whitespace-pre-wrap`、出现 `[data-bash-output-state="waiting"]`、无 `<pre>`；
   (b) `status="running"` 且有 partial 输出：点击后 `<pre>` 含该输出（Codex 臂）；
   (c) `status="completed"` 且无输出、从未展开：无 `role=button`（负臂，不允许凭空多出空展开面）。
-- [ ] AC2 P1 边界态：同一测试文件内，运行中展开后 rerender 为已完成且无输出：body 变 `[data-bash-output-state="empty"]` 且无 `<pre>`；再点击关闭后 body 消失，header 不再可展开。
-- [ ] AC3 导出臂：同一测试文件用 `TranscriptRenderContext.Provider value={{isExporting:true}}` 渲染：运行中无输出的行不出现任何 `[data-bash-output-state]`；有输出的行仍渲染 `<pre>`。
-- [ ] AC4 折叠面不变量：更新 `src/modules/chat/transcript/closedSurfaceInventory.ts` 的 BashCommandDisplay 条目——`unmountEvidence` 同时保留输出体分支并新增状态体分支，`closedHeader` 文案覆盖状态体；运行 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx` 退出 0（Bash 面仍 0→1→0）。
-- [ ] AC5 回归与静态检查：`bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/bashRunningRow.test.tsx src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx src/modules/chat/tests/toolInterruptedRow.test.tsx src/modules/chat/tests/workSegmentCollapsedTitle.test.tsx` 退出 0；`npm run typecheck` 退出 0；`npm run lint` 退出 0。
+- [x] AC2 P1 边界态：同一测试文件内，运行中展开后 rerender 为已完成且无输出：body 变 `[data-bash-output-state="empty"]` 且无 `<pre>`；再点击关闭后 body 消失，header 不再可展开。
+- [x] AC3 导出臂：同一测试文件用 `TranscriptRenderContext.Provider value={{isExporting:true}}` 渲染：运行中无输出的行不出现任何 `[data-bash-output-state]`；有输出的行仍渲染 `<pre>`。
+- [x] AC4 折叠面不变量：更新 `src/modules/chat/transcript/closedSurfaceInventory.ts` 的 BashCommandDisplay 条目——`unmountEvidence` 同时保留输出体分支并新增状态体分支，`closedHeader` 文案覆盖状态体；运行 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx` 退出 0（Bash 面仍 0→1→0）。
+- [x] AC5 回归与静态检查：`bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/bashRunningRow.test.tsx src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx src/modules/chat/tests/toolInterruptedRow.test.tsx src/modules/chat/tests/workSegmentCollapsedTitle.test.tsx` 退出 0；`npm run typecheck` 退出 0；`npm run lint` 退出 0。
 
 ## DoD
 
 - 在真实浏览器（隔离实例或 dev server）造一条仍在运行的 Bash 调用：展开该工作段后，运行中的命令行可点击展开，header 折行显示完整命令，并出现 waiting 状态；命令结束后若空输出出现 empty 状态，有输出则出现 `<pre>` 输出。附命令全文、DOM 读数或截图作为 Evidence。
 - 已完成/有输出/导出/Codex partial-output 的既有行为不回退；关闭态不残留 body 文本。
 - Touches 与最终 diff 一致；AC 全部有真实读数而非「测试存在」。
+
+## Evidence
+
+实现提交：`99de0ee4d feat(chat): expand a running Bash row independently of output`（worktree `gap-bash-running-row-expand-gated-on-output`，merge-target develop = dc7f2e0e3）。
+
+### 单元读数（AC1–AC5）
+- AC1/AC2/AC3 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/bashRunningRow.test.tsx` → `Test Files 1 passed (1) / Tests 5 passed (5)`。5 个用例分别覆盖：(a) running 无结果 —— role=button / tabindex=0 / aria-expanded=false / span title 等于完整命令 / chevron 不含 opacity-0 / 无 pre；点击后 aria-expanded=true、class 含 whitespace-pre-wrap、waiting=1、pre=0；(b) running + partial 输出 —— pre 含 `vite v6 ready in 1200 ms`；(c) completed 无输出未展开 —— 无 role=button、无状态体、chevron 含 opacity-0；(d) waiting → rerender completed 无输出 → empty=1 且 pre=0，关闭后状态体消失且 header 不再可展开；(e) isExporting=true —— running 无输出无任何 `[data-bash-output-state]`，有输出仍渲染 pre 且含 `hi`。
+- AC4 `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/transcript/tests/closedSurfaceUnmountInvariant.test.tsx` → `22 passed (22)`；inventory entry 现为 `unmountEvidence: ['{open && hasOutput && (', '{open && !hasOutput && !isExporting && (']`，closedHeader 说明输出体与 waiting/empty 状态体均 open-only；Bash 面仍走 closed → present → closed。
+- AC5 四文件共同运行 → `4 passed / 40 tests`；`npm run typecheck` exit 0（三个 tsconfig 均通过）；`npm run lint` exit 0，`: error ` 计数 0（仅有 develop 既有 importx warning）。
+
+### 真实浏览器读数（DoD）
+临时 scratch Playwright spec（`e2e/zz-bash-running-row-probe.spec.ts` + 临时 playwright.config 注册，采集后删除/还原，不入分支）在 harness 自起的真实 `server/index.ts` + 真实 Vite client（worktree 源码）上运行 debug-agent 场景：第一个 Bash `echo quick-arm` 完成，第二个 Bash 以完整长命令
+`sleep 15 --one --two --three --four --five --six --seven --eight --nine --ten`
+启动并用 `await-release` 把 walk 停在结果之前（真实 run 在飞、无 tool_result）。
+- 展开前：`segments=1 cards=0`；点击工作段展开后读内部运行中的卡片：
+  `dod.running={"foldedStatus":"running","role":"button","tabindex":"0","ariaExpanded":"false","title":"sleep 15 --one --two --three --four --five --six --seven --eight --nine --ten","commandClass":"... truncate","chevronClass":"... transition-transform duration-200","waiting":0,"empty":0,"pre":0}`
+  （chevron class 不含 opacity-0；title 为命令全文）
+- 点击 header 后：
+  `dod.opened={"foldedStatus":"running","role":"button","tabindex":"0","ariaExpanded":"true","title":"...","commandClass":"... whitespace-pre-wrap break-all","chevronClass":"... rotate-90","waiting":1,"empty":0,"pre":0}`
+- POST /api/debug-agent/release 后（结果是仅含 `\n` 的 tool_result，trim 后无输出）：
+  `dod.empty={"foldedStatus":"completed","role":"button","tabindex":"0","ariaExpanded":"true","commandClass":"... whitespace-pre-wrap break-all","waiting":0,"empty":1,"pre":0}`
+- 第二会话（有输出、结果先于页面打开落盘）：`dod.outputPre="output-arm says hi"`，`<pre>` 正常渲染。
+- 截图：`/tmp/dod-bash-running-row-running.png`（running+waiting）、`/tmp/dod-bash-running-row-empty.png`（empty）、`/tmp/dod-bash-running-row-output.png`（pre）。
+- 反证臂（同一 spec 对 `develop` 版 BashCommandDisplay 运行）：`dod.running={"foldedStatus":"running","role":null,"tabindex":null,"ariaExpanded":null,"title":null,"commandClass":null,"chevronClass":"... opacity-0","pre":0}`，断言 `Expected: "button" Received: null` 变红 —— 探针能红，不是恒绿。
+
+### 环境读数
+- `registry-bare-filename-scan --check --root <worktree>` exit 1，输出 `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`。这是该扫描器在 claudecodeui（非 quay-shaped tree，plugin/scripts 无 quay carrier）上的既有 canary 失败，develop 原样复现，与本次 diff 无关；按既有证据记录为 not-applicable，不新增 carrier。
+- `anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK ... 5 actual file(s), all within declared Touches (6 glob(s))`。
+- 导出/关闭态不回归由 AC3 与 AC2 的 DOM 读数覆盖；关闭态 body 卸载由 AC4 的 0→1→0 覆盖。
+
+该轴仍暗,理由:本任务只改 Bash 命令行的展开判据与空输出状态体渲染，未移动模块边界或依赖边，L_D/L_G 无读数变化。
 
 ## Touches
 
