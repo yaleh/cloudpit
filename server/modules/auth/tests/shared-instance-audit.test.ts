@@ -32,11 +32,11 @@ const { closeConnection, initializeDatabase, userDb } = await import('@/modules/
 await initializeDatabase();
 
 const { approvalLedger } = await import('@/modules/auth/shared-instance/approval-ledger.js');
-const providerRouter = (await import('@/modules/providers/provider.routes.js')).default;
-const { handleChatConnection } = await import('@/modules/websocket/services/dispatch/chat-websocket.service.js');
-const { buildApprovalAnswer } = await import('@/modules/mcp-gateway/tools/approvals/mcp-approvals.js');
+const { providerRoutes: providerRouter } = await import('@/modules/providers/index.js');
+const { handleChatConnection } = await import('@/modules/websocket/index.js');
+const { buildApprovalAnswer } = await import('@/modules/mcp-gateway/index.js');
 const { installProviderRegistryPort } = await import('@/shared/ports/provider-registry.port.js');
-const { connectedClients } = await import('@/modules/websocket/services/websocket-state.service.js');
+const { connectedClients } = await import('@/modules/websocket/index.js');
 const { AppError } = await import('@/shared/utils.js');
 
 const writer = userDb.createAccount({ username: 'writer', passwordHash: 'hash', role: 'writer' });
