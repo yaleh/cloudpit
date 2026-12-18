@@ -75,7 +75,8 @@ export function createMessageJournal(databasePath) {
       return db.prepare('SELECT user_id, session_id, content, user_seq FROM concurrency_messages ORDER BY id ASC').all();
     },
     count() {
-      return db.prepare('SELECT COUNT(*) AS count FROM concurrency_messages').get().count;
+      const row = /** @type {{ count: number }} */ (db.prepare('SELECT COUNT(*) AS count FROM concurrency_messages').get());
+      return row.count;
     },
     close() {
       db.close();
