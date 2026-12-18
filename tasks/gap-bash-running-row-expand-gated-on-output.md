@@ -106,3 +106,11 @@ extra:
 - src/modules/i18n/locales/en/chat.json
 - src/modules/i18n/locales/zh-CN/chat.json
 - tasks/gap-bash-running-row-expand-gated-on-output.md
+
+## Blocker
+
+**2026-12-18T02:59:00.140Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/chat/tests/inlineQuoteChip.test.tsx: AssertionError [ERR_ASSERTION]: en key set unchanged [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：dd04c521-2e12-4012-afb7-4c794f9b61c6
