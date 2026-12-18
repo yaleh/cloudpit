@@ -6,13 +6,14 @@
     "static": 1301,
     "dynamic": 3
   },
-  "nodeCount": 138,
+  "nodeCount": 139,
   "directoryManifest": [
     ".",
     "modules/architecture",
     "modules/assets",
     "modules/assets/services",
     "modules/auth",
+    "modules/auth/shared-instance",
     "modules/browser-use",
     "modules/cli",
     "modules/cloud",
