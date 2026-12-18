@@ -25,13 +25,23 @@ goal_ac: AC-544
 
 ## AC
 
-- [ ] `npx vitest run src/modules/chat/tests/olderHistoryStatusSurface.test.tsx`
-- [ ] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older history status|older-page retry|loading manual intent"`
-- [ ] loading/error/success 在 bar 离屏时可见，仍只有一个 `[data-older-history]`，local reveal 不伪装成 network load。
+- [x] `npx vitest run src/modules/chat/tests/olderHistoryStatusSurface.test.tsx`
+- [x] `npx playwright test e2e/transcript-prefetch.spec.ts -g "older history status|older-page retry|loading manual intent"`
+- [x] loading/error/success 在 bar 离屏时可见，仍只有一个 `[data-older-history]`，local reveal 不伪装成 network load。
 
 ## DoD
 
 真实浏览器截图和时间线证明请求开始即有 status；bar 离屏后 status 仍能说明 loading 或 failure；Retry 是可操作且有界的；成功 notice 与失败 notice 不互相覆盖。移动和桌面均验证。
+
+## 验证记录
+
+- 单元 AC：`npx vitest run src/modules/chat/tests/olderHistoryStatusSurface.test.tsx` → 10 passed。覆盖 accepted-loading（page/all 两源）、bar 离屏后 loading 仍在、error sticky 且普通 wheel/pointer/key 不清除、notice Retry 只 replay 一次、page/load-all/local 三套成功文案分离、始终只有一个 `[data-older-history]`。
+- E2E AC：`npx playwright test e2e/transcript-prefetch.spec.ts -g "older history status|older-page retry|loading manual intent"` → 3 passed。新用例时间线（`docs/evidence/older-history-status/timeline.json`）：older 请求发出于 t=5209ms，6s 延迟仍未返回时 loading status 已于 t=5348ms 可见（kind=loading, source=page, shown=20）；`barVisibleDuringLoading=false`；持续 500 时 automaticAttempts=2（一次自动重试），status Retry 仅开 retryAttempts=1 新链；错误状态经普通滚动后仍可见并在 390x844 手机宽度下仍在视口内。
+- 证据截图（1200x460 + 390x844）：`docs/evidence/older-history-status/{loading-offscreen,success-offscreen,error-offscreen,retry-resolved}-*.png`。
+- 成功 notice 保持既有 4s 计时与手势 dismiss；loading/error 为 sticky，普通滚动不清除 unresolved error。
+- `npx tsc --noEmit -p tsconfig.json` 通过；chat + chat-session 全量 1922 passed（其中 inlineQuoteChip 的 en/zh-CN key-set pin 随新增 3 个文案键重钉）。
+- registry-bare-filename-scan 在本仓库 exit 1 仅为 known-sample canary `supervisor-bus-identity.sh` 缺失（非 quay 树，not-applicable）。
+- 该轴仍暗,理由:本次仅改 chat 历史状态投影与文案，不新增模块分层或依赖边，未触发 L_D/L_G 判据
 
 ## Touches
 
