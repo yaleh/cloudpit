@@ -194,7 +194,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312747,
+    "totalLines": 312746,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -588,7 +588,7 @@
       "src/modules/chat-composer/hooks/useInputSuggestions.ts": 306,
       "src/modules/chat-composer/hooks/useSuggestionChips.ts": 453,
       "src/modules/chat-composer/utils/draftRewriteController.ts": 347,
-      "src/modules/chat-session/hooks/chatSessionController.ts": 725,
+      "src/modules/chat-session/hooks/chatSessionController.ts": 724,
       "src/modules/chat-session/hooks/chatSessionLifecycleController.ts": 274,
       "src/modules/chat-session/hooks/chatSessionWindowController.ts": 266,
       "src/modules/chat-session/hooks/useActivityControls.ts": 326,
