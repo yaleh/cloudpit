@@ -56,7 +56,7 @@ The reference layer is the recorded relay output (`baseline-asr-of-record`), not
 
 ## Deployable context finding
 
-Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks.
+Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks. **No project-index configuration met G7; there is no deployable context gain in this run.**
 
 ## Limits
 

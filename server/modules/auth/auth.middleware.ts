@@ -26,6 +26,13 @@ const validateApiKey = (req, res, next) => {
 
 // JWT authentication middleware
 const authenticateToken = async (req, res, next) => {
+  // Shared-instance requests were resolved and authorized by the REST gate (MU-04);
+  // a cookie/token Principal is not a JWT, so the legacy proof must not run again.
+  if (req.sharedInstancePrincipal !== undefined) {
+    const userId = Number(req.sharedInstancePrincipal.userId);
+    req.user = userDb.getUserById(userId) ?? { id: userId, username: String(req.sharedInstancePrincipal.userId) };
+    return next();
+  }
   // Platform mode:  use single database user
   if (IS_PLATFORM) {
     try {

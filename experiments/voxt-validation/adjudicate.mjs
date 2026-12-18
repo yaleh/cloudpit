@@ -43,7 +43,7 @@ for (const model of ['qwen3-asr-1.7b', 'qwen3-asr-0.6b', 'moss-transcribe-diariz
 }
 lines.push('');
 lines.push('## Deployable context finding', '');
-lines.push('Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks.', '');
+lines.push('Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks. **No project-index configuration met G7; there is no deployable context gain in this run.**', '');
 lines.push('## Limits', '');
 lines.push('- Native Voxt platform evidence: `PLATFORM.md` and `/data/home/yale/voxt-validation/evidence/`.');
 lines.push('- Portable analogue only: no MLX, no 8-bit/4-bit MLX quantisation, no DFlash, no live preview/KV reuse, no speculative/turn-based revision.');

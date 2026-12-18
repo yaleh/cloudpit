@@ -21,6 +21,7 @@ import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useDeviceSettings } from '@/shared/settings/deviceSettings';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { useEditorSidebar } from '@/modules/project-workspace/hooks/useEditorSidebar';
+import { DiscussionLaneHost } from '@/modules/discussions';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import { RESIDENT_SHELL_NOTICE_ID } from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
@@ -454,24 +455,33 @@ function WorkspaceMain({
           <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
             <WorkspaceErrorBoundary showDetails>
               {/* 暂停中，待 Chat 页信号设计定稿：不再向聊天页挂载常驻状态 banner。 */}
-              <ChatInterface
-                isActive={activeTab === 'chat'}
-                selectedProject={selectedProject}
+              {/* The discussion lane's host: every read-only branch of THIS conversation
+                  is addressed through it, and the assistant bar's entry reads it from
+                  context instead of a prop threaded through the pane. */}
+              <DiscussionLaneHost
                 selectedSession={selectedSession}
-                ws={ws}
-                sendMessage={sendMessage}
-                onFileOpen={handleFileOpen}
+                selectedProject={selectedProject}
                 onNavigateToSession={onNavigateToSession}
-                onSessionEstablished={onSessionEstablished}
-                onShowSettings={onShowSettings}
-                showRawParameters={showRawParameters}
-                showThinking={showThinking}
-                sendByCtrlEnter={sendByCtrlEnter}
-                externalMessageUpdate={externalMessageUpdate}
-                newSessionTrigger={newSessionTrigger}
-                onShowAllTasks={tasksEnabled ? showAllTasks : null}
-                onRevealNavigate={revealNavigateTarget}
-              />
+              >
+                <ChatInterface
+                  isActive={activeTab === 'chat'}
+                  selectedProject={selectedProject}
+                  selectedSession={selectedSession}
+                  ws={ws}
+                  sendMessage={sendMessage}
+                  onFileOpen={handleFileOpen}
+                  onNavigateToSession={onNavigateToSession}
+                  onSessionEstablished={onSessionEstablished}
+                  onShowSettings={onShowSettings}
+                  showRawParameters={showRawParameters}
+                  showThinking={showThinking}
+                  sendByCtrlEnter={sendByCtrlEnter}
+                  externalMessageUpdate={externalMessageUpdate}
+                  newSessionTrigger={newSessionTrigger}
+                  onShowAllTasks={tasksEnabled ? showAllTasks : null}
+                  onRevealNavigate={revealNavigateTarget}
+                />
+              </DiscussionLaneHost>
             </WorkspaceErrorBoundary>
           </div>
 

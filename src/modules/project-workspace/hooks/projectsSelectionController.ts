@@ -197,7 +197,16 @@ export function createProjectsSelection(args: ProjectsSelectionArgs): ProjectsSe
         return;
       }
 
-      const resolvedProjectId = details.project?.projectId;
+      // A discussion has no sessions row, so the answer may carry `projectId:
+      // null`; match the project path instead so a direct discussion load does
+      // not fall back to the fleet overview.
+      const detailsProjectPath = details.project?.path ?? details.project?.fullPath ?? '';
+      const loadedProjectForPath = detailsProjectPath === ''
+        ? undefined
+        : projectsRef.current.find(
+          (candidate) => candidate.path === detailsProjectPath || candidate.fullPath === detailsProjectPath,
+        );
+      const resolvedProjectId = details.project?.projectId ?? loadedProjectForPath?.projectId;
       if (resolvedProjectId) {
         setSelectedProject((previousProject) => {
           if (previousProject?.projectId === resolvedProjectId) {
