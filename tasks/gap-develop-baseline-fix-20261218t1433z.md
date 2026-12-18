@@ -46,7 +46,7 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-18T14:33:2
 
 三次 suite 日志的红点形状完全一致（`__PERFILE__ … typecheck passed=false` + `__PERFILE_FAILURE__ typecheck failure=` + `not ok - typecheck: scripts/shared-instance/concurrency-harness.mjs(71,12|78,14|88,26): error TS7006|TS2571 …`）：静态阶段（typecheck）红，而 `not ok -` 的头是**无路径**的伪文件 `typecheck`。
 
-quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头解析为**文件**：`typecheck` 无 `/`、无 `.` ⇒ pseudo-stage；同一行冒号后的 `scripts/...mjs(71,12)` 带括号 ⇒ 不过 `SUITE_PATH_TOKEN_RE` ⇒ unclassified。于是 `failingLines>0` 但 `files=[]` ⇒ `failing-lines-unattributable-to-files` ⇒ `notEvaluated2("task-side-signatures-unevaluable")` ⇒ 基线 A/B **从不运行** ⇒ 载体只能停在 `not-evaluated`（绿轮也只写 `no-observation-on-green-round`，不写 clean）。develop 本身没有这个文件（`git -C develop cat-file` 不存在，它只活在 MU-10 的任务分支上），所以「develop 红」是假信号；真信号是「基线评估被静态阶段的归属形状卡死」。
+quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头解析为**文件**：`typecheck` 无 `/`、无 `.` ⇒ pseudo-stage；同一行冒号后的 `scripts/...mjs(71,12)` 带括号 ⇒ 不过 `SUITE_PATH_TOKEN_RE` ⇒ unclassified。于是 `failingLines>0` 但 `files=[]` ⇒ `failing-lines-unattributable-to-files` ⇒ `notEvaluated2("task-side-signatures-unevaluable")` ⇒ 基线 A/B **从不运行** ⇒ 载体只能停在 `not-evaluated`（绿轮也只写 `no-observation-on-green-round`，不写 clean；`maintainDevelopRedSet` 只有「一次完整求值且基线零红」才写 clean）。当时 develop 本身没有这个文件（它只活在 MU-10 的任务分支上），所以「develop 红」是假信号；真信号是「基线评估被静态阶段的归属形状卡死」。
 
 ## 修复（套件的静态阶段归属契约）
 1. `scripts/test.sh` `record()` 新增第 7 个参数 `attribution`（默认 = label）：失败行的 `not ok -` 头改用归属 token。两个静态阶段传 `static/typecheck` / `static/lint`：
@@ -63,9 +63,9 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - 正臂：同一 runner 上用 stub `npm`（typecheck 打印 `concurrency-harness.mjs(88,26): error TS7006 …` 并 exit 1）跑 `QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh`，日志含 `not ok - static/typecheck: …` ⇒ `{"evaluated":true,"files":["static/typecheck"]}`；`parseFailureSignatures` 同一日志 ⇒ `evaluated:true`，signatures = `typecheck` + `static/typecheck`（与基线侧同形，A/B 可比）。
 
 ### 套件读数（本 worktree）
-- `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts`：`# tests 1 / # pass 1 / # fail 0`，exit 0（128s，含新增的 lint 归属与 3 条 rerun 分发判据）。
+- `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts`：合并 develop 前 `# tests 1 / # pass 1 / # fail 0`（128.1s，exit 0）；合并后复跑同一条：1/1（125.6s，exit 0）。含新增的 lint 归属与 3 条 rerun 分发判据。
 - `bash scripts/suite-infra-attribution-check.sh`：`CHECK PASS`（`__PERFILE__`/`__PERFILE_KIND__`/`__PERFILE_FAILURE__` 旧形状与一次失败一条 token 的契约未动）。
-- `npm run typecheck`（client + server + scripts 三份 tsconfig）：exit 0。
+- `npm run typecheck`（client + server + scripts 三份 tsconfig）：合并前后均 exit 0。
 - `oxlint scripts/test.sh scripts/quay-rerun-failed.sh server/shared/tests/quay-test-script.test.ts`：exit 0。
 - `bash -n scripts/test.sh && bash -n scripts/quay-rerun-failed.sh`：通过。
 - 行预算/架构棘轮不受影响：`architecture-ratchet.baseline.json` 的 `lineBudget.grandfathered` 只含源文件（不含 `server/**/tests/`，也不含 `scripts/`），本任务未新增文件。
@@ -74,6 +74,12 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - AC6 扩两行：红 typecheck 必须发 `^not ok - static/typecheck: `，且**不得**再发 `^not ok - typecheck: `（负臂，就是卡死载体那个形状）。
 - 新判据「red lint stage is attributed to static/lint」：`__PERFILE__ … lint passed=false` / `__PERFILE_KIND__ file=lint kind=assert` 保持，归属头是 `static/lint`。
 - 新判据「rerun dispatcher」三条：`static/typecheck` ⇒ `stop=stages` + `--root <wt>`（无位置参数）；`server/.../x.test.ts` ⇒ 位置参数进 server/client 车道；`src/.../message.ts`（非测试）⇒ 静态阶段，**绝不**进 vitest 车道。
+
+### 合并 develop + 门读数（commit 1b2da468b）
+- `git merge --no-edit develop`：无冲突（14 files changed）。develop 上 MU-10 已落地 `scripts/shared-instance/concurrency-harness.mjs` —— 原始那三处 TS7006/TS2571 在 develop 上已随修复提交消失（合并树 `npm run typecheck` exit 0）。
+- 机械 fan-in 的同一道 anti-drift 预检：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
+- `registry-bare-filename-scan.js --check --root <wt>`：exit 1，但读数归因为**已知样本 canary**（`known-sample supervisor-bus-identity.sh not found`；本树没有 quay 的 `plugin/scripts/quay-deliver.ts` 承载）——非本 delta 的裸文件名违规。同树实质读数 `--scan`：`0 script(s) referenced by bare filename in 198 carrier(s) (universe 1)`，exit 0。
+- `worker-driver.js --verify-run`：`classification=not-evaluated, reason=no-scoped-command-declared`（本任务未声明 scoped 命令 ⇒ fan-in 直接走全量 suite）；`--verify-rerun`：`state=not-evaluated, reason=verify-state-missing`（无 must-fix 文件可重跑）。
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只改套件静态阶段的归属行与失败重跑分发（bash）及一个既有 server 测试文件的断言，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
