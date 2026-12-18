@@ -1,7 +1,7 @@
 ---
 id: gap-ac-533-reader-criterion-test-path
 title: AC-533 判据落位：Reader 浏览白名单 + 全部写入口服务端拒绝（shared-instance-reader.test.ts）
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
