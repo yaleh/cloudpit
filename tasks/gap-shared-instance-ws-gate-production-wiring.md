@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-ws-gate-production-wiring
 title: Shared-instance WebSocket gate is not wired into the production composition
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
