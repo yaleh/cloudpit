@@ -51,14 +51,14 @@ goal_ac: AC-546
 
 ## Evidence
 
-**Verdict: DONE — the criterion command is green in two consecutive fresh-run invocations.** Full ledger and screenshots are committed on `task/gap-transcript-browsing-acceptance`; `docs/evidence/transcript-browsing-acceptance/README.md` is the canonical record. The earlier red runs (2 failed, 2 passed) are superseded by `af999f3b3`.
+**Verdict: DONE — the criterion command is green in two consecutive fresh-run invocations on the delivered tree.** Full ledger and screenshots are committed on `task/gap-transcript-browsing-acceptance`; `docs/evidence/transcript-browsing-acceptance/README.md` is the canonical record. The earlier red runs (2 failed, 2 passed) are superseded by `af999f3b3`; the fixes were restated line-neutrally in `bdeaa08ff`.
 
 ### Build fingerprint (both runs)
 
-- git sha `b2d89174c74cce79d8372741ba985d9be3a08e11`
-- client snapshot `v1:3e03075e07999583`; served client tree == checkout source for 14/14 files
-- digest `d0e96c30aa0a9137ce753d1fc0c0e1de8c9caa308b327f4092f9ece53cfb8b2c`
-- `/health` `200` (dev bundle); only dirty paths are the evidence artifacts the run writes, no source file
+- git sha `bdeaa08ffb6797cb671daf72119f6262cfafbd2b`
+- client snapshot `v1:de3477d1452b53a4`; served client tree == checkout source for 14/14 files
+- digest `da6fac8958c969aadda1e5e3a2d95c4f33f56c7abe1c25c72e32b4afff784c5a`
+- `/health` `200` (dev bundle); no source file dirty at either run (only the evidence artifacts the run writes)
 
 ### Runs
 
@@ -69,10 +69,11 @@ run-2  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   4 passed
 
 Ledger: `docs/evidence/transcript-browsing-acceptance/run-1.json`, `run-2.json`, `latest.json`; screenshots and full attribution in `README.md`.
 
-### Fixes (commit `af999f3b3`, `src/modules/chat-session/scroll/transcriptScrollController.ts`)
+### Fixes (commit `af999f3b3`, restated in `bdeaa08ff`, `src/modules/chat-session/scroll/transcriptScrollController.ts`)
 
 - **Gap 1 — delayed older-page landing lost the anchor.** Root cause: an automatic older-page read captured a viewport operation, but the correction window settled it to native after ~3 stable frames; a response held longer left the prepend commit with neither the app restore (stale operation) nor native anchoring (a re-keyed window is not compensated), so the row drifted by the whole prepend. Fix: while a page read is in flight, the transient operation keeps its anchor authority; the landing commit places the captured row through the single writer and then settles to native. Reading (both runs): request `id=2` at `scrollTop=44`, `overflowAnchor:"none"`, anchor `e2e-transcript-jump-3585:user:0` offset **46**; held **2 200 ms**; rows **15 → 52**; five app writes `4868.75 → 4424.75 → 4125.75 → 3975.75 → 3971.75`; final drift **0.25 px** (was **5 248.17 px**).
 - **Gap 2 — workspace-tab reactivation restored the loaded-window top.** Root cause: `WorkspaceMain` applies `display:none` in the same commit that flips `isActive`; the leave-time capture ran on a hidden pane where every rect is zero, so all wrappers tie-sorted and the first (loaded-window top) was captured. Fix: the controller records the reading anchor on every gesture-driven scroll while the pane has layout, and skips the leave-time capture when the pane is already hidden. Reading (both runs): anchor `e2e-transcript-jump-3577_0:assistant:0` at **-76.72 px** before and after (drift **0**, was **3 446.74 px**); no residual. Pinned by `transcriptSemanticAnchorIntegration.test.ts` (15/15) — hidden-pane capture and in-flight operation arms.
+- **Line-budget restatement (`bdeaa08ff`).** The same two behaviours are stated compactly so `transcriptScrollController.ts` stays at its pinned 1238 lines instead of 1257: the architecture ratchet's `oversizeFiles` entry and `lineBudget.totalLines` (312730) remain at their measured values, and the re-recorded runs read the same drift figures (0.25 px / 0). This is a restatement, not a threshold raise or a behaviour change.
 
 ### Passing arms (both runs)
 
@@ -88,6 +89,8 @@ Both criteria are `superseded`; `bd393444c` (2026-10-04) removed the drawn scrol
 
 ## Verification Commands
 
+- `npx playwright test e2e/transcript-browsing-acceptance.spec.ts` → 4 passed (1.6m), twice, on `bdeaa08ff`
 - `npx vitest run src/modules/chat-session/tests/transcriptSemanticAnchorIntegration.test.ts` → 15/15
 - `npx vitest run src/modules/chat/tests/transcriptScrollOwnership.test.tsx src/modules/chat/tests/transcriptNativeScroll.test.tsx src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx src/modules/chat/tests/prefetchTrigger.test.ts` → 62/62
-- `npx tsc -p tsconfig.json --noEmit` → exit 0
+- `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/shared/tests/provider-session-ownership-architecture.test.ts` → 19/19
+- `npm run typecheck` → exit 0
