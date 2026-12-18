@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-history-operation-lifecycle
 title: 旧页读取建立可锁存的 operation 生命周期
-status: todo
+status: ready
 labels:
   - gap
   - defect
