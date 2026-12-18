@@ -35,7 +35,7 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-18T14:33:2
 - server/shared/tests/quay-test-script.test.ts
 
 ## AC
-- [x] `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts` 全绿；且 quay 导出的 `readFailedTestFiles` 对修复后的静态阶段日志返回 `{evaluated:true, files:["static/typecheck"]}`、对修复前的真实 MU-10 日志返回 `{evaluated:false, reason:"failing-lines-unattributable-to-files"}`（红先 + 正臂双向读数，见验证记录）
+- [x] `bash scripts/test.sh --for-task gap-develop-baseline-fix-20261218t1433z` 全绿；且 quay 导出的 `readFailedTestFiles` 对修复后的静态阶段日志返回 `{evaluated:true, files:["static/typecheck"]}`、对修复前的真实 MU-10 日志返回 `{evaluated:false, reason:"failing-lines-unattributable-to-files"}`（红先 + 正臂双向读数，见验证记录）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
 ## DoD
@@ -81,8 +81,9 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - `registry-bare-filename-scan.js --check --root <wt>`：exit 1，但读数归因为**已知样本 canary**（`known-sample supervisor-bus-identity.sh not found`；本树没有 quay 的 `plugin/scripts/quay-deliver.ts` 承载）——非本 delta 的裸文件名违规。同树实质读数 `--scan`：`0 script(s) referenced by bare filename in 198 carrier(s) (universe 1)`，exit 0。
 - `worker-driver.js --verify-run`：`classification=not-evaluated, reason=no-scoped-command-declared`（本任务未声明 scoped 命令 ⇒ fan-in 直接走全量 suite）；`--verify-rerun`：`state=not-evaluated, reason=verify-state-missing`（无 must-fix 文件可重跑）。
 
-### AC/DoD 标题归一
-`## AC（draft）`/`## DoD（draft）` 改成裸 `## AC`/`## DoD`，内容未变：Provider 的 `task_check` 用 `sectionAfterHeading(body, ["AC","Acceptance Criteria"])` 定位，draft 后缀读成 `acTotal=0`（实测 `0/0 AC checkboxes checked`），裸标题才读得到两条 AC 与一条 DoD；机械 fan-in 的两套 heading 变体都接受裸标题。
+### AC/DoD 标题归一 + 自测作用域
+- `## AC（draft）`/`## DoD（draft）` 改成裸 `## AC`/`## DoD`，内容未变：Provider 的 `task_check` 用 `sectionAfterHeading(body, ["AC","Acceptance Criteria"])` 定位，draft 后缀读成 `acTotal=0`（实测 `0/0 AC checkboxes checked`），裸标题读数 `acTotal=2 acChecked=1 dodTotal=1 dodChecked=0`（未勾的两条正是带（待外部）的外层验证项，机械 fan-in 的 `fan-in-ac-completion-gate` 判 `pass-external`）。
+- AC 自测命令改用 `bash scripts/test.sh --for-task gap-develop-baseline-fix-20261218t1433z`：本任务 Touches 含 `*.test.*`，`scripts/suite-scope-check.sh` 的前置守卫要求这条自测必须带 `--for-task <自身 id>`（不带就是「全量套件当自测」，会在本任务自己的 fan-in 轮里红）；`--for-task` 从 Touches 抽出同一份 `server/shared/tests/quay-test-script.test.ts`，读数等价。
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只改套件静态阶段的归属行与失败重跑分发（bash）及一个既有 server 测试文件的断言，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
