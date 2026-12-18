@@ -25,3 +25,31 @@ export { validateApiKey } from './auth.middleware.js';
 // `/api/auth` ahead of the auth router so every request — including one the
 // middleware refuses — leaves one secret-free line.
 export { createAuthRequestLogger } from './auth-request-log.service.js';
+
+// The shared-instance services (GOAL-067). The composition root that turns the mode
+// on builds ONE set of these (login route, REST middleware, WebSocket gate), and the
+// WebSocket criterion drives the same services over a real temp database — so they
+// are published here like every other cross-module consumer's entry point.
+export { createAccountService } from './shared-instance/accounts.js';
+export type { AccountService, PublicAccount } from './shared-instance/accounts.js';
+export {
+  SHARED_CSRF_HEADER,
+  SHARED_SESSION_COOKIE,
+  createSessionService,
+  createWebSocketAuthorizer,
+} from './shared-instance/sessions.js';
+export type { ResolvedSession, SessionService } from './shared-instance/sessions.js';
+export { createTokenService } from './shared-instance/tokens.js';
+export type { TokenService } from './shared-instance/tokens.js';
+// The WebSocket authorization gate (MU-05): frame classification + the
+// connection-bound principal, consumed by the transport's upgrade check and the
+// chat gateway.
+export { WS_FRAME_OPERATIONS, classifyWsFrame, createWsGate } from './shared-instance/ws-gate.js';
+export type {
+  WsBoundConnection,
+  WsFrameAuthorization,
+  WsGate,
+  WsGateOptions,
+  WsGateRecord,
+  WsUpgradeHeaders,
+} from './shared-instance/ws-gate.js';

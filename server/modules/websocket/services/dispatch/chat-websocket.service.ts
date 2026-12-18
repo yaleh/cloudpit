@@ -137,6 +137,33 @@ export type CockpitHubSeam = {
   disconnect(connection: RealtimeClientConnection): void;
 };
 
+/**
+ * The shared-instance WebSocket gate's surface, as this gateway uses it.
+ *
+ * DECLARED STRUCTURALLY, NOT IMPORTED (the same rule the cockpit seam follows): the
+ * transport module gains no static edge into `modules/auth`, and a criterion can hand
+ * in the shipped `createWsGate()` instance or a spy of its own. The gate itself lives
+ * in `modules/auth/shared-instance/ws-gate.ts` and is the ONE place a frame is
+ * classified and authorized.
+ */
+export type SharedInstanceWsGateSeam = {
+  bind(
+    connection: object,
+    headers: { readonly cookie?: string; readonly authorization?: string },
+    close?: (code: number, reason: string) => void,
+  ): { readonly principal: { readonly userId: string } } | null;
+  authorizeFrame(
+    connection: object,
+    frameType: unknown,
+  ): {
+    readonly allowed: boolean;
+    readonly reason: string;
+    readonly frameType: string;
+    readonly unclassified: boolean;
+  };
+  release(connection: object): void;
+};
+
 type ChatWebSocketDependencies = {
   /** Central dispatcher for every provider SDK/CLI runtime. */
   runtime: ProviderRuntimeGateway;
@@ -275,6 +302,20 @@ type ChatWebSocketDependencies = {
   uiNavigations?: UiNavigationService;
   /** The cockpit hub, mounted by the composition root; absent in harnesses that never drive it. */
   cockpitHub?: CockpitHubSeam;
+  /**
+   * The shared-instance WebSocket gate (GOAL-067 / MU-05).
+   *
+   * Present only when the process runs in shared-instance mode. The connection binds
+   * its upgrade proof here, which makes two things true that the single-user JWT path
+   * does not need: `userId` is the shared `Principal`, and EVERY inbound frame is
+   * classified and decided before the switch below can reach a handler. A denied frame
+   * is answered with `protocol_error` / `AUTHORIZATION_DENIED` and no business code
+   * runs; a revoked principal closes the socket (`4001`) on its next frame.
+   *
+   * `null` (absent) is the single-user install: the connection behaves exactly as it
+   * did before this seam existed.
+   */
+  sharedInstance?: SharedInstanceWsGateSeam;
 };
 
 /**
@@ -1355,10 +1396,31 @@ export function handleChatConnection(
   request: AuthenticatedWebSocketRequest,
   dependencies: ChatWebSocketDependencies
 ): void {
+  // Shared-instance mode: bind the upgrade proof to THIS connection before anything
+  // else. The upgrade already refused a dead identity; this second resolution closes
+  // the race where the account was disabled between the upgrade and this callback, and
+  // it registers the closer an explicit revocation uses. `userId` then comes from the
+  // Principal — the one identity the shared-instance roles are defined over.
+  const sharedInstance = dependencies.sharedInstance;
+  let principalUserId: string | null = null;
+  if (sharedInstance) {
+    const bound = sharedInstance.bind(
+      ws,
+      { cookie: request.headers.cookie, authorization: request.headers.authorization },
+      (code, reason) => ws.close(code, reason),
+    );
+    if (bound === null) {
+      console.log('[WARN] Chat WebSocket refused: no live shared-instance principal');
+      ws.close(4401, 'unauthenticated');
+      return;
+    }
+    principalUserId = bound.principal.userId;
+  }
+
   console.log('[INFO] Chat WebSocket connected');
   connectedClients.add(ws);
 
-  const userId = readRequestUserId(request);
+  const userId = principalUserId ?? readRequestUserId(request);
 
   // One control service for this connection's three transport verbs: the
   // injected instance (production's single process-wide object, or a criterion's
@@ -1402,6 +1464,29 @@ export function handleChatConnection(
 
       const data = parsed as AnyRecord;
       const messageType = typeof data.type === 'string' ? data.type : '';
+
+      // ONE server-side authorization point for every inbound frame. It runs BEFORE the
+      // switch, so a denied frame cannot reach a handler, a driver or the control
+      // service — and an unclassified type is denied by the same default-deny table
+      // rather than falling through to a `default:` arm after handlers were considered.
+      if (sharedInstance) {
+        const verdict = sharedInstance.authorizeFrame(ws, messageType);
+        if (!verdict.allowed) {
+          if (verdict.reason === 'principal-revoked' || verdict.reason === 'connection-unbound') {
+            // The identity this socket was opened with no longer resolves: stop the
+            // stream too, rather than only refusing this one frame.
+            ws.close(4001, 'revoked');
+            return;
+          }
+          const label = verdict.unclassified ? 'Unclassified message type' : 'Access denied';
+          sendProtocolError(
+            ws,
+            'AUTHORIZATION_DENIED',
+            `${label} "${verdict.frameType}" (${verdict.reason}).`,
+          );
+          return;
+        }
+      }
 
       switch (messageType) {
         case 'chat.edit-send':
@@ -1463,6 +1548,8 @@ export function handleChatConnection(
   ws.on('close', () => {
     console.log('[INFO] Chat client disconnected');
     connectedClients.delete(ws);
+    // The bound principal and its revocation closer leave with the socket.
+    sharedInstance?.release(ws);
     // Identity is a fact about a live connection, so it leaves with the socket.
     // A browser that reconnects announces itself again on the new one.
     uiClients.unregister(ws);
