@@ -10,6 +10,10 @@ parent: null
 children: []
 extra:
   schema: plan
+  acceptance: node --test experiments/voxt-validation/tests/prereg.test.mjs &&
+    node experiments/voxt-validation/check-prereg.mjs --prereg
+    experiments/voxt-validation/PREREG.md --out-dir
+    /data/home/yale/voxt-validation-data/out
 depends_on:
   - gap-voxt-platform-audit
 goal_ac: AC-541
