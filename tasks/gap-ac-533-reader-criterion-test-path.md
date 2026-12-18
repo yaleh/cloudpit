@@ -54,11 +54,11 @@ AC-533 的 criterion 逐字点名 `npx tsx --tsconfig server/tsconfig.json --tes
 
 ## Evidence
 
-**判据命令（合并 develop 后，worktree /data/home/yale/work/wt-gap-ac-533，HEAD 1e555f6a1）：**
+**判据命令（合并 develop 后，worktree /data/home/yale/work/wt-gap-ac-533，HEAD 61c7f81c2）：**
 
 ```
 $ npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-reader.test.ts
-ℹ tests 8 / pass 8 / fail 0 / cancelled 0 / skipped 0 / duration_ms 2176.209462
+ℹ tests 8 / pass 8 / fail 0 / cancelled 0 / skipped 0 / duration_ms 2301.492812
 $ test -f server/modules/auth/tests/shared-instance-reader.test.ts   # 0
 $ grep -c "^test(" server/modules/auth/tests/shared-instance-reader.test.ts   # 8
 ```
@@ -75,17 +75,19 @@ $ grep -c "^test(" server/modules/auth/tests/shared-instance-reader.test.ts   # 
 - 默认拒绝：未分类 REST mount → 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED` 且 handler 0；未分类 MCP tool → `unknown-operation` + `SHARED_INSTANCE_MCP_FORBIDDEN`；未分类 WS frame → `AUTHORIZATION_DENIED`，gate record `unclassified=true` / `unknown-operation`；三者 Owner 同样被拒。
 - 单用户：`mountSharedInstanceRestGate` 返回 null；surface gate `enabled:false` 直通（200/1 次）；MCP authorizer `enabled:false` 全 allow 且 0 条 record；legacy WS `chat.send` 抵达 control.send 1 次。
 
-**duration baseline：**`node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path` 退出 0，追加 `1\tserver/modules/auth/tests/shared-instance-reader.test.ts`；合并 develop 后 `--check` 读数 rows=683 collected=682 covered=682 coverage=100.00% floor=90%。
+**既有 shared-instance 回归（合并 develop 后）：**`npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-*.test.ts` 退出 0（tests 101 / pass 101 / fail 0）；`npx vitest run src/modules/settings/tests/shared-instance-reader-ui.test.tsx` 退出 0（tests 6 / pass 6）。
+
+**duration baseline：**`node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path --check` 退出 0，读数 rows=683 collected=682 covered=682 coverage=100.00% floor=90%（该行已随本分支追加：`1\tserver/modules/auth/tests/shared-instance-reader.test.ts`）。
 
 **typecheck / lint：**`npx tsc --noEmit -p server/tsconfig.json` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-reader.test.ts scripts/suite-duration-baseline.tsv` 退出 0（仅一条 `boundaries/dependencies` 豁免，用于 shipped `verifyWebSocketClient` 深导入——websocket barrel 未发布该升级检查）。
 
 **quay-test-script.test.ts：**合并 develop 后 `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（tests 20 / pass 20 / fail 0）。
 
-**合并 develop：**`scripts/suite-duration-baseline.tsv` 出现纯新增冲突，按「纯新增取并集」保留双方追加块，无数据行改动。
+**合并 develop：**本轮 `git merge --no-edit develop` 无冲突（任务文件与 duration baseline 均无冲突），HEAD 61c7f81c2。
 
-**anti-drift：**`anti-drift-touches-check.js --task gap-ac-533-reader-criterion-test-path --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`。
+**anti-drift：**`anti-drift-touches-check.js --task gap-ac-533-reader-criterion-test-path --worktree /data/home/yale/work/wt-gap-ac-533 --merge-target develop` → `ANTI-DRIFT OK — 2 actual file(s), all within declared Touches`（exit 0）。
 
-**dead-set-check：**`registry-bare-filename-scan.js --check --root <wt>` 退出 1，原因为 scanner 自身 canary 样本 `supervisor-bus-identity.sh` 在本仓库 `plugin/scripts/`（仅 runner-static-gate.ts）不存在，develop 上同值复现；机械 fan-in 仅在该插件脚本存在时才运行，记 `dead-set-check: not-applicable`，未造 carrier（见项目 memory registry-bare-filename-scan-red-on-non-quay-tree）。
+**dead-set-check：**`registry-bare-filename-scan.js --check --root /data/home/yale/work/wt-gap-ac-533` 退出 1，原因为 scanner 自身 canary 样本 `supervisor-bus-identity.sh` 在本仓库 `plugin/scripts/`（仅 runner-static-gate.ts）不存在，develop 上同值复现；机械 fan-in 仅在该插件脚本存在时才运行，记 `dead-set-check: not-applicable`，未造 carrier（见项目 memory registry-bare-filename-scan-red-on-non-quay-tree）。
 
 **goal gate：**AC-533 的 goal gate 复录属外部（需在合并后的主检出重跑 `quay goal gate AC-533 --store --root <主检出>` 且 `payload.treeSha` 等于当时 HEAD 树），本任务不代录，该条 AC 保持未勾。
 
