@@ -118,6 +118,19 @@ const distinct = [...bySample.entries()].map(([sampleId, outputs]) => ({
   distinctOutputs: new Set(outputs.map((item) => item.text)).size,
   outputs,
 }));
+const projectHotwords = contexts['project-index-hotwords'];
+const oracleHotwords = contexts['oracle-hotwords'];
+const systemChecks = tiers.map((tier) => {
+  const systemText = buildSystemText({ arm: tier, hotwords: contexts[tier] });
+  return {
+    tier,
+    hotwordCount: contexts[tier].length,
+    hotwordsInSystem: contexts[tier].filter((word) => systemText.includes(word)).length,
+    projectHotwordsInSystem: projectHotwords.filter((word) => systemText.includes(word)).length,
+    oracleHotwordsInSystem: oracleHotwords.filter((word) => systemText.includes(word)).length,
+    systemText,
+  };
+});
 const report = {
   nativeVoxt: false,
   portableAnalogue: true,
@@ -128,6 +141,7 @@ const report = {
   tiers,
   rows: rows.length,
   contextPlacement: 'transformers context argument -> Qwen3-ASR system turn',
+  systemChecks,
   distinct,
   rowsWithContext: rows.filter((row) => row.tier !== 'no-context').length,
   checkedAt: new Date().toISOString(),
