@@ -85,6 +85,16 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // THIRTY-FOURTH RECORDED CHANGE (2026-12-18,
+  // gap-shared-instance-single-user-default-mode): GOAL-067 AC-538's opt-in
+  // switch lands in the new leaf package `modules/auth/shared-instance` (a pure
+  // env resolver plus the thin `process.env` convenience wrapper). The directory
+  // imports no other `server/modules/**` directory — its only imports are node
+  // builtins — so the directory graph stays acyclic (sccs=[], cycleGroups
+  // untouched) and `utilsLineCount` is unchanged at 116. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires.
+  'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',
   // RECORDED CHANGE (2026-12-17, gap-m2-2-cloudflared-manager): the M2
