@@ -178,6 +178,17 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/providers', 'DELETE', '/sessions/:sessionId', 'write', 'sessions.delete'],
   ['/api/providers', '*', '*', 'write', null],
 
+  // Discussions: the lane is a read-only fork, but creating one forks a session and the
+  // lifecycle actions (end/continue/open/return) write its record — Writer operations.
+  ['/api/discussions', 'GET', '/', 'read', 'sessions.list'],
+  ['/api/discussions', 'GET', '/by-session/:sessionId', 'read', 'sessions.detail'],
+  ['/api/discussions', 'POST', '/', 'write', 'sessions.create'],
+  ['/api/discussions', 'POST', '/:id/end', 'write', 'sessions.update'],
+  ['/api/discussions', 'POST', '/:id/continue', 'write', 'sessions.update'],
+  ['/api/discussions', 'POST', '/:id/open', 'write', 'sessions.update'],
+  ['/api/discussions', 'POST', '/:id/return', 'write', 'sessions.update'],
+  ['/api/discussions', '*', '*', 'write', null],
+
   // Composition-table mounts with no classified operation yet.
   ['/api/quay', '*', '*', 'write', null],
   ['/api/observation', '*', '*', 'write', null],
