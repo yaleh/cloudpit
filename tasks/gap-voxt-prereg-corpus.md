@@ -54,6 +54,23 @@ PREREG 在任何 revision 运行前提交；48 样本和 context hash 可复算�
 
 ## Evidence
 
+- AC1: `experiments/voxt-validation/PREREG.md` 九节齐全（第 1–9 节），`check-prereg.mjs` 校验 `sections=9` 通过。
+- AC2: 五个冻结输入 sha256 逐一复算一致——manifest `61147167…4cde5`、references `5c710cb1…c127`、no-context `c8608f3a…2a79`、project-index `05fa70c3…de35`、oracle `11cd3a87…369b`；`check-prereg.mjs` 以 `hashes=5` PASS。
+- AC3: PREREG 第 2 节写 `No native Voxt arm is claimed` 且 portable 是 `not MLX, not the Voxt app`；第 4/5 节标 oracle 为 `not deployable`、project-index 为 `deployable approximation`。
+- AC4: 第 8 节门槛逐条落地——CER 恶化 ≤0.02、标识符下降 ≤0.05、有害错误 ≤2pp、内容保留 ≥0.80、幻觉 token ≤2%、intent F1 ≥0.80 且 ≥raw−0.05；第 8 条缺失即 `not-evaluated`。
+- AC5: `git log -1 --format=%ct -- experiments/voxt-validation/PREREG.md` = `1797569345`（2026-12-18 12:49:05 +0800）；检查器输出 `"revisionOutput": "absent"`，无 revision 输出。
+- AC6: `git diff --name-only develop -- server src shared package.json` 为空；本分支 diff 仅 `tasks/gap-voxt-prereg-corpus.md`，未新增音频/权重。
+
+验证命令（worktree 内实跑）：
+
+```
+node --test experiments/voxt-validation/tests/prereg.test.mjs   # 2 pass / 0 fail
+node experiments/voxt-validation/check-prereg.mjs --prereg experiments/voxt-validation/PREREG.md --out-dir /data/home/yale/voxt-validation-data/out
+# check-prereg: PASS { sections: 9, hashes: 5, matrix: 36, revisionOutput: "absent" }
+```
+
+- 该轴仍暗,理由:本任务只新增 experiments/voxt-validation 下的预注册文档与只读校验脚本，未触碰 server/src/shared/package.json 的模块依赖面，L_D/L_G 无可测架构读数。
+
 - PREREG committed at `1827dfb1d`; 48-sample corpus and five frozen inputs hashed in `PREREG.md` §1.
 - `node --test experiments/voxt-validation/tests/prereg.test.mjs` → 2/2 pass.
 - `node experiments/voxt-validation/check-prereg.mjs --prereg experiments/voxt-validation/PREREG.md --out-dir /data/home/yale/voxt-validation-data/out` → PASS; sections=9, hashes=5, matrix=36, revisionOutput=absent.
