@@ -909,3 +909,23 @@
 # (MU-02, added 2026-12-18: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/shared-instance-default-deny.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-accounts.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-accounts.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-login.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-login.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-token-binding.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-token-binding.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-revocation.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-revocation.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-roles.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-roles.test.ts

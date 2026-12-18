@@ -1,7 +1,7 @@
 ---
 id: gap-goal-067-mu-dependency-completion-ac
 title: GOAL-067 退出条件「MU-01..MU-12 按依赖完成」无在域 AC 覆盖：提议新增 AC-541「MU 任务完成与依赖顺序门」，交人裁定
-status: needs-human
+status: superseded
 labels:
   - gap
 parent: null
@@ -75,3 +75,34 @@ GOAL-067 `## 退出条件` 首句逐字为：
 - goals/AC-541-mu-01-mu-12-dependency-completion.md (new)
 - scripts/shared-instance/mu-completion-check.mjs (new)
 - scripts/shared-instance/tests/mu-completion-check.test.mjs (new)
+
+## Resolution
+
+**2026-12-18T13:06+08:00（05:06Z）人 yale 指示重判停车理由 ⇒ 原停车判据已连续 6 轮转绿，本提案不再需要，撤案（superseded）。**
+
+### 原停车理由（本任务立案时的读数）
+
+- `goal-sufficiency` 对 GOAL-067 判 `insufficient`：followup key = cache key = `14d8708729da8ffbb508c6f56ea399f4e8f42ead4f345b4260033c7780c18a8d` @ `2026-12-18T01:21:36.992Z`；round 3（01:29:42Z）、round 4（01:41:50Z）同判。
+- 推论：GOAL-067 退出条件后半句「且 MU-01..MU-12 按依赖完成。」无在域 AC 承载。
+
+### 现读数（同一判据，逐轮回读）
+
+- `.quay/goal-round.jsonl` round 5–10（`2026-12-18T03:58:53Z` … `04:48:43Z`）的 `goal-sufficiency` 事实全部为 `{"goal":"GOAL-067","verdict":"covered"}`（6/6 轮，无 `insufficient`）。
+- `.quay/goal-sufficiency-followup.json` 的 `entries` 仅剩 `GOAL-066`；GOAL-067 条目已消失——本任务 AC5 点名的第二个条件由系统自身满足。
+- 在域 AC 仍为 9 条：`grep -l '^goal: GOAL-067' goals/*.md | wc -l` → `9`。
+- GOAL-067 正文退出条件子句仍在：`grep -c 'MU-01..MU-12 按依赖完成'` → `1`。即 goal 文本未改写；转绿的是充分性判官（该条件的唯一自动判据）。
+- 编号冲突：本提案建议的 `AC-541` 已被 GOAL-068 的 Voxt 判据占用（`goals/AC-541-*.md` → `goal: GOAL-068`、`status: draft`），即使采纳也不能沿用该编号。
+
+### 裁定
+
+**superseded（撤案），不是 done，也不是「已提议」完结。**
+
+1. 停车纪律：原 Needs-Human 点名的判据已连续 6 轮为 `covered`，属陈旧停车，不能继续挂 `needs-human` 等待。
+2. 权限边界：本任务只提议新增 AC；AC 编号、入册与 goal 文本只能由人或经授权的 goal 写入路径决定。本次人 yale 要求的动作是「重判停车理由」，未授权新增 AC，因此 **未创建** `goals/AC-541-mu-01-mu-12-dependency-completion.md`、**未修改** GOAL-067。
+3. 若将来仍需要机械承载「MU-01..MU-12 按依赖完成」，应另立**新编号**任务，并在 goal 退出条件枚举中同步声明；不要复活本提案的 AC-541 编号。
+
+### 未做 / 未声称
+
+- 未写 goal store、未改 `goals/*.md`、未翻任何 GOAL/AC 状态。
+- AC1–AC5 均未勾选：AC3–AC5 以「若采纳」为前提，本次裁定为不采纳，故不成立；AC1/AC2 是提案当时的快照读数，保留未勾以如实反映它们已成历史。
+- 未声称 GOAL-067 已 achieved：成立与否仍由 GOAL-067 自己的退出条件与在域 AC 裁定。
