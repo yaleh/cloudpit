@@ -43,6 +43,7 @@ goal_ac: AC-544
 - src/modules/chat-session/utils/session/history/olderHistoryState.ts
 - src/modules/chat/tests/olderHistoryStatusSurface.test.tsx (new)
 - src/modules/chat/tests/olderHistoryBar.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - e2e/transcript-prefetch.spec.ts
 - src/modules/i18n/locales/*/chat.json
 - docs/evidence/older-history-status/ (new)
