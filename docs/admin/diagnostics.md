@@ -16,7 +16,7 @@ curl -fsS http://127.0.0.1:3001/health
   "status": "ok",
   "timestamp": "2026-12-16T09:00:00.000Z",
   "installMode": "git",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "buildSha": "a529c1e16…",
   "builtAt": "2026-12-15T18:22:03.000Z"
 }
