@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 
 import { authRoutes, authenticateToken, createAuthRequestLogger, validateApiKey } from './modules/auth/index.js';
+import { mountSharedInstanceRestGate } from './modules/auth/shared-instance-rest-wiring.js';
 import { createRemoteAccessModule } from './cloud-wiring.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
@@ -36,7 +37,11 @@ import {
     createTokenInfoRouter,
 } from './modules/oauth/index.js';
 import { activityStore, createActivityRouter } from './modules/websocket/index.js';
-import { oauthClientsDb, oauthGrantsDb, projectsDb } from './modules/database/index.js';
+import { oauthClientsDb, oauthGrantsDb, projectsDb, sessionsDb } from './modules/database/index.js';
+import { createDiscussionsModule } from './modules/discussions/index.js';
+import { installDiscussionSessionPort } from '@/shared/ports/discussion-session.port.js';
+import { installDiscussionForkSessionPort } from '@/shared/ports/discussion-fork-sessions.port.js';
+import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { sessionsService } from './modules/providers/index.js';
 import { voiceClientAssetRoutes, voiceRoutes } from './modules/voice/index.js';
 import {
@@ -146,6 +151,9 @@ app.use('/api/auth', createAuthRequestLogger());
 // Authentication routes (public)
 app.use('/api/auth', authRoutes);
 
+// The shared-instance gate is opt-in; a single-user install mounts nothing here.
+mountSharedInstanceRestGate(app);
+
 // File Tree API Routes (protected)
 app.use('/api/file-tree', authenticateToken, fileTreeRoutes);
 
@@ -157,13 +165,10 @@ app.use('/api/maintenance/projects', authenticateToken, projectMaintenanceRoutes
 
 // Chat attachment upload/serving (global ~/.cloudcli/assets store, protected)
 app.use('/api/assets', authenticateToken, assetsRoutes);
-
 // Git API Routes (protected)
 app.use('/api/git', authenticateToken, gitRoutes);
-
 // Git worktree management (protected)
 app.use('/api/worktrees', authenticateToken, worktreesRoutes);
-
 // TaskMaster API Routes (protected)
 app.use('/api/taskmaster', authenticateToken, taskmasterRoutes);
 
@@ -219,6 +224,29 @@ app.use(
 
 app.use('/api/system', authenticateToken, systemModule.router);
 
+// Discussion lanes (protected): a read-only branch forked at a message. This root supplies the row
+// lookups and the registry fork seam, then installs the app-id resolver into the shared port the
+// providers module reads a discussion's transcript through (the new directory stays a leaf).
+const discussionsModule = createDiscussionsModule({
+    getSessionById: sessionsDb.getSessionById,
+    getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
+    forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
+    // A discussion has no sessions row, so the deep-link answer can only name
+    // its project through this path→id lookup; without it the workspace cannot
+    // select the project and a cold load falls back to the fleet overview.
+    getProjectIdByPath: (projectPath) => projectsDb.getProjectPath(projectPath)?.project_id ?? null,
+    suppressForkSession: (provider, providerSessionId) => {
+        sessionsDb.deleteSessionByProviderSessionId(providerSessionId, provider);
+    },
+    databasePath: process.env.DATABASE_PATH,
+});
+installDiscussionSessionPort({
+    resolve: discussionsModule.resolveSession,
+    startOrResume: discussionsModule.startOrResume,
+});
+installDiscussionForkSessionPort({ listForkSessionIds: discussionsModule.forkSessionIds });
+app.use('/api/discussions', authenticateToken, discussionsModule.router);
+
 // Notices API Routes (protected): the user's active/dismissed 「need to know」 entries and the
 // revision-bound dismissal. `authenticateToken` supplies `req.user`, which is the only source of
 // the dismissal's user id.
@@ -228,7 +256,6 @@ app.use('/api/notifications', authenticateToken, notificationRoutes);
 
 // User API Routes (protected)
 app.use('/api/user', authenticateToken, userRoutes);
-
 // Plugins API Routes (protected)
 app.use('/api/plugins', authenticateToken, pluginsRoutes);
 

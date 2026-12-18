@@ -26,12 +26,12 @@ discovers the same entries from source and fails closed when the two disagree:
 `--json` prints the normalized inventory (`counts` plus sorted `entries`); the counts today are:
 
 ```
-rest mounts: 49
+rest mounts: 50
 websocket paths: 5
 websocket message types: 18
 MCP tools: 38
 process entries (implicit launch + port forwarding): 5
-total: 115
+total: 116
 ```
 
 ## Roles and Reader policy vocabulary
@@ -60,6 +60,7 @@ trusted with it.
 | Entry | file:line | Auth today | Class | Reader | Writer/Owner | Side effects |
 | --- | --- | --- | --- | --- | --- | --- |
 | /api | `server/http-routes-wiring.ts:136` | none | middleware | n/a | service | apiNoStoreMiddleware: no-store/cache headers on every /api response |
+| /api | `server/modules/auth/shared-instance-rest-wiring.ts:55` | shared session cookie or CLI/MCP token | middleware | n/a | service | mounts the shared-instance identity router and the REST authorization gate (opt-in; a single-user install mounts nothing) |
 | /api/architecture | `server/http-routes-wiring.ts:246` | jwt | mixed | allow-read-only | writer | read session architecture graph; refresh recomputes the graph from transcripts |
 | /api/assets | `server/http-routes-wiring.ts:159` | jwt | mixed | allow-read-only | writer | upload/serve chat images and files in the global ~/.cloudcli/assets store |
 | /api/auth | `server/http-routes-wiring.ts:144` | none | middleware | n/a | service | secret-free auth request log line per request |

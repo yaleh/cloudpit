@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
+import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
@@ -9,6 +9,8 @@ import type { SettingsMainTab } from '@/shared/types';
 type SettingsSidebarProps = {
   activeTab: SettingsMainTab;
   onChange: (tab: SettingsMainTab) => void;
+  /** True only for an Owner of a shared instance; the entry is not rendered otherwise. */
+  canManageSharedInstanceUsers?: boolean;
 };
 
 type NavItem = {
@@ -41,15 +43,23 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'diagnostics', labelKey: 'mainTabs.diagnostics', icon: Activity },
 ];
 
+const OWNER_NAV_ITEM: NavItem = {
+  id: 'sharedInstanceUsers',
+  labelKey: 'mainTabs.sharedInstanceUsers',
+  defaultLabel: 'Users & Roles',
+  icon: Users,
+};
+
 /** Rendered by Settings to switch between the settings dialog's main sections. */
-export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebarProps) {
+export default function SettingsSidebar({ activeTab, onChange, canManageSharedInstanceUsers = false }: SettingsSidebarProps) {
   const { t } = useTranslation('settings');
+  const access = useSharedInstanceAccess();
+  const baseItems = canManageSharedInstanceUsers ? [...NAV_ITEMS, OWNER_NAV_ITEM] : NAV_ITEMS;
   // A shared-instance Reader keeps only the tabs that cannot change server state. The
   // server gate refuses the write either way; this only stops advertising it.
-  const access = useSharedInstanceAccess();
   const items = access.readOnly
-    ? NAV_ITEMS.filter((item) => (READER_SETTINGS_TABS as readonly string[]).includes(item.id))
-    : NAV_ITEMS;
+    ? baseItems.filter((item) => (READER_SETTINGS_TABS as readonly string[]).includes(item.id))
+    : baseItems;
   const roleLayout = access.mode === 'shared-instance' ? access.role ?? 'unauthenticated' : undefined;
 
   return (

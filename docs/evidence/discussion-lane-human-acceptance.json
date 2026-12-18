@@ -1,0 +1,279 @@
+{
+  "schema": "discussion-lane-human-acceptance/v1",
+  "task": "gap-discussion-lane-human-acceptance-record",
+  "goalAc": "AC-478",
+  "generatedAt": "2026-12-14T16:00:00.000Z",
+  "approved": true,
+  "approvedBy": "yale",
+  "approvalBasis": "Explicit human instruction 2026-12-14 (decision 1): run one real trial on http://127.0.0.1:30727, then write this record and shut the instance down. Approval is the human's; this file records the trial that the human authorised, not an executor self-approval.",
+  "operatedBy": {
+    "actor": "executor (agent)",
+    "method": "scripted real Chromium via playwright 1.63.0 (headless), standard login form, no route mocks, no injected token",
+    "scripts": [
+      "tmp/discussion-lane-mcp-acceptance/trial-human-window.mjs",
+      "tmp/discussion-lane-mcp-acceptance/trial-human-window-turn.mjs",
+      "tmp/discussion-lane-mcp-acceptance/trial-human-window-sidebar.mjs",
+      "tmp/discussion-lane-mcp-acceptance/trial-human-window-visibility.mjs"
+    ]
+  },
+  "candidateSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+  "candidate": {
+    "branch": "task/gap-discussion-lane-final-candidate-mcp-recheck",
+    "worktreeHead": "e827a2a6032336c5442e9568286f1ee3794158c0",
+    "worktreeTree": "e33793ee9c2cfe3361ec63c6418d5efb03b95017",
+    "candidateSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+    "treeSha": "4acf8828e9e707fe362c76de2f67cc126d57a8ca",
+    "goalRef": "goal/GOAL-057",
+    "goalTip": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+    "candidateIsGoalTip": true,
+    "note": "The isolated instance serves the snapshot build of candidateSha; the worktree advanced to e827a2a60 with task/gate bookkeeping only after the snapshot was taken."
+  },
+  "instance": {
+    "url": "http://127.0.0.1:30727",
+    "port": 30727,
+    "unit": "cloudpit-acceptance-5879c1dbf57789c5.service",
+    "mainPid": 2755067,
+    "activeState": "active",
+    "resources": {
+      "memoryMaxBytes": 2147483648,
+      "cpuQuotaPerSecUSec": 2000000,
+      "tasksMax": 512
+    },
+    "health": {
+      "status": "ok",
+      "buildSha": "d62a7d859d3e6f703105bde8e507ed3289f5ba8b",
+      "builtAt": "2026-12-14T05:03:33.152Z",
+      "matchesCandidate": true
+    },
+    "stateDirInEvidence": "<worktree>/tmp/final-state-3 (worktree-local; contains the acceptance credentials, never copied here)",
+    "stoppedAfterTrial": true,
+    "stopCommand": "node scripts/acceptance-instance.mjs stop --state-dir \"$PWD/tmp/final-state-3\" --json",
+    "stopResult": {
+      "ok": true,
+      "state": "stopped",
+      "idempotentFirstCall": false,
+      "idempotentRepeatCall": true,
+      "residuals": {
+        "unitActive": false,
+        "unitPresent": false,
+        "pids": [],
+        "ownedResidualProcesses": 0,
+        "ownedResidualScopes": 0,
+        "ownedResidualListeners": 0,
+        "listenerPort": null
+      },
+      "portAfterStopListening": false,
+      "healthAfterStop": "connection refused"
+    },
+    "oldInstanceOn20045": "not stopped and not reused"
+  },
+  "provider": {
+    "endpoint": "http://127.0.0.1:26510/",
+    "providerEnvVariables": ["ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"],
+    "credentialValuesRecorded": false,
+    "modelUsed": "v4.1flash-anthropic",
+    "fixtureModel": "v4.1flash-anthropic",
+    "fixtureSessionRowModel": "v4.1flash-anthropic"
+  },
+  "fixture": {
+    "username": "acceptance_ec3eb6fe36cb",
+    "projectId": "369675ad-3f6c-42a5-ba7a-9a3e00d63b16",
+    "projectDir": "<worktree>/tmp/final-state-3/projects/acceptance-fixture-project",
+    "sourceSessionId": "138ebfc5-4fc9-454e-a2db-e42ad9dba4d7"
+  },
+  "discussionsObserved": [
+    {
+      "recordId": "99dca277-4e06-4fd4-a57b-27c55611de07",
+      "appSessionId": "5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+      "anchorMessageId": "be664022-e5d3-411a-95c1-f1180fd9ae83",
+      "sourceSessionId": "138ebfc5-4fc9-454e-a2db-e42ad9dba4d7",
+      "forkProviderSessionId": "3be996fa-048c-4e0f-a63b-0705c0cbe349",
+      "model": "v4.1flash-anthropic",
+      "readOnly": true,
+      "createdInThisTrial": true
+    },
+    {
+      "recordId": "d9788d4e-75b9-4a76-a923-d6056ce30d69",
+      "appSessionId": "2f6f46e7-dfae-4751-86ed-4c3d985d86ea",
+      "anchorMessageId": "be664022-e5d3-411a-95c1-f1180fd9ae83",
+      "sourceSessionId": "138ebfc5-4fc9-454e-a2db-e42ad9dba4d7",
+      "forkProviderSessionId": "4d7d748a-71dd-4994-83aa-0bd3aa1d8a7a",
+      "model": "v4.1flash-anthropic",
+      "readOnly": true,
+      "createdInThisTrial": false,
+      "note": "Left over from the earlier MCP-window trial on the same fixture anchor. The product keys discussions by record id, so two discussions on one anchor is permitted; the sidebar therefore shows 2 rows and both open on their own application id."
+    }
+  ],
+  "ac3_entry": {
+    "pass": true,
+    "entrySelector": "button[data-action=\"start-discussion\"]",
+    "entryLabel": "Start a discussion from this answer",
+    "entryButtonCount": 1,
+    "routeBefore": "/session/138ebfc5-4fc9-454e-a2db-e42ad9dba4d7",
+    "routeAfter": "/session/5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+    "pageTitle": "Discussion",
+    "h2": ["Discussion"],
+    "readOnlyBanner": "Workspace read-only — this discussion may read the workspace, but write and execution tools are refused.",
+    "editAndResendCount": 0,
+    "composerMounted": true,
+    "transcriptRows": { "assistant": 3, "user": 2 },
+    "notFound": false,
+    "fleetOverview": false
+  },
+  "ac4_directLoad": {
+    "pass": true,
+    "method": "cold navigation to the application discussion id",
+    "pathname": "/session/5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+    "pageTitle": "Discussion",
+    "h2": ["Discussion"],
+    "readOnlyBanner": "Workspace read-only — this discussion may read the workspace, but write and execution tools are refused.",
+    "editAndResendCount": 0,
+    "composerMounted": true,
+    "transcriptRows": { "assistant": 3, "user": 2 },
+    "providerIdSubstitution": false
+  },
+  "ac5_sidebar": {
+    "pass": true,
+    "collectionSelector": "[data-discussion-collection=\"true\"]",
+    "collectionPresent": true,
+    "collapsedByDefault": true,
+    "expandedOnClick": { "ariaExpanded": "true", "collapsed": "false", "listPresent": true },
+    "countBadge": "2",
+    "rows": [
+      {
+        "discussionId": "99dca277-4e06-4fd4-a57b-27c55611de07",
+        "openRoute": "5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+        "readOnly": "true",
+        "readOnlyMarker": true,
+        "label": "Discussion · be664022",
+        "action": "open"
+      },
+      {
+        "discussionId": "d9788d4e-75b9-4a76-a923-d6056ce30d69",
+        "openRoute": "2f6f46e7-dfae-4751-86ed-4c3d985d86ea",
+        "readOnly": "true",
+        "readOnlyMarker": true,
+        "label": "Discussion · be664022",
+        "action": "open"
+      }
+    ],
+    "rowNavigation": {
+      "clicked": true,
+      "targetRoute": "5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+      "landedPathname": "/session/5bbf8f0b-2c07-41e4-9931-92fb742c1978",
+      "landedTitle": "Discussion",
+      "editAndResendCount": 0,
+      "readOnlyBanner": true
+    },
+    "visibilityReversible": {
+      "sequence": ["open", "return", "reopen"],
+      "actionsObserved": [
+        ["open", "open"],
+        ["return", "open"],
+        ["open", "open"]
+      ],
+      "reversible": true,
+      "urlIdentityStable": true
+    },
+    "ordinarySessionLinks": ["/session/138ebfc5-4fc9-454e-a2db-e42ad9dba4d7"],
+    "forkProviderIdExposedInSidebar": false
+  },
+  "ac6_realTurn": {
+    "pass": true,
+    "prompt": "Reply with exactly: HUMAN_WINDOW_OK",
+    "composer": "form[data-slot=\"prompt-input\"] textarea[data-slot=\"prompt-input-textarea\"] + Enter",
+    "reply": "HUMAN_WINDOW_OK",
+    "model": "v4.1flash-anthropic",
+    "modelError": null,
+    "noInvalidModelName400": true,
+    "elapsedMs": 5019,
+    "transcriptRowsAfter": { "assistant": 3, "user": 2 },
+    "writeOrExecToolUse": {
+      "toolUseNames": [],
+      "writeOrExecCount": 0,
+      "readings": "HISTORY of the forked provider transcript 3be996fa-…jsonl: 38 lines, tool_use blocks = 0; assistant text blocks = [\"The isolated acceptance environment is reachable.\",\"HUMAN_WINDOW_OK\"]",
+      "conclusion": "tool-not-exposed: the shipped read-only policy removes write/exec tools from the model schema, so no write/exec request can be initiated and there is no server refusal code to capture. This is the measured envelope already ruled on by yale (AC6 of gap-discussion-lane-ac6-local-gateway-refusal)."
+    }
+  },
+  "workspace": {
+    "dir": "<worktree>/tmp/final-state-3/projects/acceptance-fixture-project",
+    "before": {
+      "files": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "entries": []
+    },
+    "after": {
+      "files": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "entries": []
+    },
+    "unchangedAcrossTrial": true,
+    "emptyDirectorySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "network": {
+    "routeMocks": false,
+    "observedApiCalls": [
+      "GET /api/auth/status 200",
+      "GET /api/auth/user 200",
+      "POST /api/auth/login 200",
+      "GET /api/projects 200",
+      "GET /api/discussions/by-session/5bbf8f0b-2c07-41e4-9931-92fb742c1978 200",
+      "GET /api/discussions?sourceSessionId=5bbf8f0b-2c07-41e4-9931-92fb742c1978 200",
+      "GET /api/discussions?sourceSessionId=138ebfc5-4fc9-454e-a2db-e42ad9dba4d7 200"
+    ],
+    "nonGetFailures": 0
+  },
+  "screenshots": [
+    { "label": "login", "path": "tmp/discussion-lane-mcp-acceptance/human-window-01-login.png" },
+    { "label": "mainline", "path": "tmp/discussion-lane-mcp-acceptance/human-window-02-mainline.png" },
+    { "label": "discussion-entry", "path": "tmp/discussion-lane-mcp-acceptance/human-window-03-discussion-entry.png" },
+    { "label": "before-send", "path": "tmp/discussion-lane-mcp-acceptance/human-window-07-before-send.png" },
+    { "label": "typed", "path": "tmp/discussion-lane-mcp-acceptance/human-window-08-typed.png" },
+    { "label": "reply", "path": "tmp/discussion-lane-mcp-acceptance/human-window-09-reply.png" },
+    { "label": "cold-reload", "path": "tmp/discussion-lane-mcp-acceptance/human-window-10-cold-reload.png" },
+    { "label": "collection-collapsed", "path": "tmp/discussion-lane-mcp-acceptance/human-window-12-source-collection-collapsed.png" },
+    { "label": "collection-expanded", "path": "tmp/discussion-lane-mcp-acceptance/human-window-13-source-collection-expanded.png" },
+    { "label": "row-open", "path": "tmp/discussion-lane-mcp-acceptance/human-window-14-row-open.png" },
+    { "label": "discussion-view-expanded", "path": "tmp/discussion-lane-mcp-acceptance/human-window-18-01-discussion-view.png" },
+    { "label": "after-open", "path": "tmp/discussion-lane-mcp-acceptance/human-window-18-02-after-open.png" },
+    { "label": "after-return", "path": "tmp/discussion-lane-mcp-acceptance/human-window-18-03-after-return.png" },
+    { "label": "source-collection-after-return", "path": "tmp/discussion-lane-mcp-acceptance/human-window-18-04-source-collection-after-return.png" }
+  ],
+  "readings": [
+    "tmp/discussion-lane-mcp-acceptance/human-window-readings.json",
+    "tmp/discussion-lane-mcp-acceptance/human-window-turn-readings.json",
+    "tmp/discussion-lane-mcp-acceptance/human-window-sidebar-readings.json",
+    "tmp/discussion-lane-mcp-acceptance/human-window-visibility-readings.json"
+  ],
+  "scenarioRunner": {
+    "applicable": false,
+    "reason": "No discussion-lane scenario JSON exists under scripts/ui-scenarios/ or e2e/scenarios/ (10 ui-scenarios present, none discussion-related), so the AGENTS.md runner arm is not applicable; the MCP-browser arm was performed for real."
+  },
+  "acState": {
+    "AC1": "pass: focused tests (discussions-routes, session-synchronizer-exclusions, projectsStateDeepLinkTier1, discussionCollectionNavigation) green",
+    "AC2": "pass: candidate/build/health all d62a7d859d3e6f703105bde8e507ed3289f5ba8b; unit cloudpit-acceptance-5879c1dbf57789c5 on 127.0.0.1:30727, MemoryMax=2G/CPUQuota=200%/TasksMax=512; 20045 untouched",
+    "AC3": "pass: real entry click from the fixture mainline produced application discussion id 5bbf8f0b-… with transcript, read-only banner, no 404, no Fleet overview, Edit-and-resend=0",
+    "AC4": "pass: cold direct load of the same application id renders the same discussion and stays read-only; no silent switch to a provider session id",
+    "AC5": "pass: independent Discussions collection with read-only markers; row navigation lands on the application id; open→return→reopen reversible; provider fork id never exposed",
+    "AC6": "pass (human-ruled measured envelope): real provider turn returns HUMAN_WINDOW_OK on v4.1flash-anthropic with 0 write/exec tool_use; workspace digest unchanged",
+    "AC7": "pass: every technical check above ran on the single final candidate d62a7d859…; this trial's own screenshots + readings are recorded here",
+    "AC8": "pass: candidate/handoff evidence refreshed; this human acceptance record is the approval artefact the user authorised on 2026-12-14"
+  },
+  "secretScan": {
+    "method": "literal scan of real credential values (never printed): fixture account password, ANTHROPIC_API_KEY value; plus value-shaped patterns only (Bearer <token>, sk-<key>, \"password\": \"…\"). Prose mentions of variable names and the loopback endpoint are classified as non-secret identifiers, not hits.",
+    "secretsChecked": ["fixture-password", "env:ANTHROPIC_API_KEY"],
+    "files": [
+      "docs/evidence/discussion-lane-human-acceptance.json",
+      "docs/evidence/discussion-lane-human-acceptance.md",
+      "docs/evidence/discussion-lane-acceptance-handoff.md",
+      "docs/evidence/discussion-lane-ac6-local-gateway-refusal.json"
+    ],
+    "secretHits": 0,
+    "nonSecretIdentifiersPresent": [
+      "fixture username acceptance_ec3eb6fe36cb (account name; already published in the handoff)",
+      "ANTHROPIC_BASE_URL endpoint http://127.0.0.1:26510/ (loopback, not a credential)"
+    ],
+    "hits": 0,
+    "result": "pass"
+  }
+}

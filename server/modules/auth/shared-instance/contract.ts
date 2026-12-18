@@ -21,10 +21,8 @@
  * `READER_READABLE_CLASSES` says which classes may carry a readable row, and a
  * `write`-class row is readable only when named in `READER_ENTRY_ALLOWLIST`.
  *
- * NON-GOALS, enforced by the absence of such code: no project ACL, no workspace object,
- * no multi-tenant partition and no Pitlane concept.
+ * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
-
 /** The three local roles. A service/timer principal carries writer or owner capability. */
 export const ROLES = ['reader', 'writer', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
@@ -127,6 +125,8 @@ export const READER_WHITELIST = {
   'transcripts.read': { capability: 'transcript.read', surface: 'rest' },
   'realtime.output.read': { capability: 'realtime.read', surface: 'ws' },
   'metadata.read': { capability: 'metadata.read', surface: 'rest' },
+  'mcp.tool.read': { capability: 'metadata.read', surface: 'mcp' },
+  'files.read': { capability: 'project.read', surface: 'file' },
 } as const satisfies Readonly<Record<string, ReaderWhitelistEntry>>;
 
 /** A non-browse operation and the capability it consumes. */

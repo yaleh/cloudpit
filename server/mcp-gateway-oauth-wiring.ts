@@ -15,9 +15,11 @@ import {
     sessionsService,
 } from './modules/providers/index.js';
 import { sessionHostManager } from './modules/session-hosts/index.js';
-import { oauthClientsDb, projectsDb, sessionDraftsDb, sessionsDb } from './modules/database/index.js';
+import { oauthClientsDb, projectsDb, sessionDraftsDb, sessionsDb, userDb } from './modules/database/index.js';
 import { createProject, findProjectByPath } from './modules/projects/index.js';
 import { credentialVerifier, authenticateToken } from './modules/auth/index.js';
+import { createMcpToolAuthorizer } from './modules/auth/shared-instance/mcp-gate.js';
+import { isSharedInstanceEnabled } from './modules/auth/shared-instance/mode.js';
 import {
     DEBUG_AGENT_CONTROL_PLANE_PATH,
     DEBUG_AGENT_PROVIDER_ID,
@@ -294,27 +296,19 @@ const mcpGateway = mountMcpGateway(
         tokens: accessTokensService,
         oauth: mcpOauth,
         control: chatControl,
-        // AC-246's target gate, WIRED in production here
-        // (gap-mcp-resolve-deps-production-wiring). Supplying `resolveDeps` turns
-        // the gateway's resolution gate on for every tool the mount registers, so
-        // a `project` / `session` argument may name its target: an exact id still
-        // wins verbatim, a unique title substring resolves, and an ambiguous or
-        // unknown reference is refused with the candidate list instead of being
-        // acted on. Before this it was never supplied, so `resolveInputTargets`
-        // short-circuited to the raw handler and `sessions_list({ project: "…" })`
-        // / `quay_snapshot({ project: "…" })` passed a name straight into the
-        // strict id lookup, which answered `PROJECT_NOT_FOUND`.
-        //
-        // Both lists carry ACTIVE entries only, read synchronously so the gate is
-        // one indexed SELECT per call. `getProjectPaths()` is the non-archived
-        // project listing; `getAllSessions()` is EVERY stored non-archived session
-        // (not a recents page), so a valid session id that sits past the first
-        // page is still resolved by its exact id rather than refused. The project
-        // TITLE is the same string `projects_list` reports as `name`: the row's
-        // custom display name, else the directory basename. Each project also
-        // carries its stored directory PATH (AC-333), so a caller holding the path
-        // resolves by the path layer even when the title alone would be ambiguous;
-        // sessions carry none — they have no path to address.
+        // MU-06: the shared-instance role gate. Reads the live account role per
+        // tool call (so a disable/downgrade takes effect immediately) and is a
+        // pass-through when SHARED_INSTANCE is off.
+        sharedInstance: createMcpToolAuthorizer({
+            enabled: isSharedInstanceEnabled,
+            resolveRole: (userId) => userDb.findAccountById(Number(userId))?.role ?? null,
+            audit: (record) => console.info(`[shared-instance] mcp ${JSON.stringify(record)}`),
+        }),
+        // AC-246's target gate (gap-mcp-resolve-deps-production-wiring): an exact
+        // id wins verbatim, a unique title/path resolves, and an ambiguous or
+        // unknown reference is refused. Both lists are ACTIVE-only, read
+        // synchronously (one indexed SELECT per call); projects also carry the
+        // stored directory path (AC-333), sessions have no path to address.
         resolveDeps: {
             listProjects: () =>
                 projectsDb.getProjectPaths().map((row) => ({

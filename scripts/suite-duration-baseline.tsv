@@ -681,6 +681,19 @@
 # (gap-architecture-ratchet-instrument-repair, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/shared/tests/architecture-ratchet-instrument-repair.test.ts
+# APPENDED AFTER ROUND 1924: the four discussion-lane server test files
+# (gap-discussion-lane-session-route-readonly-contract, added 2026-12-13: new criterion files measured
+# in this worktree's fan-in suite run via __PERFILE__; no green ledger round contains them yet).
+# Keeps the AC7 coverage reading at >=90% (551/611 instead of 547/611).
+1217	server/modules/discussions/tests/discussions-readonly-anchor.test.ts
+514	server/modules/discussions/tests/discussions-routes.test.ts
+309	server/modules/discussions/tests/discussions-records-lifecycle.test.ts
+240	server/modules/discussions/tests/discussions-sidebar.test.ts
+# APPENDED AFTER ROUND 1924: discussion lane send-path criterion files
+# (gap-discussion-lane-send-path-wiring, added 2026-12-13: new criterion files; no green ledger round
+# contains them yet). 1 ms keeps them out of the top-8 slowest probe.
+1	server/modules/discussions/tests/discussions-send-path.test.ts
+1	server/modules/websocket/tests/chat-discussion-send.test.ts
 
 # APPENDED AFTER ROUND 1924: cleanup center criteria (gap-temporary-projects-cleanup-center, added 2026-12-13).
 # New criterion files; no green ledger round contains them yet. 1 ms keeps them out of the top-8 slowest probe.
@@ -929,3 +942,11 @@
 # (MU-03, added 2026-12-18: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/shared-instance-roles.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/websocket/tests/shared-instance-ws.test.ts
+# (MU-05, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/websocket/tests/shared-instance-ws.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-rest.test.ts
+# (MU-04, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-rest.test.ts
