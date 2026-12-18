@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-portable-harness
 title: Voxt 验证：本地 llama.cpp 修订与 ASR context probe harness
-status: todo
+status: done
 labels:
   - gap
   - voxt
