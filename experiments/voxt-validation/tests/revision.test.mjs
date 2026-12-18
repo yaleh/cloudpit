@@ -5,6 +5,7 @@ import {
   buildRevisionSystemText,
   buildRevisionUserText,
   configKey,
+  loadAsrOutputs,
   parseRevisionOutput,
   REVISION_MODES,
   ASR_CONTEXTS,
@@ -50,4 +51,12 @@ test('configKey is stable', () => {
 test('revision server is loopback-only', () => {
   assert.equal(assertLoopback('http://127.0.0.1:18081'), 'http://127.0.0.1:18081');
   assert.throws(() => assertLoopback('https://example.com'), /loopback/);
+});
+
+test('ASR loader maps MOSS native arm labels to all three contexts', () => {
+  const map = loadAsrOutputs('/data/home/yale/voice-validation-data');
+  for (const context of ['no-context', 'project-index-hotwords', 'oracle-hotwords']) {
+    const keys = [...map.keys()].filter((key) => key.startsWith(`moss-transcribe-diarize-0.9b|${context}|`));
+    assert.equal(keys.length, 48, `${context} should have 48 MOSS rows`);
+  }
 });

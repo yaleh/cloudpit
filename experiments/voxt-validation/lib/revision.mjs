@@ -119,8 +119,8 @@ const ASR_FILES = [
   { model: 'qwen3-asr-1.7b', file: 'qwen3-asr-project-index.jsonl', arms: { 'project-index-hotwords': 'project-index-hotwords' } },
   { model: 'qwen3-asr-0.6b', file: 'qwen3-asr.jsonl', arms: { 'no-context': 'no-context', 'oracle-hotwords': 'oracle-hotwords' } },
   { model: 'qwen3-asr-0.6b', file: 'qwen3-asr-project-index.jsonl', arms: { 'project-index-hotwords': 'project-index-hotwords' } },
-  { model: 'moss-transcribe-diarize-0.9b', file: 'moss.jsonl', arms: { 'no-context': 'no-hotwords', 'oracle-hotwords': 'hotwords' } },
-  { model: 'moss-transcribe-diarize-0.9b', file: 'moss-project-index.jsonl', arms: { 'project-index-hotwords': 'hotwords' } },
+  { model: 'moss-transcribe-diarize-0.9b', file: 'moss.jsonl', arms: { 'no-hotwords': 'no-context', hotwords: 'oracle-hotwords' } },
+  { model: 'moss-transcribe-diarize-0.9b', file: 'moss-project-index.jsonl', arms: { hotwords: 'project-index-hotwords' } },
 ];
 
 /** Load the GOAL-066 final ASR outputs into model|context|sampleId -> row. */
