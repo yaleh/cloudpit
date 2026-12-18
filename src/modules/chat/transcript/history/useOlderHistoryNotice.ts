@@ -3,32 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OlderHistoryState } from '@/modules/chat-session';
 
 /**
- * The lifecycle behind the pane-level older-history status surface.
- *
- * The bar lives in the scroll content, so the anchor restore (AC-216) that
- * keeps the reader's row in place can carry the control out of view. The
- * reader then loses the count, the completed-read chip, the in-flight spinner
- * and the failure/Retry along with it. The notice drawn by `OlderHistoryNotice`
- * is the operation-level surface: it is portalled outside the scroll content,
- * so every accepted operation is reported from its first moment to its result,
- * whether or not the bar is still on screen.
- *
- * The lifecycle is the operation's, not a render's:
- *
- * - `loading` is announced when the selector enters its in-flight arm — the
- *   moment the read is accepted, never after data growth — and stays until the
- *   operation settles. It is sticky: ordinary scrolling must not erase the
- *   fact that a read is pending.
- * - `error` is announced by the selector's settled `error` reading. It is
- *   sticky too: an unresolved failure is exactly the state the reader must not
- *   be able to lose by scrolling, so it is cleared only by the next attempt
- *   (which announces `loading`) or by leaving the failure state.
- * - success is transient, preserving the existing 4 s reading: one older page
- *   and `Load all` report their own copy, and a local reveal (`Show earlier` /
- *   `Show all`) reports held-row semantics that never claim a network read.
- *
- * Exactly one surface draws: the bar remains the only `[data-older-history]`
- * control, and the notice carries no second control marker.
+ * The lifecycle behind the pane-level older-history status surface, portalled
+ * outside the scroll content: every accepted operation is reported from its
+ * first moment to its result, even after the anchor restore carries the bar
+ * out of view. `loading` starts in the selector's in-flight arm and stays
+ * until the operation settles; `error` is sticky until the next attempt
+ * (scrolling never erases a pending or failed read); success keeps its 4 s
+ * reading, with page / `Load all` / local-reveal copy separate. One `[data-older-history]` control: the bar.
  */
 export const NOTICE_VISIBLE_MS = 4_000;
 /**

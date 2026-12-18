@@ -9,38 +9,14 @@ import { useOlderHistoryNotice } from '@/modules/chat/transcript/history/useOlde
 /**
  * The single older-history control at the top of the transcript.
  *
- * One state selector feeds this component, and it renders exactly one surface
- * per pane, carrying its state on `data-older-history` so a test or an e2e
- * reading never has to match the copy. The four states are the selector's, not
- * a second decision made here:
- *
- * - `loading` — a press is already on its way; the bar reports it with a
- *   spinner and keeps the actions drawn but `aria-disabled` (a slow automatic
- *   prefetch must not leave the reader without a manual entry — a press that
- *   lands in this window is queued by the dispatcher, never fired twice). A
- *   full-transcript read is not a page the dispatcher can queue behind, so it
- *   shows the spinner alone.
- * - `error` — the last older-page read failed. The last count stays on screen
- *   and a manual `Retry` is offered; the reason is short copy, never raw JSON.
- * - `page` — a network older page remains. `Load earlier messages` reads one
- *   page; `Load all messages` reads the rest.
- * - `local` — every row is already held and only the drawn window is narrower
- *   than the held rows. `Show earlier messages` / `Show all messages` widen it
- *   without a network read.
- * - `exhausted` — nothing older is left. The marker stays (a zero-height
- *   element) because "no older page" is a reading too, and readers of the
- *   instrument (the AC-110 e2e case) assert it directly.
- *
- * Visually it is a quiet History capsule: a count chip with a History icon, a
- * tabular `{loaded} / {total}` reading and a thin progress track, then an
- * outlined primary pill with an up-arrow and a ghost secondary action. Every
- * colour is a design token, so light and dark read from the same classes.
- *
- * The progress numerator is `loaded` — raw persisted rows held — not `shown`,
- * the folded rows the transcript draws. Folding (thinking bursts, Monitor runs)
- * is a rendering detail: a 319-row session can draw 222 rows, and a progress
- * reading off `shown` would never reach its total. `shown` stays on the marker
- * as `data-older-history-shown` for readers that need the drawn count.
+ * One selector feeds this component and it renders exactly one surface per
+ * pane, carrying its state on `data-older-history`. The states are the
+ * selector's: `loading` keeps the actions drawn but `aria-disabled` (a press
+ * here is queued by the dispatcher, never fired twice), `error` keeps the last
+ * count and offers `Retry`, `page` reads one network page or the rest,
+ * `local` widens the drawn window over held rows, and `exhausted` leaves a
+ * zero-height marker (itself a reading the e2e case asserts).
+ * The progress numerator is `loaded` (raw persisted rows held), never `shown`; the marker keeps the drawn count.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
