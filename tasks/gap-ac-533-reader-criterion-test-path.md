@@ -11,8 +11,8 @@ labels:
 parent: null
 children: []
 extra:
-  schema: execution
   goal: GOAL-067
+  schema: execution
 goal_ac: AC-533
 ---
 ## Proposal
@@ -46,11 +46,11 @@ AC-533 的 criterion 逐字点名 `npx tsx --tsconfig server/tsconfig.json --tes
 - [ ] 单用户回归：`SHARED_INSTANCE` 关闭时同一批既有项目/会话/消息操作全部放行且无角色门；现有 `shared-instance-*` 测试无回归。
 - [ ] `node scripts/reseal-change-impact-pins.mjs --test server/modules/auth/tests/shared-instance-reader.test.ts --task gap-ac-533-reader-criterion-test-path` 退出 0；`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（duration baseline 覆盖与格式判据仍绿）。
 - [ ] `npx tsc --noEmit -p server/tsconfig.json` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-reader.test.ts scripts/suite-duration-baseline.tsv` 退出 0。
-- [ ] 合并 develop 后 `quay goal gate AC-533 --store --root <主检出>` 记录 verdict=pass，`payload.treeSha` 等于当时 HEAD 的树。（待外部：只能在本任务落地并合入 develop 后由 goal driver 复录。）
+- [ ] 合并 develop 后由 goal driver 复录 `quay goal gate AC-533 --store --root <主检出>` 为 verdict=pass 且 `payload.treeSha` 等于当时 HEAD 的树（待外部）。
 
 ## DoD
 
-主检出上 AC-533 的 criterion 命令逐字退出 0：Reader 能浏览允许的项目/会话/历史 transcript/实时输出/必要元数据，REST、WS、MCP、代理、文件、terminal、端口转发和隐式启动的所有写入口在服务端被拒绝且无副作用；未分类入口默认拒绝；单用户模式无回归。goal gate 记录 pass 且 treeSha 与当前树一致。quarantine 的旧测试文件保留自己的职责，但 AC-533 的判据路径必须真实存在并通过；只改 task 文件、只改判据文字、或只写文档都不算完成。
+主检出上 AC-533 的 criterion 命令逐字退出 0：Reader 能浏览允许的项目/会话/历史 transcript/实时输出/必要元数据，REST、WS、MCP、代理、文件、terminal、端口转发和隐式启动的所有写入口在服务端被拒绝且无副作用；未分类入口默认拒绝；单用户模式无回归。goal gate 记录 pass 且 treeSha 与当前树一致。既有的分面测试文件保留自己的职责，但 AC-533 的判据路径必须真实存在并通过；只改 task 文件、只改判据文字、或只写文档都不算完成。
 
 ## Evidence
 
