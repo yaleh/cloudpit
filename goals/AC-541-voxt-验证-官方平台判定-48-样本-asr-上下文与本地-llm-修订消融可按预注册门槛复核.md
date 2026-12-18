@@ -1,7 +1,7 @@
 ---
 id: AC-541
 title: Voxt 验证：官方平台判定、48 样本 ASR 上下文与本地 LLM 修订消融可按预注册门槛复核
-status: draft
+status: active
 kind: criterion
 goal: GOAL-068
 criterion: node experiments/voxt-validation/check-goal.mjs --prereg
@@ -20,4 +20,15 @@ expect: exit 0，且 check-goal.mjs 逐条断言 GOAL-068 退出条件 1–7：(
   cpu-run → scoring-report。
 origin: GOAL-068；用户 2026-12-18 要求实际验证 Voxt 可移植机制并区分原生 Apple 实现。criterion 先以
   draft 占位，待 experiments/voxt-validation/check-goal.mjs 落地后激活。
+activatedAt: 2026-12-18T05:08:10.914Z
+statusLog:
+  - at: 2026-12-18T05:08:10.914Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-18T05:08:10.913Z
 ---
