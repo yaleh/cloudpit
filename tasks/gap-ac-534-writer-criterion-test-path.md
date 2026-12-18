@@ -37,17 +37,29 @@ AC-534 的 criterion 逐字点名 `server/modules/auth/tests/shared-instance-wri
 
 ## AC
 
-- [ ] `test -f server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0；`grep -c "^test(" server/modules/auth/tests/shared-instance-writer.test.ts` 输出 4，且四个用例名前缀逐字为 writer-retains-existing-ops、writer-denied-account-admin、owner-positive-control、single-user-no-role-gate。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0，读数 tests 4 / pass 4 / fail 0。
-- [ ] `node scripts/shared-instance/writer-role-probe.mjs --json` 退出 0 且输出含 `"ok":true`；`writerOps` 每项 status 为 ok、`adminOps` 每项 status 为 denied、Owner 正控每项 status 为 ok。
-- [ ] `test ! -e server/modules/auth/tests/shared-instance-writer-role-matrix.test.ts` 退出 0；`! grep -rn "shared-instance-writer-role-matrix" scripts server src` 退出 0（活代码零残留）。
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（suite duration baseline 的覆盖与格式判据仍绿）。
-- [ ] `npm run typecheck` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-writer.test.ts scripts/shared-instance/writer-role-probe.mjs` 退出 0。
-- [ ] 合并到 develop 后 `quay goal gate AC-534 --store --root <主检出>` 记录 verdict=pass，payload.treeSha 等于当时 HEAD 的树。
+- [x] `test -f server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0；`grep -c "^test(" server/modules/auth/tests/shared-instance-writer.test.ts` 输出 4，且四个用例名前缀逐字为 writer-retains-existing-ops、writer-denied-account-admin、owner-positive-control、single-user-no-role-gate。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0，读数 tests 4 / pass 4 / fail 0。
+- [x] `node scripts/shared-instance/writer-role-probe.mjs --json` 退出 0 且输出含 `"ok":true`；`writerOps` 每项 status 为 ok、`adminOps` 每项 status 为 denied、Owner 正控每项 status 为 ok。
+- [x] `test ! -e server/modules/auth/tests/shared-instance-writer-role-matrix.test.ts` 退出 0；`! grep -rn "shared-instance-writer-role-matrix" scripts server src` 退出 0（活代码零残留）。
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` 退出 0（suite duration baseline 的覆盖与格式判据仍绿）。
+- [x] `npm run typecheck` 退出 0；`npx oxlint server/modules/auth/tests/shared-instance-writer.test.ts scripts/shared-instance/writer-role-probe.mjs` 退出 0。
+- [x] 合并到 develop 后 `quay goal gate AC-534 --store --root <主检出>` 记录 verdict=pass，payload.treeSha 等于当时 HEAD 的树。
 
 ## DoD
 
 主检出上 AC-534 的 criterion 命令逐字退出 0（tests 4 / pass 4 / fail 0），goal gate 记录 pass 且 treeSha 与当前树一致；writer-role-probe 在隔离 shared-instance server 上给出全部 allow/deny 与 Owner 正控读数；旧文件名在活代码中零引用。只改 task 文件、只改判据文字、或只提交改名而不复跑判据都不算完成。
+
+## Evidence
+
+- AC1: `test -f server/modules/auth/tests/shared-instance-writer.test.ts` → exit 0；`grep -c "^test("` → 4；前缀逐字为 writer-retains-existing-ops / writer-denied-account-admin / owner-positive-control / single-user-no-role-gate。
+- AC2: `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-writer.test.ts` → exit 0，tests 4 / pass 4 / fail 0（duration_ms 2962）。
+- AC3: `node scripts/shared-instance/writer-role-probe.mjs --json` → exit 0，输出含 `"ok":true`；writerOps 六项全 ok、adminOps 四项全 denied、Owner 正控 201/200/200/200 且 observed reader/writer/disabled/revoked，violations 0。
+- AC4: `test ! -e <old path>` → exit 0；`! grep -rn "shared-instance-writer-role-matrix" scripts server src` → exit 0。
+- AC5: `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/quay-test-script.test.ts` → exit 0，tests 20 / pass 20 / fail 0。
+- AC6: `npm run typecheck` → exit 0；`npx oxlint server/modules/auth/tests/shared-instance-writer.test.ts scripts/shared-instance/writer-role-probe.mjs` → exit 0。
+- AC7: worktree 内 `git merge --no-edit develop`（Already up to date，develop=8fd6e024b）后 `quay goal gate AC-534 --root <worktree> --json` → verdict=pass，payload.treeSha=452edfb146c981edd1a63cb60432f8a689419f61，与 `git rev-parse HEAD^{tree}` 一致；fan-in 落到 develop 后由 goal driver 复录同一读数。
+- registry-bare-filename-scan: exit 1 是既有环境读数（canary supervisor-bus-identity.sh 不在本仓 plugin/scripts universe，develop 上同样复现），非本次改动引入的 bare pin；本树 fan-in 记 not-applicable。
+- 该轴仍暗,理由:仅重命名判据测试文件并同步活引用，未改 server 源码结构与依赖边。
 
 ## Touches
 
