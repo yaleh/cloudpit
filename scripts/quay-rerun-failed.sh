@@ -22,7 +22,17 @@
 #   each named file to the runner that actually owns it:
 #
 #       e2e/*.spec.ts   -> node_modules/.bin/playwright test <spec>        (the e2e lane's runner)
-#       everything else -> bash scripts/test.sh --root <worktree> <file>   (server/client lanes)
+#       static/<stage>  -> QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh (the static stages)
+#       *.test.*|*.spec.* -> bash scripts/test.sh --root <worktree> <file>   (server/client lanes)
+#       anything else   -> the static stages, same as static/<stage>        (never the vitest lane)
+#
+# The last two rules are why the stage marker exists. scripts/test.sh records a failing
+# typecheck/lint as `not ok - static/<stage>: …` (a pathless head would make the round
+# unattributable to quay and the develop baseline A/B would never run), and a named source file
+# is exactly what that stage has to rerun. Feeding a non-test path to the client lane instead is
+# a VACUOUS GREEN — vitest's include is `src/**`, so it executes 0 tests and the driver reads
+# `rerun-green` for a real type error. Stage reds are deterministic, so rerunning the stage is
+# the honest reading; the stage set is small (typecheck + lint ≈ 45 s, under RERUN_TIMEOUT_MS).
 #
 # ⛔ THIS SCRIPT ONLY DISPATCHES. It never retries, never swallows a failure, never turns a red
 #    green: every runner's exit status is forwarded and ANY non-zero makes the whole script
@@ -64,15 +74,34 @@ fi
 cd "$WORKTREE" || { echo "quay-rerun-failed: cannot cd into $WORKTREE" >&2; exit 2; }
 
 rc_all=0
+# run_static_stages <why>: rerun the two static stages in this worktree, through the same entry
+# that records them (`__PERFILE__ typecheck|lint …`, `not ok - static/<stage>: …`), so the rerun
+# log is attributable to quay on both the task and the baseline side. `--root` is consumed by
+# test.sh; no positional files, which is what keeps the static stages ON (a positional
+# invocation skips them by design).
+run_static_stages() {
+  echo "quay-rerun-failed: $1 -> scripts/test.sh static stages (typecheck + lint)" >&2
+  QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh --root "$WORKTREE"
+}
+
 for f in "${FILES[@]}"; do
   case "$f" in
     e2e/*.spec.ts)
       echo "quay-rerun-failed: $f -> playwright (e2e lane runner)" >&2
       node_modules/.bin/playwright test "$f"
       ;;
-    *)
+    static/*)
+      run_static_stages "$f"
+      ;;
+    *.test.*|*.spec.*)
       echo "quay-rerun-failed: $f -> scripts/test.sh (server/client lanes)" >&2
       bash scripts/test.sh --root "$WORKTREE" "$f"
+      ;;
+    *)
+      # A named non-test path can only come from a static-stage attribution (test.sh names the
+      # stage as `static/<stage>`; other producers would be new). Rerun the stages: this is
+      # non-vacuous, while `test.sh <non-test path>` would report 0 tests and read green.
+      run_static_stages "$f (non-test path)"
       ;;
   esac
   rc=$?
