@@ -71,10 +71,23 @@ export type ApprovalLedgerQuery = {
   readonly limit?: number;
 };
 
-/** The one persistence port; `insert` is the only write verb. */
+/**
+ * The one persistence port; `insert` is the only write verb.
+ *
+ * `inserted` is the reservation's outcome, not decoration: two processes can
+ * both read "no row for this key" and then race the insert, and the loser's
+ * `ON CONFLICT DO NOTHING` is a silent no-op. Only the process that really
+ * inserted the row may apply the business effect; the loser must report
+ * `idempotent` and apply nothing.
+ */
+export type ApprovalInsertResult = {
+  readonly entry: ApprovalLedgerEntry;
+  readonly inserted: boolean;
+};
+
 export type ApprovalLedgerStore = {
   findByIdempotencyKey(key: string): ApprovalLedgerEntry | null;
-  insert(entry: Omit<ApprovalLedgerEntry, 'id'>): ApprovalLedgerEntry;
+  insert(entry: Omit<ApprovalLedgerEntry, 'id'>): ApprovalInsertResult;
   query(filter: ApprovalLedgerQuery): ApprovalLedgerEntry[];
 };
 
@@ -112,7 +125,8 @@ export function createSqliteApprovalLedgerStore(): ApprovalLedgerStore {
       const db = getConnection();
       // `ON CONFLICT ... DO NOTHING` is the concurrency guarantee: the winner's
       // row survives and the loser reads it back instead of inserting a second.
-      db.prepare(
+      // `changes` says which side of that race this call was on.
+      const outcome = db.prepare(
         `INSERT INTO shared_instance_approval_ledger
          (at, actor_user_id, actor_role, capability, surface, operation, target,
           decision, result, reason, idempotency_key)
@@ -134,7 +148,7 @@ export function createSqliteApprovalLedgerStore(): ApprovalLedgerStore {
       const row = db
         .prepare(`${SELECT_COLUMNS} WHERE idempotency_key = ?`)
         .get(entry.idempotencyKey) as ApprovalLedgerRow;
-      return toEntry(row);
+      return { entry: toEntry(row), inserted: outcome.changes === 1 };
     },
 
     query(filter) {

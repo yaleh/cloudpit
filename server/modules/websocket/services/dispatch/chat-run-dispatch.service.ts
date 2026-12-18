@@ -34,6 +34,21 @@ export type ChatRunDispatchDependencies = {
   runtime: ProviderRuntimeGateway;
   /** Test seam: replaces the default that discards a client-supplied `options.env`. */
   dropClientEnv?: (options: AnyRecord) => AnyRecord;
+  /**
+   * Re-decides the caller's authority at the write commit point (GOAL-067 /
+   * MU-10). `beforeRun` can await slow work — an edit's host close and rewind
+   * above all — and an Owner may revoke or downgrade the account inside that
+   * window. The frame already passed the gate when it arrived, so without a
+   * second reading the provider would still be entered for a caller who no
+   * longer holds the capability: a write that outlives its authorization.
+   *
+   * `null` means "no gate on this transport" (single-user installs), which keeps
+   * the shipped behaviour byte-for-byte. A non-null, disallowing verdict aborts
+   * the dispatch before `runtime.run` — the provider is never entered, the run
+   * is settled as failed, and an already-confirmed write from before the
+   * revocation is left untouched.
+   */
+  reauthorizeWrite?: (userId: string | number | null) => { allowed: boolean; reason: string } | null;
 };
 
 /**
@@ -326,6 +341,18 @@ export async function dispatchRun(
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
     await beforeRun?.(run, { busyAccepted });
+    // The write commit point: re-read the caller's authority AFTER the work
+    // `beforeRun` may have awaited, and before the provider is entered. A
+    // revocation or downgrade in that window refuses the write here, so it
+    // never reaches the runtime — no half-write, no post-revocation effect.
+    const recheck = dependencies.reauthorizeWrite?.(userId) ?? null;
+    if (recheck !== null && !recheck.allowed) {
+      throw new AppError('The caller is no longer allowed to write to this session.', {
+        code: 'AUTHORIZATION_REVOKED',
+        statusCode: 403,
+        details: { reason: recheck.reason },
+      });
+    }
     await dependencies.runtime.run(provider, command, runtimeOptions, run.writer);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);

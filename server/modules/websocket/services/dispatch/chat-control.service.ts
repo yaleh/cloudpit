@@ -464,6 +464,17 @@ type ChatControlDependencies = {
   }) => void;
   /** The discussion lane; defaults to the port composition installs (null before it). */
   discussions?: DiscussionSessionResolver;
+  /**
+   * The write commit-point re-check (GOAL-067 / MU-10), forwarded to
+   * `dispatchRun` unchanged.
+   *
+   * It is carried on this bag rather than resolved here because only the
+   * transport that bound the Principal can re-read it: the WebSocket gateway
+   * installs it per connection. Absent in single-user mode (and for MCP /
+   * scheduled callers, whose identity is re-resolved per call anyway), where
+   * `dispatchRun` leaves the path byte-for-byte unchanged.
+   */
+  reauthorizeWrite?: (userId: string | number | null) => { allowed: boolean; reason: string } | null;
 };
 
 function discussionLane(dependencies: ChatControlDependencies): DiscussionSessionResolver | null {
