@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-voice-realtime-flat-25-files
 title: "architecture-analysis: 25 flat files / 51 entities / fanOut 108
   (tooManyFiles + tooManyEntities); four files exceed 260 lines (724, 674, 519,
   480) and the package's local import gr"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
