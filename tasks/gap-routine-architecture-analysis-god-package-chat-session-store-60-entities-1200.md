@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-chat-session-store-60-entities
 title: "architecture-analysis: 14 files / 60 entities / fanIn 11 / fanOut 142
   (tooManyEntities); the entity concentration is dominated by sessionStore.ts at
   1,200 lines — ~4.6x its largest"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
