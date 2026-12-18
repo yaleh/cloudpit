@@ -13,8 +13,9 @@
  *
  * The identity router runs first: its own paths are the only `public` rows the
  * gate hands over, and every other `/api` request reaches the gate. The wiring
- * returns the services it built so a criterion can create the bootstrap accounts
- * without a second production instance.
+ * returns the services it built so the ONE account/session/token view can also
+ * back the WebSocket gate (GOAL-067 / MU-05) — and so a criterion can create the
+ * bootstrap accounts without a second production instance.
  */
 
 import type { Express } from 'express';
@@ -37,11 +38,17 @@ export type SharedInstanceRestWiring = {
 };
 
 /**
- * Mounts the shared-instance REST surface when the mode is enabled.
+ * Builds the account/session/token services for shared-instance mode.
  *
- * @returns the wiring, or null when the install is single-user (nothing mounted).
+ * The composition root calls this ONCE and hands the same wiring to the REST
+ * mount and the WebSocket composition (GOAL-067 / MU-05). One instance matters:
+ * `accounts` holds the live-connection registry a revocation closes, so a second
+ * account view built for the socket would leave an Owner's disable/revoke
+ * reaching only the HTTP side.
+ *
+ * @returns the wiring, or null when the install is single-user.
  */
-export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWiring | null {
+export function createSharedInstanceServices(): SharedInstanceRestWiring | null {
   if (!isSharedInstanceEnabled()) return null;
 
   const accounts = createAccountService({ accounts: userDb });
@@ -50,7 +57,25 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
     secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET,
   });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
-  const auth = createSharedInstanceAuth({ sessions, tokens });
+  return { accounts, sessions, tokens };
+}
+
+/**
+ * Mounts the shared-instance REST surface when the mode is enabled.
+ *
+ * The wiring is RETURNED (not just built) because the composition root hands the
+ * same services to the WebSocket composition: `accounts` owns the live-connection
+ * registry a disable/revoke closes, so a second account view would leave an
+ * Owner's action reaching only the HTTP side.
+ *
+ * @returns the wiring, or null when the install is single-user (nothing mounted).
+ */
+export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWiring | null {
+  const resolved = createSharedInstanceServices();
+  if (resolved === null) return null;
+
+  const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
+  const { accounts, sessions, tokens } = resolved;
 
   app.use(
     '/api',
@@ -58,5 +83,5 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
     createRestGate({ auth }),
   );
 
-  return { accounts, sessions, tokens };
+  return resolved;
 }

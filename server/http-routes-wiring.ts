@@ -2,7 +2,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 
 import { authRoutes, authenticateToken, createAuthRequestLogger, validateApiKey } from './modules/auth/index.js';
-import { mountSharedInstanceRestGate } from './modules/auth/shared-instance-rest-wiring.js';
+import { mountSharedInstanceRestGate, type SharedInstanceRestWiring } from './modules/auth/shared-instance-rest-wiring.js';
 import { createRemoteAccessModule } from './cloud-wiring.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
@@ -89,7 +89,7 @@ export function mountHttpRoutes(input: {
     voice: VoiceRealtimeSeamsWiring;
 }): {
     accessTokensService: ReturnType<typeof createAccessTokensService>;
-    oauthStore: ReturnType<typeof createOAuthStore>;
+    oauthStore: ReturnType<typeof createOAuthStore>; sharedInstance: SharedInstanceRestWiring | null;
 } {
     const {
         app,
@@ -152,7 +152,7 @@ app.use('/api/auth', createAuthRequestLogger());
 app.use('/api/auth', authRoutes);
 
 // The shared-instance gate is opt-in; a single-user install mounts nothing here.
-mountSharedInstanceRestGate(app);
+const sharedInstance = mountSharedInstanceRestGate(app);
 
 // File Tree API Routes (protected)
 app.use('/api/file-tree', authenticateToken, fileTreeRoutes);
@@ -432,5 +432,5 @@ app.use(
 // every name it will serve; see `voice.routes.ts`.
 app.use('/voice-client', voiceClientAssetRoutes);
 
-    return { accessTokensService, oauthStore };
+    return { accessTokensService, oauthStore, sharedInstance };
 }
