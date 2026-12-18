@@ -3,21 +3,21 @@
   "generatedBy": "scripts/shared-instance/entry-audit.mjs --json",
   "note": "Entry inventory for the shared-instance Reader/Writer/Owner audit; source of truth for docs/security/shared-instance-entry-audit.md.",
   "counts": {
-    "restMounts": 49,
+    "restMounts": 50,
     "wsPaths": 5,
     "wsTypes": 18,
     "mcpTools": 38,
     "processEntries": 5,
-    "total": 115,
+    "total": 116,
     "byCategory": {
       "auth": 10,
       "file": 9,
       "implicit-launch": 20,
       "mcp": 39,
-      "middleware": 5,
+      "middleware": 6,
       "port-forward": 3,
       "proxy": 12,
-      "rest": 49,
+      "rest": 50,
       "static": 2,
       "terminal": 1,
       "write": 26,
@@ -799,6 +799,44 @@
       "discovery": "scanned"
     },
     {
+      "id": "rest:/api#139",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "apikey-optional",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "optional API-key validation when configured",
+      "file": "server/http-routes-wiring.ts",
+      "line": 139,
+      "anchor": "app.use('/api'",
+      "surface": "/api",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api#shared-instance-gate",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "shared-instance session cookie or CLI/MCP bearer token",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "mounts the shared-instance identity router and the REST authorization middleware; a denied request reaches no handler, so it has no side effect",
+      "file": "server/modules/auth/shared-instance-rest-wiring.ts",
+      "line": 55,
+      "anchor": "app.use(",
+      "surface": "/api",
+      "discovery": "scanned"
+    },
+    {
       "id": "rest:/api/architecture",
       "kind": "mount",
       "transport": "rest",
@@ -1366,24 +1404,6 @@
       "discovery": "scanned"
     },
     {
-      "id": "rest:/api/settings/features",
-      "kind": "mount",
-      "transport": "rest",
-      "categories": [
-        "rest"
-      ],
-      "authToday": "jwt",
-      "operationClass": "read",
-      "readerDecision": "allow",
-      "writerOwner": "service",
-      "sideEffects": "feature flag reading",
-      "file": "server/modules/settings/index.ts",
-      "line": 113,
-      "anchor": "app.use(\n        '/api/settings/features'",
-      "surface": "/api/settings/features",
-      "discovery": "scanned"
-    },
-    {
       "id": "rest:/api/settings#118",
       "kind": "mount",
       "transport": "rest",
@@ -1399,6 +1419,24 @@
       "line": 118,
       "anchor": "app.use('/api/settings'",
       "surface": "/api/settings",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/settings/features",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "feature flag reading",
+      "file": "server/modules/settings/index.ts",
+      "line": 113,
+      "anchor": "app.use(\n        '/api/settings/features'",
+      "surface": "/api/settings/features",
       "discovery": "scanned"
     },
     {
@@ -1514,25 +1552,6 @@
       "line": 165,
       "anchor": "app.use('/api/worktrees'",
       "surface": "/api/worktrees",
-      "discovery": "scanned"
-    },
-    {
-      "id": "rest:/api#139",
-      "kind": "mount",
-      "transport": "rest",
-      "categories": [
-        "rest",
-        "middleware"
-      ],
-      "authToday": "apikey-optional",
-      "operationClass": "middleware",
-      "readerDecision": "n/a",
-      "writerOwner": "service",
-      "sideEffects": "optional API-key validation when configured",
-      "file": "server/http-routes-wiring.ts",
-      "line": 139,
-      "anchor": "app.use('/api'",
-      "surface": "/api",
       "discovery": "scanned"
     },
     {

@@ -2,6 +2,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import cors from 'cors';
 
 import { authRoutes, authenticateToken, createAuthRequestLogger, validateApiKey } from './modules/auth/index.js';
+import { mountSharedInstanceRestGate } from './modules/auth/shared-instance-rest-wiring.js';
 import { createRemoteAccessModule } from './cloud-wiring.js';
 import { taskmasterRoutes } from './modules/taskmaster/index.js';
 import { commandsRoutes } from './modules/commands/index.js';
@@ -146,6 +147,9 @@ app.use('/api/auth', createAuthRequestLogger());
 // Authentication routes (public)
 app.use('/api/auth', authRoutes);
 
+// The shared-instance gate is opt-in; a single-user install mounts nothing here.
+mountSharedInstanceRestGate(app);
+
 // File Tree API Routes (protected)
 app.use('/api/file-tree', authenticateToken, fileTreeRoutes);
 
@@ -157,13 +161,10 @@ app.use('/api/maintenance/projects', authenticateToken, projectMaintenanceRoutes
 
 // Chat attachment upload/serving (global ~/.cloudcli/assets store, protected)
 app.use('/api/assets', authenticateToken, assetsRoutes);
-
 // Git API Routes (protected)
 app.use('/api/git', authenticateToken, gitRoutes);
-
 // Git worktree management (protected)
 app.use('/api/worktrees', authenticateToken, worktreesRoutes);
-
 // TaskMaster API Routes (protected)
 app.use('/api/taskmaster', authenticateToken, taskmasterRoutes);
 
@@ -228,7 +229,6 @@ app.use('/api/notifications', authenticateToken, notificationRoutes);
 
 // User API Routes (protected)
 app.use('/api/user', authenticateToken, userRoutes);
-
 // Plugins API Routes (protected)
 app.use('/api/plugins', authenticateToken, pluginsRoutes);
 
