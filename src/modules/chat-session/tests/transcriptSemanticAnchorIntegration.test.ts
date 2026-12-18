@@ -165,6 +165,9 @@ type HarnessProps = {
   sessionKey: string;
 };
 
+/** A page read in flight owns the viewport until it commits; cases toggle this. */
+let pageLoadInFlight = false;
+
 function renderController(initial: HarnessProps) {
   const scrollHandlerRef = { current: vi.fn() };
   const requestOlderPageRef = { current: vi.fn() };
@@ -174,7 +177,7 @@ function renderController(initial: HarnessProps) {
       transcript: rows,
       isLoadingSessionMessages: false,
       isFirstOpenFillActive: false,
-      isPageLoadInFlight: () => false,
+      isPageLoadInFlight: () => pageLoadInFlight,
       hasOlderPage: false,
       paginationBusy: false,
       sessionKey,
@@ -207,6 +210,7 @@ function scrollReport(pane: HTMLDivElement) {
 
 beforeEach(() => {
   pendingFrames = [];
+  pageLoadInFlight = false;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     pendingFrames.push(callback);
     return pendingFrames.length;
@@ -262,6 +266,58 @@ describe('prepend and late row geometry', () => {
       `the late geometry must be corrected to the same wrapper coordinate; wrote ${JSON.stringify(fixture.writes)}`,
     ).toBe(true);
     expect(row.wrapper.getBoundingClientRect().top).toBe(50);
+  });
+
+  it('keeps the older-page operation authoritative while its read is in flight', () => {
+    const fixture = createPane();
+    const { result, rerender } = renderController({
+      rows: [{ id: 'row-0' }],
+      isActive: true,
+      sessionKey: 'project-1:session-a',
+    });
+    mountPane(result, fixture);
+    fixture.scrollTo(1400);
+    const row = addRow(fixture.pane, { viewportId: 'row:message:0', top: 50 });
+
+    // The automatic (top-edge) older-page path captures the operation's anchor
+    // without arming a control restore; the operation is the only placement.
+    const captured = result.current.captureReadingPosition(fixture.pane, 'prefetch');
+    assert.ok(captured?.operationAuthorization, 'the read must carry an operation authorization');
+    const authorization = captured!.operationAuthorization!;
+    pageLoadInFlight = true;
+    fixture.writes.length = 0;
+
+    // A slow response: commits while the read is in flight must not let the
+    // correction window settle to native, or the delayed prepend commit gets no
+    // placement (native anchoring does not compensate a re-keyed window).
+    act(() => {
+      rerender({ rows: [{ id: 'row-0' }], isActive: true, sessionKey: 'project-1:session-a' });
+    });
+    act(() => {
+      runFrames(6);
+    });
+    expect(
+      result.current.isOperationViewportCurrent(authorization),
+      'a read in flight must keep its operation authoritative',
+    ).toBe(true);
+
+    // The page lands; the commit places the captured row, then settles to
+    // native anchoring so later row re-measurement costs no write.
+    pageLoadInFlight = false;
+    fixture.grow(300);
+    row.move(300);
+    act(() => {
+      rerender({ rows: [{ id: 'older' }, { id: 'row-0' }], isActive: true, sessionKey: 'project-1:session-a' });
+    });
+    act(() => {
+      runFrames();
+    });
+    expect(fixture.writes, 'the landing commit must place the captured row').toEqual([1700]);
+    expect(row.wrapper.getBoundingClientRect().top).toBe(50);
+    expect(
+      result.current.isOperationViewportCurrent(authorization),
+      'the landed operation must settle to native after placing',
+    ).toBe(false);
   });
 
   it('resolves the same timestamp through the projected identity, not the timestamp', () => {
@@ -441,6 +497,54 @@ describe('tab reactivation', () => {
       [],
       `an unchanged re-entry must cost no write; wrote ${JSON.stringify(fixture.writes)}`,
     );
+  });
+
+  it('keeps the anchor captured while visible when the Chat view is hidden in the same commit', () => {
+    const fixture = createPane();
+    const { result, rerender } = renderController({
+      rows: [{ id: 'row-0' }],
+      isActive: true,
+      sessionKey: 'project-1:session-a',
+    });
+    mountPane(result, fixture);
+    fixture.scrollTo(1400);
+    const row = addRow(fixture.pane, { viewportId: 'row:message:0', top: 50 });
+    // A real gesture takes the pane into ordinary reading, and its scroll report
+    // records the reading anchor while the pane still has layout.
+    act(() => {
+      fixture.pane.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
+      scrollReport(fixture.pane);
+    });
+    fixture.writes.length = 0;
+
+    // `WorkspaceMain` applies `display:none` to the Chat view in the same commit
+    // that flips `isActive` false, so every rect is zero by the time the
+    // controller's layout effect captures. Zeroed rects tie-sort to the
+    // loaded-window top; the anchor captured while visible must survive instead.
+    const visiblePaneRect = fixture.pane.getBoundingClientRect.bind(fixture.pane);
+    const visibleRowRect = row.wrapper.getBoundingClientRect.bind(row.wrapper);
+    const zeroRect = () => ({ top: 0, bottom: 0, height: 0, width: 0 }) as DOMRect;
+    fixture.pane.getBoundingClientRect = zeroRect;
+    row.wrapper.getBoundingClientRect = zeroRect;
+    act(() => {
+      rerender({ rows: [{ id: 'row-0' }], isActive: false, sessionKey: 'project-1:session-a' });
+    });
+    // Hidden-tab layout changes with no scroll report.
+    fixture.grow(-200);
+    row.move(-200);
+    fixture.pane.getBoundingClientRect = visiblePaneRect;
+    row.wrapper.getBoundingClientRect = visibleRowRect;
+
+    act(() => {
+      rerender({ rows: [{ id: 'row-0' }], isActive: true, sessionKey: 'project-1:session-a' });
+      runFrames();
+    });
+
+    expect(
+      fixture.writes.some((write) => Math.abs(write - 1200) <= 1),
+      `re-entry must restore the row captured while visible; wrote ${JSON.stringify(fixture.writes)}`,
+    ).toBe(true);
+    expect(row.wrapper.getBoundingClientRect().top).toBe(50);
   });
 });
 
