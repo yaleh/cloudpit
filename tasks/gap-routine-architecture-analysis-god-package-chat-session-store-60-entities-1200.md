@@ -54,14 +54,16 @@ Split createSessionStore's body along the command / rows / window / outline conc
 
 slot map、listener 集合、older-page failure 读取仍由 `createSessionStore` 每次调用创建；没有任何模块级 `Map`/`Set`。全部新文件 ≤260 行，`sessionStore.ts` 1200→251 行（≤400 的判据）。`index.ts` 三个 re-export 未改。
 
-实跑读数（worktree，提交 `12fd9bacd` 之上）：
+实跑读数（worktree，实现提交 `12fd9bacd`）：
 
 - `wc -l`：sessionStore.ts=251；新文件 51/132/152/167/185/206/244，均 ≤260。
-- `npx tsc --noEmit -p tsconfig.json`：exit 0。
+- `npx tsc --noEmit -p tsconfig.json`：exit 0；`-p server/tsconfig.json`：exit 0；`-p scripts/tsconfig.json`：exit 0。
 - `npx vitest run src/modules/chat-session/tests`：9 files / 51 tests passed（含 `sessionStore.test.ts` 2/2）。
-- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts`：28 pass / 0 fail。
+- `npx vitest run src/modules/chat/hooks/tests/sessionLifecycleScenario.test.tsx src/modules/chat/tests/pendingDeliveriesSnapshot.test.tsx src/modules/chat/tests/sessionMessageReconciliation.test.ts src/modules/chat/tests/activityIndicatorResponsive.test.tsx`：4 files / 49 tests passed。
+- `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts`：28 pass / 0 fail；`architecture-ratchet-instrument-repair.test.ts`：6 pass / 0 fail。
 - 文件级 SCC 读数：`(file-tree) src files=990 edges=3131 sccs=[2]`，SCC[2] 仍是基线里唯一的 `readableZoom.ts`/`svgViewport.ts`；新模块无新环。
 - 架构棘轮按实测下调（只降不升）：`oversizeFiles[sessionStore.ts] 1224→251`、`lineBudget.grandfathered[sessionStore.ts] 1200→251`、`lineBudget.totalLines 314253→313304`。
+- `registry-bare-filename-scan --check`：exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan …`。这是扫描器自身的 canary：本仓库 `plugin/scripts/` 没有 quay 的扫描脚本/载体，develop 上同样 exit 1（非本改动引入）；机械 fan-in 对该树记 `dead-set-check: not-applicable`。未新增 carrier。
 
 ADR-007 暗轴读数：
 
