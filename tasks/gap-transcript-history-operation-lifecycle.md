@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-history-operation-lifecycle
 title: 旧页读取建立可锁存的 operation 生命周期
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -62,12 +62,3 @@ request ledger、attempt、cursor revision 和状态转移可复核；持续失�
 - e2e/transcript-prefetch.spec.ts
 - server/shared/tests/architecture-ratchet.baseline.json
 - tasks/gap-transcript-history-operation-lifecycle.md (self)
-
-## Blocker
-
-**2026-12-18T16:47:05.197Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312747 measured=312746 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
-- 处理：本任务缩短了 grandfathered `chatSessionController.ts` 1 行（725→724），lineBudget total 相应 312747→312746；已在 `architecture-ratchet.baseline.json` 下调两个 pin 并通过 pin-freshness 4/4。
-- run_id：wk-prod-anchor
-- session_id：e00cc3ff-11ed-480a-a482-56c9904258cf
