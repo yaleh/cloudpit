@@ -61,7 +61,7 @@ Group the flat directory into controllers/, audio/, captions/ and components/ an
 4. 路径键控棘轮同批重键（不抬阈值）：`architecture-ratchet.baseline.json` 的 `lineBudget.grandfathered`
    把 `voiceRealtimeController` 从旧路径重键到 `controllers/voiceRealtimeController.ts`=624（其余三个已 <260，删除旧键），
    `moduleMutableState` 把 `audioSource`→`audio/microphoneAcquisition`=3、`soundCue`→`audio/soundCue`=1，
-   `hookStateHeavy` 重键到 `controllers/voiceRealtimeController.ts`=62；`lineBudget.totalLines` 按实测下调到 312480。
+   `hookStateHeavy` 重键到 `controllers/voiceRealtimeController.ts`=62；`lineBudget.totalLines` 按 merge develop 后的实测下调到 311531。
 
 ## AC
 - [x] `.quay/routine-findings.jsonl` 中 finding `god-package-voice-realtime-flat-25-files`（routine `architecture-analysis`，runId `architecture-analysis-1797562928651`）所描述的问题被复核并处置
@@ -71,19 +71,20 @@ Group the flat directory into controllers/, audio/, captions/ and components/ an
 - [x] 上面的判据实跑通过
 - [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
 
-## 验证记录（在本 worktree 实跑）
+## 验证记录（在本 worktree 实跑，merge develop 后重测）
 - `npx tsc --noEmit -p tsconfig.json` → exit 0
 - `npx tsc --noEmit -p server/tsconfig.json` → exit 0
 - `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0
 - `npx vitest run src/modules/chat-voice src/modules/chat/tests` → 167 files / 1399 tests passed
-- `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts` → 38 tests passed；目录 SCC=0，lineBudget total=312480=pinned
+- `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/shared/tests/frontend-import-cycle-budget.test.ts` → merge develop 后 28 tests passed；目录 SCC=0，fileSccs 仍只有 architecture 的 2 文件环；lineBudget total=311531=pinned
+- `npx tsx --test ... server/modules/voice-realtime/tests/voice-realtime-segmented-default.test.ts` → passed（merge 前同批 38 tests）
 - `node --test scripts/asr-single-implementation-check.test.mjs` → 8 tests passed
 - `npx oxlint src/modules/chat-voice/voice-realtime` → exit 0
 - 包根直铺文件：25 → 1（`index.ts`）
 
 ## ADR-007
 - L_G frontend-import-cycle-budget: directoryCycles=0 fileSccs=2
-- L_D architecture-lineBudget: total=312480 pinned=312480
+- L_D architecture-lineBudget: total=311531 pinned=311531
 
 ## Touches
 - `src/modules/chat-voice/voice-realtime/index.ts`
