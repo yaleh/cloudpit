@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-top-edge-older-page-policy
 title: 旧页自动加载改为已加载窗口顶部触发
-status: ready
+status: done
 labels:
   - gap
   - defect
