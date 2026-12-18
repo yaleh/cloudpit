@@ -10,6 +10,8 @@ parent: null
 children: []
 extra:
   schema: plan
+  acceptance: node --test experiments/voxt-validation/tests/revision.test.mjs &&
+    test -s /data/home/yale/voice-validation-data/out/context-probe.jsonl
 depends_on:
   - gap-voxt-prereg-corpus
 goal_ac: AC-541
