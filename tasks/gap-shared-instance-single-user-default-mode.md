@@ -1,0 +1,48 @@
+---
+id: gap-shared-instance-single-user-default-mode
+title: "Shared-instance mode is opt-in: single-user default has no
+  login/role/CSRF/cookie regression"
+status: todo
+labels:
+  - gap
+  - shared-instance
+  - security
+  - auth
+parent: null
+children: []
+extra:
+  schema: execution
+goal_ac: AC-538
+---
+## Proposal
+
+GOAL-067's AC-538 requires the single-user default to be untouched: with shared-instance not explicitly enabled, startup, login/no-login paths, project/session/message operations and permission behavior must be exactly what Cloudpit ships today — no account, role, CSRF or new cookie required. Today every `/api` route is protected by the existing JWT `authenticateToken`; there is no shared-instance switch at all, so nothing pins that the future Principal/role/CSRF gate (MU-02..MU-11) stays opt-in.
+
+This task introduces the one switch and the regression test that keeps it honest:
+
+- `server/modules/auth/shared-instance/mode.ts` — a PURE resolver `resolveSharedInstanceMode(env)` taking an env record, plus a thin `isSharedInstanceEnabled()` over `process.env` for production call sites. Only an explicit truthy `SHARED_INSTANCE` (`1` / `true`, trimmed, case-insensitive) enables the mode; unset, empty, `0`, `false`, and any unknown value resolve DISABLED (fail-closed, explicit-only). The resolver returns `{ enabled, source: 'default' | 'env' }` so evidence can show which branch ran.
+- `server/modules/auth/tests/shared-instance-single-user.test.ts` — the AC-538 criterion. It boots the REAL `authRoutes` + `authenticateToken` and representative real project/session/message routers on a real socket over a temp database, and pins today's single-user behavior (status shape, single-account registration, login, no `Set-Cookie`, no CSRF, unchanged 401/200 permission behavior, allowed writes not refused with 403). A deliberate mutation (resolver default flipped to enabled, or a CSRF check added to the default path) must red it.
+
+<!-- dedup-ref --> Related tasks: MU-03's AC5 names the same test file and MU-12 runs the full-suite acceptance; neither carries top-level `goal_ac: AC-538`. This task owns AC-538's switch + regression arm only; it does not implement accounts, CSRF, roles or the shared-instance gate.
+
+## AC
+
+- [ ] `server/modules/auth/shared-instance/mode.ts` exports a pure `resolveSharedInstanceMode(env)`; DISABLED for `{}`, `{ SHARED_INSTANCE: '' }`, `{ SHARED_INSTANCE: '0' }`, `{ SHARED_INSTANCE: 'false' }`, and ENABLED (`source: 'env'`) for `{ SHARED_INSTANCE: '1' }` / `{ SHARED_INSTANCE: 'true' }`; the pure resolver never reads ambient `process.env` itself.
+- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts` exits 0 (the AC-538 criterion).
+- [ ] Default-mode real-socket arm: with no `SHARED_INSTANCE` set, the real `authRoutes` + `authenticateToken` answer `GET /api/auth/status` 200 `{needsSetup, isAuthenticated:false}`, first `POST /api/auth/register` 200 and a second 403 `AUTH_USER_ALREADY_CONFIGURED`, `POST /api/auth/login` 200; no response sets `Set-Cookie` and no CSRF token/header is required.
+- [ ] Existing JWT permission behavior unchanged in default mode: a protected project/session/message route returns 401 without a token and 200 with the login token; a write the current app allows is not refused with 403 by any shared-instance gate (no gate is mounted when disabled).
+- [ ] `SHARED_INSTANCE=1` resolves enabled and the convenience `isSharedInstanceEnabled()` reports shared-instance mode from `process.env`; a fresh resolver call with the variable removed resolves disabled again (no sticky module state).
+- [ ] Negative control: temporarily forcing the resolver default to enabled (or adding a CSRF check to the default path) makes the criterion test exit non-zero; revert the mutation and re-run green.
+- [ ] `.env.example` documents `SHARED_INSTANCE` as disabled by default and lists the exact values that enable it.
+- [ ] `git diff --name-only develop...HEAD` lists only the declared Touches; `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/auth.service.test.ts server/modules/auth/tests/auth-request-log.test.ts` exits 0.
+
+## DoD
+
+A default single-user install boots and serves the same auth, project, session and message behavior as before this goal: no login wall beyond the existing single account, no role/account requirement, no CSRF, no new cookie. The shared-instance mode is off unless `SHARED_INSTANCE=1|true` is explicitly set, the AC-538 criterion test is green on the final merged tree, and flipping the default reds it instead of passing silently.
+
+## Touches
+
+- tasks/gap-shared-instance-single-user-default-mode.md
+- server/modules/auth/shared-instance/mode.ts (new)
+- server/modules/auth/tests/shared-instance-single-user.test.ts (new)
+- .env.example
