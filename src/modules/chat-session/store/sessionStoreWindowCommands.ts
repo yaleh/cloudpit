@@ -8,6 +8,11 @@
 
 import { readOlderWindow, type OlderWindowReadResult } from '@/modules/chat-session/store/sessionOlderPageRead';
 import {
+  runOlderPageOperation,
+  type OlderPageOperationLedgerStore,
+  type OlderPageOperationOrigin,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+import {
   applyWindowPage,
   clampIndex,
   recomputeMergedIfNeeded,
@@ -24,7 +29,10 @@ import {
 } from '@/modules/chat-session/store/sessionStoreContext';
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 
-export function createWindowCommands(context: SessionStoreContext) {
+export function createWindowCommands(
+  context: SessionStoreContext,
+  operations: OlderPageOperationLedgerStore,
+) {
   const { getSlot, notify, setOlderPageFailure, clearOlderPageFailure } = context;
 
   /**
@@ -146,14 +154,24 @@ export function createWindowCommands(context: SessionStoreContext) {
    */
   const loadBefore = async (
     sessionId: string,
-    opts: { limit?: number; canRequest?: CanRequestHistory; retryDelayMs?: number } = {},
+    opts: { limit?: number; canRequest?: CanRequestHistory; retryDelayMs?: number; origin?: OlderPageOperationOrigin } = {},
   ): Promise<OlderWindowReadResult> => {
     const slot = getSlot(sessionId);
-    return enqueueHistoryMutation(slot, () => readOlderWindow(sessionId, slot, opts, {
-      notify,
-      setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
-      clearFailure: () => clearOlderPageFailure(sessionId),
-    }));
+    return enqueueHistoryMutation(slot, async () => {
+      const run = await runOlderPageOperation(operations, sessionId, slot, 'window', opts.origin ?? 'automatic',
+        (onAttempt) => readOlderWindow(sessionId, slot, {
+          limit: opts.limit,
+          canRequest: opts.canRequest,
+          retryDelayMs: opts.retryDelayMs,
+          onAttempt,
+        }, {
+          notify,
+          setFailure: (code) => setOlderPageFailure(sessionId, 'older', code),
+          clearFailure: () => clearOlderPageFailure(sessionId),
+        }),
+      );
+      return run.admitted ? run.result : { slot, failure: null, aborted: false };
+    });
   };
 
   /**

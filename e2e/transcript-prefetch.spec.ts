@@ -1178,8 +1178,34 @@ test.describe('transcript prefetch before the edge', () => {
     expect(await readRows(page), 'a failed page must not change the drawn rows').toBe(rowsBefore);
     await marker.screenshot({ path: 'docs/evidence/older-page-retry/error.png' });
 
+    // The cursor is latched: passive top-edge intent at the same cursor must not
+    // reopen it. The pane is placed at its loaded top first, so every wheel up is
+    // an arrival at the top edge, then the route's attempt counter must not move.
+    await pointAtPane(page);
+    await page.evaluate(() => {
+      const pane = document.querySelector('.chat-messages-pane') as HTMLElement | null;
+      if (pane) pane.scrollTop = 0;
+    });
+    const attemptsAtFailure = olderAttempts;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await page.mouse.wheel(0, -400);
+      await page.waitForTimeout(200);
+    }
+    await page.waitForTimeout(800);
+    expect(
+      olderAttempts,
+      'a latched cursor must not be retried by passive top-edge scroll reports',
+    ).toBe(attemptsAtFailure);
+
     // Remove the injection; the manual Retry is the reader's own second chance.
+    // Count the new chain: it is one request (the first attempt lands) and no
+    // wheel above it may add another.
+    let retryAttempts = 0;
     await page.unroute('**/api/providers/sessions/*/messages*');
+    await page.route('**/api/providers/sessions/*/messages*', async (route) => {
+      if (isOlderPageRead(new URL(route.request().url()))) retryAttempts += 1;
+      await route.continue();
+    });
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(marker, 'a successful retry leaves the error state').toHaveAttribute(
       'data-older-history',
@@ -1193,11 +1219,17 @@ test.describe('transcript prefetch before the edge', () => {
       await page.waitForTimeout(100);
     }
     expect(rowsAfter, 'the manual retry must actually load the older page').toBeGreaterThan(rowsBefore);
+    expect(
+      retryAttempts,
+      'explicit Retry opens exactly one new request chain (one landing attempt, no automatic repeat)',
+    ).toBe(1);
     console.log(`older-page retry readings ${JSON.stringify({
       shownBefore: Number(shownBefore),
       totalBefore: Number(totalBefore),
       rowsBefore,
       automaticAttempts: olderAttempts,
+      latchedAttempts: attemptsAtFailure,
+      retryAttempts,
       rowsAfter,
     })}`);
     await marker.screenshot({ path: 'docs/evidence/older-page-retry/retry-loaded.png' });
