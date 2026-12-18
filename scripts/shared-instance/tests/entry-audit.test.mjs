@@ -33,7 +33,7 @@ function tempDir(t) {
 test('the committed inventory and the source agree', () => {
   const result = run(['--check']);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /rest=49/);
+  assert.match(result.stdout, /rest=51/);
   assert.match(result.stdout, /types:18/);
   assert.match(result.stdout, /mcp=38/);
 });
@@ -47,7 +47,7 @@ test('--json is stable and exposes the required counts', () => {
 
   const printed = JSON.parse(first.stdout);
   const committed = JSON.parse(readFileSync(INVENTORY, 'utf8'));
-  assert.equal(printed.counts.restMounts, 49);
+  assert.equal(printed.counts.restMounts, 51);
   assert.equal(printed.counts.wsTypes, 18);
   assert.equal(printed.counts.mcpTools, 38);
   assert.deepEqual(printed.counts, committed.counts);

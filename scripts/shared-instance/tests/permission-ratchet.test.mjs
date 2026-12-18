@@ -55,7 +55,7 @@ function inventoryWith(dir, entry, name) {
 test('the committed contract, inventory and source agree', () => {
   const result = run(['--check']);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /116 entries/);
+  assert.match(result.stdout, /117 entries/);
   assert.match(result.stdout, /classes=middleware,mixed,read,static,write/);
   assert.match(result.stdout, /unclassified=0/);
 });
@@ -69,7 +69,7 @@ test('--json is stable and reports the contract the inventory is checked against
 
   const printed = JSON.parse(first.stdout);
   assert.equal(printed.ok, true);
-  assert.equal(printed.entries, 116);
+  assert.equal(printed.entries, 117);
   assert.deepEqual(printed.contract.operationClasses, ['read', 'write', 'middleware', 'mixed', 'static']);
   assert.deepEqual(printed.contract.readerEntryAllowlist, ['ws-message:ui.hello', 'ws-message:cockpit.hello']);
   assert.deepEqual(printed.errors, []);

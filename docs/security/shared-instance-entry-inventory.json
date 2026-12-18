@@ -3,12 +3,12 @@
   "generatedBy": "scripts/shared-instance/entry-audit.mjs --json",
   "note": "Entry inventory for the shared-instance Reader/Writer/Owner audit; source of truth for docs/security/shared-instance-entry-audit.md.",
   "counts": {
-    "restMounts": 50,
+    "restMounts": 51,
     "wsPaths": 5,
     "wsTypes": 18,
     "mcpTools": 38,
     "processEntries": 5,
-    "total": 116,
+    "total": 117,
     "byCategory": {
       "auth": 10,
       "file": 9,
@@ -17,7 +17,7 @@
       "middleware": 6,
       "port-forward": 3,
       "proxy": 12,
-      "rest": 50,
+      "rest": 51,
       "static": 2,
       "terminal": 1,
       "write": 26,
@@ -1024,6 +1024,24 @@
       "line": 325,
       "anchor": "app.use(\n    '/api/diagnostics'",
       "surface": "/api/diagnostics",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/discussions",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "read-only discussion listing and by-session read; creating one forks a provider session; end/continue/open/return write the discussion record",
+      "file": "server/http-routes-wiring.ts",
+      "line": 248,
+      "anchor": "app.use('/api/discussions'",
+      "surface": "/api/discussions",
       "discovery": "scanned"
     },
     {
