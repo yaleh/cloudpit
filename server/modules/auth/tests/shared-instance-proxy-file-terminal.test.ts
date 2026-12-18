@@ -28,7 +28,8 @@ import express, { type Request, type RequestHandler, type Response } from 'expre
 import { createFileTreeRouter } from '@/modules/file-tree/index.js';
 import { createRemoteAccessRouter } from '@/modules/cloud/index.js';
 import type { RemoteAccessService } from '@/modules/cloud/index.js';
-import { browserUseRoutes } from '@/modules/browser-use/index.js';
+// oxlint-disable-next-line boundaries/dependencies -- the browser-use barrel may not export the router: evaluating it pulls the provider graph and the CLI's CJS fixture cannot load @openai/codex-sdk (mcp-server-names.ts documents the same constraint).
+import browserUseRoutes from '@/modules/browser-use/browser-use.routes.js';
 import type { FileTreeServices } from '@/shared/types.js';
 
 import { authorize } from '../shared-instance/gate.js';
