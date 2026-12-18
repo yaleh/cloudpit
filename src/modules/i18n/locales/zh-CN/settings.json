@@ -199,7 +199,8 @@
     "about": "关于",
     "cockpit": "驾驶舱",
     "inference": "推理配置",
-    "diagnostics": "诊断与日志"
+    "diagnostics": "诊断与日志",
+    "sharedInstanceUsers": "用户与角色"
   },
   "notifications": {
     "title": "通知",
@@ -1016,6 +1017,43 @@
       "saved": "Hub 地址已保存。连接后将在此 Hub 上注册。",
       "locked": "此部署由 PITLANE_BASE_URL 管理。移除该环境变量覆盖后才能在此编辑。",
       "disconnectFirst": "请先断开连接再切换 Hub。"
+    }
+  },
+  "sharedInstanceUsers": {
+    "title": "用户与角色",
+    "description": "管理此共享实例的本地账号：Reader 只读浏览，Writer 保留项目操作，Owner 管理账号。",
+    "username": "用户名",
+    "password": "密码",
+    "role": "角色",
+    "roleFor": "{{username}} 的角色",
+    "create": "创建用户",
+    "creating": "创建中...",
+    "loading": "正在加载用户...",
+    "empty": "还没有账号。",
+    "roles": {
+      "reader": "Reader",
+      "writer": "Writer",
+      "owner": "Owner"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "已禁用"
+    },
+    "disable": "禁用",
+    "enable": "启用",
+    "revokeTokens": "吊销令牌",
+    "revoked": "已吊销 {{count}} 个令牌。",
+    "created": "已创建 {{username}}。",
+    "roleUpdated": "已更新 {{username}} 的角色。",
+    "statusUpdated": "已更新 {{username}} 的状态。",
+    "notOwner": "只有 Owner 可以管理账号。",
+    "errors": {
+      "load": "无法加载账号。",
+      "create": "无法创建账号。",
+      "update": "无法更新账号。",
+      "revoke": "无法吊销令牌。",
+      "forbidden": "你没有管理账号的权限。",
+      "credentials": "用户名至少 3 个字符，密码至少 6 个字符。"
     }
   }
 }

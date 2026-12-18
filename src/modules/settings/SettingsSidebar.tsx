@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket } from 'lucide-react';
+import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
@@ -8,6 +8,8 @@ import type { SettingsMainTab } from '@/shared/types';
 type SettingsSidebarProps = {
   activeTab: SettingsMainTab;
   onChange: (tab: SettingsMainTab) => void;
+  /** True only for an Owner of a shared instance; the entry is not rendered otherwise. */
+  canManageSharedInstanceUsers?: boolean;
 };
 
 type NavItem = {
@@ -40,16 +42,24 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'diagnostics', labelKey: 'mainTabs.diagnostics', icon: Activity },
 ];
 
+const OWNER_NAV_ITEM: NavItem = {
+  id: 'sharedInstanceUsers',
+  labelKey: 'mainTabs.sharedInstanceUsers',
+  defaultLabel: 'Users & Roles',
+  icon: Users,
+};
+
 /** Rendered by Settings to switch between the settings dialog's main sections. */
-export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebarProps) {
+export default function SettingsSidebar({ activeTab, onChange, canManageSharedInstanceUsers = false }: SettingsSidebarProps) {
   const { t } = useTranslation('settings');
+  const items = canManageSharedInstanceUsers ? [...NAV_ITEMS, OWNER_NAV_ITEM] : NAV_ITEMS;
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden w-56 flex-shrink-0 border-r border-border bg-muted/30 md:flex md:flex-col">
         <nav className="flex flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
 
@@ -76,7 +86,7 @@ export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebar
       {/* Mobile horizontal nav — pill bar */}
       <div className="flex-shrink-0 border-b border-border px-3 py-2 md:hidden">
         <PillBar className="scrollbar-hide w-full overflow-x-auto">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
 
             return (

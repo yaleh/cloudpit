@@ -27,7 +27,7 @@ const initialState: LoginFormState = {
  */
 export default function LoginForm() {
   const { t } = useTranslation('auth');
-  const { error: sessionError, login } = useAuth();
+  const { error: sessionError, login, sharedInstance } = useAuth();
 
   const [formState, setFormState] = useState<LoginFormState>(initialState);
   const [errorMessage, setErrorMessage] = useState('');
@@ -70,7 +70,11 @@ export default function LoginForm() {
       description={t('login.description')}
       footerText={t('login.footerText')}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        data-testid={sharedInstance ? 'shared-instance-login-form' : 'login-form'}
+        className="space-y-4"
+      >
         {reachedFromConsent && (
           <p
             data-testid="consent-login-hint"

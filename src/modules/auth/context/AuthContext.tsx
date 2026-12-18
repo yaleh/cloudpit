@@ -8,12 +8,10 @@ import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT, clearAuthLapse,
 import type { AuthLapseReason } from '@/shared/authToken';
 import { hydrateChatDrafts, resetChatDrafts } from '@/shared/api/chatDrafts';
 import { hydrateUserPreferences, resetUserPreferences } from '@/shared/settings/userSettings';
-/** The signed-in account held by AuthContext - a required `username` plus an optional id and any additional fields the auth API returns - and should be read through `useAuth()` rather than re-derived from raw auth responses. */
-type AuthUser = {
-  id?: number | string;
-  username: string;
-  [key: string]: unknown;
-};
+import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/authResponse';
+import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/authResponse';
+import { useSharedInstanceSession } from '@/modules/auth/sharedInstanceSession';
+import type { SharedInstanceRole } from '@/modules/auth/sharedInstanceSession';
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
 
@@ -40,32 +38,6 @@ const AUTH_ERROR_MESSAGES = {
   sessionExpired: 'errors.sessionExpired',
 } as const;
 
-type AuthActionResult = { success: true } | { success: false; error: string };
-
-type AuthSessionPayload = {
-  token?: string;
-  user?: AuthUser;
-  error?: string;
-  message?: string;
-};
-
-type AuthStatusPayload = {
-  needsSetup?: boolean;
-};
-
-type AuthUserPayload = {
-  user?: AuthUser;
-};
-
-type OnboardingStatusPayload = {
-  hasCompletedOnboarding?: boolean;
-};
-
-type ApiErrorPayload = {
-  error?: string | { message?: unknown };
-  message?: string;
-};
-
 type AuthContextValue = {
   user: AuthUser | null;
   token: string | null;
@@ -77,26 +49,17 @@ type AuthContextValue = {
   register: (username: string, password: string) => Promise<AuthActionResult>;
   logout: () => void;
   refreshOnboardingStatus: () => Promise<void>;
+  /** True when the server answers the shared-instance session probe (GOAL-067 / MU-07). */
+  sharedInstance: boolean;
+  /** The signed-in shared-instance role; null in single-user mode or before login. */
+  sharedInstanceRole: SharedInstanceRole | null;
+  /** The CSRF token the server issued at login; unsafe requests must carry it. */
+  sharedInstanceCsrfToken: string | null;
 };
 
 type AuthProviderProps = {
   children: ReactNode;
 };
-
-async function parseJsonSafely<T>(response: Response): Promise<T | null> {
-  try {
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-/** Reads a string out of either envelope — `error: string` or `error: { code, message }`; an object here blanks the app. */
-function resolveApiErrorMessage(payload: ApiErrorPayload | null, fallback: string): string {
-  const structured = payload?.error;
-  const message = typeof structured === 'string' ? structured : structured?.message;
-  return (typeof message === 'string' && message) || payload?.message || fallback;
-}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -167,6 +130,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     },
     [],
   );
+
+  // Shared-instance mode, role and CSRF live in the hook; adopting a session only
+  // needs to put the public account into this provider's `user` state.
+  const shared = useSharedInstanceSession({
+    onUserAdopted: (nextUser) => {
+      hadSessionRef.current = true;
+      setUser(nextUser);
+    },
+  });
 
   const setSession = useCallback((nextUser: AuthUser, nextToken: string) => {
     hadSessionRef.current = true;
@@ -398,8 +370,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
       return;
     }
 
+    // Wait for the shared-instance probe before choosing a self-check. A shared
+    // instance keeps its session in its own cookie and must not run the classic
+    // JWT read; the login screen is ready as soon as the probe answers.
+    if (shared.mode === null) return;
+    if (shared.mode) {
+      setNeedsSetup(false);
+      setIsLoading(false);
+      return;
+    }
     void checkAuthStatus();
-  }, [checkAuthStatus, checkOnboardingStatus]);
+  }, [checkAuthStatus, checkOnboardingStatus, shared.mode]);
 
   useEffect(() => {
     if (IS_PLATFORM || !token || !user) {
@@ -441,6 +422,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // An explicit auth attempt is the one thing that retires the latch.
         sessionExpiredNotifiedRef.current = false;
         setError(null);
+
+        if (shared.mode) {
+          const sharedResult = await shared.login(username, password);
+          if (!sharedResult.success) setError(sharedResult.error);
+          return sharedResult;
+        }
+
         const response = await api.auth.login(username, password);
         const payload = await parseJsonSafely<AuthSessionPayload>(response);
 
@@ -460,7 +448,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return { success: false, error: t(AUTH_ERROR_MESSAGES.networkError) };
       }
     },
-    [checkOnboardingStatus, setSession, t],
+    [checkOnboardingStatus, setSession, shared, t],
   );
 
   const register = useCallback<AuthContextValue['register']>(
@@ -491,10 +479,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const logout = useCallback(() => {
+    // The hook fires the server-side invalidation with the token this session was
+    // issued and drops the per-tab copies; a refusal (403) must not strand the user
+    // in a half-signed-in UI, so the local state is cleared either way.
+    if (shared.mode) shared.logout();
     // JWT logout is client-side: the server endpoint does not maintain a
     // revocation list, so clearing the session is the complete operation.
     clearSession();
-  }, [clearSession]);
+  }, [clearSession, shared]);
 
   const contextValue = useMemo<AuthContextValue>(
     () => ({
@@ -508,6 +500,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       register,
       logout,
       refreshOnboardingStatus,
+      sharedInstance: shared.mode === true,
+      sharedInstanceRole: shared.role,
+      sharedInstanceCsrfToken: shared.csrfToken,
     }),
     [
       error,
@@ -518,6 +513,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       needsSetup,
       refreshOnboardingStatus,
       register,
+      shared,
       token,
       user,
     ],
