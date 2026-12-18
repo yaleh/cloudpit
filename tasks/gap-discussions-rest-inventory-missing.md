@@ -2,7 +2,7 @@
 id: gap-discussions-rest-inventory-missing
 title: discussion lane 的 /api/discussions mount 未进 REST inventory —— develop 上
   shared-instance / entry-audit / permission-ratchet 三处确定性红
-status: todo
+status: ready
 labels:
   - gap
 parent: null
