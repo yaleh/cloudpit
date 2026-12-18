@@ -15,11 +15,9 @@
  * fails when a row carries an undeclared class or its Reader decision escapes the
  * explicit whitelist.
  *
- * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in
- * `OPERATION_CATALOG`, and `gate.ts` turns that into a deny — a new surface stays refused
- * until it is named here. `READER_WHITELIST` is the complete literal browse table;
- * `READER_READABLE_CLASSES` says which classes may carry a readable row, and a
- * `write`-class row is readable only when named in `READER_ENTRY_ALLOWLIST`.
+ * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`
+ * (denied by `gate.ts`), so a new surface stays refused until named here; `READER_WHITELIST`
+ * is the browse table and `READER_ENTRY_ALLOWLIST` gates write-class rows.
  *
  * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
