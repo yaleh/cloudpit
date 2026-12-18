@@ -25,7 +25,6 @@
 import {
   createControllerRuntime,
   type ControllerRuntime,
-  type MutableRef,
   type ReactFreeHooks,
 } from '@/shared/hooks/hookRuntime';
 import {
@@ -35,60 +34,55 @@ import {
   type PacedAudioSourceOptions,
   type VoiceRealtimeAudioFrame,
   type VoiceRealtimeAudioSource,
-} from '@/modules/chat-voice/voice-realtime/audioSource';
-import {
-  contextFrame,
-  declaresSegmentedRelay,
-  SEGMENTED_RELAY_PROTOCOL,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
+} from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+import { contextFrame } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
 import { buildVoiceContextPack } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 import type { LiveSegmenter } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 import {
   playVoiceAttentionCue,
   playVoiceEnterCue,
-} from '@/modules/chat-voice/voice-realtime/soundCue';
-import type { NarratorStream } from '@/modules/chat-voice/voice-realtime/narratorWav';
+} from '@/modules/chat-voice/voice-realtime/audio/soundCue';
+import type { NarratorStream } from '@/modules/chat-voice/voice-realtime/audio/narratorWav';
 import { voiceRealtimeSocketUrl } from '@/shared/api';
 import { readVoiceRuntimeConfig } from '@/shared/voice/voiceRuntimeConfig';
 import type { ChatMessage, VoiceRealtimeSegmentOutcome } from '@/shared/types';
 import type {
   VoiceRealtimeCaption,
   VoiceRealtimeDelivery,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
 import type { StreamingVad } from '@/shared/voice/voiceEndpoint';
-
 import {
   VOICE_CONTEXT_RESEND_DEBOUNCE_MS,
   voiceLog,
   type NarratorPlaying,
   type NarratorTtsBuffer,
-  type ServerFrame,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 import type {
   VoiceRealtimePhase,
   VoiceRealtimeRefusal,
   VoiceRealtimeSession,
   VoiceRealtimeStopped,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeSessionTypes';
-import { createVoiceSegmentation } from '@/modules/chat-voice/voice-realtime/voiceRealtimeSegmentController';
-import { createNarratorTts, stopNarratorPlayback } from '@/modules/chat-voice/voice-realtime/voiceRealtimeTtsController';
-import { createVoiceCaptionHandlers } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionController';
-import { createVoiceDeliveryHandlers } from '@/modules/chat-voice/voice-realtime/voiceRealtimeDeliveryController';
-import { createVoiceSignalHandlers } from '@/modules/chat-voice/voice-realtime/voiceRealtimeSignalController';
-import { createVoiceSocketWiring } from '@/modules/chat-voice/voice-realtime/voiceRealtimeConnectionController';
-import { createBeginCapture } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptureController';
-import { teardownVoiceConnection } from '@/modules/chat-voice/voice-realtime/voiceRealtimeLifecycleController';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeSessionTypes';
+import { createVoiceSegmentation } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeSegmentController';
+import { createNarratorTts, stopNarratorPlayback } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeTtsController';
+import { createVoiceCaptionHandlers } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeCaptionController';
+import { createVoiceDeliveryHandlers } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeDeliveryController';
+import { createVoiceSignalHandlers } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeSignalController';
+import { createVoiceSocketWiring } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeConnectionController';
+import { createServerFrameRouter } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeFrameRouter';
+import { createBeginCapture } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeCaptureController';
+import { teardownVoiceConnection } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeLifecycleController';
 
 export type {
   VoiceRealtimeCaption,
   VoiceRealtimeDelivery,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
 export type {
   VoiceRealtimePhase,
   VoiceRealtimeRefusal,
   VoiceRealtimeSession,
   VoiceRealtimeStopped,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeSessionTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeSessionTypes';
 
 /**
  * Owns one Live Voice connection: the `/voice-realtime` socket and the
@@ -533,101 +527,7 @@ function voiceRealtimeBody(
       });
 
       socket.onopen = wiring.onOpen;
-      socket.onmessage = (event: MessageEvent<string>) => {
-        let frame: ServerFrame;
-        try {
-          frame = JSON.parse(event.data) as ServerFrame;
-        } catch {
-          return;
-        }
-        if (frame.type !== 'caption') {
-          voiceLog(`frame ${frame.type}${'state' in frame ? ` ${frame.state}` : ''}${'code' in frame ? ` ${frame.code}` : ''}`);
-        }
-        if (declaresSegmentedRelay(frame)) {
-          segmentedRef.current = true;
-          voiceLog(`server declares ${SEGMENTED_RELAY_PROTOCOL}: only committed speech is sent upstream`);
-        }
-        if (frame.type === 'state') {
-          wiring.handleStateFrame(frame);
-          return;
-        }
-        if (frame.type === 'ready') {
-          return;
-        }
-        if (frame.type === 'caption') {
-          caption.handleCaption(frame);
-          return;
-        }
-        if (frame.type === 'queued') {
-          delivery.handleQueued(frame);
-          return;
-        }
-        if (frame.type === 'queue_depth') {
-          delivery.handleQueueDepth(frame);
-          return;
-        }
-        if (frame.type === 'pending') {
-          delivery.handlePending(frame);
-          return;
-        }
-        if (frame.type === 'refused') {
-          delivery.handleRefused(frame);
-          return;
-        }
-        if (frame.type === 'sent') {
-          delivery.handleSent(frame);
-          return;
-        }
-        if (frame.type === 'segment_ack') {
-          signals.handleSegmentAck(frame);
-          return;
-        }
-        if (frame.type === 'turn_unanswered') {
-          signals.handleTurnUnanswered(frame);
-          return;
-        }
-        if (frame.type === 'heard_not_forwarded') {
-          signals.handleHeardNotForwarded();
-          return;
-        }
-        if (frame.type === 'queue_reconcile') {
-          delivery.handleQueueReconcile(frame);
-          return;
-        }
-        if (frame.type === 'stopped') {
-          delivery.handleStopped(frame);
-          return;
-        }
-        if (frame.type === 'narrator_speak') {
-          signals.handleNarratorSpeak(frame);
-          return;
-        }
-        if (frame.type === 'run_output_request') {
-          signals.handleRunOutputRequest(frame);
-          return;
-        }
-        if (frame.type === 'tts_audio') {
-          signals.handleTtsAudio(frame);
-          return;
-        }
-        if (frame.type === 'tts_done') {
-          signals.handleTtsDone(frame);
-          return;
-        }
-        if (frame.type === 'tts_error') {
-          signals.handleTtsError(frame);
-          return;
-        }
-        if (frame.type === 'narrator_stop') {
-          signals.handleNarratorStop(frame);
-          return;
-        }
-        if (frame.recoverable === true) {
-          signals.handleRecoverableError(frame);
-          return;
-        }
-        signals.handleFatalError(frame);
-      };
+      socket.onmessage = createServerFrameRouter({ wiring, caption, delivery, signals, segmentedRef });
       socket.onerror = wiring.onError;
       socket.onclose = wiring.onClose;
 

@@ -14,8 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createCloudCredentialsStore } from '../cloud-credentials.store.js';
-import { createCloudLifecycle, type CloudLifecycleLogEvent } from '../cloud-lifecycle.service.js';
+import { createCloudCredentialsStore } from '../contract/cloud-credentials.store.js';
+import { createCloudLifecycle, type CloudLifecycleLogEvent } from '../cloudflared/cloud-lifecycle.service.js';
 
 const TUNNEL_TOKEN = 'tunnel-token-lifecycle-secret';
 const INSTANCE_SECRET = 'instance-secret-lifecycle-secret';

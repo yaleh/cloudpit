@@ -5,7 +5,7 @@
  * `ServerFrame` is the one inbound union; the protocol module's ack type is
  * consumed directly so the wire shape and its consumer cannot drift.
  */
-import type { VoiceRealtimeSegmentAck } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
+import type { VoiceRealtimeSegmentAck } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
 
 /** One outbound server frame (the protocol `/voice-realtime` answers with). */
 export type ServerFrame =

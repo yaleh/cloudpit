@@ -23,8 +23,8 @@
  * stack offering one button per sentence, which is exactly what the ruling abolished. The pane owns
  * the text (it owns the connection) and hands it to the bar's `pendingMessage` slot.
  */
-export { default as VoiceRealtimeBar } from '@/modules/chat-voice/voice-realtime/VoiceRealtimeBar';
-export { default as VoicePendingMessageCard } from '@/modules/chat-voice/voice-realtime/VoicePendingMessageCard';
+export { default as VoiceRealtimeBar } from '@/modules/chat-voice/voice-realtime/components/VoiceRealtimeBar';
+export { default as VoicePendingMessageCard } from '@/modules/chat-voice/voice-realtime/components/VoicePendingMessageCard';
 export {
   collectUndeliveredUtterances,
   countUnshownUtterances,
@@ -35,23 +35,23 @@ export {
   undeliveredUtteranceRows,
   unrecognizedSegmentRows,
   voiceTranscriptRows,
-} from '@/modules/chat-voice/voice-realtime/placeCaptions';
-export { useFollowSentRun } from '@/modules/chat-voice/voice-realtime/useFollowSentRun';
+} from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
+export { useFollowSentRun } from '@/modules/chat-voice/voice-realtime/components/useFollowSentRun';
 // The microphone warm-up: `ChatInterface` starts it on the Live Voice tap, in parallel with the
 // session allocation, and the hook's `start()` adopts the result. `releaseWarmMicrophoneSource`
 // is the tap's own cleanup for a prewarm that will never be started.
 export {
   releaseWarmMicrophoneSource,
   warmMicrophoneSource,
-} from '@/modules/chat-voice/voice-realtime/audioSource';
+} from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 // The non-verbal entry cue needs its audio context started inside the Live Voice tap — the only
 // user gesture that lets this document sound. `ChatInterface` calls this beside the microphone
 // warm-up; the hook plays the cues themselves from the connection lifecycle.
-export { primeVoiceCues } from '@/modules/chat-voice/voice-realtime/soundCue';
+export { primeVoiceCues } from '@/modules/chat-voice/voice-realtime/audio/soundCue';
 export {
   useVoiceRealtimeSession,
   type VoiceRealtimeCaption,
   type VoiceRealtimeDelivery,
   type VoiceRealtimePhase,
   type VoiceRealtimeSession,
-} from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
+} from '@/modules/chat-voice/voice-realtime/components/useVoiceRealtimeSession';

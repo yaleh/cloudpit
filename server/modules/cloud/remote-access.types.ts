@@ -7,10 +7,10 @@
  * model, and credentials are only ever named by the store's own type.
  */
 import type { HeartbeatService, HeartbeatServiceOptions } from './heartbeat.service.js';
-import type { CloudLifecycle } from './cloud-lifecycle.service.js';
+import type { CloudLifecycle } from './cloudflared/cloud-lifecycle.service.js';
 import type { CloudWiring } from './cloud-wiring.service.js';
-import type { CloudflaredRunState } from './cloudflared-manager.service.js';
-import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import type { CloudflaredRunState } from './cloudflared/cloudflared-manager.service.js';
+import type { StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 import type { ResolvedRemoteAccessHub } from './remote-access.settings.js';
 
 export type RemoteAccessStatus = 'disconnected' | 'pending' | 'connected' | 'revoked';

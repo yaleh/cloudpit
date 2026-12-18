@@ -6,11 +6,11 @@
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
 import type { VoiceRealtimeSegmentOutcome } from '@/shared/types';
-import type { PacedAudioSourceOptions } from '@/modules/chat-voice/voice-realtime/audioSource';
+import type { PacedAudioSourceOptions } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 import type {
   VoiceRealtimeCaption,
   VoiceRealtimeDelivery,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
 
 /**
  * Where a Live Voice connection is, as the bar renders it (GOAL-033 / AC-316).

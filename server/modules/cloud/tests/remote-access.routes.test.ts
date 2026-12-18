@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 
-import type { StoredConnectorCredentials } from '../cloud-credentials.store.js';
+import type { StoredConnectorCredentials } from '../contract/cloud-credentials.store.js';
 const TEST_JWT_SECRET = 'remote-access-routes-test-secret';
 process.env.JWT_SECRET = TEST_JWT_SECRET;
 delete process.env.VITE_IS_PLATFORM;
@@ -29,7 +29,7 @@ process.env.DATABASE_PATH = path.join(tempDbDir, 'auth.db');
 
 const { closeConnection, getConnection, initializeDatabase } = await import('@/modules/database/index.js');
 const { authenticateToken } = await import('@/modules/auth/index.js');
-const { createCloudCredentialsStore } = await import('../cloud-credentials.store.js');
+const { createCloudCredentialsStore } = await import('../contract/cloud-credentials.store.js');
 const { createRemoteAccessRouter } = await import('../remote-access.routes.js');
 const { createRemoteAccessService } = await import('../remote-access.service.js');
 await initializeDatabase();

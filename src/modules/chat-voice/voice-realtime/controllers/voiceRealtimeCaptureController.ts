@@ -6,10 +6,10 @@
  * Extracted verbatim from `voiceRealtimeController.ts`.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import { continuousAudioFrame, frameLevel } from '@/modules/chat-voice/voice-realtime/audioFrameEncoding';
-import type { VoiceRealtimeAudioFrame, VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
-import type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/voiceRealtimeSessionTypes';
-import { voiceLog } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+import { continuousAudioFrame, frameLevel } from '@/modules/chat-voice/voice-realtime/audio/audioFrameEncoding';
+import type { VoiceRealtimeAudioFrame, VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+import type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeSessionTypes';
+import { voiceLog } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 /** The runtime's state setter, as the capture path writes the phase. */
 export type PhaseSetter = (

@@ -8,11 +8,11 @@
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
 import type { VoiceRealtimeSegmentOutcome } from '@/shared/types';
-import { segmentFrames } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
+import { segmentFrames } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
 import { createLiveSegmenter, type LiveSegment, type LiveSegmenter } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
-import type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audioSource';
+import type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 import { StreamingVad } from '@/shared/voice/voiceEndpoint';
-import { SEGMENT_TRANSCRIPT_GRACE_MS, voiceLog } from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+import { SEGMENT_TRANSCRIPT_GRACE_MS, voiceLog } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 export type VoiceSegmentationArgs = {
   segmenterRef: MutableRef<LiveSegmenter | null>;

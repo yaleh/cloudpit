@@ -7,15 +7,15 @@
  * uses against captions lives in `voiceRealtimeCaptionController.ts`.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/voiceRealtimeCaptionTypes';
-import { claimThrough } from '@/modules/chat-voice/voice-realtime/captionOrdering';
-import { normalizeForMatch } from '@/modules/chat-voice/voice-realtime/placeCaptions';
+import type { VoiceRealtimeCaption, VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeCaptionTypes';
+import { claimThrough } from '@/modules/chat-voice/voice-realtime/captions/captionOrdering';
+import { normalizeForMatch } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
 import {
   readCoveredThroughItemId,
   readQueuedMessageUuid,
   voiceLog,
   type ServerFrame,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
 
 export type VoiceDeliveryArgs = {
   captionsRef: MutableRef<VoiceRealtimeCaption[]>;

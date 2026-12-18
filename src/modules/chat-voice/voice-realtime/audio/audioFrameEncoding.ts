@@ -9,7 +9,7 @@
  *
  * Used by `useVoiceRealtimeSession`, this module's only consumer.
  */
-import type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audioSource';
+import type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 
 /** Peak-ish loudness of one frame, 0..1: RMS scaled so ordinary speech fills most of the range. */
 export function frameLevel(samples: Float32Array): number {

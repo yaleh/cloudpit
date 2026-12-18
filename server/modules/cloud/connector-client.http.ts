@@ -19,7 +19,7 @@ import {
   type DeviceAuthorization,
   type HeartbeatResult,
   type RotateSecretResult,
-} from './connector-contract.types.js';
+} from './contract/connector-contract.types.js';
 
 export type ConnectorHttp = {
   request<T>(input: ConnectorRequestInput): Promise<T>;

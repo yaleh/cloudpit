@@ -10,7 +10,7 @@ import {
   createVoiceRealtimeController,
   type VoiceRealtimeControllerInputs,
   type VoiceRealtimeSession,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeController';
+} from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeController';
 import { useController } from '@/shared/hooks/useController';
 
 export type {
@@ -20,7 +20,7 @@ export type {
   VoiceRealtimeRefusal,
   VoiceRealtimeStopped,
   VoiceRealtimeSession,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeController';
+} from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeController';
 
 export function useVoiceRealtimeSession({
   sessionId,

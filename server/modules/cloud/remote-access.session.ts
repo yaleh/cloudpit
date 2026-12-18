@@ -11,12 +11,12 @@
  */
 import { hostname } from 'node:os';
 
-import { createCloudLifecycle } from './cloud-lifecycle.service.js';
-import { CLOUDFLARED_PINNED_VERSION, resolveCloudflaredBinary } from './cloudflared-binary.service.js';
-import { createCloudflaredManager, type CloudflaredRunState } from './cloudflared-manager.service.js';
+import { createCloudLifecycle } from './cloudflared/cloud-lifecycle.service.js';
+import { CLOUDFLARED_PINNED_VERSION, resolveCloudflaredBinary } from './cloudflared/cloudflared-binary.service.js';
+import { createCloudflaredManager, type CloudflaredRunState } from './cloudflared/cloudflared-manager.service.js';
 import { createHeartbeatService, redactHeartbeatSecrets, type HeartbeatReadings, type HeartbeatServiceOptions } from './heartbeat.service.js';
 import type { CloudWiring } from './cloud-wiring.service.js';
-import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import type { StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 import type {
   ConnectorSession,
   RemoteAccessLogEvent,

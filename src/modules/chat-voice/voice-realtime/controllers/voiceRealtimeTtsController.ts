@@ -8,15 +8,15 @@
  * socket-scoped ack and the element path.
  */
 import type { MutableRef } from '@/shared/hooks/hookRuntime';
-import { releaseNarratorStream, type NarratorStream } from '@/modules/chat-voice/voice-realtime/narratorWav';
+import { releaseNarratorStream, type NarratorStream } from '@/modules/chat-voice/voice-realtime/audio/narratorWav';
 import {
   NARRATOR_TTS_MIME,
   voiceLog,
   type NarratorPlaying,
   type NarratorTtsBuffer,
   type ServerFrame,
-} from '@/modules/chat-voice/voice-realtime/voiceRealtimeWireTypes';
-import { createNarratorStream } from '@/modules/chat-voice/voice-realtime/voiceRealtimeNarratorStreamController';
+} from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeWireTypes';
+import { createNarratorStream } from '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeNarratorStreamController';
 
 /** The refs every narrator playback path reads and writes. */
 export type NarratorPlaybackRefs = {
