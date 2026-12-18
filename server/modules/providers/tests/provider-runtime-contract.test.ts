@@ -467,8 +467,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * guards/assertions for THIS provider surface, not a copied provider file and
  * not shared-helper duplication; the only-shrinks rule still binds the corpus
  * going forward.
+ * RECORDED CHANGE (2026-12-18, gap-goal-merge-tmp-checkout-isolation):
+ * re-pinned 107,745 → 107,749 (+4), measured on the merged tree. The added
+ * lines are the stable non-ephemeral fixture-root/HOME guards in
+ * `session-synchronizer-exclusions.test.ts` (the goal-merge worktree lives
+ * under /tmp, so pinning HOME to the checkout made the ephemeral filter drop
+ * the fixture). These are real-behaviour guards for THIS provider surface, not
+ * a copied provider file and not shared-helper duplication; the only-shrinks
+ * rule still binds the corpus going forward.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_745;
+const PROVIDER_TEST_LOC_BUDGET = 107_749;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
