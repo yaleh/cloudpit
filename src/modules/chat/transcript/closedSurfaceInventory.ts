@@ -127,8 +127,9 @@ export const TRANSCRIPT_CLOSED_SURFACES: TranscriptClosedSurface[] = [
     component: 'BashCommandDisplay',
     files: ['src/modules/chat/tools/BashCommandDisplay.tsx'],
     strategy: 'conditional-render',
-    unmountEvidence: ['{open && hasOutput && ('],
-    closedHeader: 'the command line, its description and the output line count',
+    unmountEvidence: ['{open && hasOutput && (', '{open && !hasOutput && !isExporting && ('],
+    closedHeader:
+      'the command line, its description and the output line count; the output body and the waiting/empty status body are open-only',
   },
   {
     id: 'tool-error-display',
