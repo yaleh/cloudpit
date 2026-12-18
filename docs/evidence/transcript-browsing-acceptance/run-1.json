@@ -1,0 +1,150 @@
+{
+  "label": "run-1",
+  "startedAt": "2026-12-18T18:00:02.119Z",
+  "command": "npx playwright test e2e/transcript-browsing-acceptance.spec.ts",
+  "fingerprint": {
+    "gitSha": "1d6f96a3b6db5ddd59d730526136c4acec9c16de",
+    "gitDirty": "M playwright.config.ts\n?? docs/evidence/transcript-browsing-acceptance/\n?? e2e/transcript-browsing-acceptance.spec.ts",
+    "clientRoot": "/data/home/yale/work/claudecodeui-worktrees/.gap-transcript-browsing-acceptance-clientroot-cache/56dcce6a53d0783b",
+    "clientRootIsSnapshot": true,
+    "clientRootKey": "v1:56dcce6a53d0783b",
+    "servedEqualsCheckout": true,
+    "digest": "4461f81acb52ab6967721fe52f913a2dd9721f6b3313c192c5259a49ed55071a",
+    "files": [
+      {
+        "path": "src/modules/chat-session/scroll/olderPageDispatcher.ts",
+        "checkout": "f034540ff38b117f7ab5cb40a176d25c9faf4c4fba4ec9eae77c45e2e6b59028",
+        "served": "f034540ff38b117f7ab5cb40a176d25c9faf4c4fba4ec9eae77c45e2e6b59028"
+      },
+      {
+        "path": "src/modules/chat-session/scroll/transcriptAnchorPolicy.ts",
+        "checkout": "30f4184c5e29fcb1f40e17b80526bcf62ac66d8968be911837d8f3fbdace4294",
+        "served": "30f4184c5e29fcb1f40e17b80526bcf62ac66d8968be911837d8f3fbdace4294"
+      },
+      {
+        "path": "src/modules/chat-session/scroll/transcriptRestoreAnchor.ts",
+        "checkout": "a41d273ac7cb1a0e62db5bc78b8ae09f72e79204eabb4534dcc09f88476548c9",
+        "served": "a41d273ac7cb1a0e62db5bc78b8ae09f72e79204eabb4534dcc09f88476548c9"
+      },
+      {
+        "path": "src/modules/chat-session/scroll/transcriptScrollController.ts",
+        "checkout": "324e79a82b56225b9fa7675ab34aa3f678ab12aa8e0ee17316021a389aecf6f5",
+        "served": "324e79a82b56225b9fa7675ab34aa3f678ab12aa8e0ee17316021a389aecf6f5"
+      },
+      {
+        "path": "src/modules/chat-session/scroll/transcriptSemanticAnchor.ts",
+        "checkout": "705d510958b26c7838e256f73813ca1d8a9a8a36e8cb4d706871add90a41ee00",
+        "served": "705d510958b26c7838e256f73813ca1d8a9a8a36e8cb4d706871add90a41ee00"
+      },
+      {
+        "path": "src/modules/chat-session/scroll/transcriptViewportOperationOwner.ts",
+        "checkout": "3000a66fc894a2455a7a055701f2d1b83fd3693515ccd8c654045dca11c189f0",
+        "served": "3000a66fc894a2455a7a055701f2d1b83fd3693515ccd8c654045dca11c189f0"
+      },
+      {
+        "path": "src/modules/chat-session/store/sessionHistoryOperation.ts",
+        "checkout": "9a7dfe3f1ab64de85dbee5ee6148ccc75fcce0e1b5f6aa569aa4be2746ebdff5",
+        "served": "9a7dfe3f1ab64de85dbee5ee6148ccc75fcce0e1b5f6aa569aa4be2746ebdff5"
+      },
+      {
+        "path": "src/modules/chat-session/store/sessionOlderPageRead.ts",
+        "checkout": "4ca857e4cd6628ba06d98cf875f2c1041b23877572c5d846169b8ca2097dd977",
+        "served": "4ca857e4cd6628ba06d98cf875f2c1041b23877572c5d846169b8ca2097dd977"
+      },
+      {
+        "path": "src/modules/chat-session/utils/session/history/olderHistoryState.ts",
+        "checkout": "8157351da0c7e2e6a0d5c87e04670b8f1d4436a2f4fb36d2a01215ee6a7abe0a",
+        "served": "8157351da0c7e2e6a0d5c87e04670b8f1d4436a2f4fb36d2a01215ee6a7abe0a"
+      },
+      {
+        "path": "src/modules/chat-session/utils/session/history/sessionMessagePagination.ts",
+        "checkout": "34ed0e7f6eb59abbd373f2f702f46fd46bcb51da6fa7b7e0cd3ea126e1184c1a",
+        "served": "34ed0e7f6eb59abbd373f2f702f46fd46bcb51da6fa7b7e0cd3ea126e1184c1a"
+      },
+      {
+        "path": "src/modules/chat/transcript/history/OlderHistoryBar.tsx",
+        "checkout": "5f1cfa7127e7f2c33f1ec5d18f17168fa7f1d729af55a54ecd6c51d96e00144f",
+        "served": "5f1cfa7127e7f2c33f1ec5d18f17168fa7f1d729af55a54ecd6c51d96e00144f"
+      },
+      {
+        "path": "src/modules/chat/transcript/history/OlderHistoryNotice.tsx",
+        "checkout": "553fb439d315d9942757fdb3e2db13e7ae02079d05d6380951dd3a3f49f45b5f",
+        "served": "553fb439d315d9942757fdb3e2db13e7ae02079d05d6380951dd3a3f49f45b5f"
+      },
+      {
+        "path": "src/modules/chat/transcript/history/useOlderHistoryNotice.ts",
+        "checkout": "9ae4891fec4b53fed5be2f5c6ba136370935a811a318dea442ae5288759835ef",
+        "served": "9ae4891fec4b53fed5be2f5c6ba136370935a811a318dea442ae5288759835ef"
+      },
+      {
+        "path": "src/modules/chat/transcript/rows/LazyMessageRow.tsx",
+        "checkout": "bde1b06e8f4ab3499240022c1452db6c93fbfbc61bbf63cfda11fd8df2dfc008",
+        "served": "bde1b06e8f4ab3499240022c1452db6c93fbfbc61bbf63cfda11fd8df2dfc008"
+      }
+    ],
+    "server": [
+      {
+        "path": "server/modules/providers/provider.routes.ts",
+        "checkout": "fb0c8b882e19dd0b8b8366833aa999888a1b0404f6dbbb2ca608d47a46819031"
+      },
+      {
+        "path": "server/modules/providers/list/claude/sessions/history.ts",
+        "checkout": "8e1ebc91639fffb97ca205ccc1f3e4a981d51b2f2320b623edbea580461ec872"
+      },
+      {
+        "path": "server/modules/providers/list/claude/sessions/claude-sessions.provider.ts",
+        "checkout": "4acabee66549d2cb7c2fe26857e5578f037d41fb2e8829dcd1dbe9eba8a47440"
+      }
+    ],
+    "health": {
+      "status": 200,
+      "body": null
+    }
+  },
+  "scenarios": {
+    "outlineJump": {
+      "scrollSurface": {
+        "drawnThumb": false,
+        "drawnTrack": false,
+        "overflowY": "auto"
+      },
+      "targets": {
+        "earlier": {
+          "id": "e2e-transcript-jump-1080",
+          "index": 1440,
+          "timestamp": "2026-12-18T18:17:16.731Z",
+          "preview": "Turn 361. The transcript keeps a short paragraph here so no late reflow moves a "
+        },
+        "later": {
+          "id": "e2e-transcript-jump-2700",
+          "index": 3600,
+          "timestamp": "2026-12-18T18:44:16.731Z",
+          "preview": "Turn 901. The transcript keeps a short paragraph here so no late reflow moves a "
+        }
+      },
+      "aroundRequests": [
+        {
+          "id": 2,
+          "t": 7131.7,
+          "endedAt": 8672.9,
+          "around": "e2e-transcript-jump-1080",
+          "status": 200
+        },
+        {
+          "id": 3,
+          "t": 8693.7,
+          "endedAt": 10221.3,
+          "around": "e2e-transcript-jump-2700",
+          "status": 200
+        }
+      ],
+      "serialised": true,
+      "topAnchorAfterJumps": {
+        "kind": "message",
+        "identity": "e2e-transcript-jump-2698_0:assistant:0",
+        "offset": -84.81
+      },
+      "requests": 3
+    }
+  }
+}
