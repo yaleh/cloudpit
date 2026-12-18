@@ -50,6 +50,7 @@ MU-11（独立安全审计，GOAL-067）在生产组合根上发现旁路：MU-0
 - AC7（MU-11 审计）：审计脚本尚未在 develop（MU-11 仍为 `ready`，交付在其分支 `task/MU-11-security-audit`）。本次从该分支对**本 worktree**运行：
   `node /data/home/yale/work/claudecodeui-worktrees/MU-11-security-audit/scripts/shared-instance/security-audit.mjs --check --no-dynamic --root <this worktree>`
   → exit 0，`static=8/8`，`ws-gate-wiring` 读数 `6 production reference(s)`（修复前为 `no production reference`），`findings=1 filed`（即本任务），`errors=[]`。`--no-dynamic` 跳过了审计的 26 个动态负控（它们是 MU-11 自己的判据，在其分支上已 26/26）；`rest-gate-ordering` 保持 `gate mounted at line 161`（`mountSharedInstanceRestGate(app)` 的字面调用保留）。MU-11 落地后，字面命令 `node scripts/shared-instance/security-audit.mjs --check` 即在同一 wiring 上复跑。
+- 套件红的真因与修法（2026-12-18 续跑）：上一轮 fan-in `static/lint` 红由本任务新增判据文件的 2 条 boundaries **error** 造成（suite-log 首条命名的是 warning，`grep ': error '` 才是诊断）：`shared-instance-wiring.test.ts:56 boundaries(dependencies)`（WebSocket 测试深引 auth 模块内部的 REST mount）与 `:59 boundaries(no-unknown)`（`server/websocket-wiring.ts` 不是 boundaries 注册元素）。两条深引都是判据「驱动 SHIPPED 生产组合」的本义，按仓库既有先例（`server/modules/auth/tests/shared-instance-reader.test.ts:74`、`server/modules/mcp-gateway/tests/knowledge-effective-config-launch-request.test.ts:24`）各加一行带理由的 `oxlint-disable-next-line`，判据行为不变。复测：`npm run lint` exit 0（0 error；722 warning 与 develop 同量），判据 4/4 pass exit 0，`npx tsc --noEmit -p server/tsconfig.json` exit 0，anti-drift Touches OK（7/7 文件在声明内），`registry-bare-filename-scan --check` exit 1 属已知非 quay 树 canary（本树无 `plugin/scripts/registry-bare-filename-scan.ts`，fan-in 记 not-applicable）。
 
 ## ADR-007 暗轴记录
 
@@ -69,3 +70,17 @@ MU-11（独立安全审计，GOAL-067）在生产组合根上发现旁路：MU-0
 - server/modules/auth/tests/shared-instance-reader.test.ts
 - scripts/suite-duration-baseline.tsv
 - tasks/gap-shared-instance-ws-gate-production-wiring.md
+
+## Blocker
+
+**2026-12-18T15:48:02.056Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=16733 lint passed=false end_ms=1797608514061 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,static/lint changed=-]
+- run_id：wk-prod-anchor
+- session_id：0dc6364a-1632-4016-a8ed-767a8c053756
+
+**2026-12-18 续跑（同一 worktree，同一分支）— 根因已修，待 fan-in 复跑**
+
+- 该红是真实的本任务引入缺陷（新判据文件 2 条 boundaries error），不是环境 flake；已按上节 Evidence 最后一条修复并以 `b354f82fb fix(test): keep the shared-instance WS criterion lint-clean` 提交。
+- 复测读数：`npm run lint` exit 0（0 error）；判据 `shared-instance-wiring.test.ts` 4/4 pass exit 0；`tsc --noEmit -p server/tsconfig.json` exit 0；AC7 生产引用 `git grep` 6 行；anti-drift Touches OK；bare-filename-scan exit 1 = 已知非 quay 树 canary（not-applicable）。
+- 全量 suite 由 fan-in 重新机械执行。
