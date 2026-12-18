@@ -68,7 +68,7 @@ export function createMessageJournal(databasePath) {
   });
 
   return {
-    append(input) {
+    append(/** @type {{userId: string, sessionId: string, content: string}} */ input) {
       return append.immediate(input);
     },
     rows() {
