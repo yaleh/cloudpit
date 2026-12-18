@@ -317,6 +317,17 @@ type ChatWebSocketDependencies = {
    * did before this seam existed.
    */
   sharedInstance?: SharedInstanceWsGateSeam;
+  /**
+   * The write commit-point re-check (GOAL-067 / MU-10).
+   *
+   * Installed by {@link handleChatConnection} when the connection is bound to a
+   * shared-instance Principal. `dispatchRun` calls it after `beforeRun` (which
+   * can await an edit's host close/rewind) and before the provider write, so a
+   * revocation inside that window refuses the write instead of letting it land
+   * under an authority the caller no longer holds. Absent in single-user mode,
+   * where there is no role gate to re-read.
+   */
+  reauthorizeWrite?: (userId: string | number | null) => { allowed: boolean; reason: string } | null;
 };
 
 /**
@@ -461,6 +472,9 @@ function resolveChatControl(dependencies: ChatWebSocketDependencies): ChatContro
     createChatControlService({
       runtime: dependencies.runtime,
       assertSessionAccess: dependencies.assertSessionAccess,
+      // The commit-point guard must reach `dispatchRun` through the control
+      // service, which is where `chat.send`'s dispatch actually happens.
+      reauthorizeWrite: dependencies.reauthorizeWrite,
     })
   );
 }
@@ -1415,6 +1429,18 @@ export function handleChatConnection(
     control: resolveChatControl(dependencies),
     editPreparation: resolveEditPreparation(dependencies),
   };
+
+  // The write commit-point re-check re-reads the LIVE principal through the same
+  // gate every inbound frame used. A revocation between the frame's arrival and
+  // the provider write therefore refuses the write; the dispatch reports it as a
+  // failed run and no provider is entered. Single-user mode has no gate, so the
+  // seam stays absent and the path is unchanged.
+  if (sharedInstance) {
+    resolvedDependencies.reauthorizeWrite = () => {
+      const verdict = sharedInstance.authorizeFrame(ws, 'chat.send');
+      return { allowed: verdict.allowed, reason: verdict.reason };
+    };
+  }
 
   // The registry this connection's identity goes into and is removed from. Both
   // ends use the same resolved instance so a socket cannot be announced to one

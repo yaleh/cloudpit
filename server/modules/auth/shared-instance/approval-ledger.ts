@@ -37,6 +37,7 @@ import { isSharedInstanceEnabled } from './mode.js';
 import { createSqliteApprovalLedgerStore } from './approval-ledger.store.js';
 import type {
   ApprovalDecisionValue,
+  ApprovalInsertResult,
   ApprovalLedgerEntry,
   ApprovalLedgerQuery,
   ApprovalLedgerStore,
@@ -52,6 +53,7 @@ export {
 } from './approval-ledger.store.js';
 export type {
   ApprovalDecisionValue,
+  ApprovalInsertResult,
   ApprovalLedgerEntry,
   ApprovalLedgerQuery,
   ApprovalLedgerStore,
@@ -133,7 +135,7 @@ export function createApprovalLedger(dependencies: ApprovalLedgerDependencies = 
     capability: Capability | null,
     result: ApprovalResult,
     reason: string | null,
-  ): ApprovalLedgerEntry {
+  ): ApprovalInsertResult {
     return store.insert({
       at: now().toISOString(),
       actorUserId: principal?.userId ?? null,
@@ -163,6 +165,13 @@ export function createApprovalLedger(dependencies: ApprovalLedgerDependencies = 
      * `result` therefore records the FIRST effective submission; the returned
      * `status`/`applyResult` carry the transport's own business verdict. A
      * Reader is `denied` before `apply` is reached.
+     *
+     * ACROSS PROCESSES the read above is not the guarantee — two processes can
+     * both see "no row" and race the insert. The store reports whether THIS
+     * call inserted the row, and a loser (another process's reservation won)
+     * applies nothing and answers `idempotent`. Without that check both
+     * processes would apply the decision, which is the duplicate approval the
+     * ledger exists to prevent.
      */
     async decide(
       input: ApprovalDecideInput,
@@ -181,7 +190,8 @@ export function createApprovalLedger(dependencies: ApprovalLedgerDependencies = 
         return { status: 'idempotent', entry: existing, applyResult: undefined, reason: null };
       }
       if (!gate.allowed) {
-        const entry = insert(input, principal, gate.capability, 'denied', gate.reason);
+        const { entry, inserted } = insert(input, principal, gate.capability, 'denied', gate.reason);
+        if (!inserted) return { status: 'idempotent', entry, applyResult: undefined, reason: null };
         return { status: 'denied', entry, applyResult: undefined, reason: gate.reason };
       }
       // A surface whose business layer can answer synchronously (another caller
@@ -189,12 +199,18 @@ export function createApprovalLedger(dependencies: ApprovalLedgerDependencies = 
       // an application that will not happen.
       const prechecked = precheck?.() ?? null;
       if (prechecked !== null && prechecked !== 'applied') {
-        const entry = insert(input, principal, gate.capability, prechecked, null);
+        const { entry, inserted } = insert(input, principal, gate.capability, prechecked, null);
+        if (!inserted) return { status: 'idempotent', entry, applyResult: undefined, reason: null };
         return { status: prechecked, entry, applyResult: prechecked, reason: null };
       }
       // Reserve synchronously; the `await` below is where a competing caller
       // would otherwise slip in.
-      const entry = insert(input, principal, gate.capability, 'applied', null);
+      const { entry, inserted } = insert(input, principal, gate.capability, 'applied', null);
+      if (!inserted) {
+        // Another process reserved this key first. It owns the effect; this
+        // caller must not apply a second time.
+        return { status: 'idempotent', entry, applyResult: undefined, reason: null };
+      }
       const applyResult = await apply();
       return { status: applyResult, entry, applyResult, reason: null };
     },
@@ -210,11 +226,14 @@ export function createApprovalLedger(dependencies: ApprovalLedgerDependencies = 
         return { status: 'idempotent', entry: existing, applyResult: undefined, reason: null };
       }
       if (!gate.allowed) {
-        const entry = insert(input, principal, gate.capability, 'denied', gate.reason);
+        const { entry, inserted } = insert(input, principal, gate.capability, 'denied', gate.reason);
+        if (!inserted) return { status: 'idempotent', entry, applyResult: undefined, reason: null };
         return { status: 'denied', entry, applyResult: undefined, reason: gate.reason };
       }
       const result = input.result ?? 'applied';
-      return { status: result, entry: insert(input, principal, gate.capability, result, null), applyResult: result, reason: null };
+      const { entry, inserted } = insert(input, principal, gate.capability, result, null);
+      if (!inserted) return { status: 'idempotent', entry, applyResult: undefined, reason: null };
+      return { status: result, entry, applyResult: result, reason: null };
     },
 
     /** Rows matching an auditor's filter, oldest first. */

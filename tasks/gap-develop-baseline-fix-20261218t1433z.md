@@ -30,10 +30,50 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-18T14:33:2
 
 ## Touches
 - tasks/gap-develop-baseline-fix-20261218t1433z.md
+- scripts/test.sh
+- scripts/quay-rerun-failed.sh
+- server/shared/tests/quay-test-script.test.ts
 
 ## AC（draft）
-- [ ] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
+- [x] `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts` 全绿；且 quay 导出的 `readFailedTestFiles` 对修复后的静态阶段日志返回 `{evaluated:true, files:["static/typecheck"]}`、对修复前的真实 MU-10 日志返回 `{evaluated:false, reason:"failing-lines-unattributable-to-files"}`（红先 + 正臂双向读数，见验证记录）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
 ## DoD（draft）
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
+
+## 成因（已复现，非 develop 代码缺陷）
+三次非 clean 全部是 **MU-10 的同一类任务侧红**，`develop-red-set` 完全由它驱动（`.quay/fan-in-step-trace.jsonl` 的 `baseline-red` step-end，task=MU-10，14:33:24.647Z / 14:43:48.557Z / 14:50:02.858Z，三次同一条 `reasonKind=task-side-signatures-unevaluable`，reason `no runnable failing-file set: failing-lines-unattributable-to-files`）。
+
+三次 suite 日志的红点形状完全一致（`__PERFILE__ … typecheck passed=false` + `__PERFILE_FAILURE__ typecheck failure=` + `not ok - typecheck: scripts/shared-instance/concurrency-harness.mjs(71,12|78,14|88,26): error TS7006|TS2571 …`）：静态阶段（typecheck）红，而 `not ok -` 的头是**无路径**的伪文件 `typecheck`。
+
+quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头解析为**文件**：`typecheck` 无 `/`、无 `.` ⇒ pseudo-stage；同一行冒号后的 `scripts/...mjs(71,12)` 带括号 ⇒ 不过 `SUITE_PATH_TOKEN_RE` ⇒ unclassified。于是 `failingLines>0` 但 `files=[]` ⇒ `failing-lines-unattributable-to-files` ⇒ `notEvaluated2("task-side-signatures-unevaluable")` ⇒ 基线 A/B **从不运行** ⇒ 载体只能停在 `not-evaluated`（绿轮也只写 `no-observation-on-green-round`，不写 clean）。develop 本身没有这个文件（`git -C develop cat-file` 不存在，它只活在 MU-10 的任务分支上），所以「develop 红」是假信号；真信号是「基线评估被静态阶段的归属形状卡死」。
+
+## 修复（套件的静态阶段归属契约）
+1. `scripts/test.sh` `record()` 新增第 7 个参数 `attribution`（默认 = label）：失败行的 `not ok -` 头改用归属 token。两个静态阶段传 `static/typecheck` / `static/lint`：
+   - 它是仓库相对路径 ⇒ 过 `SUITE_PATH_TOKEN_RE`/`normalizeRel`，`readFailedTestFiles` 得到可运行的失败文件集 ⇒ 基线 A/B 真的会跑；
+   - 它命名的是**阶段**而不是出错源文件：源文件交给 vitest 车道会执行 0 个测试并读成绿（vacuous green），阶段重跑才是确定性的读法。
+   - `__PERFILE__` 行（锚定契约，按 label 计数）、`__PERFILE_KIND__`、`__PERFILE_FAILURE__` 均**不变**，套件自身的 `# tests/pass/fail` 计数不变。
+2. `scripts/quay-rerun-failed.sh` 分发新增：`static/<stage>` 与非测试路径 ⇒ `QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh --root <worktree>`（跑两个静态阶段，保留 `__PERFILE__`/`not ok - static/<stage>:` 归属形状）；测试文件照旧进 server/client 车道；e2e spec 照旧进 playwright。这同时修掉 `lint` 伪阶段按单文件重跑恒绿的旧空洞（`quay-fanin-lint-pseudo-stage-rerun-is-vacuous`）。
+3. `scripts/__fixtures__/fan-in-suite-lint-failure.log` 那类「`not ok - lint: <file>:l:c:`」形状保持原样可读；`static/<stage>` 不含扩展名，`scripts/quay-attribution-probe.mjs` 的 PATH_RE 不会把它误当测试文件。
+
+## 验证记录
+
+### 红先 / 正臂（quay 自己的解析器，非自造）
+- 红先：`.quay/fan-in-suite-MU-10~fm-MU-10-20261218T144439Z-count~1797605079850-0bd8bf.log`（真实 14:49Z 那轮）喂 `worker-driver.js` 导出的 `readFailedTestFiles(log, root)` ⇒ `{"evaluated":false,"reason":"failing-lines-unattributable-to-files"}`（与载体 reason 逐字）。
+- 正臂：同一 runner 上用 stub `npm`（typecheck 打印 `concurrency-harness.mjs(88,26): error TS7006 …` 并 exit 1）跑 `QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh`，日志含 `not ok - static/typecheck: …` ⇒ `{"evaluated":true,"files":["static/typecheck"]}`；`parseFailureSignatures` 同一日志 ⇒ `evaluated:true`，signatures = `typecheck` + `static/typecheck`（与基线侧同形，A/B 可比）。
+
+### 套件读数（本 worktree）
+- `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts`：`# tests 1 / # pass 1 / # fail 0`，exit 0（128s，含新增的 lint 归属与 3 条 rerun 分发判据）。
+- `bash scripts/suite-infra-attribution-check.sh`：`CHECK PASS`（`__PERFILE__`/`__PERFILE_KIND__`/`__PERFILE_FAILURE__` 旧形状与一次失败一条 token 的契约未动）。
+- `npm run typecheck`（client + server + scripts 三份 tsconfig）：exit 0。
+- `oxlint scripts/test.sh scripts/quay-rerun-failed.sh server/shared/tests/quay-test-script.test.ts`：exit 0。
+- `bash -n scripts/test.sh && bash -n scripts/quay-rerun-failed.sh`：通过。
+- 行预算/架构棘轮不受影响：`architecture-ratchet.baseline.json` 的 `lineBudget.grandfathered` 只含源文件（不含 `server/**/tests/`，也不含 `scripts/`），本任务未新增文件。
+
+### 判据（新增，`server/shared/tests/quay-test-script.test.ts`）
+- AC6 扩两行：红 typecheck 必须发 `^not ok - static/typecheck: `，且**不得**再发 `^not ok - typecheck: `（负臂，就是卡死载体那个形状）。
+- 新判据「red lint stage is attributed to static/lint」：`__PERFILE__ … lint passed=false` / `__PERFILE_KIND__ file=lint kind=assert` 保持，归属头是 `static/lint`。
+- 新判据「rerun dispatcher」三条：`static/typecheck` ⇒ `stop=stages` + `--root <wt>`（无位置参数）；`server/.../x.test.ts` ⇒ 位置参数进 server/client 车道；`src/.../message.ts`（非测试）⇒ 静态阶段，**绝不**进 vitest 车道。
+
+## ADR-007 暗轴
+该轴仍暗,理由:本任务只改套件静态阶段的归属行与失败重跑分发（bash）及一个既有 server 测试文件的断言，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
