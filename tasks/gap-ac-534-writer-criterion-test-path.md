@@ -1,7 +1,7 @@
 ---
 id: gap-ac-534-writer-criterion-test-path
 title: AC-534 判据测试落位：shared-instance-writer.test.ts 逐字可跑
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
