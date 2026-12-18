@@ -11,6 +11,8 @@ import {
 } from '@/modules/websocket/services/dispatch/chat-control.contract.js';
 import { dispatchRun } from '@/modules/websocket/services/dispatch/chat-run-dispatch.service.js';
 import { isRunIdCompatWindowOpen } from '@/shared/types.js';
+import { readDiscussionSessionPort, type DiscussionSessionResolver } from '@/shared/ports/discussion-session.port.js';
+import { dispatchDiscussionSend } from '@/modules/websocket/services/dispatch/chat-discussion-send.service.js';
 import { readSessionUserTurnPort } from '@/shared/ports/session-user-turn.port.js';
 import type {
   AnyRecord,
@@ -96,64 +98,26 @@ type SendInput = {
    * can yield — the shared access entry's `FORBIDDEN`, a session that does not
    * exist, a provider with no runtime, or a run already in progress.
    *
-   * Every one of those refusals is decided, and every one of them was emitted
-   * on the requesting socket, before the adapter existed: the old inline
-   * `chat.send` ran `dispatchRun` synchronously up to the refusal, so the
-   * `protocol_error` frame was on the wire the instant the frame was handled.
-   * Routing the verb through this service moved the decision behind an `await`,
-   * and a caller that reports the refusal on that same tick (the WebSocket
-   * adapter) needs the verdict back in that same tick or the frame slips a
-   * microtask late — which is exactly the reading
-   * `server/modules/providers/tests/claude-resident-busy-input.test.ts` takes.
-   *
-   * This is a *notification*, not a frame: the service still constructs nothing
-   * and emits nothing — the caller decides what to do with the verdict, so the
-   * seam stays transport-free.
+   * The old inline `chat.send` emitted the `protocol_error` on the same tick the
+   * frame was handled; routing the verb through an `await` must not slip that
+   * frame a microtask late (the reading
+   * `claude-resident-busy-input.test.ts` takes). This is a notification, not a
+   * frame: the caller decides what to do with it.
    */
   onRefuse?: (refusal: { code: string; message: string }) => void;
 };
 
 /**
- * The value `send` returns. Success is the DELIVERY's id (`deliveryId`), stated
- * the moment the send is accepted, together with the run the turn belongs to
- * (`runId`, or `null` when no turn exists yet and the compatibility window has
- * closed), the run id the registry minted handed back as soon as the run exists
- * — *not* after the turn ends — and whether the turn was written into a provider
- * process that was already running.
+ * The value `send` returns: the accepted delivery/run, or a failure with a
+ * stable code each adapter translates without parsing an exception.
  *
- * `queued` is `false` and `queuedMessageUuid` is `null` for the ordinary send;
- * for a resident session's busy send `queued` is `true` and
- * `queuedMessageUuid` is the uuid the provider stamped the message with, which
- * is the id `cancelQueued` withdraws it by. It can still be `null` on a
- * `queued: true` result when the gateway has no seam to name the queued message
- * — the message is queued all the same, but no later withdrawal can address it,
- * so a null is the honest report rather than a fabricated id.
- *
- * On a queued result `queuedMessageUuid` and `deliveryId` are the same command
- * (SPEC §8.1: the former is retained as the latter's alias), so a caller that
- * already withdraws by uuid and a caller that follows by delivery id name the
- * same message.
- *
- * Failure is a value with a stable code, so each adapter can translate it
- * without parsing an exception (the WebSocket handler into a `protocol_error`
- * frame, the MCP gateway into an `isError` tool result).
+ * `queued`/`queuedMessageUuid` describe a resident session's busy send; on a
+ * queued result the uuid and `deliveryId` name the same command (SPEC §8.1).
  */
 type SendResult =
   | {
       ok: true;
-      /**
-       * The id of the DELIVERY this send was accepted as (SPEC §4.1, §8.1) —
-       * the `commandUuid` the host minted for the frame it wrote and the CLI
-       * echoes back in `command_lifecycle`.
-       *
-       * Stated for every accepted send, which is the whole point: it is the
-       * handle a caller holds to follow or withdraw the message it just handed
-       * over, and it exists from the instant the send is accepted rather than
-       * from the instant a turn happens to open. `null` only when this layer
-       * cannot name it — run=turn off, or a resident host that never recorded
-       * the delivery inside the handover bound — because a fabricated id would
-       * be worse than a stated absence.
-       */
+      /** The delivery this send was accepted as (SPEC §4.1, §8.1); null when unnameable. */
       deliveryId: string | null;
       /**
        * The turn's run id, or `null` when there is no turn to name yet.
@@ -196,6 +160,7 @@ type SendResult =
         | 'SESSION_PROVIDER_UNKNOWN';
       message: string;
     };
+
 
 /**
  * What `abort` returns.
@@ -497,7 +462,13 @@ type ChatControlDependencies = {
     session: string;
     data: { text: string; source: 'typing' | 'voice' };
   }) => void;
+  /** The discussion lane; defaults to the port composition installs (null before it). */
+  discussions?: DiscussionSessionResolver;
 };
+
+function discussionLane(dependencies: ChatControlDependencies): DiscussionSessionResolver | null {
+  return dependencies.discussions ?? readDiscussionSessionPort();
+}
 
 /** The caller front ends whose send is a person's utterance. */
 const UTTERANCE_VIAS: ReadonlySet<ControlCaller['via']> = new Set(['websocket', 'voice']);
@@ -616,6 +587,33 @@ export function createChatControlService(deps: ChatControlDependencies) {
    */
   async function send(caller: ControlCaller, input: SendInput): Promise<SendResult> {
     const session = sessionsDb.getSessionById(input.sessionId);
+    if (!session) {
+      // A discussion has no sessions row: its application id is resolved through
+      // the lane's persisted record. An id that is neither is still not found.
+      const lane = discussionLane(deps);
+      const target = lane === null ? null : await lane.resolve(input.sessionId);
+      if (lane !== null && target !== null) {
+        return dispatchDiscussionSend({
+          userId: caller.userId,
+          content: input.content,
+          options: input.options,
+          connection: input.connection,
+          interruptActiveRun: input.interruptActiveRun,
+          onRefuse: input.onRefuse,
+          source: SOURCE_BY_VIA[caller.via],
+          runtime: deps.runtime,
+          access: accessEntry(deps),
+          resolver: lane,
+          target,
+          ...(UTTERANCE_VIAS.has(caller.via)
+            ? {
+                utteranceSource: caller.via === 'voice' ? ('voice' as const) : ('typing' as const),
+                ...(deps.recordContextEvent ? { recordContextEvent: deps.recordContextEvent } : {}),
+              }
+            : {}),
+        });
+      }
+    }
 
     // The shared access entry is still called FIRST and exactly once (AC-232's
     // entry count): an unauthenticated caller is refused before a run or a

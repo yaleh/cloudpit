@@ -36,7 +36,11 @@ import {
     createTokenInfoRouter,
 } from './modules/oauth/index.js';
 import { activityStore, createActivityRouter } from './modules/websocket/index.js';
-import { oauthClientsDb, oauthGrantsDb, projectsDb } from './modules/database/index.js';
+import { oauthClientsDb, oauthGrantsDb, projectsDb, sessionsDb } from './modules/database/index.js';
+import { createDiscussionsModule } from './modules/discussions/index.js';
+import { installDiscussionSessionPort } from '@/shared/ports/discussion-session.port.js';
+import { installDiscussionForkSessionPort } from '@/shared/ports/discussion-fork-sessions.port.js';
+import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.js';
 import { sessionsService } from './modules/providers/index.js';
 import { voiceClientAssetRoutes, voiceRoutes } from './modules/voice/index.js';
 import {
@@ -218,6 +222,29 @@ app.use(
 );
 
 app.use('/api/system', authenticateToken, systemModule.router);
+
+// Discussion lanes (protected): a read-only branch forked at a message. This root supplies the row
+// lookups and the registry fork seam, then installs the app-id resolver into the shared port the
+// providers module reads a discussion's transcript through (the new directory stays a leaf).
+const discussionsModule = createDiscussionsModule({
+    getSessionById: sessionsDb.getSessionById,
+    getSessionByProviderSessionId: sessionsDb.getSessionByProviderSessionId,
+    forkFor: (provider) => readProviderRegistryPort().resolveProvider(provider).fork ?? null,
+    // A discussion has no sessions row, so the deep-link answer can only name
+    // its project through this path→id lookup; without it the workspace cannot
+    // select the project and a cold load falls back to the fleet overview.
+    getProjectIdByPath: (projectPath) => projectsDb.getProjectPath(projectPath)?.project_id ?? null,
+    suppressForkSession: (provider, providerSessionId) => {
+        sessionsDb.deleteSessionByProviderSessionId(providerSessionId, provider);
+    },
+    databasePath: process.env.DATABASE_PATH,
+});
+installDiscussionSessionPort({
+    resolve: discussionsModule.resolveSession,
+    startOrResume: discussionsModule.startOrResume,
+});
+installDiscussionForkSessionPort({ listForkSessionIds: discussionsModule.forkSessionIds });
+app.use('/api/discussions', authenticateToken, discussionsModule.router);
 
 // Notices API Routes (protected): the user's active/dismissed 「need to know」 entries and the
 // revision-bound dismissal. `authenticateToken` supplies `req.user`, which is the only source of

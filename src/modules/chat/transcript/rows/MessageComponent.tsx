@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BotIcon, GitBranchIcon, PencilIcon } from 'lucide-react';
+import { BotIcon, GitBranchIcon, MessagesSquare, PencilIcon } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project,MessageOrigin } from '@/shared/types';
@@ -19,6 +19,7 @@ import { ChatMessageFiles, ChatMessageImages, MemoryCitations, Reasoning, Reason
 import { Markdown } from '@/modules/chat/ui/Markdown';
 import { MessageCopyControl, MessageSpeakControl } from '@/modules/chat/transcript/selection';
 import { useIsExportingTranscript } from '@/modules/chat-session';
+import { useDiscussionLane } from '@/shared/context/DiscussionLaneContext';
 import { resolveProviderDescriptor } from '@/shared/constants';
 import type { ReplyItemRenderContext } from '@/modules/chat-transcript';
 import {
@@ -253,6 +254,13 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
   // the transcript's own status.
   const cardTask = useTaskByToolUseId(message.isToolUse ? message.toolId : null);
   const cardTaskState = cardTask?.state ?? null;
+  /**
+   * The discussion lane above this transcript, if any. Read from context rather
+   * than threaded through `ChatMessagesPane` (which has no room to grow): a
+   * workspace supplies the host, and a transcript rendered on its own gets null
+   * and simply draws no entry — exactly the pre-discussion markup.
+   */
+  const discussionLane = useDiscussionLane();
   const isGrouped = prevMessage && prevMessage.type === message.type &&
     ((prevMessage.type === 'assistant') ||
       (prevMessage.type === 'user') ||
@@ -342,6 +350,27 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
   const shouldShowForkControl = Boolean(
     onForkFromMessage && shouldShowAssistantCopyControl && message.forkAnchorId && !isInFlightTurn,
   );
+  /**
+   * Whether the assistant bar offers "start a discussion here".
+   *
+   * The anchor is the reply row's `forkAnchorId` — the provider's own id for the
+   * turn-ending assistant row (Claude: that row's `uuid`; Codex: the turn id).
+   * It is the only transcript row id a real provider stamps on an assistant
+   * reply: `transcriptAnchorId` is deliberately the *user* input row's (shared
+   * by editing, the turn outline and the `aroundId` window), so reading it here
+   * made the entry unreachable on every real transcript. The server accepts both
+   * row types (`ANCHOR_ROW_TYPES`) and forks at this id, which is the same cut
+   * "fork from this answer" makes. It is offered on a settled reply only, and
+   * only where a discussion host is mounted; outside a workspace there is
+   * nothing to start one with.
+   */
+  const discussionAnchorId = message.type === 'assistant' && !message.isThinking
+    ? message.forkAnchorId ?? null
+    : null;
+  // A discussion page cannot start another discussion, and its existing messages are not
+  // editable: both are write-shaped actions on a read-only workspace.
+  const workspaceReadOnly = discussionLane?.workspaceReadOnly === true;
+  const shouldShowStartDiscussion = Boolean(discussionLane && discussionAnchorId && !isInFlightTurn && !workspaceReadOnly);
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
   const dividerLabel = useMemo(
@@ -467,7 +496,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                   </Markdown>
                 </div>
                 <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                  {onEditMessage && message.transcriptAnchorId && (
+                  {onEditMessage && !workspaceReadOnly && message.transcriptAnchorId && (
                     <button
                       type="button"
                       onClick={() => onEditMessage(message)}
@@ -893,7 +922,7 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
               <MemoryCitations citations={message.memoryCitations} />
             )}
 
-            {(shouldShowAssistantCopyControl || !isGrouped || isTurnLast) && (
+            {(shouldShowAssistantCopyControl || shouldShowStartDiscussion || !isGrouped || isTurnLast) && (
               <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
@@ -916,6 +945,25 @@ const MessageComponent = memo(({ message, prevMessage, nextMessage, createDiff, 
                     className="rounded p-1 transition-colors hover:bg-muted"
                   >
                     <GitBranchIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {shouldShowStartDiscussion && discussionLane && (
+                  // The lane entry sits beside copy/speak/fork: all four act on
+                  // the answer this row holds, and none of them needs the
+                  // composer or the session state to be writable.
+                  <button
+                    type="button"
+                    data-action="start-discussion"
+                    disabled={discussionLane.busy}
+                    onClick={() => {
+                      if (!discussionAnchorId) return;
+                      void discussionLane.startDiscussion({ anchorId: discussionAnchorId });
+                    }}
+                    title={t('message.startDiscussion', { defaultValue: 'Start a discussion from this answer' })}
+                    aria-label={t('message.startDiscussion', { defaultValue: 'Start a discussion from this answer' })}
+                    className="rounded p-1 transition-colors hover:bg-muted disabled:opacity-50"
+                  >
+                    <MessagesSquare className="h-3.5 w-3.5" />
                   </button>
                 )}
                 {isTurnLast && <span>{formattedTime}</span>}
