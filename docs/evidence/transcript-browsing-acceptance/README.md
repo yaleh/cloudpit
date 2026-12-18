@@ -33,15 +33,15 @@ record their own injection.
 
 | reading | run-1 | run-2 |
 | --- | --- | --- |
-| git sha | `b2d89174c74cce79d8372741ba985d9be3a08e11` | same |
-| client snapshot key | `v1:3e03075e07999583` | same |
+| git sha | `bdeaa08ffb6797cb671daf72119f6262cfafbd2b` | same |
+| client snapshot key | `v1:de3477d1452b53a4` | same |
 | served tree == checkout source | `true` (14/14 client files) | `true` |
-| digest | `d0e96c30aa0a9137ce753d1fc0c0e1de8c9caa308b327f4092f9ece53cfb8b2c` | same |
+| digest | `da6fac8958c969aadda1e5e3a2d95c4f33f56c7abe1c25c72e32b4afff784c5a` | same |
 | `/health` | `200`, dev bundle | same |
 
 The only dirty paths are this evidence directory's own artifacts (the run writes them); no
 source file is dirty. The client root is the run's content-addressed snapshot
-(`…/.gap-transcript-browsing-acceptance-clientroot-cache/3e03075e07999583`), never the stale
+(`…/.gap-transcript-browsing-acceptance-clientroot-cache/de3477d1452b53a4`), never the stale
 `:3001` bundle and never the shared checkout.
 
 ## Result
@@ -54,7 +54,9 @@ run-2  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   4 passed
 Both runs record the same key invariants: top-edge request, offscreen loading/success status,
 failure latch + one bounded Retry chain, anchor coordinate, takeover no-write, reload, and
 scrub latest-wins. The two product gaps the first round attributed are now closed by
-`af999f3b3` (below); the earlier red runs (`2 failed, 2 passed`) are superseded.
+`af999f3b3` (below); the earlier red runs (`2 failed, 2 passed`) are superseded. The fixes were
+restated without growing the 1238-line pinned file in `bdeaa08ff` (same behaviour: prepend
+drift 0.25 px, reactivation drift 0), and both fresh runs above re-recorded on that tree.
 
 ## Fixes (commit `af999f3b3`, `src/modules/chat-session/scroll/transcriptScrollController.ts`)
 
