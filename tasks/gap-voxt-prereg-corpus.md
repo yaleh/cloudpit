@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-prereg-corpus
 title: Voxt 验证：冻结 48 样本、ASR 上下文与 LLM 修订消融的预注册
-status: ready
+status: done
 labels:
   - gap
   - voxt
