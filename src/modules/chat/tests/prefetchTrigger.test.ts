@@ -2,73 +2,46 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
-import { OLDER_MESSAGES_PAGE_SIZE, OLDER_PAGE_PREFETCH_VIEWPORTS, planOlderPagePrefetch, resolveTranscriptScrollDirection, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session';
+import { OLDER_MESSAGES_PAGE_SIZE, OLDER_PAGE_TOP_EDGE_PX, planOlderPageTopEdge, resolveTranscriptScrollDirection, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session';
 
-// The upward path asks for an older page once the viewport is within a couple of screens of the
-// top, not once it has reached the edge (the absolute `scrollTop < 100` this replaced), and holds
-// a second request for the same arrival until the prepend's anchor restore moves the viewport back
-// down. These are the two properties the browser criterion drives; here they are read directly, so
-// a change to either fails without a browser.
+// The direction contract and the page sizes. The trigger itself is pinned by
+// `transcriptTopEdgeOlderPagePolicy.test.ts`: this file's old "two screens early"
+// assertions were removed together with the `OLDER_PAGE_PREFETCH_VIEWPORTS`
+// behavior contract they described, and replaced by the loaded-window top-edge
+// policy (a page is asked for only when an upward gesture arrives at the top).
 
-test('the prefetch trigger distance is measured in viewport heights, not pixels', () => {
-  const band = OLDER_PAGE_PREFETCH_VIEWPORTS * 400;
+test('the trigger is the loaded window top edge, not a distance measured in screens', () => {
   assert.equal(
-    planOlderPagePrefetch({ scrollTop: band, clientHeight: 400, armedAtScrollTop: null }),
+    planOlderPageTopEdge({ scrollTop: OLDER_PAGE_TOP_EDGE_PX, armedAtScrollTop: null }),
     'trigger',
-    'a viewport exactly at the band is still inside it',
+    'a report exactly at the edge is a reach for older rows',
   );
   assert.equal(
-    planOlderPagePrefetch({ scrollTop: band + 1, clientHeight: 400, armedAtScrollTop: null }),
+    planOlderPageTopEdge({ scrollTop: OLDER_PAGE_TOP_EDGE_PX + 1, armedAtScrollTop: null }),
     'release',
-    'one pixel past the band is out of it',
+    'one pixel above the edge is mid-window, not a read',
   );
+  // The same offset answers the same regardless of pane height: this is what the
+  // two-screen band changed, and what the top-edge policy pins back down.
+  assert.equal(planOlderPageTopEdge({ scrollTop: 900, armedAtScrollTop: null }), 'release');
 });
 
-test('a taller pane arms the prefetch proportionally earlier', () => {
-  // Same scroll position, two pane heights: the short pane is nowhere near its top, the tall one
-  // is already inside its band. A pixel threshold would answer these two the same way.
-  assert.equal(
-    planOlderPagePrefetch({ scrollTop: 1_500, clientHeight: 400, armedAtScrollTop: null }),
-    'release',
-  );
-  assert.equal(
-    planOlderPagePrefetch({ scrollTop: 1_500, clientHeight: 1_000, armedAtScrollTop: null }),
-    'trigger',
-  );
-});
-
-test('the prefetch is armed well before the viewport reaches the top edge', () => {
-  // scrollTop 900 is many screens below the old `scrollTop < 100` edge yet inside a 900px pane's
-  // band, which is the whole point: the page is asked for before the blank above the rows is on
-  // screen.
-  assert.equal(
-    planOlderPagePrefetch({ scrollTop: 900, clientHeight: 900, armedAtScrollTop: null }),
-    'trigger',
-  );
-});
-
-test('a fetch already armed is held until the anchor restore moves the viewport back down', () => {
+test('a fetch already armed is held until the restore moves the viewport back down', () => {
   const armedAt = 1_600;
-  // The same arrival, and a wheel that carried the user further up: both hold rather than ask
-  // again for the page that is already on its way.
   assert.equal(
-    planOlderPagePrefetch({ scrollTop: armedAt, clientHeight: 800, armedAtScrollTop: armedAt }),
+    planOlderPageTopEdge({ scrollTop: armedAt, armedAtScrollTop: armedAt }),
     'hold',
   );
   assert.equal(
-    planOlderPagePrefetch({ scrollTop: armedAt - 400, clientHeight: 800, armedAtScrollTop: armedAt }),
+    planOlderPageTopEdge({ scrollTop: armedAt - 400, armedAtScrollTop: armedAt }),
     'hold',
   );
-  // The prepend's restore adds the prepended height, so the viewport comes to rest *below* where
-  // the fetch was armed — that is the release, and the next gesture up arms again.
+  // The prepend's restore adds the prepended height, so the viewport comes to rest
+  // *below* where the fetch was armed — that is the release, and the next gesture
+  // up asks again once it reaches the edge.
   assert.equal(
-    planOlderPagePrefetch({ scrollTop: armedAt + 3_000, clientHeight: 800, armedAtScrollTop: armedAt }),
+    planOlderPageTopEdge({ scrollTop: armedAt + 3_000, armedAtScrollTop: armedAt }),
     'release',
-  );
-  assert.equal(
-    planOlderPagePrefetch({ scrollTop: 1_000, clientHeight: 800, armedAtScrollTop: null }),
-    'trigger',
-    'once released, the next entry into the band triggers',
   );
 });
 

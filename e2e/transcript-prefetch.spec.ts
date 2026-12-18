@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// AC-216: a steady scroll up has the next page of older messages already in hand. The prefetch
-// arms a couple of screens above the top edge — not at it, which is where the absolute
-// `scrollTop < 100` it replaced waited — each older page is at least 50 rows, and the prepend
-// leaves the row the user was reading where it was.
+// The older-page auto-load asks at the loaded window's top edge, not two screens early. A steady
+// scroll up issues nothing until the gesture arrives at the top; each older page is at least 50
+// rows, and the prepend leaves the row the user was reading where it was. The superseded AC-216
+// two-screen trigger assertions live in the rewritten `top edge older page` case.
 //
 // Real Chromium against the real backend + Vite client started by playwright.config.ts (isolated
 // data dir). The transcript is the shared long-session seed (`e2e-transcript-jump`), opened
@@ -21,21 +21,20 @@ const SESSION_NAME = 'transcript-jump';
 const PROJECT_NAME = 'transcript-jump-workspace';
 /**
  * A short, wide pane: desktop layout (the sidebar sits beside the pane), and little enough height
- * that the seeded first page stands well over two of its screens — which is what lets the pane
- * open *outside* the prefetch band and makes the request below the wheel's doing.
+ * that the seeded first page stands well above the loaded top edge — which is what makes the
+ * request below the wheel's arrival at the edge rather than an open-time read.
  */
 const VIEWPORT = { width: 1200, height: 460 };
 /**
- * A tall viewport: the seeded first page (20 messages, which draw ~10 rows)
- * fits with no scrollbar at all, so no scroll report can arm the proximity
- * prefetch and only direct intent can ask for the older page.
+ * A tall viewport: the seeded first page (20 messages) fits with no scrollbar at
+ * all, so no scroll report is raised and only direct intent can ask for the older
+ * page. 5200 leaves headroom over the measured first page (~4650px at 1200 wide).
  */
-const VIEWPORT_SHORT = { width: 1200, height: 4200 };
+const VIEWPORT_SHORT = { width: 1200, height: 5200 };
 /**
  * Even taller, for the smaller seeded conversation whose assistant rows are
- * long: its first page must fit too, or opening it would arm the proximity
- * prefetch on its own and the control's absent state would arrive before the
- * press under test.
+ * long: its first page must fit too, or a resize would leave the control's
+ * absent state unreachable before the press under test.
  */
 const VIEWPORT_NO_OLDER = { width: 1200, height: 8000 };
 /**
@@ -50,8 +49,8 @@ const FOLLOW_PROJECT_NAME = 'transcript-follow-workspace';
 const LOAD_EARLIER = 'Load earlier messages';
 /** The criterion's own page floor, in rows. */
 const PAGE_FLOOR = 50;
-/** The edge the old trigger waited for; the prefetch must ask before the pane reaches it. */
-const OLD_EDGE_PX = 100;
+/** The loaded-window top edge; mirrors `OLDER_PAGE_TOP_EDGE_PX` in the session policy. */
+const TOP_EDGE_PX = 120;
 /** The anchored row's offset may move by at most this, in CSS pixels. */
 const DRIFT_PX = 1;
 
@@ -244,6 +243,36 @@ const readHistoryRequests = (page: Page): Promise<HistoryRequest[]> =>
 /** The requests that asked for an older page — the criterion's own page floor. */
 const readOlderPageRequests = async (page: Page): Promise<HistoryRequest[]> =>
   (await readHistoryRequests(page)).filter((request) => request.limit >= PAGE_FLOOR);
+
+/**
+ * Clears the request recorder, then waits until no new history request has been
+ * issued for `quietMs`. A fresh open of a pane taller than its first page runs
+ * the bounded attached-latest fill (older pages read without a gesture), so a
+ * reading taken too early would attribute the fill's requests to the gesture.
+ */
+const settleHistoryReads = async (page: Page, quietMs = 800) => {
+  const clear = () => page.evaluate(() => {
+    const state = (window as unknown as { __historyRequests?: { requests: unknown[] } }).__historyRequests;
+    if (state) state.requests.length = 0;
+  });
+  await clear();
+  let last = 0;
+  let quietSince = Date.now();
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    await page.waitForTimeout(100);
+    const now = (await readHistoryRequests(page)).length;
+    if (now !== last) {
+      last = now;
+      quietSince = Date.now();
+      continue;
+    }
+    if (Date.now() - quietSince >= quietMs) {
+      await clear();
+      return;
+    }
+  }
+  throw new Error('the history reads never went quiet');
+};
 
 /** The offset of a row's top from the pane's top, in CSS pixels — the row's place in the viewport. */
 const readRowOffset = (page: Page, stamp: string) =>
@@ -550,47 +579,49 @@ const readAnchorTrace = (page: Page): Promise<AnchorTraceFrame[]> =>
 test.describe.configure({ timeout: 120_000 });
 
 test.describe('transcript prefetch before the edge', () => {
-  test('AC-216 an upward scroll prefetches two screens early, 50 rows at a time, without moving the anchored row', async ({ page }) => {
+  /**
+   * The top-edge auto-load (the AC-216 contract, rewritten).
+   *
+   * AC-216 used to pin a prefetch that armed two screens before the loaded top.
+   * That behavior is superseded: the auto-load now asks for an older page only
+   * when the upward gesture actually arrives at the loaded window's top edge, so
+   * a steady scroll through the middle of the transcript issues nothing. The
+   * anchor restore is retained — the prepend still leaves the row the reader was
+   * on exactly where it was.
+   */
+  test('top edge older page (AC-216): an upward gesture asks once at the loaded top, not two screens early, without moving the anchored row', async ({ page }) => {
     await page.setViewportSize(VIEWPORT);
     await ensureSignedIn(page);
     await openSeededSession(page);
 
     const opened = await waitForSettledPane(page);
     const openedRows = await readRows(page);
-    // Installed here rather than at navigation: the first screen opens *outside* the band (asserted
-    // below), so no history request can be in flight before this point, and every request the wheel
-    // causes is recorded.
     await page.evaluate(installHistoryRequestRecorder);
     await page.evaluate(installPaneWriteRecorder);
     await pointAtPane(page);
 
-    // The premise the wheel's reading rests on, asserted rather than assumed: the first screen
-    // sits *outside* the prefetch band, so a page can only arrive by the gesture below — an app
-    // that opened inside the band could prefetch before the user touched anything.
-    const band = 2 * opened.clientHeight;
+    // The premise: the first screen opens at its bottom, well above the top edge,
+    // so the request below can only be the wheel's arrival at the loaded top.
     expect(
       opened.scrollTop,
-      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${band}), or the request below is not the wheel's`,
-    ).toBeGreaterThan(band);
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX})`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
 
-    // A steady, human-sized scroll: small ticks so the band is entered from above while the pane
-    // is still far from the edge — a single large wheel could overshoot straight to the top and
-    // make "asked before the edge" true or false by luck.
+    // A steady, human-sized scroll from the middle. The first request's own
+    // recorded offset (read in the fetch's step) is what proves it was issued at
+    // the edge: the prepend's restore can move the pane before the next reading.
     const step = Math.max(80, Math.round(opened.clientHeight / 3));
     let olderRequests: HistoryRequest[] = [];
     let rowsAfter = openedRows;
-    for (let attempt = 0; attempt < 100 && olderRequests.length === 0; attempt += 1) {
+    for (let attempt = 0; attempt < 160 && olderRequests.length === 0; attempt += 1) {
       await page.mouse.wheel(0, -step);
       await page.waitForTimeout(140);
-      olderRequests = (await readHistoryRequests(page)).filter((request) => request.limit >= PAGE_FLOOR);
+      olderRequests = await readOlderPageRequests(page);
     }
-    expect(
-      olderRequests.length,
-      'the wheel up over the pane must have made the app ask for an older page',
-    ).toBeGreaterThan(0);
-    // The request is recorded as it is *issued*; the prepend it answers lands after it. Wait for
-    // the rows to actually grow, and for the restore that follows them to settle, before reading
-    // the pane back.
+    expect(olderRequests.length, 'the wheel up must reach the loaded top and ask for a page').toBe(1);
+
+    // The request is recorded as it is issued; the prepend it answers lands after
+    // it. Wait for the rows to actually grow, and for the restore to settle.
     for (let attempt = 0; attempt < 60; attempt += 1) {
       rowsAfter = await readRows(page);
       if (rowsAfter > openedRows) break;
@@ -600,12 +631,13 @@ test.describe('transcript prefetch before the edge', () => {
 
     const first = olderRequests[0];
     const readings = await readHistoryRequests(page);
-    console.log(`AC-216 readings ${JSON.stringify({
+    console.log(`top edge older page readings ${JSON.stringify({
       viewport: VIEWPORT,
-      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight), rows: openedRows, band },
-      firstPrefetch: {
+      topEdgePx: TOP_EDGE_PX,
+      opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight), rows: openedRows },
+      firstRequest: {
         scrollTop: Math.round(first.scrollTop),
-        clientHeight: Math.round(first.clientHeight),
+        clientHeight: first.clientHeight,
         limit: first.limit,
         offset: first.offset,
         rowsAtRequest: first.rows,
@@ -619,37 +651,21 @@ test.describe('transcript prefetch before the edge', () => {
         .map((request) => ({ offset: request.offset, scrollTop: Math.round(request.scrollTop), limit: request.limit })),
     })}`);
 
-    // 1. The prefetch armed before the edge the old trigger waited for. This is the reading the
-    //    "page size raised but the trigger left at scrollTop < 100" variant turns red: the page
-    //    would only be asked for once the pane had arrived at the top.
+    // 1. The request was made at the loaded top, not two screens early: the
+    //    superseded band would have armed at ~2 * clientHeight.
     expect(
       first.scrollTop,
-      `the older page must be asked for before the viewport reaches the top edge, not at it (asked at scrollTop ${first.scrollTop})`,
-    ).toBeGreaterThan(OLD_EDGE_PX);
-    // ...and it was the prefetch band that armed it: the request went out from inside a couple of
-    // screens of the top, which is where the trigger lives, not from somewhere arbitrary.
-    expect(
-      first.scrollTop,
-      `the prefetch must arm inside the band (asked at scrollTop ${first.scrollTop}, band ${band})`,
-    ).toBeLessThanOrEqual(2 * first.clientHeight + 2);
+      `the page must be asked for at the loaded top edge (<= ${TOP_EDGE_PX}px), not before it (asked at ${first.scrollTop})`,
+    ).toBeLessThanOrEqual(TOP_EDGE_PX + 1);
 
-    // 2. Each older page is at least the floor: asked for, and delivered. The request's `limit` is
-    //    the page size itself; the rows it draws are fewer, because consecutive work rows fold into
-    //    one rendered row — this seed draws ~3 rows for every 4 messages — so the delivered floor is
-    //    stated against what one page of 50 messages draws (~37 here), comfortably clear of the ~15
-    //    the old 20-message page drew.
+    // 2. Each older page is at least the floor: asked for, and delivered.
     expect(first.limit, `the older page must ask for at least ${PAGE_FLOOR} rows`).toBeGreaterThanOrEqual(PAGE_FLOOR);
     expect(
       rowsAfter - openedRows,
       `the prepend must draw at least half a page of new rows (${openedRows} → ${rowsAfter})`,
     ).toBeGreaterThanOrEqual(PAGE_FLOOR / 2);
 
-    // 3. The anchored row did not move, and the app's own restore is what kept it. Chromium anchors
-    //    the offset itself when content above the viewport changes, so the drift alone does not say
-    //    which mechanism acted — the write does. The app writes the pane's offset through
-    //    `scrollTop` (never the browser's silent anchoring), so a pane write after the fetch was
-    //    issued is the restore running. The "prefetch without the anchor restore" variant makes no
-    //    such write and turns the second assertion red.
+    // 3. The anchored row did not move, and the app's own restore is what kept it.
     expect(first.anchorStamp, 'the request must have been made with a row on screen to anchor on').not.toBeNull();
     expect(first.anchorOffset, 'the anchored row must have a measured offset').not.toBeNull();
     const anchorAfter = await readRowOffset(page, first.anchorStamp!);
@@ -661,26 +677,57 @@ test.describe('transcript prefetch before the edge', () => {
     ).toBeLessThanOrEqual(DRIFT_PX);
 
     const paneWrites = (await readPaneWrites(page)).filter((write) => write.isPane && write.t >= first.t);
-    console.log(`AC-216 restore drift=${drift.toFixed(2)}px paneWrites=${JSON.stringify(paneWrites.map((write) => ({ value: Math.round(write.value), t: write.t })))}`);
+    console.log(`top edge older page restore drift=${drift.toFixed(2)}px paneWrites=${JSON.stringify(paneWrites.map((write) => ({ value: Math.round(write.value), t: write.t })))}`);
     expect(
       paneWrites.length,
       `the prepend must re-place the viewport with the anchor restore — no pane write was made after the fetch at t${first.t} `
       + `(writes ${JSON.stringify(paneWrites)})`,
     ).toBeGreaterThan(0);
 
-    // 4. One request per arrival: a page is never asked for twice, which is the shape a trigger
-    //    that re-fired while its own request was in flight would take.
+    // 4. One request for the one arrival: the reports the landing raises must not
+    //    storm, and no page may be asked for twice.
     const offsets = readings.filter((request) => request.limit >= PAGE_FLOOR).map((request) => request.offset);
     expect(
-      new Set(offsets).size,
-      `no older page may be requested twice (offsets ${JSON.stringify(offsets)})`,
-    ).toBe(offsets.length);
+      offsets.length,
+      `the one upward arrival must issue exactly one page (offsets ${JSON.stringify(offsets)})`,
+    ).toBe(1);
+    expect(new Set(offsets).size, 'the page must not be requested twice').toBe(offsets.length);
+  });
+
+  /**
+   * The negative control: a downward input is never a reach for older history.
+   * The pane opens at the bottom of a transcript far longer than its window, so
+   * the viewport is already detached from the top and only the direction of the
+   * wheel can be what asks (or does not ask) for older rows.
+   */
+  test('downward input: a wheel down never asks for older history', async ({ page }) => {
+    await page.setViewportSize(VIEWPORT);
+    await ensureSignedIn(page);
+    await openSeededSession(page);
+    const opened = await waitForSettledPane(page);
+    expect(
+      opened.scrollTop,
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX})`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
+
+    await page.evaluate(installHistoryRequestRecorder);
+    await pointAtPane(page);
+
+    const step = Math.max(120, Math.round(opened.clientHeight / 3));
+    for (let tick = 0; tick < 4; tick += 1) {
+      await page.mouse.wheel(0, step);
+      await page.waitForTimeout(120);
+    }
+    expect(
+      (await readOlderPageRequests(page)).length,
+      'a downward wheel asks for nothing older',
+    ).toBe(0);
   });
 
   /**
    * The top release.
    *
-   * The upward prefetch arms the offset it asked from and used to release only when the anchor
+   * The auto-load arms the offset it asked from and used to release only when the anchor
    * restore carried the viewport below that offset. A reader who stays at the loaded window's top
    * has nowhere below to move to: the first auto page lands, the hold stays armed, and every later
    * gesture up is read as the same arrival. The reading below is the reader's own path — wheel up
@@ -700,8 +747,8 @@ test.describe('transcript prefetch before the edge', () => {
     const opened = await waitForSettledPane(page);
     expect(
       opened.scrollTop,
-      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight}), or the first page below is not the gesture's`,
-    ).toBeGreaterThan(2 * opened.clientHeight);
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX}), or the first page below is not the gesture's`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
     await page.evaluate(installHistoryRequestRecorder);
     await page.evaluate(installPaneWriteRecorder);
     await pointAtPane(page);
@@ -822,13 +869,19 @@ test.describe('transcript prefetch before the edge', () => {
   // AC: direction intent and the explicit control, on a first page that cannot
   // scroll at all. The 20-message first page of the same seeded conversation fits
   // a tall viewport, so the browser raises no `scroll` report for a gesture to
-  // trigger the proximity prefetch with; the wheel itself must ask. A downward
+  // trigger a scroll-report-driven read with; the wheel itself must ask. A downward
   // wheel is the negative control: near the top, but the wrong direction.
   test('short first page: an upward wheel asks for one older page and the Load Earlier control covers both states', async ({ page }) => {
-    await page.setViewportSize(VIEWPORT_SHORT);
+    // Open at a short pane first: a fresh open of a pane taller than its first
+    // page runs the bounded attached-latest fill (automatic older reads), which
+    // would overflow the pane before the direct-intent reading. The fill is
+    // one-shot, so resizing after the open leaves the non-overflow shape this
+    // entry exists for while older history stays behind it.
+    await page.setViewportSize(VIEWPORT);
     await ensureSignedIn(page);
     await openSeededSession(page);
-
+    await waitForSettledPane(page);
+    await page.setViewportSize(VIEWPORT_SHORT);
     const opened = await waitForSettledPane(page);
     const loadEarlier = page.getByRole('button', { name: LOAD_EARLIER });
 
@@ -846,6 +899,13 @@ test.describe('transcript prefetch before the edge', () => {
     await page.evaluate(installHistoryRequestRecorder);
     await page.evaluate(installPaneWriteRecorder);
     await pointAtPane(page);
+    // Any read the resize or the first open left in flight is not the gesture's.
+    await settleHistoryReads(page);
+    const quiet = await readGeometry(page);
+    expect(
+      quiet.scrollHeight,
+      `the resize must leave the pane with no scrollbar (scrollHeight ${quiet.scrollHeight} > clientHeight ${quiet.clientHeight})`,
+    ).toBeLessThanOrEqual(quiet.clientHeight);
 
     // Negative control: a wheel down at the same geometry is not older intent.
     await page.mouse.wheel(0, Math.max(160, Math.round(opened.clientHeight / 4)));
@@ -866,6 +926,7 @@ test.describe('transcript prefetch before the edge', () => {
     console.log(`short first page readings ${JSON.stringify({
       viewport: VIEWPORT_SHORT,
       opened: { scrollTop: Math.round(opened.scrollTop), clientHeight: Math.round(opened.clientHeight), scrollHeight: Math.round(opened.scrollHeight), rows: openedRows },
+      barState: await page.evaluate(() => document.querySelector('[data-older-history]')?.getAttribute('data-older-history') ?? null),
       olderRequests: older.map((request) => ({ offset: request.offset, limit: request.limit })),
     })}`);
     expect(older.length, 'the wheel up over a pane with no scrollbar must ask for one older page').toBe(1);
@@ -896,18 +957,22 @@ test.describe('transcript prefetch before the edge', () => {
 
     // The control's other state: gone once no older page remains. The smaller
     // seeded conversation loads as a first page plus one older page, so a single
-    // press exhausts it — and the taller viewport keeps its first page from
-    // arming the proximity prefetch before the press.
-    await page.setViewportSize(VIEWPORT_NO_OLDER);
+    // press exhausts it. Open it at the short pane for the same reason as above —
+    // the one-shot fill must not read the remaining page before the press — then
+    // widen the pane so the first page fits.
+    await page.setViewportSize(VIEWPORT);
     await page.waitForTimeout(300);
     await openSeededSession(page, {
       name: FOLLOW_SESSION_NAME,
       projectName: FOLLOW_PROJECT_NAME,
       sessionId: FOLLOW_SESSION_ID,
     });
+    await waitForSettledPane(page);
+    await page.setViewportSize(VIEWPORT_NO_OLDER);
+    await waitForSettledPane(page);
     // Clear only after the long session's pane is gone: resizing to the taller
-    // viewport puts its pane inside the prefetch band, and a throttled scroll
-    // report can still ask for one last page a few hundred milliseconds later.
+    // viewport puts its pane near the top edge, and a throttled scroll report can
+    // still ask for one last page a few hundred milliseconds later.
     // That request belongs to the previous conversation, not to the press under
     // test, and the follow pane has no scrollbar to arm one of its own.
     await page.evaluate(() => {
@@ -934,7 +999,7 @@ test.describe('transcript prefetch before the edge', () => {
     ).toHaveCount(0, { timeout: 20_000 });
   });
 
-  // The loading manual intent criterion: a slow automatic prefetch must not be a
+  // The loading manual intent criterion: a slow automatic page read must not be a
   // dead window. The older-page route is held 2.5 s, so the automatic page the
   // walk to the top starts is in flight while the bar is on screen. The bar must
   // keep its action drawn (announced disabled), and a press that lands in that
@@ -945,12 +1010,12 @@ test.describe('transcript prefetch before the edge', () => {
     await ensureSignedIn(page);
     await openSeededSession(page);
     const opened = await waitForSettledPane(page);
-    // The premise: the open lands outside the prefetch band, so the automatic
-    // page below can only be the walk's.
+    // The premise: the open lands above the top edge, so the automatic page
+    // below can only be the walk's arrival at the top.
     expect(
       opened.scrollTop,
-      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight})`,
-    ).toBeGreaterThan(2 * opened.clientHeight);
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX})`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
 
     const OLDER_DELAY_MS = 2_500;
     // Only older pages are delayed; the first page above is already read.
@@ -975,8 +1040,8 @@ test.describe('transcript prefetch before the edge', () => {
     const shownBefore = await readShown();
     expect(shownBefore, 'the bar must already report the first page’s loaded share').not.toBeNull();
 
-    // Walk up into the prefetch band. The automatic page is issued on the way
-    // and the route holds it, so the bar's loading state is a real window.
+    // Walk up to the loaded top. The automatic page is issued on arrival at the
+    // edge and the route holds it, so the bar's loading state is a real window.
     const step = Math.max(80, Math.round(opened.clientHeight / 3));
     let older: HistoryRequest[] = [];
     for (let attempt = 0; attempt < 100 && older.length === 0; attempt += 1) {
@@ -1309,7 +1374,7 @@ test.describe('transcript prefetch before the edge', () => {
 
     // Reach the loaded top through real input, so the rows that come on screen
     // are mounted rather than left as placeholders — the anchor restore reads
-    // real geometry. Home also runs the automatic prefetch on the way; that page
+    // real geometry. Home also runs the automatic read on arrival; that page
     // settles before the explicit press below.
     await page.locator(PANE).focus();
     await page.keyboard.press('Home');
@@ -1514,8 +1579,8 @@ test.describe('transcript prefetch before the edge', () => {
     const opened = await waitForSettledPane(page);
     expect(
       opened.scrollTop,
-      `the first screen must open below the prefetch band (${opened.scrollTop} <= ${2 * opened.clientHeight})`,
-    ).toBeGreaterThan(2 * opened.clientHeight);
+      `the first screen must open above the top edge (${opened.scrollTop} <= ${TOP_EDGE_PX})`,
+    ).toBeGreaterThan(TOP_EDGE_PX);
 
     await page.evaluate(installHistoryRequestRecorder);
     await page.evaluate(installOlderHistoryFeedbackSampler);
@@ -1531,8 +1596,8 @@ test.describe('transcript prefetch before the edge', () => {
     expect(older.length, 'the upward wheel must issue an older page').toBeGreaterThan(0);
     expect(
       older[0].scrollTop,
-      `the automatic page must be armed with the bar off screen (asked at scrollTop ${older[0].scrollTop})`,
-    ).toBeGreaterThan(opened.clientHeight);
+      `the automatic page must be asked for at the loaded top edge (asked at scrollTop ${older[0].scrollTop})`,
+    ).toBeLessThanOrEqual(TOP_EDGE_PX + 1);
 
     let reading = await waitForOlderHistoryLanding(page);
     for (let attempt = 0; attempt < 20 && !reading.noticeSeen; attempt += 1) {
