@@ -675,6 +675,94 @@ test('unclassified-default-deny — an unclassified REST mount, MCP tool and WS 
   await once(ws, 'close');
 });
 
+test('credential-and-target-negative-controls — old/revoked tokens, cross-user targets and UI-hidden writes are refused server-side', async () => {
+  const reader = await login('reader');
+
+  // A LIVE CLI token is a first-class Reader proof: browse works, writes stay denied.
+  const issued = wires.tokens.issueToken(BOOTSTRAP, { userId: actors.reader.id, kind: 'cli' });
+  const bearer = { authorization: `Bearer ${issued.token}` };
+  const browse = await fetch(`${restBase}/api/projects`, { headers: bearer });
+  assert.equal(browse.status, 200, 'a Reader CLI token must browse');
+  const tokenWrite = await fetch(`${restBase}/api/projects/create-project`, {
+    method: 'POST',
+    headers: { ...bearer, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(tokenWrite.status, 403, 'a Reader CLI token must not write');
+
+  // CROSS-USER TARGET: the token binds to its own account even when the request names another.
+  assert.equal(wires.tokens.resolve(issued.token)?.principal.userId, String(actors.reader.id));
+  const crossUserRead = await fetch(`${restBase}/api/projects?userId=${actors.owner.id}`, { headers: bearer });
+  assert.equal(crossUserRead.status, 200, 'the query parameter must not change the bound identity');
+  const crossUserMint = await fetch(`${restBase}/api/shared-instance/tokens`, {
+    method: 'POST',
+    headers: { ...bearer, 'content-type': 'application/json' },
+    body: JSON.stringify({ userId: actors.owner.id, kind: 'mcp' }),
+  });
+  assert.equal(crossUserMint.status, 403, 'a Reader token must not mint a token for another account');
+  assert.equal(((await crossUserMint.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+
+  // The same cross-user attempt through a browser session targets the Owner row and is refused.
+  const roleAttempt = await fetch(`${restBase}/api/shared-instance/accounts/${actors.owner.id}/role`, {
+    method: 'PATCH',
+    headers: { ...headers(reader, true), 'content-type': 'application/json' },
+    body: JSON.stringify({ role: 'reader' }),
+  });
+  assert.equal(roleAttempt.status, 403, 'a Reader must not change another account role');
+  assert.equal(userDb.findAccountById(actors.owner.id)?.role, 'owner', 'the target role must not change');
+
+  // UI-HIDDEN WRITE: a raw request to a mount the Reader UI never renders is refused before any handler.
+  const hiddenBefore = count('worktrees-write');
+  const hidden = await fetch(`${restBase}/api/worktrees/repo-1`, { method: 'POST', headers: headers(reader, true) });
+  assert.equal(hidden.status, 403, 'a UI-hidden write must be refused by the server');
+  assert.equal(((await hidden.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+  assert.equal(count('worktrees-write'), hiddenBefore, 'no handler may run for a UI-hidden write');
+
+  // OLD TOKEN after a downgrade: the same token now resolves as Reader and loses every write.
+  const demoted = await wires.accounts.createAccount(BOOTSTRAP, { username: 'audit-demoted', password: PASSWORD, role: 'writer' });
+  const demotedToken = wires.tokens.issueToken(BOOTSTRAP, { userId: demoted.id, kind: 'cli' });
+  assert.equal(wires.tokens.resolve(demotedToken.token)?.principal.role, 'writer');
+  assert.equal(wires.accounts.setRole(BOOTSTRAP, demoted.id, 'reader'), true);
+  assert.equal(wires.tokens.resolve(demotedToken.token)?.principal.role, 'reader', 'the old token must read the live role');
+  const demotedWrite = await fetch(`${restBase}/api/projects/create-project`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${demotedToken.token}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(demotedWrite.status, 403, 'a token minted before the downgrade must lose its write');
+
+  // REVOKED TOKEN: the SAME bearer is refused on its next use, with no handler reached.
+  assert.equal(wires.tokens.revokeToken(BOOTSTRAP, issued.tokenId), true);
+  assert.equal(wires.tokens.resolve(issued.token), null);
+  const revokedBrowse = await fetch(`${restBase}/api/projects`, { headers: bearer });
+  assert.equal(revokedBrowse.status, 401, 'a revoked token must be refused');
+  assert.equal(((await revokedBrowse.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_UNAUTHENTICATED');
+
+  // OLD COOKIE: disabling the account refuses the cookie minted before the change; re-enabling restores it.
+  const projectsBefore = count('projects-list');
+  assert.equal(wires.accounts.setStatus(BOOTSTRAP, actors.reader.id, 'disabled'), true);
+  try {
+    const disabled = await fetch(`${restBase}/api/projects`, { headers: { cookie: reader.cookie } });
+    assert.equal(disabled.status, 401, 'a cookie minted before disable must be refused');
+    assert.equal(count('projects-list'), projectsBefore, 'a refused request must not reach its handler');
+  } finally {
+    assert.equal(wires.accounts.setStatus(BOOTSTRAP, actors.reader.id, 'active'), true);
+  }
+  const restored = await fetch(`${restBase}/api/projects`, { headers: { cookie: reader.cookie } });
+  assert.equal(restored.status, 200, 're-enabling restores the same cookie');
+
+  // WS: a frame that names another user cannot re-bind the connection's Principal.
+  const ws = await connect(sharedHarness.port, reader.cookie);
+  const denial = nextFrame(
+    ws,
+    (frame) => frame.kind === 'protocol_error' && frame.code === 'AUTHORIZATION_DENIED' && String(frame.error).includes('"chat.send"'),
+  );
+  ws.send(JSON.stringify({ type: 'chat.send', sessionId: 'ac533-cross-user', content: 'x', userId: String(actors.owner.id) }));
+  await denial;
+  ws.close();
+  await once(ws, 'close');
+});
+
 test('single-user-passthrough — SHARED_INSTANCE off leaves every surface unchanged', async () => {
   const previous = process.env.SHARED_INSTANCE;
   process.env.SHARED_INSTANCE = '0';
