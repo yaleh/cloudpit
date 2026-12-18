@@ -45,3 +45,49 @@ goal_ac: AC-546
 - e2e/transcript-global-scrollbar.spec.ts
 - docs/evidence/transcript-browsing-acceptance/ (new)
 - tasks/gap-transcript-browsing-acceptance.md (self)
+- playwright.config.ts (transcript-browsing-acceptance run-budget entry: the four-scenario acceptance needs the sibling 240s ceiling instead of the 55s single-file default)
+
+## Evidence
+
+**Verdict: NOT DONE — the acceptance is red on two real product gaps, in both fresh runs.** The spec, the two-run ledger and the screenshots are committed on `task/gap-transcript-browsing-acceptance`; all three AC boxes are deliberately left unchecked because the criterion command exits non-zero.
+
+### Build fingerprint (both runs)
+
+- git sha `1d6f96a3b6db5ddd59d730526136c4acec9c16de`
+- client snapshot `v1:56dcce6a53d0783b`; served client tree == checkout source for 14/14 files
+- digest `4461f81acb52ab6967721fe52f913a2dd9721f6b3313c192c5259a49ed55071a`
+- `/health` `status: ok` (dev bundle)
+
+### Runs
+
+```
+run-1  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   2 failed, 2 passed (57.2s)
+run-2  npx playwright test e2e/transcript-browsing-acceptance.spec.ts   2 failed, 2 passed (53.4s)
+```
+
+Ledger: `docs/evidence/transcript-browsing-acceptance/run-1.json`, `run-2.json`, `latest.json`; screenshots and full attribution in `docs/evidence/transcript-browsing-acceptance/README.md`.
+
+### Gap 1 — a delayed older-page landing loses the reading anchor (AC-546 "delay")
+
+- Request `id=2` issued at `scrollTop=44`, `overflowAnchor="none"`, anchor `e2e-transcript-jump-3585:user:0` at offset 46px; response held 2.2s; drawn rows 15→52, `scrollHeight` 1560→6892, `scrollTop` stayed 44, **no app pane write** after the request; the anchored row ended at 5377.53px (drift 5331.53px run-1 / 5248.17px run-2).
+- Control: the same walk with a 1.5s hold passes (drift 0.25px, five restore writes from `transcriptScrollController.place`). The boundary is the finite app-owned authorization window: after it settles to native, the commit gets neither the app restore nor native anchoring.
+- Attribution: product — `transcriptRestoreAnchor.placeRestoreAndHold` / `transcriptScrollController`'s `isOperationCurrent` gate vs the app-owned `overflow-anchor` window. Not the fixture (request, commit and row growth are real and recorded).
+
+### Gap 2 — workspace-tab reactivation restores the loaded-window top (AC-546 "reactivation")
+
+- App writes `scrollTop = 90` from `transcriptRestoreAnchor.restoreReadingAnchorBounded`; captured row `e2e-transcript-jump-3577_0:assistant:0` moves from -76.8px to +3369.94px (drift 3446.74px in both runs); pane is at the loaded-window top, no residual.
+- Attribution: product — `WorkspaceMain` applies `display:none` to the Chat view in the same commit that flips `isActive` false, so `captureTranscriptSemanticAnchor` runs on a hidden pane (all rects zero; tie-sort selects the first wrapper = loaded-window top). `transcriptSemanticAnchorIntegration` flips `isActive` without the `display:none` coupling, so the real path was never exercised.
+
+### Passing arms (both runs)
+
+Top-edge request policy; delayed `loading` status with `source="page"`/`sticky="true"` and the off-pane success reading; persistent 5xx = exactly 2 transport attempts + visible error/Retry + latched cursor (four top-edge wheel reports issue none) + one bounded retry chain; reload reopens the same URL with one control, real viewport, no stale status, no residual; outline jump / rapid re-targeting issues two serialised window reads with the latest target placed and held.
+
+### AC-218 / AC-219 (scrub)
+
+Both criteria are `superseded`; `bd393444c` (2026-10-04) removed the drawn scrollbar/rail/gutter/scrub-window loader and restored the native scrollbar, so `e2e/transcript-scrub-smooth.spec.ts -g "AC-218"` is red by design (`readTrackBox` on a null `[data-scrollbar-thumb]`). The acceptance records the shipped native scroll surface (no `[data-scrollbar-thumb]`/`[data-scrollbar-track]`, `overflow-y: auto`) and the shared id-addressed loader's serialised, latest-wins reads; no second scrub implementation was added. The literal AC-218/219 clause cannot pass without re-introducing the retired mechanism.
+
+### Next actions (blocking)
+
+1. Gap task for Gap 1 (slow older-page commit must restore the anchor / keep native anchoring armed through the commit).
+2. Gap task for Gap 2 (capture the reading anchor before the Chat view is hidden; extend the integration test with the `display:none` coupling).
+3. Re-run this acceptance; tick the ACs only when the command is green twice.
