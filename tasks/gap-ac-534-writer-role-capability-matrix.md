@@ -1,7 +1,7 @@
 ---
 id: gap-ac-534-writer-role-capability-matrix
 title: Writer 角色能力矩阵：保留既有项目/会话/消息操作，Owner 专属账号管理全部拒绝
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
