@@ -39,12 +39,14 @@ request ledger、attempt、cursor revision 和状态转移可复核；持续失�
 
 - server/modules/providers/list/claude/sessions/history.ts
 - src/modules/chat-session/store/sessionHistoryPage.ts
+- src/modules/chat-session/store/sessionHistoryOperation.ts (new)
 - src/modules/chat-session/store/sessionOlderPageRead.ts
 - src/modules/chat-session/store/sessionStore.ts
 - src/modules/chat-session/store/sessionStoreWindowCommands.ts
 - src/modules/chat-session/store/sessionStoreHistoryCommands.ts
 - src/modules/chat-session/scroll/olderPageDispatcher.ts
 - src/modules/chat-session/hooks/chatSessionController.ts
+- src/modules/chat-session/index.ts
 - src/modules/chat/tests/transcriptHistoryOperationLifecycle.test.ts (new)
 - src/modules/chat/tests/olderPageRetry.test.tsx
 - e2e/transcript-prefetch.spec.ts
