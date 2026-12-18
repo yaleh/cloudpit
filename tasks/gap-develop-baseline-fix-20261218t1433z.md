@@ -34,11 +34,11 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-18T14:33:2
 - scripts/quay-rerun-failed.sh
 - server/shared/tests/quay-test-script.test.ts
 
-## AC（draft）
+## AC
 - [x] `bash scripts/test.sh --root . server/shared/tests/quay-test-script.test.ts` 全绿；且 quay 导出的 `readFailedTestFiles` 对修复后的静态阶段日志返回 `{evaluated:true, files:["static/typecheck"]}`、对修复前的真实 MU-10 日志返回 `{evaluated:false, reason:"failing-lines-unattributable-to-files"}`（红先 + 正臂双向读数，见验证记录）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
-## DoD（draft）
+## DoD
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
 
 ## 成因（已复现，非 develop 代码缺陷）
@@ -80,6 +80,9 @@ quay 的 `readFailedTestFiles`（`parseSuiteLogFailures`）只把 `not ok -` 头
 - 机械 fan-in 的同一道 anti-drift 预检：`ANTI-DRIFT OK — 3 actual file(s), all within declared Touches (4 glob(s))`。
 - `registry-bare-filename-scan.js --check --root <wt>`：exit 1，但读数归因为**已知样本 canary**（`known-sample supervisor-bus-identity.sh not found`；本树没有 quay 的 `plugin/scripts/quay-deliver.ts` 承载）——非本 delta 的裸文件名违规。同树实质读数 `--scan`：`0 script(s) referenced by bare filename in 198 carrier(s) (universe 1)`，exit 0。
 - `worker-driver.js --verify-run`：`classification=not-evaluated, reason=no-scoped-command-declared`（本任务未声明 scoped 命令 ⇒ fan-in 直接走全量 suite）；`--verify-rerun`：`state=not-evaluated, reason=verify-state-missing`（无 must-fix 文件可重跑）。
+
+### AC/DoD 标题归一
+`## AC（draft）`/`## DoD（draft）` 改成裸 `## AC`/`## DoD`，内容未变：Provider 的 `task_check` 用 `sectionAfterHeading(body, ["AC","Acceptance Criteria"])` 定位，draft 后缀读成 `acTotal=0`（实测 `0/0 AC checkboxes checked`），裸标题才读得到两条 AC 与一条 DoD；机械 fan-in 的两套 heading 变体都接受裸标题。
 
 ## ADR-007 暗轴
 该轴仍暗,理由:本任务只改套件静态阶段的归属行与失败重跑分发（bash）及一个既有 server 测试文件的断言，不新增/删除模块或包依赖边，L_D/L_G 无可比新读数
