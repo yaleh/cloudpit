@@ -62,9 +62,9 @@ export function createMessageJournal(databasePath) {
   // IMMEDIATE serializes the read-modify-write across processes: two writers
   // cannot both read the same MAX(user_seq) and then both claim it.
   const append = db.transaction((input) => {
-    const { seq } = nextSeq.get(input.userId);
-    insert.run(input.userId, input.sessionId, input.content, seq, new Date().toISOString());
-    return seq;
+    const row = /** @type {{ seq: number }} */ (nextSeq.get(input.userId));
+    insert.run(input.userId, input.sessionId, input.content, row.seq, new Date().toISOString());
+    return row.seq;
   });
 
   return {

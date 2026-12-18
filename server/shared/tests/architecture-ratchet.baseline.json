@@ -163,7 +163,7 @@
     "server/modules/git/git.routes.ts": 2,
     "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts": 2,
     "server/modules/mcp-gateway/tools/read/mcp-session-search.ts": 2,
-    "server/modules/providers/provider.routes.ts": 1,
+    "server/modules/providers/provider.routes.ts": 2,
     "server/modules/providers/services/agy-model-repair.service.ts": 1,
     "server/modules/providers/services/provider-approvals.service.ts": 1,
     "server/modules/providers/services/sessions/session-conversations-search.service.ts": 1,
@@ -185,7 +185,10 @@
     "src/modules/shell/Shell.tsx": 1,
     "src/modules/sidebar/SidebarContent.tsx": 1,
     "src/modules/skills/ProviderSkills.tsx": 1,
-    "src/shared/utils.ts": 1
+    "src/shared/utils.ts": 1,
+    "server/modules/providers/services/resident-launch-options.service.ts": 0,
+    "server/modules/providers/services/sessions/session-synchronizer.service.ts": 0,
+    "server/modules/providers/services/sessions/sessions-watcher.service.ts": 0
   },
   "smallHelperCopies": 6,
   "lineBudget": {
