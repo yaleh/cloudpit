@@ -1,7 +1,7 @@
 ---
 id: gap-voxt-scoring-report
 title: Voxt 验证：统一评分、幻觉/意图保留、延迟与 go/no-go 报告
-status: todo
+status: done
 labels:
   - gap
   - voxt
