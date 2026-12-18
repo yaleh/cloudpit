@@ -1,7 +1,7 @@
 ---
 id: gap-goal-067-mu-dependency-completion-ac
 title: GOAL-067 退出条件「MU-01..MU-12 按依赖完成」无在域 AC 覆盖：提议新增 AC-541「MU 任务完成与依赖顺序门」，交人裁定
-status: todo
+status: needs-human
 labels:
   - gap
 parent: null
