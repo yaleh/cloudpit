@@ -52,10 +52,14 @@ const { closeConnection, initializeDatabase, userDb } = await import('@/modules/
 await initializeDatabase();
 
 const { SHARED_SESSION_COOKIE } = await import('@/modules/auth/index.js');
-const { createSharedInstanceServices, mountSharedInstanceRestGate } = await import(
-  '@/modules/auth/shared-instance-rest-wiring.js'
-);
+// The auth barrel does not publish the REST mount; building the accounts/sessions/
+// tokens the composition is handed is the point of this criterion, so this one
+// cross-module deep import is deliberate.
+// oxlint-disable-next-line boundaries/dependencies
+const { createSharedInstanceServices, mountSharedInstanceRestGate } = await import('@/modules/auth/shared-instance-rest-wiring.js');
 const { activityStore } = await import('@/modules/websocket/index.js');
+// Driving the SHIPPED composition root rather than a hand-built seam is the point.
+// oxlint-disable-next-line boundaries/no-unknown
 const { createWebsocketComposition } = await import('../../../websocket-wiring.js');
 type SharedInstanceServices = NonNullable<ReturnType<typeof createSharedInstanceServices>>;
 
