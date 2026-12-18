@@ -359,15 +359,8 @@ export function transcriptScrollBody(
       };
     };
 
-    const first = place();
-    if (!first) return;
-    // An older-page read owns the viewport until its page commits. A slow
-    // response (a held route, a stalled network) would otherwise let this
-    // correction window settle to native, and the prepend commit — a re-keyed
-    // window the browser does not compensate — would get no placement. Keep the
-    // operation's anchor authority while the read is in flight; the commit that
-    // lands it places the row and then settles to native as usual.
-    if (isTransientOperationKind(owner.kind) && argsRef.current.isPageLoadInFlight()) return;
+    const first = place(); if (!first) return;
+    if (isTransientOperationKind(owner.kind) && argsRef.current.isPageLoadInFlight()) return; // a page read places at its landing commit
     // A gesture that is still running owns the viewport: place the anchor once
     // for the content under it, but do not hold it for a correction window. The
     // window's own writes would advance the echo count and swallow the gesture's
@@ -784,12 +777,7 @@ export function transcriptScrollBody(
     noteViewportInput(viewportOwnerRef.current, kind, anchor);
   }, [readSemanticOwnerAnchor]);
   const onUserScrollPosition = hooks.useCallback(() => {
-    const anchor = readSemanticOwnerAnchor();
-    // The workspace tab hides the Chat view (`display:none`) in the same commit
-    // that flips `isActive`, where every rect is zero. Keep the reading anchor
-    // captured while the pane still had layout, so re-activation restores the
-    // row the reader left on rather than the loaded-window top.
-    if (anchor) readingAnchorRef.current = anchor;
+    const anchor = readSemanticOwnerAnchor(); if (anchor) readingAnchorRef.current = anchor; // keep the pre-hide reading anchor
     updateViewportOperationAnchor(viewportOwnerRef.current, anchor);
   }, [readSemanticOwnerAnchor]);
   const onUserScrollEnd = hooks.useCallback(() => {
@@ -842,15 +830,8 @@ export function transcriptScrollBody(
     const leftWhileActive = !isActive && positionRef.current.arrivedActive;
     positionRef.current.arrivedActive = isActive;
     if (!isActive) {
-      // The anchor the reader held when leaving. Hidden-tab layout can change
-      // without a scroll report, so the raw offset is not the reading position.
-      // A pane the workspace already hid in this commit has no layout at all
-      // (every rect is zero), and the semantic capture would tie-sort every
-      // wrapper to the loaded-window top; keep the anchor captured while the
-      // pane was visible instead.
-      if (leftWhileActive && pane && pane.getBoundingClientRect().height > 0) {
-        readingAnchorRef.current = captureTranscriptSemanticAnchor(pane);
-      }
+      // Leaving: capture only while the pane still has layout (a hidden pane's rects are all zero).
+      if (leftWhileActive && pane && pane.getBoundingClientRect().height > 0) readingAnchorRef.current = captureTranscriptSemanticAnchor(pane);
       return;
     }
     const container = pane;
