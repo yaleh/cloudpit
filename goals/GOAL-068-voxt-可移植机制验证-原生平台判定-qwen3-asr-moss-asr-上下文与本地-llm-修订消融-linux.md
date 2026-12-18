@@ -1,11 +1,18 @@
 ---
 id: GOAL-068
 title: Voxt 可移植机制验证：原生平台判定、Qwen3-ASR/MOSS ASR 上下文与本地 LLM 修订消融（Linux CPU）
-status: active
+status: achieved
 kind: goal
 origin: 用户 yale 2026-12-18 要求实际验证 Voxt；先核实官方实现/许可证/模型/Linux CPU 可运行性，区分原生 Apple
   优化与可移植机制，沿用 GOAL-066 的 48 样本与 relay/Qwen3-ASR/MOSS 对照，预注册并做 ASR 上下文与 LLM 修订消融。
 activatedAt: 2026-12-18T04:45:09.095Z
+statusLog:
+  - at: 2026-12-18T05:55:16.171Z
+    from: active
+    to: achieved
+    actor: goal-cli
+    reason: ""
+timeoutMs: 120000
 ---
 ## 背景
 

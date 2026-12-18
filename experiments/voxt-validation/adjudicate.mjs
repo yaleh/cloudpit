@@ -20,7 +20,7 @@ function n(value, digits = 4) { return Number.isFinite(value) ? value.toFixed(di
 const lines = [];
 lines.push('# GOAL-068 Adjudication — Voxt portable mechanisms', '');
 lines.push('**Native Voxt cannot run on Linux CPU.** This adjudication covers the portable Voxt-style analogue only: Qwen3-ASR/MOSS recognition with a local Qwen3-4B revision model. It is not MLX, not the Voxt app, and not DFlash/streaming.', '');
-lines.push('The reference layer is the recorded relay output (`baseline-asr-of-record`), not independent human verbatim. `oracle-hotwords` is diagnostic and cannot make a deployable go. No true streaming timestamps exist; “post-stop” is batch only and no post-stop optimisation is claimed.', '');
+lines.push('The reference layer is the recorded relay output (`baseline-asr-of-record`), not independent human verbatim. `oracle-hotwords` is diagnostic and **not deployable**; it cannot make a deployable go. No true streaming timestamps exist; “post-stop” is batch only and no post-stop optimisation is claimed.', '');
 lines.push('## Per-configuration verdicts', '');
 lines.push('| configuration | ASR context | revision | CER | id | intent F1 | halluc. | gate | verdict |');
 lines.push('| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |');
@@ -43,7 +43,7 @@ for (const model of ['qwen3-asr-1.7b', 'qwen3-asr-0.6b', 'moss-transcribe-diariz
 }
 lines.push('');
 lines.push('## Deployable context finding', '');
-lines.push('Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks.', '');
+lines.push('Only a `project-index-hotwords` configuration that improves identifier fidelity by at least 5 percentage points over no-context, without increasing harmful/echo rates, can be a deployable context gain. Oracle is excluded by construction. See `REPORT.md` §3 for the per-configuration failed checks. **No project-index configuration met G7; there is no deployable context gain in this run.**', '');
 lines.push('## Limits', '');
 lines.push('- Native Voxt platform evidence: `PLATFORM.md` and `/data/home/yale/voxt-validation/evidence/`.');
 lines.push('- Portable analogue only: no MLX, no 8-bit/4-bit MLX quantisation, no DFlash, no live preview/KV reuse, no speculative/turn-based revision.');
