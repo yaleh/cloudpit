@@ -17,11 +17,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createCloudCredentialsStore } from '../cloud-credentials.store.js';
+import { createCloudCredentialsStore } from '../contract/cloud-credentials.store.js';
 import { createConnectorSession } from '../remote-access.session.js';
 import { createRemoteAccessService } from '../remote-access.service.js';
-import type { StoredConnectorCredentials } from '../cloud-credentials.store.js';
-import type { DeviceAuthorization } from '../connector-contract.types.js';
+import type { StoredConnectorCredentials } from '../contract/cloud-credentials.store.js';
+import type { DeviceAuthorization } from '../contract/connector-contract.types.js';
 
 const TUNNEL_TOKEN = 'tunnel-token-lifecycle-secret-1234';
 const INSTANCE_SECRET = 'instance-secret-lifecycle-secret-5678';

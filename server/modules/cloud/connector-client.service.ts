@@ -26,7 +26,7 @@ import {
   type ConnectorClientOptions,
   type HeartbeatPayload,
   type RotateReason,
-} from './connector-contract.types.js';
+} from './contract/connector-contract.types.js';
 
 export function createConnectorClient(options: ConnectorClientOptions): ConnectorClient {
   const http = createConnectorHttp({

@@ -22,7 +22,7 @@ import test from 'node:test';
 
 import express from 'express';
 
-import { createCloudCredentialsStore } from '../cloud-credentials.store.js';
+import { createCloudCredentialsStore } from '../contract/cloud-credentials.store.js';
 import {
   createRemoteAccessSettingsStore,
   resolveRemoteAccessHubConfig,
@@ -30,8 +30,8 @@ import {
 import { createRemoteAccessRouter } from '../remote-access.routes.js';
 import { createRemoteAccessService } from '../remote-access.service.js';
 import type { CloudWiring } from '../cloud-wiring.service.js';
-import type { DeviceAuthorization } from '../connector-contract.types.js';
-import type { StoredConnectorCredentials } from '../cloud-credentials.store.js';
+import type { DeviceAuthorization } from '../contract/connector-contract.types.js';
+import type { StoredConnectorCredentials } from '../contract/cloud-credentials.store.js';
 
 const TUNNEL_TOKEN = 'tunnel-token-config-secret-1234';
 const INSTANCE_SECRET = 'instance-secret-config-secret-5678';

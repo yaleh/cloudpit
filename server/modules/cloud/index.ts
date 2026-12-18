@@ -21,7 +21,7 @@ export {
   CloudflaredBinaryError,
   defaultCloudflaredBinaryRoot,
   resolveCloudflaredBinary,
-} from './cloudflared-binary.service.js';
+} from './cloudflared/cloudflared-binary.service.js';
 export type {
   CloudflaredArch,
   CloudflaredBinaryErrorCode,
@@ -29,32 +29,32 @@ export type {
   CloudflaredPlatform,
   ResolveCloudflaredBinaryOptions,
   ResolvedCloudflaredBinary,
-} from './cloudflared-binary.service.js';
+} from './cloudflared/cloudflared-binary.service.js';
 
 export {
   CLOUDFLARED_RELEASE_BASE_URL,
   CloudflaredInstallError,
   installCloudflared,
-} from './cloudflared-installer.service.js';
+} from './cloudflared/cloudflared-installer.service.js';
 export type {
   CloudflaredInstallErrorCode,
   InstallCloudflaredOptions,
   InstalledCloudflaredBinary,
-} from './cloudflared-installer.service.js';
+} from './cloudflared/cloudflared-installer.service.js';
 
 export {
   createCloudflaredDisconnect,
   redactCloudflaredSecrets,
-} from './cloudflared-disconnect.service.js';
+} from './cloudflared/cloudflared-disconnect.service.js';
 export type {
   CloudflaredDisconnectOptions,
   CloudflaredDisconnectResult,
-} from './cloudflared-disconnect.service.js';
+} from './cloudflared/cloudflared-disconnect.service.js';
 
 export {
   CLOUDFLARED_TOKEN_ENV,
   createCloudflaredManager,
-} from './cloudflared-manager.service.js';
+} from './cloudflared/cloudflared-manager.service.js';
 export type {
   CloudflaredLogLine,
   CloudflaredLogStream,
@@ -63,14 +63,14 @@ export type {
   CloudflaredManagerSnapshot,
   CloudflaredRestartPolicy,
   CloudflaredRunState,
-} from './cloudflared-manager.service.js';
+} from './cloudflared/cloudflared-manager.service.js';
 
 export {
   CONNECTOR_API_VERSION,
   CONNECTOR_VERSION_HEADER,
   ConnectorRequestError,
   toConnectorErrorShape,
-} from './connector-contract.types.js';
+} from './contract/connector-contract.types.js';
 export { createConnectorClient } from './connector-client.service.js';
 export type {
   AuthorizeInput,
@@ -85,15 +85,15 @@ export type {
   RotateReason,
   RotateSecretResult,
   TokenPollResult,
-} from './connector-contract.types.js';
+} from './contract/connector-contract.types.js';
 
 export {
   CLOUD_CONNECTOR_CREDENTIALS_ENV,
   CloudCredentialsStoreError,
   createCloudCredentialsStore,
   defaultCloudConnectorCredentialsPath,
-} from './cloud-credentials.store.js';
-export type { CloudCredentialsStore, StoredConnectorCredentials } from './cloud-credentials.store.js';
+} from './contract/cloud-credentials.store.js';
+export type { CloudCredentialsStore, StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 
 export { DeviceFlowError, describeDeviceFlowError, runDeviceFlow } from './device-flow.service.js';
 export type { DeviceFlowInput, DeviceFlowOptions, DeviceFlowStatus } from './device-flow.service.js';
@@ -148,7 +148,7 @@ export type {
   HeartbeatStatus,
 } from './heartbeat.service.js';
 
-export { createCloudLifecycle } from './cloud-lifecycle.service.js';
+export { createCloudLifecycle } from './cloudflared/cloud-lifecycle.service.js';
 export type {
   CloudLifecycle,
   CloudLifecycleLogEvent,
@@ -156,7 +156,7 @@ export type {
   CloudLifecycleSnapshot,
   CloudLifecycleStatus,
   CloudTunnel,
-} from './cloud-lifecycle.service.js';
+} from './cloudflared/cloud-lifecycle.service.js';
 
 // The M2 server surface: the four `/api/remote-access/*` endpoints, their
 // process-local coordinator, and the enrolled-session factory.

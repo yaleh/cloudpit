@@ -15,7 +15,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 
-import { createCloudLifecycle } from '../cloud-lifecycle.service.js';
+import { createCloudLifecycle } from '../cloudflared/cloud-lifecycle.service.js';
 import { createConnectorClient } from '../connector-client.service.js';
 import {
   type HeartbeatLogEvent,
