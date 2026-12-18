@@ -10,6 +10,9 @@ parent: null
 children: []
 extra:
   schema: plan
+  acceptance: node --test experiments/voxt-validation/tests/score.test.mjs && test
+    -s experiments/voxt-validation/REPORT.md && test -s
+    experiments/voxt-validation/ADJUDICATION.md
 depends_on:
   - gap-voxt-cpu-run
 goal_ac: AC-541
