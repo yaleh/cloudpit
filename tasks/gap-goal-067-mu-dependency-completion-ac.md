@@ -59,11 +59,11 @@ GOAL-067 `## 退出条件` 首句逐字为：
 
 ## AC
 
-- [ ] AC1 `grep -l '^goal: GOAL-067' goals/*.md | wc -l` 输出 9，且 9 个文件均为 `status: active`；`.quay/goal-sufficiency-followup.json` 的 GOAL-067 key 在 `.quay/goal-sufficiency-cache.json` 中读回 `verdict: insufficient`；两项读数与本提案正文逐字一致（待外部：本任务停在 needs-human，由人 yale 裁定）
-- [ ] AC2 正文逐字包含退出条件子句 `且 MU-01..MU-12 按依赖完成。`，`grep -F '且 MU-01..MU-12 按依赖完成。' tasks/gap-goal-067-mu-dependency-completion-ac.md` 命中 1 行；且正文点名 12 个 MU 任务 id 与 9 条在域 AC id（待外部：同上）
-- [ ] AC3 若采纳：被授权的 goal 写入路径创建 `goals/AC-541-mu-01-mu-12-dependency-completion.md`（`goal: GOAL-067`、`kind: criterion`、`status: active`、`phase: pre-merge`），`criterion` 逐字为 `node scripts/shared-instance/mu-completion-check.mjs --check`；`goal_get AC-541` 读回一致（待外部：执行者不得代写 goal store）
-- [ ] AC4 若采纳：该 criterion 在 workspace root 红并逐条点名 `NOT-DONE`/`NO-DONE-EVENT`，在 12 任务全 done 的 fixture store 上退出 0；负控（`todo` fixture、依赖顺序倒置 fixture、缺事件载体 fixture）各非零退出并点名（待外部：脚本由后续执行任务落地）
-- [ ] AC5 若采纳后的第一个完整 goal 轮：`.quay/goal-round.jsonl` 中 GOAL-067 的 `goal-sufficiency` 为 `{"goal":"GOAL-067","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 GOAL-067 条目消失（待外部：driver 跑一轮）
+- [ ] AC1 `grep -l '^goal: GOAL-067' goals/*.md | wc -l` 输出 9，且 9 个文件均为 `status: active`；`.quay/goal-sufficiency-followup.json` 的 GOAL-067 key 在 `.quay/goal-sufficiency-cache.json` 中读回 `verdict: insufficient`；两项读数与本提案正文逐字一致（待外部）
+- [ ] AC2 正文逐字包含退出条件子句 `且 MU-01..MU-12 按依赖完成。`，`grep -F '且 MU-01..MU-12 按依赖完成。' tasks/gap-goal-067-mu-dependency-completion-ac.md` 命中 1 行；且正文点名 12 个 MU 任务 id 与 9 条在域 AC id（待外部）
+- [ ] AC3 若采纳：被授权的 goal 写入路径创建 `goals/AC-541-mu-01-mu-12-dependency-completion.md`（`goal: GOAL-067`、`kind: criterion`、`status: active`、`phase: pre-merge`），`criterion` 逐字为 `node scripts/shared-instance/mu-completion-check.mjs --check`；`goal_get AC-541` 读回一致；该行只能由人 yale 写入（待外部）
+- [ ] AC4 若采纳：该 criterion 在 workspace root 红并逐条点名 `NOT-DONE`/`NO-DONE-EVENT`，在 12 任务全 done 的 fixture store 上退出 0；负控（`todo` fixture、依赖顺序倒置 fixture、缺事件载体 fixture）各非零退出并点名（待外部）
+- [ ] AC5 若采纳后的第一个完整 goal 轮：`.quay/goal-round.jsonl` 中 GOAL-067 的 `goal-sufficiency` 为 `{"goal":"GOAL-067","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 GOAL-067 条目消失（待外部）
 
 ## DoD
 
