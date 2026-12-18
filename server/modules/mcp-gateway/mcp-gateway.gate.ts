@@ -16,6 +16,8 @@
  * module.
  */
 
+import { McpToolError } from './tools/shared/mcp-error-envelope.js';
+
 /** Where the stateless Streamable HTTP endpoint lives, before the static layer. */
 export const MCP_GATEWAY_PATH = '/mcp';
 
@@ -56,4 +58,41 @@ export function readMcpGatewayGate(env: NodeJS.ProcessEnv = process.env): McpGat
   }
 
   return { enabled: true, reason: `MCP_ENABLED=${JSON.stringify(raw)}` };
+}
+
+// --------------------------- the shared-instance tool gate (MU-06) ---------------------------
+
+/** The role verdict the shared-instance authorizer returns; defined structurally so the
+ * gateway imports no auth module (which would widen this package's cross-package fan-out). */
+export type SharedInstanceToolGate = (
+  principal: unknown,
+  tool: string,
+  operationClass: 'read' | 'write' | null,
+) => { readonly allowed: boolean; readonly code?: string | null; readonly reason?: string | null };
+
+/**
+ * Refuses a tool call BEFORE its body runs when the injected shared-instance gate says so.
+ *
+ * The transport calls this from its one `audited` seam with the tool's existing
+ * `readOnlyHint` classification, so every tool family (read, write, resident, cockpit)
+ * inherits the same role decision and an unclassified tool is refused for every role. An
+ * absent gate is a no-op: a mount with no shared-instance wiring keeps its exact previous
+ * behaviour. Throwing `McpToolError` makes the audit wrapper record the refusal with a
+ * stable code and return the standard error envelope; the body never runs, so a denied
+ * launch creates no process.
+ */
+export function assertSharedInstanceToolCall(
+  gate: SharedInstanceToolGate | undefined,
+  principal: unknown,
+  tool: string,
+  readOnlyHint: boolean | null,
+): void {
+  if (gate === undefined) return;
+  const operationClass = readOnlyHint === true ? 'read' : readOnlyHint === false ? 'write' : null;
+  const verdict = gate(principal, tool, operationClass);
+  if (verdict.allowed) return;
+  throw new McpToolError(
+    verdict.code ?? 'SHARED_INSTANCE_FORBIDDEN',
+    verdict.reason ?? `The caller is not authorized to call ${tool}.`,
+  );
 }
