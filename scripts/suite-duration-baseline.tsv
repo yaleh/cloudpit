@@ -954,3 +954,7 @@
 # (AC-534, added 2026-12-18: a new criterion file for the Writer capability matrix;
 # no green ledger round contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/shared-instance-writer.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-reader.test.ts
+# (gap-ac-533-reader-criterion-test-path, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-reader.test.ts
