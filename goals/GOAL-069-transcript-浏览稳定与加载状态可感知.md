@@ -1,10 +1,17 @@
 ---
 id: GOAL-069
 title: Transcript 浏览稳定与加载状态可感知
-status: draft
+status: active
 kind: goal
 origin: 用户 2026-12-19 基于真实 Cockpit 会话现场验证、近期 transcript 相关会话/任务和架构提案
   docs/proposals/proposal-transcript-browsing-operation-coordination.md 的明确要求。
+activatedAt: 2026-12-18T16:03:30.698Z
+statusLog:
+  - at: 2026-12-18T16:03:30.698Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
 ---
 ## 范围
 
