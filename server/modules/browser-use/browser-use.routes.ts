@@ -2,7 +2,7 @@ import express from 'express';
 import type { Response } from 'express';
 
 import { browserUseService } from '@/modules/browser-use/browser-use.service.js';
-import { createSharedInstanceSurfaceGate } from '@/modules/auth/shared-instance/entry-gate.js';
+import { createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 
 const router = express.Router();
 // MU-06: browser-use can drive a browser and install a runtime; Reader is refused every entry.

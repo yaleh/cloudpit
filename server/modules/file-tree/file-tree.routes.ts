@@ -1,7 +1,7 @@
 import express from 'express';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
-import { classifyFileTreeRequest, createSharedInstanceSurfaceGate } from '@/modules/auth/shared-instance/entry-gate.js';
+import { classifyFileTreeRequest, createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 import type {
   FileTreeLogger,
   FileTreeServices,

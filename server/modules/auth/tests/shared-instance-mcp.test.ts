@@ -24,8 +24,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { MCP_TOOL_ANNOTATIONS } from '../../mcp-gateway/mcp-tool-annotations.js';
-import { assertSharedInstanceToolCall } from '../../mcp-gateway/mcp-gateway.gate.js';
+import { MCP_TOOL_ANNOTATIONS, assertSharedInstanceToolCall } from '../../mcp-gateway/index.js';
 import type { McpEntryAuditRecord, McpToolVerdict } from '../shared-instance/mcp-gate.js';
 import {
   MCP_READ_OPERATION,

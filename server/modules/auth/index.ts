@@ -38,6 +38,10 @@ export {
   createSessionService,
   createWebSocketAuthorizer,
 } from './shared-instance/sessions.js';
+export {
+  classifyFileTreeRequest,
+  createSharedInstanceSurfaceGate,
+} from './shared-instance/entry-gate.js';
 export type { ResolvedSession, SessionService } from './shared-instance/sessions.js';
 export { createTokenService } from './shared-instance/tokens.js';
 export type { TokenService } from './shared-instance/tokens.js';

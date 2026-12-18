@@ -20,7 +20,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { AppError, asyncHandler } from '@/shared/utils.js';
-import { createSharedInstanceSurfaceGate } from '@/modules/auth/shared-instance/entry-gate.js';
+import { createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 
 import { createCloudWiring, type CloudWiringOptions } from './cloud-wiring.service.js';
 import {

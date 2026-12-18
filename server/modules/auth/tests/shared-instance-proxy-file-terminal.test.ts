@@ -25,10 +25,10 @@ import test from 'node:test';
 
 import express, { type Request, type RequestHandler, type Response } from 'express';
 
-import { createFileTreeRouter } from '@/modules/file-tree/file-tree.routes.js';
-import { createRemoteAccessRouter } from '@/modules/cloud/remote-access.routes.js';
-import type { RemoteAccessService } from '@/modules/cloud/remote-access.types.js';
-import browserUseRoutes from '@/modules/browser-use/browser-use.routes.js';
+import { createFileTreeRouter } from '@/modules/file-tree/index.js';
+import { createRemoteAccessRouter } from '@/modules/cloud/index.js';
+import type { RemoteAccessService } from '@/modules/cloud/index.js';
+import { browserUseRoutes } from '@/modules/browser-use/index.js';
 import type { FileTreeServices } from '@/shared/types.js';
 
 import { authorize } from '../shared-instance/gate.js';

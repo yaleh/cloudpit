@@ -197,7 +197,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312762,
+    "totalLines": 312763,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -259,7 +259,7 @@
       "server/modules/git/git.routes.ts": 1600,
       "server/modules/liaison/liaison-deliver.service.ts": 646,
       "server/modules/llm-gateway/llm-protocols.ts": 367,
-      "server/modules/mcp-gateway/index.ts": 796,
+      "server/modules/mcp-gateway/index.ts": 797,
       "server/modules/mcp-gateway/mcp-gateway.audit.ts": 720,
       "server/modules/mcp-gateway/mcp-gateway.transport.ts": 722,
       "server/modules/mcp-gateway/mcp-gateway.write-tools.ts": 552,
