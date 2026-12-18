@@ -14,11 +14,11 @@
   "requestedAt": [
     {
       "offset": 20,
-      "t": 5354
+      "t": 5209
     }
   ],
   "loading": {
-    "now": 5500,
+    "now": 5348,
     "kind": "loading",
     "source": "page",
     "text": "Loading older messages...",
