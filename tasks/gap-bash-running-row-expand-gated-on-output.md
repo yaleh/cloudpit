@@ -91,9 +91,17 @@ extra:
 - 截图：`/tmp/dod-bash-running-row-running.png`（running+waiting）、`/tmp/dod-bash-running-row-empty.png`（empty）、`/tmp/dod-bash-running-row-output.png`（pre）。
 - 反证臂（同一 spec 对 `develop` 版 BashCommandDisplay 运行）：`dod.running={"foldedStatus":"running","role":null,"tabindex":null,"ariaExpanded":null,"title":null,"commandClass":null,"chevronClass":"... opacity-0","pre":0}`，断言 `Expected: "button" Received: null` 变红 —— 探针能红，不是恒绿。
 
+### 续轮：suite 红修复（locale key-set pin 重测）
+上一轮 fan-in 全量 suite 红在 `src/modules/chat/tests/inlineQuoteChip.test.tsx`（`en key set unchanged`）。该文件用 sha256 钉住 en / zh-CN 两个 locale 的完整 key 路径集合；本任务的 P1 状态体确实新增了 `misc.noOutput` / `misc.waitingForOutput`（en 既有 `misc` 块 + zh-CN 新建顶层 `misc` 块），故这是任务引入的真实红，不是环境噪声（duplicate-key、completeness 等其它 locale 测试均绿）。
+- 先在 worktree 复现红：`EN actual=81fb30070b89fa4ca63ee1d0221c3f59ff5f82a8aa42e8a10ce775a8a4505762` vs pinned `9130a9f2...`。
+- 合并最新 develop（`git merge develop`，ort 策略，无冲突）后重测两个 digest 并更新 pin（附重测注释）：
+  - `EN_KEY_SET_DIGEST = 81fb30070b89fa4ca63ee1d0221c3f59ff5f82a8aa42e8a10ce775a8a4505762`
+  - `ZH_KEY_SET_DIGEST = c37aa66fad6aefba561b1bd8b68236aeec6cc41f20cc33328b6fa8c3b0054496`
+- `bash scripts/with-memory-cap.sh npx vitest run src/modules/chat/tests/inlineQuoteChip.test.tsx` → 5 passed（见本轮读回）。
+
 ### 环境读数
 - `registry-bare-filename-scan --check --root <worktree>` exit 1，输出 `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`。这是该扫描器在 claudecodeui（非 quay-shaped tree，plugin/scripts 无 quay carrier）上的既有 canary 失败，develop 原样复现，与本次 diff 无关；按既有证据记录为 not-applicable，不新增 carrier。
-- `anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK ... 5 actual file(s), all within declared Touches (6 glob(s))`。
+- `anti-drift-touches-check --merge-target develop` → `ANTI-DRIFT OK ... 5 actual file(s), all within declared Touches (6 glob(s))`（重测 pin 后为 6 actual file(s)，Touches 增加 `src/modules/chat/tests/inlineQuoteChip.test.tsx`）。
 - 导出/关闭态不回归由 AC3 与 AC2 的 DOM 读数覆盖；关闭态 body 卸载由 AC4 的 0→1→0 覆盖。
 
 该轴仍暗,理由:本任务只改 Bash 命令行的展开判据与空输出状态体渲染，未移动模块边界或依赖边，L_D/L_G 无读数变化。
@@ -103,6 +111,7 @@ extra:
 - src/modules/chat/tools/BashCommandDisplay.tsx
 - src/modules/chat/transcript/closedSurfaceInventory.ts
 - src/modules/chat/tests/bashRunningRow.test.tsx
+- src/modules/chat/tests/inlineQuoteChip.test.tsx
 - src/modules/i18n/locales/en/chat.json
 - src/modules/i18n/locales/zh-CN/chat.json
 - tasks/gap-bash-running-row-expand-gated-on-output.md
@@ -114,3 +123,4 @@ extra:
 - 未落地原因：step=suite: not ok - src/modules/chat/tests/inlineQuoteChip.test.tsx: AssertionError [ERR_ASSERTION]: en key set unchanged [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/inlineQuoteChip.test.tsx changed=-]
 - run_id：wk-prod-anchor
 - session_id：dd04c521-2e12-4012-afb7-4c794f9b61c6
+- 续轮已修复：重测 locale key-set pin（见 Evidence「续轮：suite 红修复」），Touches 已补 `src/modules/chat/tests/inlineQuoteChip.test.tsx`。
