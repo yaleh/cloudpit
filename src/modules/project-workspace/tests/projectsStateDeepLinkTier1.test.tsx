@@ -150,6 +150,52 @@ test('a cold-start deep link carries the Tier-1 reading before the project list 
   assert.equal(result.current.selectedProject?.hasQuayConfig, true);
 });
 
+test('a discussion deep link resolves its project by path when the answer carries no project id', async () => {
+  // A discussion has no sessions row, so its details answer may report the
+  // project path with `projectId: null` (records created before the lane
+  // persisted it). The project list has usually landed by then; matching the
+  // path is what keeps a direct discussion load off the fleet overview.
+  projectsResponse.mockResolvedValue({
+    ok: true,
+    json: async () => [buildProject()],
+  });
+  let releaseDetails: () => void = () => {};
+  const detailsGate = new Promise<void>((resolve) => {
+    releaseDetails = resolve;
+  });
+  sessionDetailsResponse.mockImplementation(async () => {
+    await detailsGate;
+    return {
+      ok: true,
+      json: async () => ({
+        data: {
+          sessionId: DEEP_LINK_SESSION_ID,
+          provider: 'claude',
+          summary: 'Discussion',
+          discussion: { id: 'discussion-1', sourceSessionId: 'mainline-1', anchorId: 'anchor-1', readOnly: true },
+          project: { projectId: null, path: '/repo', fullPath: '/repo', displayName: 'Repo' },
+        },
+      }),
+    };
+  });
+
+  const { result } = await renderProjectsState();
+  await waitFor(() => {
+    assert.equal(result.current.projects.length, 1);
+  });
+  await act(async () => {
+    releaseDetails();
+  });
+  await waitFor(() => {
+    assert.equal(result.current.selectedSession?.id, DEEP_LINK_SESSION_ID);
+  });
+  assert.equal(
+    result.current.selectedProject?.projectId,
+    PROJECT_ID,
+    'the discussion page selects the project its path names',
+  );
+});
+
 test('a late project list can flip the synthesized reading to false', async () => {
   const releaseProjects = holdProjectsOpen();
   sessionDetailsResponse.mockResolvedValue(sessionDetailsPayload(true));
