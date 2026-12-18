@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-browsing-acceptance
 title: 建立 transcript 浏览稳定性的最终真实浏览器验收
-status: todo
+status: ready
 labels:
   - gap
   - ui
