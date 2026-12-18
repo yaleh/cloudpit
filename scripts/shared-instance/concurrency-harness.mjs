@@ -84,7 +84,11 @@ export function createMessageJournal(databasePath) {
   };
 }
 
-/** One worker process: append `messages` rows for one user, then report. */
+/** One worker process: append `messages` rows for one user, then report.
+ * @param {string} databasePath
+ * @param {string} userId
+ * @param {number} messages
+ */
 async function runWorker(databasePath, userId, messages) {
   const journal = createMessageJournal(databasePath);
   for (let index = 0; index < messages; index += 1) {
@@ -95,6 +99,7 @@ async function runWorker(databasePath, userId, messages) {
   process.stdout.write(`__WORKER__${JSON.stringify({ userId, messages })}\n`);
 }
 
+/** @param {string} databasePath @param {string} userId @param {number} messages */
 function spawnWorker(databasePath, userId, messages) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [SELF, '--worker', databasePath, userId, String(messages)], {
@@ -110,7 +115,10 @@ function spawnWorker(databasePath, userId, messages) {
   });
 }
 
-/** @returns {Promise<{ok: boolean, report: object}>} */
+/**
+ * @param {{users?: number, messages?: number}} [options]
+ * @returns {Promise<{ok: boolean, report: {users: number, messagesPerUser: number, sent: number, persisted: number, perUserContiguous: boolean, uniqueContents: number, elapsedMs: number}}>}
+ */
 export async function runConcurrencyCheck(options = {}) {
   const users = options.users ?? 6;
   const messages = options.messages ?? 20;
@@ -122,10 +130,11 @@ export async function runConcurrencyCheck(options = {}) {
       Array.from({ length: users }, (_unused, index) => spawnWorker(databasePath, `user-${index}`, messages)),
     );
     const journal = createMessageJournal(databasePath);
-    const rows = journal.rows();
+    const rows = /** @type {Array<{user_id: string, user_seq: number, content: string}>} */ (journal.rows());
     const count = journal.count();
     journal.close();
 
+    /** @type {Map<string, number[]>} */
     const perUser = new Map();
     for (const row of rows) {
       const seqs = perUser.get(row.user_id) ?? [];
@@ -151,6 +160,7 @@ export async function runConcurrencyCheck(options = {}) {
   }
 }
 
+/** @param {string[]} argv */
 async function main(argv) {
   if (argv[0] === '--worker') {
     const [, databasePath, userId, messages] = argv;
@@ -161,6 +171,7 @@ async function main(argv) {
     process.stderr.write('usage: concurrency-harness.mjs --check [--users N] [--messages M] [--json]\n');
     return 2;
   }
+  /** @param {string} flag @param {number} fallback */
   const read = (flag, fallback) => {
     const index = argv.indexOf(flag);
     return index === -1 ? fallback : Number(argv[index + 1]);
