@@ -43,8 +43,8 @@ goal_ac: AC-545
 - src/modules/chat-session/scroll/transcriptViewportOperationOwner.ts
 - src/modules/chat-session/scroll/transcriptScrollController.ts
 - src/modules/chat-session/scroll/transcriptAnchorPolicy.ts
-- src/modules/chat/transcript/LazyMessageRow.tsx
-- src/modules/chat/transcript/lazyRowIntrinsicGeometry.ts
+- src/modules/chat/transcript/rows/LazyMessageRow.tsx
+- src/modules/chat/transcript/content/lazyRowIntrinsicGeometry.ts
 - src/modules/chat/tests/transcriptSemanticAnchorIntegration.test.ts (new)
 - src/modules/chat-session/tests/transcriptSemanticAnchor.test.ts
 - src/modules/chat-session/tests/transcriptViewportTakeover.test.tsx
