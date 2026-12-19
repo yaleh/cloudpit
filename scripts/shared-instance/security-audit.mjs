@@ -49,6 +49,15 @@ const REST_INVENTORY_REL = 'server/modules/auth/shared-instance/rest-inventory.t
 const HTTP_WIRING_REL = 'server/http-routes-wiring.ts';
 const WEBSOCKET_WIRING_REL = 'server/websocket-wiring.ts';
 const MCP_WIRING_REL = 'server/mcp-gateway-oauth-wiring.ts';
+/**
+ * The ONE reading of "is the shared-instance WebSocket gate wired into the
+ * production composition?". The `ws-gate-wiring` static check, the entry
+ * classification and the F1 finding status all derive from it, so they cannot
+ * disagree: a wired tree reads `fixed` everywhere, an unwired tree reads the
+ * filed bypass everywhere.
+ */
+const WS_WIRING_FILES = [WEBSOCKET_WIRING_REL, 'server/index.ts'];
+const WS_WIRING_PATTERN = /authorizeSharedInstance|createWsGate/;
 const SURFACE_WIRING_RELS = [
   'server/modules/file-tree/file-tree.module.ts',
   'server/modules/cloud/remote-access.routes.ts',
@@ -67,13 +76,17 @@ export const CONCLUSIONS = [
 ];
 
 /**
- * @typedef {{ id: string, severity: string, status: string, taskId: string, owner: string, due: string, revalidate: string, summary: string, entries: string[] }} FindingSpec
+ * @typedef {{ id: string, severity: string, taskId: string, owner: string, due: string, revalidate: string, summary: string, entries: string[] }} FindingSpec
  * @typedef {{ id: string, requirement: string, surface: string, match?: { run: string, test: string }, static?: string }} ControlSpec
  */
 
 /**
- * The filed findings. A bypass may ship only with an owner, a deadline and a
- * re-validation command; `--check` refuses a filed bypass that lacks any of them.
+ * The findings. A finding's `status` is NOT hard-coded: it is derived from the
+ * live source reading (`readWsWiring`). `fixed` requires the remediation task to
+ * be `done`; `filed` requires it to exist and still be open. Either direction of
+ * drift — wiring gone while the task stays done, or the task reopened while the
+ * wiring is present — is red. A bypass may additionally ship only with an owner,
+ * a deadline and a re-validation command; `--check` refuses one that lacks them.
  * The task ids are real quay tasks created through the task ABI.
  * @type {FindingSpec[]}
  */
@@ -81,21 +94,20 @@ const FINDINGS = [
   {
     id: 'F1',
     severity: 'high',
-    status: 'filed',
     taskId: 'gap-shared-instance-ws-gate-production-wiring',
     owner: 'shared-instance owner (promotion driver → worker)',
     due: '2026-12-25',
     revalidate:
       "git grep -nE 'authorizeSharedInstance|createWsGate' -- server/websocket-wiring.ts server/index.ts",
     summary:
-      'The WebSocket gate module (MU-05) is not instantiated by the production composition: ' +
-      'server/websocket-wiring.ts supplies neither authorizeSharedInstance (upgrade) nor the ' +
-      'per-frame sharedInstance gate, so /ws, /shell, /plugin-ws/ and /voice-realtime keep the ' +
-      'legacy JWT authority. A legacy JWT holder that has been downgraded to Reader keeps WS ' +
-      'write/terminal authority; a shared-instance cookie cannot upgrade at all (Reader live ' +
-      'output is unavailable in production). The public legacy /api/auth surface is what can mint ' +
-      'that JWT for the pre-existing single-user account, and the ungated upgrade path is what ' +
-      'accepts it. The module-level gate and its criteria are green; the integration seam is the gap.',
+      'F1 tracks whether the WebSocket gate module (MU-05) is instantiated by the production ' +
+      'composition. Before the fix, server/websocket-wiring.ts supplied neither ' +
+      'authorizeSharedInstance (upgrade) nor the per-frame sharedInstance gate, so /ws, /shell, ' +
+      '/plugin-ws/ and /voice-realtime kept the legacy JWT authority: a legacy JWT holder ' +
+      'downgraded to Reader kept WS write/terminal authority, and a shared-instance cookie could ' +
+      'not upgrade at all. The audit derives this status from the live source reading instead of ' +
+      'hard-coding it — wired ⇒ fixed (the remediation task must be done), absent ⇒ filed (the ' +
+      'task must still be open) — so a landed fix reads fixed and a regressed seam reads red.',
     entries: [
       'ws:/ws',
       'ws:/shell',
@@ -183,27 +195,36 @@ const NON_API_REST = {
   },
 };
 
-/** Process entries whose reachability is not the REST gate. @type {Record<string, { gate: string, conclusion: string }>} */
+/**
+ * Process entries whose reachability is not the REST gate. `wsDependent` entries
+ * are decided by the SAME `readWsWiring` reading as the `ws` transport so a
+ * process launch reachable only through a WebSocket frame cannot be reported
+ * `enforced` while that gate is absent (or `bypass-filed` once it is wired).
+ * @type {Record<string, { gate: string, conclusion: string, wsDependent?: boolean }>}
+ */
 const PROCESS_ENTRIES = {
   'implicit:chat-send': {
-    gate: 'WS chat.send → provider run (chat-websocket.service.ts:465); module gate not wired in production',
+    gate: 'WS chat.send → provider run (chat-websocket.service.ts:465)',
     conclusion: 'bypass-filed',
+    wsDependent: true,
   },
   'implicit:scheduled-dispatch': {
     gate: 'service timer (scheduled-message-dispatcher.service.ts:187); creation is /api/scheduled-messages (default deny)',
     conclusion: 'service',
   },
   'implicit:unattended-run': {
-    gate: 'service opener (server/main.ts:354); triggered by WS chat.background-task (module gate not wired)',
+    gate: 'service opener (server/main.ts:354); triggered by WS chat.background-task',
     conclusion: 'bypass-filed',
+    wsDependent: true,
   },
   'port-forward:plugin-http': {
     gate: '/api/plugins (REST gate: operation=null ⇒ default deny)',
     conclusion: 'default-deny',
   },
   'port-forward:plugin-ws': {
-    gate: '/plugin-ws/ upgrade (legacy JWT; shared-instance gate not wired in production)',
+    gate: '/plugin-ws/ raw socket forward',
     conclusion: 'bypass-filed',
+    wsDependent: true,
   },
 };
 
@@ -392,8 +413,8 @@ function readRestRows(root) {
   return rows;
 }
 
-/** @param {Entry} entry @param {RestRow[]} restRows @returns {EntryReading} */
-function classifyEntry(entry, restRows) {
+/** @param {Entry} entry @param {RestRow[]} restRows @param {{ present: boolean }} wsWiring @returns {EntryReading} */
+function classifyEntry(entry, restRows, wsWiring) {
   const policy = `class=${entry.operationClass} reader=${entry.readerDecision}`;
   const base = { id: entry.id, transport: entry.transport, policy, note: null };
 
@@ -408,14 +429,27 @@ function classifyEntry(entry, restRows) {
   if (entry.transport === 'process') {
     const mapping = PROCESS_ENTRIES[entry.id];
     if (mapping === undefined) throw new Error(`unmapped process entry: ${entry.id}`);
+    if (mapping.wsDependent === true) {
+      // Same reading as the `ws` transport: a launch reachable only through a
+      // WebSocket frame cannot be enforced while that gate is absent.
+      return {
+        ...base,
+        gate: wsWiring.present
+          ? `${mapping.gate} — decided by the production WebSocket gate (ws-gate-wiring)`
+          : `${mapping.gate} — the production WebSocket gate is NOT wired`,
+        conclusion: wsWiring.present ? 'enforced' : 'bypass-filed',
+      };
+    }
     return { ...base, gate: mapping.gate, conclusion: mapping.conclusion };
   }
 
   if (entry.transport === 'ws') {
     return {
       ...base,
-      gate: 'NOT WIRED: server/websocket-wiring.ts uses the legacy JWT path only',
-      conclusion: 'bypass-filed',
+      gate: wsWiring.present
+        ? 'production WebSocket gate (server/websocket-wiring.ts: authorizeSharedInstance + createWsGate)'
+        : 'NOT WIRED: server/websocket-wiring.ts uses the legacy JWT path only',
+      conclusion: wsWiring.present ? 'enforced' : 'bypass-filed',
     };
   }
 
@@ -582,6 +616,45 @@ function commandCheck(root, id, command, args) {
 }
 
 /**
+ * Reads the production WebSocket wiring. This is the ONE reading behind the
+ * `ws-gate-wiring` static check, the `ws` transport / `wsDependent` process
+ * classifications and the F1 finding status.
+ * @param {string} root
+ * @returns {{ present: boolean, count: number, lines: string[] }}
+ */
+export function readWsWiring(root) {
+  /** @type {string[]} */
+  const lines = [];
+  for (const rel of WS_WIRING_FILES) {
+    const path = join(root, rel);
+    if (!existsSync(path)) throw new Error(`source missing: ${rel}`);
+    const fileLines = readFileSync(path, 'utf8').split('\n');
+    for (let index = 0; index < fileLines.length; index += 1) {
+      if (WS_WIRING_PATTERN.test(fileLines[index])) lines.push(`${rel}:${index + 1}:${fileLines[index]}`);
+    }
+  }
+  return { present: lines.length > 0, count: lines.length, lines };
+}
+
+/**
+ * The `ws-gate-wiring` static check, derived from `readWsWiring`. Presence is
+ * REQUIRED: an absent wiring means the production bypass is back, so the audit
+ * is red — it is never a green "filed" reading.
+ * @param {{ present: boolean, count: number, lines: string[] }} reading
+ * @returns {StaticCheck}
+ */
+export function wsWiringStaticCheck(reading) {
+  return {
+    id: 'ws-gate-wiring',
+    command: `git grep -nE 'authorizeSharedInstance|createWsGate' -- ${WS_WIRING_FILES.join(' ')}`,
+    exit: reading.present ? 0 : 1,
+    ok: reading.present,
+    reading: reading.present ? `${reading.count} production reference(s)` : 'no production reference',
+    detail: reading.lines.slice(0, 5).join('\n'),
+  };
+}
+
+/**
  * The production wiring references, checked against an expected requirement.
  * @param {string} root @param {string} id @param {string} pattern @param {string[]} paths
  * @param {'present' | 'absent' | 'either'} expected
@@ -670,11 +743,16 @@ function findSecrets(text) {
 }
 
 /**
- * Reads the configured task store so a filed finding is a real task, not a claim.
+ * Reads the configured task store so a finding's status is a real task state,
+ * not a claim. The expected status is derived from the live source reading:
+ * `fixed` ⇒ the remediation task must exist and be `done`; `filed` ⇒ it must
+ * exist and still be open. Either mismatch is the drift the audit exists to
+ * catch, in both directions.
  * @param {string} root @param {string | null} tasksDirOverride @param {string} taskId
+ * @param {'fixed' | 'filed'} expectedStatus
  * @returns {{ ok: boolean, problem: string | null }}
  */
-function verifyFindingTask(root, tasksDirOverride, taskId) {
+export function verifyFindingTask(root, tasksDirOverride, taskId, expectedStatus) {
   let tasksDir = tasksDirOverride;
   if (tasksDir === null) {
     const configPath = join(root, CONFIG_REL);
@@ -684,9 +762,22 @@ function verifyFindingTask(root, tasksDirOverride, taskId) {
     tasksDir = match[1].trim();
   }
   const file = join(tasksDir, `${taskId}.md`);
-  if (!existsSync(file)) return { ok: false, problem: `finding task not filed: ${file}` };
-  const body = readFileSync(file, 'utf8');
-  if (/^status:\s*done\s*$/m.test(body)) return { ok: false, problem: `finding task is already done: ${taskId}` };
+  if (!existsSync(file)) {
+    return {
+      ok: false,
+      problem:
+        expectedStatus === 'fixed'
+          ? `fixed finding task not filed: ${file}`
+          : `finding task not filed: ${file}`,
+    };
+  }
+  const done = /^status:\s*done\s*$/m.test(readFileSync(file, 'utf8'));
+  if (expectedStatus === 'fixed' && !done) {
+    return { ok: false, problem: `fixed finding task is not done: ${taskId}` };
+  }
+  if (expectedStatus === 'filed' && done) {
+    return { ok: false, problem: `finding task is already done: ${taskId}` };
+  }
   return { ok: true, problem: null };
 }
 
@@ -831,17 +922,19 @@ function renderMarkdown(report, title) {
   lines.push('');
   lines.push('## Verdict');
   lines.push('');
-  const byConclusion = new Map();
+  const byConclusion = new Map(CONCLUSIONS.map((conclusion) => [conclusion, 0]));
   for (const entry of report.entries) byConclusion.set(entry.conclusion, (byConclusion.get(entry.conclusion) ?? 0) + 1);
   const summary = [...byConclusion.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => `${key}=${count}`);
   lines.push(`- Inventory coverage: **${report.entries.length}/${report.inventory.total}** entries mapped (${summary.join(', ')}).`);
+  const fixed = report.findings.filter((finding) => finding.status === 'fixed' && finding.ok);
   const filed = report.findings.filter((finding) => finding.status === 'filed' && finding.ok);
+  const unresolved = report.findings.filter((finding) => !finding.ok);
   lines.push(`- Static gates: ${report.static.map((check) => `${check.id}=${check.ok ? 'ok' : 'RED'}`).join(', ')}.`);
   const wsWiring = report.static.find((check) => check.id === 'ws-gate-wiring');
   if (wsWiring !== undefined) {
     lines.push(
       `- WebSocket production wiring: **${wsWiring.reading}**` +
-        (/no production reference/.test(wsWiring.reading) ? ' — filed as F1.' : ' (the fix is present).'),
+        (/no production reference/.test(wsWiring.reading) ? ' — F1 is filed (the fix is absent).' : ' — F1 is fixed (the fix is present).'),
     );
   }
   if (report.dynamic.length === 0) {
@@ -850,12 +943,11 @@ function renderMarkdown(report, title) {
     const failed = report.dynamic.filter((run) => run.exit !== 0);
     lines.push(`- Negative controls executed: **${report.dynamic.length}** files, ${report.dynamic.reduce((sum, run) => sum + run.pass, 0)} tests passed, ${failed.length} file(s) red.`);
   }
-  lines.push(`- Findings: ${report.findings.length} (${filed.length} filed with owner + deadline + re-validation; ${report.findings.length - filed.length} unfiled).`);
-  lines.push(`- Un-filed / unowned bypass: **${report.findings.filter((finding) => !finding.ok).length}** (0 is required).`);
+  lines.push(`- Findings: ${report.findings.length} (fixed=${fixed.length}, filed with owner + deadline + re-validation=${filed.length}, unresolved=${unresolved.length}).`);
+  lines.push(`- Un-filed / unowned bypass: **${unresolved.length}** (0 is required).`);
   lines.push('');
-  const bypassEntries = report.entries.filter((entry) => entry.conclusion === 'bypass-filed');
-  if (bypassEntries.length > 0) {
-    lines.push('## Findings (filed)');
+  if (report.findings.length > 0) {
+    lines.push('## Findings');
     lines.push('');
     for (const finding of report.findings) {
       lines.push(`### ${finding.id} — ${finding.severity}`);
@@ -976,12 +1068,15 @@ function main() {
     process.exit(1);
   }
 
+  /** @type {{ present: boolean, count: number, lines: string[] }} */
+  let wsWiring;
   /** @type {EntryReading[]} */
   let readings = [];
   try {
+    wsWiring = readWsWiring(options.root);
     const restRows = readRestRows(options.root);
     readings = entries
-      .map((entry) => classifyEntry(entry, restRows))
+      .map((entry) => classifyEntry(entry, restRows, wsWiring))
       .sort((left, right) => left.id.localeCompare(right.id));
   } catch (error) {
     process.stderr.write(`security-audit: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -989,15 +1084,15 @@ function main() {
   }
 
   /** @type {StaticCheck[]} */
-  /** @type {StaticCheck[]} */
   const staticChecks = [
     commandCheck(options.root, 'entry-audit', process.execPath, ['scripts/shared-instance/entry-audit.mjs', '--check']),
     commandCheck(options.root, 'permission-ratchet', process.execPath, ['scripts/shared-instance/permission-ratchet.mjs', '--check']),
     checkRestGateOrdering(options.root),
     wiringCheck(options.root, 'mcp-gate-wiring', 'createMcpToolAuthorizer', [MCP_WIRING_REL], 'present'),
     wiringCheck(options.root, 'surface-gate-wiring', 'createSharedInstanceSurfaceGate', SURFACE_WIRING_RELS, 'present'),
-    // 'either': absent is the filed F1 gap, present is the fix; the reading names which.
-    wiringCheck(options.root, 'ws-gate-wiring', 'authorizeSharedInstance|createWsGate', [WEBSOCKET_WIRING_REL, 'server/index.ts'], 'either'),
+    // Presence is required: the same reading decides F1's status below, so an
+    // absent wiring is a red audit, never a green "filed" note.
+    wsWiringStaticCheck(wsWiring),
     checkNoAcl(options.root),
   ];
 
@@ -1006,13 +1101,16 @@ function main() {
 
   /** @type {FindingReading[]} */
   const findings = FINDINGS.map((finding) => {
-    const task = verifyFindingTask(options.root, options.tasksDir, finding.taskId);
+    // The status is derived from live source, never hard-coded: wired ⇒ fixed,
+    // absent ⇒ filed. The task store is then checked against that status.
+    const status = wsWiring.present ? 'fixed' : 'filed';
+    const task = verifyFindingTask(options.root, options.tasksDir, finding.taskId, status);
     const hasMetadata =
       typeof finding.owner === 'string' && finding.owner.length > 0 &&
       /^\d{4}-\d{2}-\d{2}$/.test(finding.due) &&
       typeof finding.revalidate === 'string' && finding.revalidate.length > 0;
     const ok = task.ok && hasMetadata;
-    return { ...finding, ok, problem: task.problem ?? (hasMetadata ? null : 'finding lacks owner/deadline/re-validate') };
+    return { ...finding, status, ok, problem: task.problem ?? (hasMetadata ? null : 'finding lacks owner/deadline/re-validate') };
   });
 
   collectErrors(staticChecks, runs, controls, readings, errors);
@@ -1060,14 +1158,20 @@ function main() {
   if (options.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else if (errors.length === 0) {
-    const conclusions = new Map();
+    // Every conclusion (including a zero) so the reading names an absent bypass
+    // explicitly instead of dropping it from the summary.
+    const conclusions = new Map(CONCLUSIONS.map((conclusion) => [conclusion, 0]));
     for (const entry of readings) conclusions.set(entry.conclusion, (conclusions.get(entry.conclusion) ?? 0) + 1);
     const summary = [...conclusions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => `${key}=${count}`);
+    const fixedFindings = findings.filter((finding) => finding.status === 'fixed').length;
+    const filedFindings = findings.filter((finding) => finding.status === 'filed').length;
+    const findingsPhrase =
+      filedFindings === 0 ? `${findings.length} fixed` : `${findings.length} (${fixedFindings} fixed, ${filedFindings} filed)`;
     process.stdout.write(
       `security-audit: ${readings.length} entries (${summary.join(', ')}) · ` +
         `static=${staticChecks.filter((check) => check.ok).length}/${staticChecks.length} · ` +
         `controls=${controls.filter((control) => control.status === 'pass').length}/${controls.length} · ` +
-        `findings=${findings.length} filed\n`,
+        `findings=${findingsPhrase}\n`,
     );
   }
 
@@ -1078,4 +1182,8 @@ function main() {
   process.exit(0);
 }
 
-main();
+// Run only when invoked as a script, so the tests can import the exported
+// readings (`readWsWiring`, `wsWiringStaticCheck`, `verifyFindingTask`).
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
