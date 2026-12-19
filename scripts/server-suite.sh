@@ -38,18 +38,18 @@
 # ⛔ The families are enumerated from the environment (compgen -e), not hard-coded to today's
 #    members. scripts/test.sh's block is the source of truth; keep the two in step.
 #
-# The runner itself is unchanged: the same memory-capped `tsx --test` invocation package.json used
-# to spell inline, except for the concurrency. Two measured reasons it is SERIAL here:
-#   · the old hardcoded 16 is the exact configuration that produced the recorded
-#     `fail 0 / cancelled 593` shape;
-#   · a pool of the same files sharing one suite database reds the four DB-heavy files
-#     (claude-resident-dispatch-hook, provider-token-usage, session-creation-selection,
-#     chat-edit-preparation) with SQLITE_ERROR under sibling contention. scripts/test.sh absorbs
-#     exactly that class with its isolated re-run rule (a pool-red file is re-run alone before it
-#     is recorded); node's own runner has no such rule, so this entrypoint runs one file at a time
-#     rather than reporting a contention artefact as a product red. Measured 2026-12-17: the same
-#     files are 0-fail alone, and the full run is 5104/5104 fail 0 / cancelled 0 at concurrency 1.
-# Named arguments replace the globs (so a caller can run a subset through this exact env); no
+# The runner now sends the SAME server collection through scripts/test.sh's parallel server phase
+# (`QUAY_TEST_STOP_AFTER=server`): full `find` collection, longest-first dispatch, the pool-red
+# isolated re-run and the whole-run watchdog (600s default here), with the static/client/e2e
+# phases skipped so `npm run test:server` keeps its historical server-only scope. Measured 2026-12-19: the old
+# serial `tsx --test --test-concurrency=1` runner took 1,386-1,569s (23-26 min) on four consecutive
+# final-acceptance runs, while the runner's green+complete rounds measure p50 232s / p95 349s and
+# the last 50 complete rounds max 461s. The isolated re-run is what makes the parallel pool safe:
+# the old hardcoded 16 without it produced the recorded `fail 0 / cancelled 593` shape, and the
+# DB-heavy files (claude-resident-dispatch-hook, provider-token-usage,
+# session-creation-selection, chat-edit-preparation) red under sibling contention. The serial
+# path is retained behind QUAY_SERVER_SUITE_SERIAL=1 for diagnosis only.
+# Named arguments replace the collection (so a caller can run a subset through this exact env); no
 # arguments means the whole server suite.
 #
 # Env:
@@ -57,6 +57,12 @@
 #                                  runner would see (plus the provisioned DB's `sessions` table
 #                                  count) as one JSON line and exit 0. Used by
 #                                  scripts/test-env-hygiene.test.mjs; it never runs the suite.
+#   QUAY_SERVER_SUITE_SERIAL=1     run the old serial `tsx --test --test-concurrency=1` path
+#                                  (diagnosis/fallback; measured 23-26 min on the full set).
+#   QUAY_SERVER_SUITE_CONCURRENCY=<n>  parallel server lanes passed to test.sh (default 12;
+#                                  test.sh still clamps it to the adaptive ceiling).
+#   QUAY_SERVER_SUITE_MAX_RUNTIME_MS=<ms>  whole-run watchdog for the parallel path (default
+#                                  600000 = 10 min, per the suite's >10-minute health rule).
 set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -140,15 +146,34 @@ if [ "${QUAY_SERVER_SUITE_PRINT_ENV:-}" = "1" ]; then
   exit $?
 fi
 
-# Named files replace the globs (so a caller can run a subset through this exact env, which is how
-# the environment contract is checked); no arguments means the whole server suite.
+# Named files replace the collection (so a caller can run a subset through this exact env, which is
+# how the environment contract is checked); no arguments means the whole server suite.
+SUITE_FILES=()
 if [ "$#" -gt 0 ]; then
   SUITE_FILES=("$@")
-else
-  SUITE_FILES=("server/**/*.test.ts" "server/**/*.test.js")
 fi
 
-bash "$ROOT_DIR/scripts/with-memory-cap.sh" \
-  tsx --tsconfig server/tsconfig.json \
-  --import ./scripts/undici-blocked-ports-preload.mjs \
-  --test --test-concurrency=1 "${SUITE_FILES[@]}"
+# Diagnosis/fallback: the old serial path. The parallel path below is the default because the same
+# code tree measures 5-8 minutes there against 23-26 minutes here (see the header's measurements).
+if [ "${QUAY_SERVER_SUITE_SERIAL:-0}" = "1" ]; then
+  if [ ${#SUITE_FILES[@]} -eq 0 ]; then
+    SUITE_FILES=("server/**/*.test.ts" "server/**/*.test.js")
+  fi
+  bash "$ROOT_DIR/scripts/with-memory-cap.sh" \
+    tsx --tsconfig server/tsconfig.json \
+    --import ./scripts/undici-blocked-ports-preload.mjs \
+    --test --test-concurrency=1 "${SUITE_FILES[@]}"
+  exit $?
+fi
+
+# The parallel server phase: test.sh owns the collection (longest-first), the pool-red isolated
+# re-run, the memory-capped per-file processes and the whole-run watchdog. `server` keeps npm's
+# historical scope (no static typecheck/lint, no client vitest, no e2e lane).
+export QUAY_TEST_STOP_AFTER=server
+export QUAY_SUITE_MAX_RUNTIME_MS="${QUAY_SERVER_SUITE_MAX_RUNTIME_MS:-600000}"
+if [ ${#SUITE_FILES[@]} -gt 0 ]; then
+  bash "$ROOT_DIR/scripts/test.sh" --test-concurrency="${QUAY_SERVER_SUITE_CONCURRENCY:-12}" "${SUITE_FILES[@]}"
+else
+  bash "$ROOT_DIR/scripts/test.sh" --test-concurrency="${QUAY_SERVER_SUITE_CONCURRENCY:-12}"
+fi
+exit $?
