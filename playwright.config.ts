@@ -622,6 +622,15 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the full-file reading ~4.5x, leaving room for a load-slowed fan-in run
   // without changing what is measured.
   'architecture-refresh.spec.ts': 240_000,
+  // The first-run criterion: one real page walks the whole first-run workflow
+  // (project selected with no session, the project-level analysis, running,
+  // success + graph load), then the ready panel's failure/Retry, then a corrupt
+  // cache's recovery, the absent-cache control and a CLI-resolution failure.
+  // The fake CLI runs several times (one run is deliberately slowed to expose
+  // the running state), and each arm re-enters the tab through a fresh
+  // navigation. 360_000 matches the sibling architecture entries that drive
+  // multi-arm real-browser workflows and leaves the fake-CLI waits room.
+  'architecture-first-run.spec.ts': 360_000,
   // The overlay-layout criterion: the 55-entity L fixture on THREE viewports
   // (PC 1440×765, phone portrait 390×844, landscape 844×390), each zoomed in
   // until the minimap is drawn, then read after a selection and a hover; plus
@@ -3765,6 +3774,12 @@ const DEBUG_AGENT_SPEC_FILES: readonly string[] = [
   // counter/control files and the server settings file are wired below, for
   // this selection only.
   'architecture-refresh.spec.ts',
+  // The first-run criterion: the same fixture home (it arms a session so the
+  // project exists in the listing) and the same injected fake CLI, driven
+  // through the project-level first analysis rather than the footer's manual
+  // re-analysis. The workspace starts with NO `.archguard` tree; the spec
+  // corrupts and deletes it itself between arms.
+  'architecture-first-run.spec.ts',
   // The status bar's own criterion.
   'resident-status-bar.spec.ts',
   // The busy-send criterion: same provider, same control plane, same fixture home — a second
@@ -3913,7 +3928,10 @@ const debugAgentFixtureHome = selectedSpecFiles().some((file) => DEBUG_AGENT_SPE
  * `SERVER_SETTINGS_PATH` for this selection only. The spec rewrites `defect` in it to arm
  * the control arm; the reader re-reads on mtime, so no server restart is involved.
  */
-const architectureRefreshSelection = selectedSpecFiles().includes('architecture-refresh.spec.ts');
+// Both architecture criteria drive the SAME injected fake ArchGuard CLI, control
+// file and server settings file; either selection wires them.
+const architectureRefreshSelection = selectedSpecFiles().some((file) =>
+  file === 'architecture-refresh.spec.ts' || file === 'architecture-first-run.spec.ts');
 
 /**
  * The specs that exercise the cockpit, which now ships OFF.

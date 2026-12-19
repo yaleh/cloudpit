@@ -361,10 +361,112 @@ test('a project without .archguard/query/manifest.json reads hasArchguardCache=f
     const response = await postGraph(baseUrl, { projectId: 'project-1', sessionId: SESSION_ID });
     assert.equal(response.status, 404);
     const body = (await response.json()) as {
-      error: { code: string; details?: { hasArchguardCache?: boolean } };
+      error: { code: string; details?: { hasArchguardCache?: boolean; recovery?: string } };
     };
     assert.equal(body.error.code, 'ARCHGUARD_CACHE_NOT_FOUND');
     assert.equal(body.error.details?.hasArchguardCache, false);
+    assert.equal(body.error.details?.recovery, 'analyze', 'the first-run state names the analysis as its recovery');
+  });
+});
+
+test('a malformed manifest is LABELLED as unreadable analysis data, not as cache absence', async (t) => {
+  const { root } = createProject(t);
+  // The file still exists (so the Tier-1 path check reads true), but it is not
+  // JSON: "broken analysis" and "no analysis yet" must not be the same reading.
+  writeFileSync(path.join(root, '.archguard', 'query', 'manifest.json'), '{ this is not json', 'utf8');
+  assert.equal(hasArchguardCache(root), true, 'the manifest is present; only its content is broken');
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    '/api/architecture',
+    createArchitectureRoutes(
+      createArchitectureService({
+        resolveProjectPath: () => root,
+        readSessionHistory: async () => [],
+      }),
+    ),
+  );
+  app.use(errorMiddleware);
+
+  await withServer(app, async (baseUrl) => {
+    const response = await postGraph(baseUrl, { projectId: 'project-1', sessionId: SESSION_ID });
+    assert.equal(response.status, 500);
+    const body = (await response.json()) as {
+      error: { code: string; details?: { hasArchguardCache?: boolean; recovery?: string; reason?: string } };
+    };
+    assert.equal(body.error.code, 'ARCHGUARD_CACHE_UNREADABLE');
+    assert.equal(body.error.details?.hasArchguardCache, true);
+    assert.equal(body.error.details?.recovery, 'reanalyze', 'an unreadable cache offers a re-analysis');
+    assert.match(body.error.details?.reason ?? '', /not valid JSON/);
+  });
+});
+
+test('a malformed scope index is LABELLED as unreadable analysis data, not as an empty graph', async (t) => {
+  const { root } = createProject(t);
+  writeFileSync(path.join(root, '.archguard', 'query', 'scope-src', 'arch-index.json'), 'not json at all', 'utf8');
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    '/api/architecture',
+    createArchitectureRoutes(
+      createArchitectureService({
+        resolveProjectPath: () => root,
+        readSessionHistory: async () => [message({ id: 'text-1', kind: 'text', role: 'user', content: 'Alpha' })],
+      }),
+    ),
+  );
+  app.use(errorMiddleware);
+
+  await withServer(app, async (baseUrl) => {
+    const response = await postGraph(baseUrl, { projectId: 'project-1', sessionId: SESSION_ID });
+    assert.equal(response.status, 500);
+    const body = (await response.json()) as {
+      error: { code: string; details?: { hasArchguardCache?: boolean; recovery?: string } };
+    };
+    assert.equal(body.error.code, 'ARCHGUARD_CACHE_UNREADABLE');
+    assert.equal(body.error.details?.hasArchguardCache, true);
+    assert.equal(body.error.details?.recovery, 'reanalyze');
+  });
+});
+
+test('a graph request without a session draws the project-level reading', async (t) => {
+  const { root } = createProject(t);
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    '/api/architecture',
+    createArchitectureRoutes(
+      createArchitectureService({
+        resolveProjectPath: () => root,
+        // A project-level read has no transcript: reaching this reader would be a bug.
+        readSessionHistory: async () => {
+          throw new Error('a project-level reading must not read a session transcript');
+        },
+      }),
+    ),
+  );
+  app.use(errorMiddleware);
+
+  await withServer(app, async (baseUrl) => {
+    const response = await postGraph(baseUrl, { projectId: 'project-1' });
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as {
+      mmd: { file: string; entity: string };
+      graph: { file: { nodes: unknown[] }; entity: { nodes: unknown[] } };
+      stats: { seedFiles: number; fileNodes: number; entityNodes: number; nodeCount: number };
+      provenance: { generatedAt: string | null };
+    };
+    // Both scopes' files are roots: src/a.ts, src/a2.ts, server/b.ts.
+    assert.equal(body.stats.seedFiles, 3, 'every indexed file is a root when no session is selected');
+    assert.equal(body.stats.fileNodes, 3);
+    assert.ok(body.stats.entityNodes > 0, 'the entities those files carry are drawable');
+    assert.equal(body.graph.file.nodes.length, 3);
+    assert.ok(body.graph.entity.nodes.length > 0);
+    assert.match(body.mmd.file, /flowchart LR/);
+    assert.equal(body.provenance.generatedAt, MANIFEST_GENERATED_AT);
   });
 });
 
@@ -1053,7 +1155,10 @@ test('a missing project or a malformed body is refused with the transport code, 
     const unknownBody = (await unknownProject.json()) as { error: { code: string } };
     assert.equal(unknownBody.error.code, 'PROJECT_NOT_FOUND');
 
-    const malformed = await postGraph(baseUrl, { projectId: 'project-1' });
+    // An ABSENT sessionId is the project-level reading (not malformed); a
+    // present-but-empty one is still a client bug, so a typo cannot silently
+    // widen a session request into a project-wide one.
+    const malformed = await postGraph(baseUrl, { projectId: 'project-1', sessionId: '' });
     assert.equal(malformed.status, 400);
     const malformedBody = (await malformed.json()) as { error: { code: string } };
     assert.equal(malformedBody.error.code, 'INVALID_REQUEST');

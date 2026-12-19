@@ -268,7 +268,13 @@ export const apiCore = {
    */
   architectureGraph: (
     projectId: string,
-    sessionId: string,
+    /**
+     * The session whose transcript supplies the seeds, or `null` for the
+     * PROJECT-LEVEL reading (every indexed file is a root). The project-level
+     * request is what lets the tab draw — and offer a first analysis for — a
+     * project with no selected conversation.
+     */
+    sessionId: string | null,
     hops?: number,
     filter?: {
       readonly kinds?: readonly string[];
@@ -287,7 +293,7 @@ export const apiCore = {
   ) =>
     post('/api/architecture/graph', {
       projectId,
-      sessionId,
+      ...(sessionId === null ? {} : { sessionId }),
       ...(hops === undefined ? {} : { hops }),
       ...(filter?.kinds === undefined ? {} : { kinds: filter.kinds }),
       ...(filter?.keepMentionedKinds === undefined ? {} : { keepMentionedKinds: filter.keepMentionedKinds }),

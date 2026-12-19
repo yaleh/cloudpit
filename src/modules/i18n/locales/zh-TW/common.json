@@ -452,6 +452,15 @@
       "failedTitle": "分析重新整理失敗",
       "failedUnknown": "分析失敗。",
       "retry": "重試"
+    },
+    "firstRun": {
+      "title": "此專案還沒有 ArchGuard 分析。",
+      "body": "分析整個專案以產生第一張圖。無需選擇對話。",
+      "unreadableTitle": "無法讀取此專案的 ArchGuard 分析。",
+      "unreadableBody": "分析檔案存在，但格式錯誤或無法讀取。重新分析會重建它們。",
+      "running": "正在分析…",
+      "retry": "重新分析",
+      "start": "分析專案"
     }
   },
   "status": {

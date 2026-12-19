@@ -452,6 +452,15 @@
       "failedTitle": "Analiz yenilenemedi",
       "failedUnknown": "Analiz başarısız oldu.",
       "retry": "Yeniden dene"
+    },
+    "firstRun": {
+      "title": "Bu projenin henüz bir ArchGuard analizi yok.",
+      "body": "İlk grafiği oluşturmak için tüm projeyi analiz edin. Seçili bir konuşma gerekmez.",
+      "unreadableTitle": "Bu projenin ArchGuard analizi okunamadı.",
+      "unreadableBody": "Analiz dosyaları var ancak bozuk veya okunamıyor. Yeni bir analiz bunları yeniden oluşturur.",
+      "running": "Analiz çalışıyor…",
+      "retry": "Analizi yeniden çalıştır",
+      "start": "Projeyi analiz et"
     }
   },
   "status": {

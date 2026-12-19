@@ -452,6 +452,15 @@
       "failedTitle": "分析刷新失败",
       "failedUnknown": "分析失败。",
       "retry": "重试"
+    },
+    "firstRun": {
+      "title": "此项目还没有 ArchGuard 分析。",
+      "body": "分析整个项目以生成第一张图。无需选择对话。",
+      "unreadableTitle": "无法读取此项目的 ArchGuard 分析。",
+      "unreadableBody": "分析文件存在，但格式错误或无法读取。重新分析会重建它们。",
+      "running": "正在分析…",
+      "retry": "重新分析",
+      "start": "分析项目"
     }
   },
   "status": {

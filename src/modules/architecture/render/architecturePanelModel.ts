@@ -229,6 +229,36 @@ export type ArchitecturePanelLoadingScope = {
   readonly standaloneBackButton: ReactElement | null;
 };
 
+/**
+ * The tab's own first-run / recovery screen.
+ *
+ * `cause: 'missing'` is the ordinary state of a project that has never been
+ * analysed: the screen offers the project-level first analysis. `cause:
+ * 'unreadable'` is a present analysis the server cannot parse: the screen says
+ * so and offers the same analysis as the recovery. Both are project-scoped, so
+ * neither needs a selected session.
+ */
+export type ArchitecturePanelFirstRunScope = {
+  readonly branch: 'first-run';
+  readonly t: TFunction<'translation', undefined>;
+  readonly standalone: boolean;
+  readonly fillsViewport: boolean;
+  readonly standaloneBackButton: ReactElement | null;
+  readonly cause: 'missing' | 'unreadable';
+  /** The server's prose for an unreadable cache; `null` on the missing arm. */
+  readonly reason: string | null;
+  /** The shared refresh status: running / failed / succeeded, polled by the hook. */
+  readonly refresh: ArchitectureRefreshStatus;
+  /** Live elapsed time while the analysis runs. */
+  readonly elapsedMs: number;
+  /** True while the start POST itself is in flight. */
+  readonly starting: boolean;
+  /** A transport/refusal error from the start POST or the status GET. */
+  readonly requestError: string | null;
+  /** Starts the whole-project analysis. */
+  readonly start: () => void;
+};
+
 /** The graph request failed: the same chrome, the message, and the retry action. */
 export type ArchitecturePanelErrorScope = {
   readonly branch: 'error';
@@ -394,7 +424,12 @@ export type ArchitecturePanelReadyScope = {
   readonly selectedRelations: RelationKey[];
   readonly selection: ArchitectureSelection | null;
   readonly selections: readonly ArchitectureSelection[];
-  readonly sessionId: string;
+  /**
+   * The selected session, or `null` for a project-level reading. The panel draws
+   * the whole project when no conversation is selected; manual curation stays
+   * per-session and says why it is disabled in that state.
+   */
+  readonly sessionId: string | null;
   readonly sessionTitle: string | null;
   readonly settings: ArchitectureFilterController;
   readonly sheetControlsHost: HTMLElement | null;
@@ -486,6 +521,7 @@ export type ArchitecturePanelView = {
 /** The panel model: one branch screen at a time, ending in the ready tree's full scope. */
 export type ArchitecturePanelScope =
   | ArchitecturePanelNoSessionScope
+  | ArchitecturePanelFirstRunScope
   | ArchitecturePanelLoadingScope
   | ArchitecturePanelErrorScope
   | ArchitecturePanelReadyScope;

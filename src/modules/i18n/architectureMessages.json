@@ -370,7 +370,14 @@
       "refresh.elapsed",
       "refresh.failedTitle",
       "refresh.failedUnknown",
-      "refresh.retry"
+      "refresh.retry",
+      "firstRun.title",
+      "firstRun.body",
+      "firstRun.unreadableTitle",
+      "firstRun.unreadableBody",
+      "firstRun.running",
+      "firstRun.retry",
+      "firstRun.start"
     ],
     "shared": [
       "nav.kindClass",
@@ -734,7 +741,14 @@
       "refresh.elapsed",
       "refresh.failedTitle",
       "refresh.failedUnknown",
-      "refresh.retry"
+      "refresh.retry",
+      "firstRun.title",
+      "firstRun.body",
+      "firstRun.unreadableTitle",
+      "firstRun.unreadableBody",
+      "firstRun.running",
+      "firstRun.retry",
+      "firstRun.start"
     ]
   },
   "orderFor": {
@@ -5843,6 +5857,104 @@
     },
     "plantuml.explosionHint": {
       "en": "Draw every entity as its own box, the whole graph at once"
+    },
+    "firstRun.title": {
+      "en": "This project has no ArchGuard analysis yet.",
+      "de": "Für dieses Projekt gibt es noch keine ArchGuard-Analyse.",
+      "es": "Este proyecto aún no tiene un análisis de ArchGuard.",
+      "fr": "Ce projet n’a pas encore d’analyse ArchGuard.",
+      "id": "Proyek ini belum memiliki analisis ArchGuard.",
+      "it": "Questo progetto non ha ancora un’analisi ArchGuard.",
+      "ja": "このプロジェクトにはまだ ArchGuard の分析がありません。",
+      "ko": "이 프로젝트에는 아직 ArchGuard 분석이 없습니다.",
+      "ru": "У этого проекта ещё нет анализа ArchGuard.",
+      "tr": "Bu projenin henüz bir ArchGuard analizi yok.",
+      "zh-CN": "此项目还没有 ArchGuard 分析。",
+      "zh-TW": "此專案還沒有 ArchGuard 分析。"
+    },
+    "firstRun.body": {
+      "en": "Analyse the whole project to build the first graph. A selected conversation is not required.",
+      "de": "Analysiere das gesamte Projekt, um das erste Diagramm zu erstellen. Eine ausgewählte Unterhaltung ist nicht erforderlich.",
+      "es": "Analiza todo el proyecto para crear el primer grafo. No se requiere una conversación seleccionada.",
+      "fr": "Analysez l’ensemble du projet pour créer le premier graphe. Aucune conversation sélectionnée n’est requise.",
+      "id": "Analisis seluruh proyek untuk membuat grafik pertama. Percakapan yang dipilih tidak diperlukan.",
+      "it": "Analizza l’intero progetto per creare il primo grafo. Non è necessaria una conversazione selezionata.",
+      "ja": "プロジェクト全体を分析して最初のグラフを作成します。会話を選択する必要はありません。",
+      "ko": "전체 프로젝트를 분석하여 첫 번째 그래프를 만듭니다. 대화를 선택할 필요가 없습니다.",
+      "ru": "Проанализируйте весь проект, чтобы построить первый граф. Выбранный диалог не требуется.",
+      "tr": "İlk grafiği oluşturmak için tüm projeyi analiz edin. Seçili bir konuşma gerekmez.",
+      "zh-CN": "分析整个项目以生成第一张图。无需选择对话。",
+      "zh-TW": "分析整個專案以產生第一張圖。無需選擇對話。"
+    },
+    "firstRun.unreadableTitle": {
+      "en": "This project’s ArchGuard analysis could not be read.",
+      "de": "Die ArchGuard-Analyse dieses Projekts konnte nicht gelesen werden.",
+      "es": "No se pudo leer el análisis de ArchGuard de este proyecto.",
+      "fr": "L’analyse ArchGuard de ce projet n’a pas pu être lue.",
+      "id": "Analisis ArchGuard proyek ini tidak dapat dibaca.",
+      "it": "Impossibile leggere l’analisi ArchGuard di questo progetto.",
+      "ja": "このプロジェクトの ArchGuard 分析を読み取れませんでした。",
+      "ko": "이 프로젝트의 ArchGuard 분석을 읽을 수 없습니다.",
+      "ru": "Не удалось прочитать анализ ArchGuard этого проекта.",
+      "tr": "Bu projenin ArchGuard analizi okunamadı.",
+      "zh-CN": "无法读取此项目的 ArchGuard 分析。",
+      "zh-TW": "無法讀取此專案的 ArchGuard 分析。"
+    },
+    "firstRun.unreadableBody": {
+      "en": "The analysis files exist but are malformed or unreadable. Running a fresh analysis rebuilds them.",
+      "de": "Die Analysedateien sind vorhanden, aber fehlerhaft oder unlesbar. Eine neue Analyse baut sie neu auf.",
+      "es": "Los archivos de análisis existen pero están mal formados o no se pueden leer. Un nuevo análisis los reconstruye.",
+      "fr": "Les fichiers d’analyse existent mais sont malformés ou illisibles. Une nouvelle analyse les reconstruit.",
+      "id": "Berkas analisis ada tetapi rusak atau tidak dapat dibaca. Analisis baru akan membangunnya ulang.",
+      "it": "I file di analisi esistono ma sono malformati o illeggibili. Una nuova analisi li ricostruisce.",
+      "ja": "分析ファイルは存在しますが、壊れているか読み取れません。新しい分析で再構築されます。",
+      "ko": "분석 파일이 있지만 형식이 잘못되었거나 읽을 수 없습니다. 새 분석이 이를 다시 만듭니다.",
+      "ru": "Файлы анализа существуют, но повреждены или не читаются. Новый анализ пересоздаст их.",
+      "tr": "Analiz dosyaları var ancak bozuk veya okunamıyor. Yeni bir analiz bunları yeniden oluşturur.",
+      "zh-CN": "分析文件存在，但格式错误或无法读取。重新分析会重建它们。",
+      "zh-TW": "分析檔案存在，但格式錯誤或無法讀取。重新分析會重建它們。"
+    },
+    "firstRun.running": {
+      "en": "Analysis running…",
+      "de": "Analyse läuft…",
+      "es": "Análisis en curso…",
+      "fr": "Analyse en cours…",
+      "id": "Analisis berjalan…",
+      "it": "Analisi in corso…",
+      "ja": "分析を実行中…",
+      "ko": "분석 실행 중…",
+      "ru": "Анализ выполняется…",
+      "tr": "Analiz çalışıyor…",
+      "zh-CN": "正在分析…",
+      "zh-TW": "正在分析…"
+    },
+    "firstRun.retry": {
+      "en": "Re-run analysis",
+      "de": "Analyse erneut ausführen",
+      "es": "Volver a analizar",
+      "fr": "Relancer l’analyse",
+      "id": "Jalankan ulang analisis",
+      "it": "Esegui di nuovo l’analisi",
+      "ja": "分析を再実行",
+      "ko": "분석 다시 실행",
+      "ru": "Повторить анализ",
+      "tr": "Analizi yeniden çalıştır",
+      "zh-CN": "重新分析",
+      "zh-TW": "重新分析"
+    },
+    "firstRun.start": {
+      "en": "Analyze project",
+      "de": "Projekt analysieren",
+      "es": "Analizar proyecto",
+      "fr": "Analyser le projet",
+      "id": "Analisis proyek",
+      "it": "Analizza progetto",
+      "ja": "プロジェクトを分析",
+      "ko": "프로젝트 분석",
+      "ru": "Проанализировать проект",
+      "tr": "Projeyi analiz et",
+      "zh-CN": "分析项目",
+      "zh-TW": "分析專案"
     }
   }
 }

@@ -452,6 +452,15 @@
       "failedTitle": "L'analyse n'a pas pu être actualisée",
       "failedUnknown": "L'analyse a échoué.",
       "retry": "Réessayer"
+    },
+    "firstRun": {
+      "title": "Ce projet n’a pas encore d’analyse ArchGuard.",
+      "body": "Analysez l’ensemble du projet pour créer le premier graphe. Aucune conversation sélectionnée n’est requise.",
+      "unreadableTitle": "L’analyse ArchGuard de ce projet n’a pas pu être lue.",
+      "unreadableBody": "Les fichiers d’analyse existent mais sont malformés ou illisibles. Une nouvelle analyse les reconstruit.",
+      "running": "Analyse en cours…",
+      "retry": "Relancer l’analyse",
+      "start": "Analyser le projet"
     }
   },
   "status": {

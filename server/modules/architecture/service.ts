@@ -176,10 +176,26 @@ export type ArchguardManifest = {
   readonly scopes: readonly ArchguardManifestScope[];
 };
 
+/**
+ * The cache key's session component for a project-level reading.
+ *
+ * A project-level request has no transcript and seeds from every file in the
+ * merged index instead. It must not share a content key with any real session —
+ * a session id is never this literal — so the two readings can never be served
+ * for one another.
+ */
+const PROJECT_LEVEL_SESSION_KEY = '__project__';
+
 /** The request the route parses and hands to {@link ArchitectureService.readGraph}. */
 export type ArchitectureGraphInput = {
   readonly projectId: string;
-  readonly sessionId: string;
+  /**
+   * The session whose transcript supplies the graph's seeds. Omitted means a
+   * PROJECT-LEVEL reading: every file in the analysis is a root, so the tab can
+   * draw (and offer the first analysis of) a project with no conversation
+   * selected.
+   */
+  readonly sessionId?: string;
   readonly hops?: number;
   readonly maxNodes?: number;
   /** Entity kinds to keep; omitted means no element filter (the old reading). */
@@ -563,6 +579,29 @@ function parseManifestScope(value: unknown): ArchguardManifestScope {
     ? value.parentScopeKey
     : undefined;
   return { key: value.key, label, sources, outsideProjectRoot, parentScopeKey };
+}
+
+/**
+ * The failure for a cache that EXISTS but cannot be used: a malformed manifest,
+ * a scope index that is not valid JSON, or any other read error on the analysis
+ * artifacts.
+ *
+ * Distinct from `ARCHGUARD_CACHE_NOT_FOUND` on purpose. "No analysis yet" is the
+ * first-run state that offers to run one; "the analysis data is unreadable" is a
+ * broken analysis that must be labelled as such and recovered the same way. The
+ * `details.recovery` value names the action the UI should offer, so the client
+ * reads a machine answer rather than parsing prose.
+ */
+function unreadableCacheError(projectId: string, cause: unknown): AppError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new AppError(
+    `Project "${projectId}" has ArchGuard analysis data that could not be read: ${reason}`,
+    {
+      code: 'ARCHGUARD_CACHE_UNREADABLE',
+      statusCode: 500,
+      details: { hasArchguardCache: true, recovery: 'reanalyze', reason },
+    },
+  );
 }
 
 /**
@@ -1457,13 +1496,24 @@ export function createArchitectureService(deps: ArchitectureServiceDeps): Archit
     scopeKeys: readonly string[];
     diagnostics: readonly ArchitectureDiagnostic[];
   }> {
-    const manifest = await readArchguardManifest(projectPath);    if (manifest === null) {
+    // An ABSENT cache is a normal first-run state (`ARCHGUARD_CACHE_NOT_FOUND`);
+    // a PRESENT cache the server cannot parse is a different failure the tab
+    // must label as analysis-data corruption, not as "no analysis yet". Both
+    // carry the recovery the UI should offer, so a caller never has to guess
+    // from a prose message.
+    let manifest: ArchguardManifest | null;
+    try {
+      manifest = await readArchguardManifest(projectPath);
+    } catch (error) {
+      throw unreadableCacheError(projectId, error);
+    }
+    if (manifest === null) {
       throw new AppError(
         `Project "${projectId}" has no .archguard/query/manifest.json — the architecture tab is unavailable.`,
         {
           code: 'ARCHGUARD_CACHE_NOT_FOUND',
           statusCode: 404,
-          details: { hasArchguardCache: false },
+          details: { hasArchguardCache: false, recovery: 'analyze' },
         },
       );
     }
@@ -1475,15 +1525,22 @@ export function createArchitectureService(deps: ArchitectureServiceDeps): Archit
 
     // Read each scope (one stat in the steady state) so the merge can answer
     // `nameToIds` and the seeds can be extracted before the content key exists.
-    const sourcePrefixByKey = new Map(
-      manifest.scopes.map((scope) => [
-        scope.key,
-        scopeSourcePrefix(projectPath, scope.sources, canonicalizeForContainment),
-      ]),
-    );
-    const parsedIndexes = await Promise.all(
-      scopeKeys.map((scopeKey) => readScope(projectPath, scopeKey, sourcePrefixByKey.get(scopeKey) ?? '')),
-    );
+    // A scope index that exists but cannot be parsed is corruption of the same
+    // class as a malformed manifest: label it, never serve an empty graph.
+    let parsedIndexes: ParsedScopeIndex[];
+    try {
+      const sourcePrefixByKey = new Map(
+        manifest.scopes.map((scope) => [
+          scope.key,
+          scopeSourcePrefix(projectPath, scope.sources, canonicalizeForContainment),
+        ]),
+      );
+      parsedIndexes = await Promise.all(
+        scopeKeys.map((scopeKey) => readScope(projectPath, scopeKey, sourcePrefixByKey.get(scopeKey) ?? '')),
+      );
+    } catch (error) {
+      throw unreadableCacheError(projectId, error);
+    }
     const refs: ArchitectureIndexRef[] = parsedIndexes.map((parsed, index) => ({
       scope: encodeScope(projectPath, scopeKeys[index]),
       archJsonHash: parsed.archJsonHash,
@@ -1491,7 +1548,12 @@ export function createArchitectureService(deps: ArchitectureServiceDeps): Archit
 
     // Route the references through the parse layer so a same-fingerprint hit
     // never re-reads the file inside the cache either.
-    const cachedIndexes = await Promise.all(refs.map((ref) => cache.getIndex(ref)));
+    let cachedIndexes: ParsedScopeIndex[];
+    try {
+      cachedIndexes = await Promise.all(refs.map((ref) => cache.getIndex(ref)));
+    } catch (error) {
+      throw unreadableCacheError(projectId, error);
+    }
     const { index: merged, hygiene } = mergeScopeIndexes(projectPath, cachedIndexes, manifest);
     const diagnostics = cachedIndexes.flatMap((index) => index.diagnostics);
     return { manifest, merged, hygiene, refs, scopeKeys, diagnostics };
@@ -1508,23 +1570,33 @@ export function createArchitectureService(deps: ArchitectureServiceDeps): Archit
       }
 
       const { manifest, merged, hygiene, refs, scopeKeys, diagnostics } = await loadIndex(projectPath, input.projectId);
-      const knownIdentifiers = new Set(Object.keys(merged.nameToIds));
 
-      const messages = await deps.readSessionHistory(input.sessionId);
-      const extracted = extractSeeds(messages, knownIdentifiers);
-      // Extraction runs once more for provenance: the same rows, the same
-      // qualification rules, so a tier can never claim a mention the seed lists
-      // did not see.
-      const mentionExtraction = extractSeedMentions(messages, knownIdentifiers);
+      // A project-level request (no session) has no transcript to seed from: the
+      // whole analysis is the subject, so every indexed file is a root. This is
+      // what lets the tab draw a graph for a project with no selected
+      // conversation, including the reading that follows a first analysis.
+      const sessionId = input.sessionId ?? null;
+      let seeds: GraphSeeds;
+      if (sessionId === null) {
+        seeds = { files: Object.keys(merged.fileToIds).sort(), identifiers: [] };
+      } else {
+        const knownIdentifiers = new Set(Object.keys(merged.nameToIds));
+        const messages = await deps.readSessionHistory(sessionId);
+        const extracted = extractSeeds(messages, knownIdentifiers);
+        // Extraction runs once more for provenance: the same rows, the same
+        // qualification rules, so a tier can never claim a mention the seed lists
+        // did not see.
+        const mentionExtraction = extractSeedMentions(messages, knownIdentifiers);
 
-      const seedFiles = extracted.files
-        .map((file) => resolveSeedFile(projectPath, file))
-        .filter((file): file is string => file !== null);
-      const seeds: GraphSeeds = {
-        files: seedFiles,
-        identifiers: extracted.identifiers,
-        mentions: buildSeedMentionProvenance(mentionExtraction, projectPath),
-      };
+        const seedFiles = extracted.files
+          .map((file) => resolveSeedFile(projectPath, file))
+          .filter((file): file is string => file !== null);
+        seeds = {
+          files: seedFiles,
+          identifiers: extracted.identifiers,
+          mentions: buildSeedMentionProvenance(mentionExtraction, projectPath),
+        };
+      }
 
       const params: ArchitectureGraphParams = {
         hops: input.hops ?? DEFAULT_HOPS,
@@ -1594,7 +1666,7 @@ export function createArchitectureService(deps: ArchitectureServiceDeps): Archit
       const reading = await cache.getReading(
         {
           projectId: input.projectId,
-          sessionId: input.sessionId,
+          sessionId: sessionId ?? PROJECT_LEVEL_SESSION_KEY,
           seeds,
           params,
           indexes: refs,
