@@ -38,11 +38,11 @@ MU-11 的独立审计 `scripts/shared-instance/security-audit.mjs` 把 F1（生�
 
 ## Acceptance Criteria
 
-- [ ] `node scripts/shared-instance/security-audit.mjs --check --no-dynamic` 在 post-fix develop 树上退出 0，输出含 `bypass-filed=0` 与 `findings=1 fixed`。
-- [ ] 同一命令 `--json` 读数：F1 的 `status` 为 `fixed` 且 `ok=true`；23 个 `ws` 入口与 3 个依赖 WS 的 process 入口 `conclusion` 均为 `enforced`。
-- [ ] 负控仍然可红（fixture tasks-dir）：把 F1 的 task 置为非 done 时 `--check` 以 `finding F1` 退出 1；tasks-dir 缺失该 task 时退出 1；`ws-gate-wiring` 在源码无命中时判红。
-- [ ] `node --test scripts/shared-instance/tests/security-audit.test.mjs` 退出 0，且测试覆盖 fixed-臂与上述三条负控。
-- [ ] `node scripts/shared-instance/security-audit.mjs --write-doc docs/security/shared-instance-audit.md` 退出 0，报告含 F1 `fixed` 且不触发 secret-scan 红。
+- [x] `node scripts/shared-instance/security-audit.mjs --check --no-dynamic` 在 post-fix develop 树上退出 0，输出含 `bypass-filed=0` 与 `findings=1 fixed`。
+- [x] 同一命令 `--json` 读数：F1 的 `status` 为 `fixed` 且 `ok=true`；23 个 `ws` 入口与 3 个依赖 WS 的 process 入口 `conclusion` 均为 `enforced`。
+- [x] 负控仍然可红（fixture tasks-dir）：把 F1 的 task 置为非 done 时 `--check` 以 `finding F1` 退出 1；tasks-dir 缺失该 task 时退出 1；`ws-gate-wiring` 在源码无命中时判红。
+- [x] `node --test scripts/shared-instance/tests/security-audit.test.mjs` 退出 0，且测试覆盖 fixed-臂与上述三条负控。
+- [x] `node scripts/shared-instance/security-audit.mjs --write-doc docs/security/shared-instance-audit.md` 退出 0，报告含 F1 `fixed` 且不触发 secret-scan 红。
 
 ## DoD
 
