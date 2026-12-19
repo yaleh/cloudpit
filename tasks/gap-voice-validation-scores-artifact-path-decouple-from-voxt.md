@@ -54,13 +54,13 @@ AC-531 的 achieved（2026-12-17T18:32:17Z）是拿同一个共享文件里的 1
 
 ## AC
 
-- [ ] `node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0；stdout 含 `ok 15/15 arms evaluated with N=48`，且 GOAL-066 退出条件 1–6 的既有 ok 行全部仍在（PREREG 早于输出 / manifest 48 个 hash 复算 / 8 个 JSONL 覆盖与字段 / 六任务 done 与依赖边 / 门槛未动 / REPORT 指标与 CPU 非生产声明 / 生产路径零 diff / 未新增音频与权重）。执行时 AC-541 的 `out/scores.json` 原样存在、且不属于本任务的读取面。
-- [ ] 专属产物存在且形状正确：`/data/home/yale/voice-validation-data/out/goal-066/scores.json`；`node -e` 断言 `Object.values(s.arms).length===15`、每臂 `status==='evaluated'` 且 `aggregate.n===48`、`counts.partial===0 && counts.notEvaluated===0 && counts.missing===0`、`thresholds` 等于 `{cerWerAbsolute:0.02, identifierAbsolute:-0.05, echoRateMax:0.02, semanticAbsolute:-0.05, expectedSamples:48}`、`corpusId==='voice-corpus-0c2e455b90e9b149'`，exit 0；`stat -c '%a'` 目录为 `700`、文件为 `600`（data root 本身仍 700）。
-- [ ] 负臂（外来产物 fail-closed）：`node … check-goal.mjs --scores <非 goal-066 的 scores JSON> --prereg … --report …` exit 1，stderr 含具名 `not AC-531 scores artifact`（或等价明确文案）并指出实际 corpus/threshold，且**不是** `expected 15 scored arms, got 36`。至少用今日的 `/data/home/yale/voice-validation-data/out/scores.json` 跑一次；该文件若已被 AC-541 重写/删除，则用测试 fixture 的同 schema 副本复制到临时路径执行。
-- [ ] 复算确定性：同一 `out-final` 输入复跑 `score.mjs` 两次到两个临时路径，删除 `generatedAt` 后两份 JSON 相等（`cmp` exit 0）；从专属产物重生成 `report.mjs` 与 `adjudicate.mjs` 到临时路径后，与已提交的 `REPORT.md` / `ADJUDICATION.md` 在仅归一化 `生成时间：` 行（REPORT）后 `diff` 为空。
-- [ ] `node --test experiments/voice-model-validation/tests/score.test.mjs` exit 0，包含上述 artifact 解析/外来形状拒绝/合法形状通过/拒绝先于臂数断言的新用例；测试不读真实音频或外部 scores。
-- [ ] `git diff --name-only develop -- server src shared package.json` 为空；`git diff --name-only develop -- '*.wav' '*.mp3' '*.gguf' '*.safetensors' '*.bin'` 为空。
-- [ ] `grep -R "out/scores.json" experiments/voice-model-validation` 无匹配；`grep -R "out/goal-066/scores.json" experiments/voice-model-validation` 命中 check-goal / artifact / REPORT / ADJUDICATION；`git diff --name-only develop -- experiments/voxt-validation` 为空。
+- [x] `node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0；stdout 含 `ok 15/15 arms evaluated with N=48`，且 GOAL-066 退出条件 1–6 的既有 ok 行全部仍在（PREREG 早于输出 / manifest 48 个 hash 复算 / 8 个 JSONL 覆盖与字段 / 六任务 done 与依赖边 / 门槛未动 / REPORT 指标与 CPU 非生产声明 / 生产路径零 diff / 未新增音频与权重）。执行时 AC-541 的 `out/scores.json` 原样存在、且不属于本任务的读取面。
+- [x] 专属产物存在且形状正确：`/data/home/yale/voice-validation-data/out/goal-066/scores.json`；`node -e` 断言 `Object.values(s.arms).length===15`、每臂 `status==='evaluated'` 且 `aggregate.n===48`、`counts.partial===0 && counts.notEvaluated===0 && counts.missing===0`、`thresholds` 等于 `{cerWerAbsolute:0.02, identifierAbsolute:-0.05, echoRateMax:0.02, semanticAbsolute:-0.05, expectedSamples:48}`、`corpusId==='voice-corpus-0c2e455b90e9b149'`，exit 0；`stat -c '%a'` 目录为 `700`、文件为 `600`（data root 本身仍 700）。
+- [x] 负臂（外来产物 fail-closed）：`node … check-goal.mjs --scores <非 goal-066 的 scores JSON> --prereg … --report …` exit 1，stderr 含具名 `not AC-531 scores artifact`（或等价明确文案）并指出实际 corpus/threshold，且**不是** `expected 15 scored arms, got 36`。至少用今日的 `/data/home/yale/voice-validation-data/out/scores.json` 跑一次；该文件若已被 AC-541 重写/删除，则用测试 fixture 的同 schema 副本复制到临时路径执行。
+- [x] 复算确定性：同一 `out-final` 输入复跑 `score.mjs` 两次到两个临时路径，删除 `generatedAt` 后两份 JSON 相等（`cmp` exit 0）；从专属产物重生成 `report.mjs` 与 `adjudicate.mjs` 到临时路径后，与已提交的 `REPORT.md` / `ADJUDICATION.md` 在仅归一化 `生成时间：` 行（REPORT）后 `diff` 为空。
+- [x] `node --test experiments/voice-model-validation/tests/score.test.mjs` exit 0，包含上述 artifact 解析/外来形状拒绝/合法形状通过/拒绝先于臂数断言的新用例；测试不读真实音频或外部 scores。
+- [x] `git diff --name-only develop -- server src shared package.json` 为空；`git diff --name-only develop -- '*.wav' '*.mp3' '*.gguf' '*.safetensors' '*.bin'` 为空。
+- [x] `grep -R "out/scores.json" experiments/voice-model-validation` 无匹配；`grep -R "out/goal-066/scores.json" experiments/voice-model-validation` 命中 check-goal / artifact / REPORT / ADJUDICATION；`git diff --name-only develop -- experiments/voxt-validation` 为空。
 
 ## DoD
 
@@ -78,3 +78,7 @@ AC-531 的 criterion 命令在共享检出上真实 exit 0；15 臂 × 48 的 sc
 - experiments/voice-model-validation/REPORT.md
 - experiments/voice-model-validation/ADJUDICATION.md
 - experiments/voice-model-validation/README.md
+
+## ADR-007 dark axis
+
+该轴仍暗,理由:本任务只移动 experiments/voice-model-validation 的 scores 产物路径并加身份校验，未触及被测代码的架构轴与 L_D/L_G 测量面。
