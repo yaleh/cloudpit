@@ -7,17 +7,17 @@ import type Database from 'better-sqlite3';
 
 import { AppError } from '@/shared/utils.js';
 
-/** Pure format/layout helpers for the agy private-store history transaction
- * (layout measured on 1.5.30, re-measured on 1.5.31 and on 1.6.0). Nothing here writes: the writer service owns every mutation. */
+/** Pure format/layout helpers for the agy private-store history transaction (measured 1.5.30, re-measured on 1.5.31, 1.6.0, 1.6.1). Nothing here writes: the writer service owns every mutation. */
 
 export type AgyHistoryEditRoots = { cliRoot: string };
 export type AnyRecord = Record<string, unknown>;
 export type Row = { row: AnyRecord; start: number; end: number };
-
-/** Measured private-store layouts: 1.5.30 (2026-12-13), 1.5.31 (2026-12-15) and 1.6.0 (2026-12-18), each re-measured item by item; explicit, never a `>=`. */
-export const SUPPORTED_AGY_VERSIONS = ['1.5.30', '1.5.31', '1.6.0'] as const;
-export type SupportedAgyVersion = (typeof SUPPORTED_AGY_VERSIONS)[number];
-export const isSupportedAgyVersion = (version: string): version is SupportedAgyVersion => (SUPPORTED_AGY_VERSIONS as readonly string[]).includes(version);
+export const MEASURED_AGY_LAYOUTS = [
+  { version: '1.5.30', measuredOn: '2026-12-13' }, { version: '1.5.31', measuredOn: '2026-12-15' }, { version: '1.6.0', measuredOn: '2026-12-18' },
+  { version: '1.6.1', measuredOn: '2026-12-19' }] as const;
+// One explicit row per real build, never a `>=`: an unlisted version is refused, not inferred.
+export const SUPPORTED_AGY_VERSIONS = MEASURED_AGY_LAYOUTS.map((layout) => layout.version);
+export const isSupportedAgyVersion = (version: string): version is (typeof SUPPORTED_AGY_VERSIONS)[number] => (SUPPORTED_AGY_VERSIONS as readonly string[]).includes(version);
 export const SEARCH_SCHEMA_VERSION = 3;
 export const CHUNK_BYTES = 102_400;
 export const USER_STEP_TYPE = 14;

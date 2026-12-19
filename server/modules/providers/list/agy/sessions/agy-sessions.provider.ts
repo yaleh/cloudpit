@@ -115,7 +115,7 @@ export class AgySessionsProvider implements IProviderSessions {
    * id itself, which `rewindSession` hands to the storage transaction.
    *
    * VERSION GATE. The in-place transaction is measured against the private
-   * layout of `SUPPORTED_AGY_VERSIONS` (1.5.30, 1.5.31, 1.6.0). A different installed build, or a session whose history
+   * layout of `SUPPORTED_AGY_VERSIONS` (1.5.30, 1.5.31, 1.6.0, 1.6.1). A different installed build, or a session whose history
    * already lives in a forked parent projection (a two-file rewrite this build
    * does not claim), answers a LATER anchor `null` — the gateway reports
    * `EDIT_NOT_SUPPORTED` and starts no run. The first-prompt restart path touches
