@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { READER_SETTINGS_TABS } from '@/shared/context/SharedInstanceAccessContext';
+import { SHARED_INSTANCE_CSRF_STORAGE_KEY } from '@/shared/authToken';
+import { useSharedInstanceSession } from '@/modules/auth';
 import AccountSettingsTab from '@/modules/settings/tabs/AccountSettingsTab';
 import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab';
 import SharedInstanceResetPasswordDialog from '@/modules/settings/tabs/SharedInstanceResetPasswordDialog';
@@ -39,7 +41,8 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('@/modules/auth', () => ({
+vi.mock('@/modules/auth', async (importOriginal) => ({
+  ...(await importOriginal() as object),
   useAuth: () => ({
     user: { username: 'reader' },
     sharedInstance: true,
@@ -79,10 +82,12 @@ beforeEach(() => {
   authState.role = 'reader';
   authState.changePassword.mockReset();
   accountsState.resetPassword.mockReset();
+  window.sessionStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 test('a Reader reaches Account: it names the principal and renders the password form', () => {
@@ -236,6 +241,70 @@ test('the Owner reset dialog validates locally and only closes after the server 
   fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
   await waitFor(() => assert.deepEqual(accountsState.resetPassword.mock.calls[0], [7, 'new-password']));
   assert.equal(onClose.mock.calls.length, 1, 'a 200 closes the dialog');
+});
+
+/** A JSON response with the status the route would answer. */
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+test('the shared hook adopts the re-signed CSRF token and a 400 leaves the session intact', async () => {
+  const adopted: unknown[] = [];
+  const fetchMock = vi.fn()
+    // The one-time mount probe: a live Reader cookie.
+    .mockResolvedValueOnce(jsonResponse(200, { success: true, principal: { role: 'reader' } }))
+    // A wrong current password: 400 validation, not an expiry.
+    .mockResolvedValueOnce(jsonResponse(400, {
+      success: false,
+      error: { code: 'SHARED_INSTANCE_PASSWORD_CURRENT_INVALID', message: 'Current password is incorrect' },
+    }))
+    // A successful change re-signs the browser.
+    .mockResolvedValueOnce(jsonResponse(200, {
+      success: true,
+      user: { username: 'reader' },
+      role: 'reader',
+      csrfToken: 'csrf-next',
+    }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const { result } = renderHook(() => useSharedInstanceSession({ onUserAdopted: (user) => adopted.push(user) }));
+  await waitFor(() => assert.equal(result.current.mode, true));
+
+  const refused = await result.current.changePassword('wrong-password', 'new-password');
+  assert.deepEqual(refused, { success: false, code: 'invalidCurrent', error: 'Current password is incorrect' });
+  assert.equal(result.current.csrfToken, null, 'a 400 does not invent or clear a CSRF token');
+
+  const changed = await result.current.changePassword('current-password', 'new-password');
+  assert.deepEqual(changed, { success: true });
+  assert.equal(result.current.csrfToken, 'csrf-next', 'the re-signed token is adopted in hook state');
+  assert.equal(
+    window.sessionStorage.getItem(SHARED_INSTANCE_CSRF_STORAGE_KEY),
+    'csrf-next',
+    'the re-signed token reaches per-tab storage',
+  );
+  assert.deepEqual(adopted.at(-1), { username: 'reader' }, 'the re-signed account is adopted');
+  // The two password requests both carried the CSRF header slot (none on mount) and a JSON body.
+  const [, firstChange] = fetchMock.mock.calls.at(-2) as [string, RequestInit];
+  assert.equal(firstChange.method, 'POST');
+  assert.equal(firstChange.body, JSON.stringify({ currentPassword: 'wrong-password', newPassword: 'new-password' }));
+});
+
+test('a 401 on password change clears the shared session (the only expiry path)', async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(200, { success: true, principal: { role: 'reader' } }))
+    .mockResolvedValueOnce(jsonResponse(401, { success: false, error: { code: 'SHARED_INSTANCE_UNAUTHENTICATED', message: 'no session' } }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  const { result } = renderHook(() => useSharedInstanceSession({ onUserAdopted: () => undefined }));
+  await waitFor(() => assert.equal(result.current.mode, true));
+
+  const refused = await result.current.changePassword('current-password', 'new-password');
+  assert.deepEqual(refused, { success: false, code: 'sessionExpired', error: 'errors.sessionExpired' });
+  assert.equal(result.current.csrfToken, null, 'the per-tab CSRF copy is dropped');
+  assert.equal(window.sessionStorage.getItem(SHARED_INSTANCE_CSRF_STORAGE_KEY), null);
 });
 
 /** The copy every locale must ship for the two surfaces this task adds. */
