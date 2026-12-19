@@ -82,6 +82,7 @@ Commands:
   migrate-assets   Copy legacy ~/.cloudcli/assets into the Cloudpit root
   connector        Run the Remote Access connector (device flow, tunnel, heartbeat)
   browser-use-mcp  Run Browser MCP stdio server
+  passwd           Change a password locally (self-service or --reset recovery)
   status           Show configuration and data locations
   update           Update to the latest version
   help             Show this help information
@@ -98,7 +99,13 @@ Examples:
   $ cloudpit --port 8080           # Start on port 8080
   $ cloudpit sandbox ~/my-project  # Run in a Docker sandbox
   $ cloudpit connector --config ~/.config/cloudpit/connector.json --hub https://dev.cloudpit.dev
+  $ cloudpit passwd                # Change your own password (prompt, no echo)
+  $ cloudpit passwd --user alice --reset   # Owner-style reset from this machine
   $ cloudpit status                # Show configuration
+
+Passwords are never accepted on the command line (argv is visible in process
+lists and shell history). "cloudpit passwd" prompts on the terminal without echo;
+automation pipes the value to "cloudpit passwd --user <name> --reset --password-stdin".
 
 Environment Variables:
   SERVER_PORT         Set server port (default: 3001)

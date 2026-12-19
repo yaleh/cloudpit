@@ -29,6 +29,11 @@ type CliServiceDependencies = {
   };
   connectorService?: { execute(argumentsList: string[]): Promise<number> };
   cloudflaredInstallerService?: { execute(argumentsList: string[]): Promise<number> };
+  /**
+   * The `passwd` subcommand. Built by the composition root over the shipped
+   * credential services; injected so the criterion can drive it against a temp DB.
+   */
+  passwordService?: { execute(argumentsList: string[]): Promise<number> };
   getLatestPackageVersion(): Promise<string>;
   updateGlobalPackage(): void;
   startServer(): Promise<void>;
@@ -69,7 +74,7 @@ function parseCliArguments(argumentsList: string[]): ParsedCliArguments {
       parsedArguments.command = argument;
       // Subcommands that own their remaining arguments (flags such as
       // `--dry-run` or `-p` belong to them, not to the top-level parser).
-      if (argument === 'sandbox' || argument === 'migrate-assets' || argument === 'connector') {
+      if (argument === 'sandbox' || argument === 'migrate-assets' || argument === 'connector' || argument === 'passwd') {
         parsedArguments.remainingArguments = argumentsList.slice(argumentIndex + 1);
         break;
       }
@@ -156,6 +161,12 @@ export function createCliService(dependencies: CliServiceDependencies): CliAppli
           return dependencies.sandboxService.execute(parsedArguments.remainingArguments);
         case 'migrate-assets':
           return dependencies.assetMigrationService.execute(parsedArguments.remainingArguments);
+        case 'passwd':
+          if (!dependencies.passwordService) {
+            dependencies.output.error('\n❌ The passwd command is not wired in this build.');
+            return 1;
+          }
+          return dependencies.passwordService.execute(parsedArguments.remainingArguments);
         case 'connector': {
           const [subcommand, ...subcommandArguments] = parsedArguments.remainingArguments;
           if (subcommand === 'install-cloudflared' && dependencies.cloudflaredInstallerService) {
