@@ -15,6 +15,7 @@
  */
 
 import type { OperationClass, Surface } from './contract.js';
+import { MIGRATED_ROUTE_DEFINITIONS, toRestRouteRows } from './route-definition.js';
 
 /** The guard a matched request receives before its handler runs. */
 export type RestRouteGuard = 'public' | 'authorize';
@@ -71,7 +72,14 @@ function compile(rows: readonly Row[]): readonly RestRouteRule[] {
  * deliberately unclassified route (default deny for every role). Rows are ordered
  * specific-first inside a mount because the compiler keeps the input order for
  * equal mounts, so the trailing `*` row is the mount's default-deny fallback.
+ *
+ * The migrated mounts (`/api/providers`, `/api/reply-suggestions`) are NOT written
+ * here by hand: their rows are compiled from `route-definition.ts`, the same table
+ * the coverage criterion walks against the real routers. A route can therefore
+ * never exist in one table and be missing from the other.
  */
+const MIGRATED_ROUTE_ROWS = toRestRouteRows(MIGRATED_ROUTE_DEFINITIONS);
+
 export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   // Identity surfaces: their own transports prove identity, so the gate never
   // authorizes them (the shared-instance router runs authenticate + requireCsrf).
@@ -81,6 +89,9 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/oauth', 'GET', '/token-info', 'read', null, 'public'],
   ['/api/oauth', '*', '*', 'write', null],
   ['/api/shared-instance', '*', '*', 'middleware', null, 'public'],
+
+  // Migrated tracer-bullet mounts: rows generated from the one route-definition table.
+  ...MIGRATED_ROUTE_ROWS,
 
   // Projects: browse routes are Reader-readable; every mutation is a Writer operation.
   ['/api/projects', 'GET', '/', 'read', 'projects.list'],
@@ -153,29 +164,8 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/reply-suggestions', '*', '*', 'write', null],
   ['/api/diagnostics', '*', '*', 'read', null],
 
-  // Sessions and transcripts live under the providers mount (the composition table,
-  // not the wiring file); Reader browses them, Writer keeps create/update/delete.
-  ['/api/providers', 'GET', '/sessions/recent', 'read', 'sessions.list'],
-  ['/api/providers', 'GET', '/sessions/running', 'read', 'sessions.list'],
-  ['/api/providers', 'GET', '/sessions/archived', 'read', 'sessions.list'],
-  ['/api/providers', 'GET', '/sessions/:sessionId/messages', 'read', 'transcripts.read'],
-  ['/api/providers', 'GET', '/sessions/:sessionId/outline', 'read', 'transcripts.read'],
-  ['/api/providers', 'GET', '/sessions/:sessionId/provider-id', 'read', 'sessions.detail'],
-  ['/api/providers', 'GET', '/sessions/:sessionId/token-usage', 'read', 'metadata.read'],
-  ['/api/providers', 'GET', '/sessions/:sessionId', 'read', 'sessions.detail'],
-  ['/api/providers', 'GET', '/capabilities', 'read', 'metadata.read'],
-  ['/api/providers', 'GET', '/:provider/models', 'read', 'metadata.read'],
-  ['/api/providers', 'GET', '/:provider/capabilities', 'read', 'metadata.read'],
-  ['/api/providers', 'POST', '/sessions', 'write', 'sessions.create'],
-  ['/api/providers', 'POST', '/sessions/selection', 'write', 'sessions.create'],
-  ['/api/providers', 'POST', '/sessions/bulk', 'write', 'sessions.create'],
-  ['/api/providers', 'POST', '/sessions/:sessionId/restore', 'write', 'sessions.update'],
-  ['/api/providers', 'POST', '/sessions/:sessionId/fork', 'write', 'sessions.create'],
-  ['/api/providers', 'POST', '/sessions/:sessionId/active-model', 'write', 'sessions.update'],
-  ['/api/providers', 'POST', '/sessions/:sessionId/active-effort', 'write', 'sessions.update'],
-  ['/api/providers', 'PUT', '/sessions/:sessionId', 'write', 'sessions.update'],
-  ['/api/providers', 'PUT', '/sessions/:sessionId/lifecycle-mode', 'write', 'sessions.update'],
-  ['/api/providers', 'DELETE', '/sessions/:sessionId', 'write', 'sessions.delete'],
+  // Sessions and transcripts under the providers mount are generated from
+  // `route-definition.ts` above; this fallback keeps every unnamed provider shape refused.
   ['/api/providers', '*', '*', 'write', null],
 
   // Discussions: the lane is a read-only fork, but creating one forks a session and the

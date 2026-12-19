@@ -42,11 +42,25 @@ function pathnameOf(request: Request): string {
 /** Builds the one REST authorization middleware. */
 export function createRestGate(input: { auth: SharedInstanceAuthGuards }): RequestHandler {
   const { auth } = input;
+  // Per-middleware (not module-level) so the architecture ratchet's mutable-state
+  // reading stays zero and a second composition gets its own counter.
+  let unclassifiedCount = 0;
+
+  /** Emits ONE structured line naming method + path and no secret, then refuses 403. */
+  function refuseUnclassified(request: Request, response: Response, pathname: string): void {
+    unclassifiedCount += 1;
+    console.warn(
+      '[shared-instance] route-unclassified',
+      JSON.stringify({ method: request.method, path: pathname, count: unclassifiedCount }),
+    );
+    refuse(response, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+  }
 
   return (request: Request, response: Response, next: NextFunction): void => {
-    const rule = matchRestRoute(request.method, pathnameOf(request));
+    const pathname = pathnameOf(request);
+    const rule = matchRestRoute(request.method, pathname);
     if (rule === null) {
-      refuse(response, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+      refuseUnclassified(request, response, pathname);
       return;
     }
     if (rule.guard === 'public') {
@@ -54,7 +68,7 @@ export function createRestGate(input: { auth: SharedInstanceAuthGuards }): Reque
       return;
     }
     if (rule.operation === null) {
-      refuse(response, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+      refuseUnclassified(request, response, pathname);
       return;
     }
 
