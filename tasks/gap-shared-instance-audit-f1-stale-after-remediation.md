@@ -2,7 +2,7 @@
 id: gap-shared-instance-audit-f1-stale-after-remediation
 title: Shared-instance audit F1 stays RED after its remediation task lands
   (fixed-vs-filed state not derived from source)
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
