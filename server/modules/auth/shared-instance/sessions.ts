@@ -135,6 +135,9 @@ export type LoginResult = {
   readonly expiresAt: number;
 };
 
+/** The issuance half of the session service: re-signs a browser after any identity change. */
+export type SessionIssuer = (account: PublicAccount, options: { secure: boolean }) => LoginResult;
+
 export type SessionService = ReturnType<typeof createSessionService>;
 
 /** Browser-session issuance and resolution over the account service. */
@@ -150,27 +153,35 @@ export function createSessionService(dependencies: {
     return { userId: String(account.id), role: account.role, authMethod: 'session' };
   }
 
+  /**
+   * Mints a session for an already-resolved account. Shared by login and by a
+   * password change (which re-signs the current browser after the version bump).
+   */
+  function issue(account: PublicAccount, options: { secure: boolean }): LoginResult {
+    const issuedAt = now();
+    const claims: SessionClaims = {
+      userId: account.id,
+      version: account.sessionVersion,
+      csrf: encode(randomBytes(32)),
+      iat: issuedAt,
+      exp: issuedAt + SESSION_TTL_MS,
+    };
+    return {
+      account,
+      principal: principalFor(account),
+      csrfToken: claims.csrf,
+      cookie: buildSessionCookie(signSession(claims, secret), options),
+      expiresAt: claims.exp,
+    };
+  }
+
   return {
+    issue,
+
     /** Verifies credentials and mints a session; null is the single opaque login failure. */
     async login(username: unknown, password: unknown, options: { secure: boolean }): Promise<LoginResult | null> {
       const account = await accounts.authenticate(username, password);
-      if (account === null) return null;
-      const issuedAt = now();
-      const claims: SessionClaims = {
-        userId: account.id,
-        version: account.sessionVersion,
-        csrf: encode(randomBytes(32)),
-        iat: issuedAt,
-        exp: issuedAt + SESSION_TTL_MS,
-      };
-      const publicView = publicAccount(account);
-      return {
-        account: publicView,
-        principal: principalFor(publicView),
-        csrfToken: claims.csrf,
-        cookie: buildSessionCookie(signSession(claims, secret), options),
-        expiresAt: claims.exp,
-      };
+      return account === null ? null : issue(publicAccount(account), options);
     },
 
     /** Resolves a cookie value against the LIVE account (status/version/role). */

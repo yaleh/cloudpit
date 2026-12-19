@@ -112,8 +112,9 @@ test('every catalogued operation is classified with declared values', () => {
   );
   // MU-02's 27, plus the two Reader rows (files.read / mcp.tool.read) that landed
   // after this branch forked, plus MU-09's three transport-scoped approval decisions
-  // (`approvals.decide.rest|ws|mcp`, all `message.write`).
-  assert.equal(names.length, 32);
+  // (`approvals.decide.rest|ws|mcp`, all `message.write`), plus PW-02's Owner
+  // password reset (`accounts.reset-password`, `account.manage`).
+  assert.equal(names.length, 33);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

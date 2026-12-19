@@ -154,7 +154,6 @@ export const WRITER_OPERATIONS = {
   'approvals.decide.ws': { capability: 'message.write', surface: 'ws' },
   'approvals.decide.mcp': { capability: 'message.write', surface: 'mcp' },
 } as const satisfies Readonly<Record<string, OperationEntry>>;
-
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {
   'accounts.list': { capability: 'account.manage', surface: 'rest' },
@@ -162,6 +161,7 @@ export const OWNER_OPERATIONS = {
   'accounts.update-role': { capability: 'account.manage', surface: 'rest' },
   'accounts.disable': { capability: 'account.manage', surface: 'rest' },
   'accounts.revoke': { capability: 'account.manage', surface: 'rest' },
+  'accounts.reset-password': { capability: 'account.manage', surface: 'rest' },
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 
 /** One catalogued operation as the gate sees it. */

@@ -6,6 +6,7 @@ import type { createAuthService } from './auth.service.js';
 import type { createSharedInstanceAuth } from './auth.middleware.js';
 import type { Principal } from './shared-instance/contract.js';
 import type { createAccountService } from './shared-instance/accounts.js';
+import type { PasswordChangeService } from './shared-instance/password-change.service.js';
 import type { createSessionService } from './shared-instance/sessions.js';
 import { SHARED_SESSION_COOKIE, clearSessionCookie, parseCookies } from './shared-instance/sessions.js';
 import type { createTokenService } from './shared-instance/tokens.js';
@@ -17,12 +18,25 @@ type SharedInstanceRequest = express.Request & {
 };
 
 /**
+ * The single-user password-change use case, injected by the composition root. It
+ * is null in shared-instance mode, where the shared router owns password changes
+ * and this route must not exist — the decision is NOT read from the environment
+ * inside the handler.
+ */
+export type PasswordChangeHandler = (
+  user: unknown,
+  currentPassword: unknown,
+  newPassword: unknown,
+) => Promise<{ success: true; token: string }>;
+
+/**
  * Creates the Auth transport adapter. Handlers only parse request data and
  * delegate authentication behavior to the injected application service.
  */
 export function createAuthRouter(
   service: ReturnType<typeof createAuthService>,
   authenticateToken: RequestHandler,
+  passwordChange: PasswordChangeHandler | null = null,
 ): express.Router {
   const router = express.Router();
 
@@ -72,6 +86,23 @@ export function createAuthRouter(
     res.json(service.logout());
   });
 
+  // Mounted only when the composition root injects the use case: shared-instance
+  // mode passes null, so this path is absent (404) rather than decided per request.
+  if (passwordChange !== null) {
+    router.post('/password', authenticateToken, async (req, res, next) => {
+      try {
+        const body = req.body as { currentPassword?: unknown; newPassword?: unknown };
+        res.json(await passwordChange(
+          (req as AuthenticatedRequest).user,
+          body.currentPassword,
+          body.newPassword,
+        ));
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
+
   return router;
 }
 
@@ -81,6 +112,11 @@ type SharedInstanceRouterDependencies = {
   sessions: ReturnType<typeof createSessionService>;
   tokens: ReturnType<typeof createTokenService>;
   auth: ReturnType<typeof createSharedInstanceAuth>;
+  /**
+   * Injected by the composition root; when absent the two password routes are not
+   * mounted, so a test can build the older identity surface without them.
+   */
+  passwordChange?: PasswordChangeService;
 };
 
 /**
@@ -92,7 +128,7 @@ type SharedInstanceRouterDependencies = {
  * thrown `AppError` reaches the app's existing error envelope.
  */
 export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRouterDependencies): express.Router {
-  const { accounts, sessions, tokens, auth } = dependencies;
+  const { accounts, sessions, tokens, auth, passwordChange } = dependencies;
   const router = express.Router();
   const secure = process.env.NODE_ENV === 'production';
 
@@ -144,6 +180,32 @@ export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRoute
     const changed = accounts.setStatus(req.sharedInstancePrincipal, Number(req.params.userId), (req.body as { status?: unknown }).status);
     res.json({ success: changed });
   }));
+
+  if (passwordChange !== undefined) {
+    // Any authenticated role (Reader included) may change its OWN password; the
+    // use case authorizes an Owner reset through the same gate table.
+    router.post('/shared-instance/password', auth.authenticate, auth.requireCsrf, handle(async (req, res) => {
+      const body = req.body as { currentPassword?: unknown; newPassword?: unknown };
+      const result = await passwordChange.changeOwn(
+        req.sharedInstancePrincipal as Principal,
+        body.currentPassword,
+        body.newPassword,
+        { secure },
+      );
+      res.setHeader('Set-Cookie', result.cookie);
+      res.json({ success: true, user: result.account, role: result.role, csrfToken: result.csrfToken });
+    }));
+
+    router.post('/shared-instance/accounts/:userId/password', auth.authenticate, auth.requireCsrf, handle(async (req, res) => {
+      const body = req.body as { newPassword?: unknown };
+      const result = await passwordChange.resetByOwner(
+        req.sharedInstancePrincipal as Principal,
+        Number(req.params.userId),
+        body.newPassword,
+      );
+      res.json({ success: true, changed: result.changed });
+    }));
+  }
 
   router.post('/shared-instance/tokens', auth.authenticate, auth.requireCsrf, handle((req, res) => {
     const body = req.body as { userId?: unknown; kind?: unknown };

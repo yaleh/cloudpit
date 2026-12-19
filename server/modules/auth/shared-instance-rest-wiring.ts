@@ -29,7 +29,9 @@ import { createSharedInstanceAuthRouter } from './auth.routes.js';
 import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
+import { createAccountCredentials } from './shared-instance/credentials.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
+import { createPasswordChangeService } from './shared-instance/password-change.service.js';
 import { createRestGate } from './shared-instance/rest-gate.js';
 import { createSessionService } from './shared-instance/sessions.js';
 import { createTokenService } from './shared-instance/tokens.js';
@@ -55,6 +57,7 @@ export type SharedInstanceRestWiring = {
   readonly accounts: ReturnType<typeof createAccountService>;
   readonly sessions: ReturnType<typeof createSessionService>;
   readonly tokens: ReturnType<typeof createTokenService>;
+  readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
 };
 
 /**
@@ -71,13 +74,16 @@ export type SharedInstanceRestWiring = {
 export function createSharedInstanceServices(): SharedInstanceRestWiring | null {
   if (!isSharedInstanceEnabled()) return null;
 
-  const accounts = createAccountService({ accounts: userDb, verifier: createProductionPasswordVerifier() });
+  const verifier = createProductionPasswordVerifier();
+  const accounts = createAccountService({ accounts: userDb, verifier });
+  const credentials = createAccountCredentials({ accounts, store: userDb, verifier });
   const sessions = createSessionService({
     accounts,
     secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET,
   });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
-  return { accounts, sessions, tokens };
+  const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
+  return { accounts, sessions, tokens, passwordChange };
 }
 
 /**
@@ -95,11 +101,11 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens } = resolved;
+  const { accounts, sessions, tokens, passwordChange } = resolved;
 
   app.use(
     '/api',
-    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth }),
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange }),
     createRestGate({ auth }),
   );
 

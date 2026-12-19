@@ -1039,3 +1039,11 @@
 # (PW-01, added 2026-12-19: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/password-verifier.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-password.test.ts
+# (PW-02, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-password.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/auth-password-change.test.ts
+# (PW-02, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/auth-password-change.test.ts

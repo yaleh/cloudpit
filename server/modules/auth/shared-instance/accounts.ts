@@ -99,7 +99,7 @@ export function publicAccount(account: Account): PublicAccount {
   return rest;
 }
 
-export type RevocationReason = 'disabled' | 'enable' | 'role-changed' | 'token-revoked';
+export type RevocationReason = 'disabled' | 'enable' | 'role-changed' | 'token-revoked' | 'password-changed';
 export type RevocationListener = (userId: number, reason: RevocationReason) => void;
 export type AccountService = ReturnType<typeof createAccountService>;
 
@@ -222,8 +222,9 @@ export function createAccountService(dependencies: {
       return changed;
     },
 
-    /** Invalidates every outstanding cookie for the user (logout). */
-    revokeSessions(userId: number): number {
+    /** Invalidates every outstanding cookie for the user and notifies the revocation fan-out. */
+    revokeSessions(userId: number, reason: RevocationReason = 'token-revoked'): number {
+      notify(userId, reason);
       return accounts.bumpSessionVersion(userId);
     },
 
