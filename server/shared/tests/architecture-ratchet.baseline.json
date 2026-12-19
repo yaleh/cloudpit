@@ -194,7 +194,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312730,
+    "totalLines": 312704,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -248,7 +248,7 @@
       "server/modules/debug-agent/debug-agent.scenario.ts": 745,
       "server/modules/diagnostics/diagnostics.service.ts": 287,
       "server/modules/discussions/discussion-lane.service.ts": 433,
-      "server/modules/discussions/discussion-records.ts": 307,
+      "server/modules/discussions/discussion-records.ts": 279,
       "server/modules/discussions/discussion-sidebar.ts": 319,
       "server/modules/discussions/discussion.routes.ts": 493,
       "server/modules/file-tree/file-tree.routes.ts": 268,
@@ -509,7 +509,7 @@
       "server/shared/types/voice.ts": 631,
       "server/shared/utils/files.ts": 290,
       "server/shared/utils/providers/index.ts": 376,
-      "server/shared/utils/serialization/index.ts": 307,
+      "server/shared/utils/serialization/index.ts": 309,
       "server/shared/utils/workspace.ts": 539,
       "server/voice-realtime-seams-wiring.ts": 788,
       "shared/asr/asrInvariants.ts": 1760,
