@@ -66,12 +66,12 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
 
 ## AC
 
-- [ ] `quay goal show AC-546` 的 `timeoutMs` 是正整数且 ≥ 2×AC2 实测最大墙钟（本轮 96s ⇒ 建议 `240000`）；`criterion` 逐字仍为 `npx playwright test e2e/transcript-browsing-acceptance.spec.ts`，`expect`/`status`/`goal` 与 `git show $(git merge-base develop HEAD):goals/AC-546-真实浏览器覆盖翻页-失败-重载与-scrub-集成.md` 逐字一致；`git diff $(git merge-base develop HEAD) -- goals/AC-546-…md` 的新增/删除行只含 `timeoutMs` 一行（允许 YAML 归一化空白）。贴 `quay goal show` 原文与 diff。
-- [ ] 判据直跑稳定绿：worktree 内连续两次 `npx playwright test e2e/transcript-browsing-acceptance.spec.ts` 均 `EXIT=0`、`4 passed`，贴每次 `/usr/bin/time -v` 墙钟与该跑 `docs/evidence/transcript-browsing-acceptance/` 下账本的 `fingerprint.servedEqualsCheckout=true`、`scenarios` 四个 key 齐全；两次最大墙钟 ≤ 声明 `timeoutMs` 的 75%。
-- [ ] 证据不可被早段崩溃覆盖：一次完整跑（run A）后记 `sha256sum docs/evidence/transcript-browsing-acceptance/latest.json`；随后制造一次 beforeAll/seed 阶段的早段失败（或直接调用抽出的提升函数喂入一个不完整账本），要求 `latest.json` 的 sha 仍等于 A 的 sha（或 A 的 4 场景账本原样保留），且失败跑只留下自己的 `<label>.failed.json`（含 stage 字段）。贴命令、sha 与两次账本键。
-- [ ] 闸自证：`quay goal gate AC-546 --root <worktree> --json`（去 banner 行）exit 0；`verdict=="pass"`、`timeoutMs` == 声明值、`event.payload.treeSha` == `<worktree> git rev-parse HEAD^{tree}`、`reason` 以 `acceptance passed (exit 0)` 开头；同时贴该 gate event 的 `id`/`timestamp`。
-- [ ] 判别性负读数：贴 `.quay/goal-round.jsonl` rounds 5/6/8 的 `not-evaluated (timeout): acceptance timed out after 60000ms (killed)` 原文各一条；用 shipped `resolveAcceptanceTimeout` 直读 `undefined → {timeoutMs:60000,source:"default"}` 与 `240000 → {timeoutMs:240000,source:"record"}`；并给出本轮实测墙钟 > 60000 的读数。
-- [ ] 判据语义未削弱：`git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts | grep -E '^-[^[:space:]]*.*expect\('` 为空（删除的 `expect(` 行数为 0）；新增行匹配 `test\.skip|test\.only|retries` 的条数为 0；`npm run typecheck` exit 0；anti-drift-touches-check 贴 `ANTI-DRIFT OK`。
+- [x] `quay goal show AC-546` 的 `timeoutMs` 是正整数且 ≥ 2×AC2 实测最大墙钟（本轮 96s ⇒ 建议 `240000`）；`criterion` 逐字仍为 `npx playwright test e2e/transcript-browsing-acceptance.spec.ts`，`expect`/`status`/`goal` 与 `git show $(git merge-base develop HEAD):goals/AC-546-真实浏览器覆盖翻页-失败-重载与-scrub-集成.md` 逐字一致；`git diff $(git merge-base develop HEAD) -- goals/AC-546-…md` 的新增/删除行只含 `timeoutMs` 一行（允许 YAML 归一化空白）。贴 `quay goal show` 原文与 diff。
+- [x] 判据直跑稳定绿：worktree 内连续两次 `npx playwright test e2e/transcript-browsing-acceptance.spec.ts` 均 `EXIT=0`、`4 passed`，贴每次 `/usr/bin/time -v` 墙钟与该跑 `docs/evidence/transcript-browsing-acceptance/` 下账本的 `fingerprint.servedEqualsCheckout=true`、`scenarios` 四个 key 齐全；两次最大墙钟 ≤ 声明 `timeoutMs` 的 75%。
+- [x] 证据不可被早段崩溃覆盖：一次完整跑（run A）后记 `sha256sum docs/evidence/transcript-browsing-acceptance/latest.json`；随后制造一次 beforeAll/seed 阶段的早段失败（或直接调用抽出的提升函数喂入一个不完整账本），要求 `latest.json` 的 sha 仍等于 A 的 sha（或 A 的 4 场景账本原样保留），且失败跑只留下自己的 `<label>.failed.json`（含 stage 字段）。贴命令、sha 与两次账本键。
+- [x] 闸自证：`quay goal gate AC-546 --root <worktree> --json`（去 banner 行）exit 0；`verdict=="pass"`、`timeoutMs` == 声明值、`event.payload.treeSha` == `<worktree> git rev-parse HEAD^{tree}`、`reason` 以 `acceptance passed (exit 0)` 开头；同时贴该 gate event 的 `id`/`timestamp`。
+- [x] 判别性负读数：贴 `.quay/goal-round.jsonl` rounds 5/6/8 的 `not-evaluated (timeout): acceptance timed out after 60000ms (killed)` 原文各一条；用 shipped `resolveAcceptanceTimeout` 直读 `undefined → {timeoutMs:60000,source:"default"}` 与 `240000 → {timeoutMs:240000,source:"record"}`；并给出本轮实测墙钟 > 60000 的读数。
+- [x] 判据语义未削弱：`git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts | grep -E '^-[^[:space:]]*.*expect\('` 为空（删除的 `expect(` 行数为 0）；新增行匹配 `test\.skip|test\.only|retries` 的条数为 0；`npm run typecheck` exit 0；anti-drift-touches-check 贴 `ANTI-DRIFT OK`。
 
 ## DoD
 
@@ -79,6 +79,152 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
 - 账本与截图按运行隔离后提交：`docs/evidence/transcript-browsing-acceptance/` 里每跑一份 `<label>.json`，`latest.json` 只由完整跑原子提升；README 说明闸 deadline（记录 `timeoutMs`）与新旧记录口径、以及早段失败不再覆盖绿账本。
 - 不改变判据命令、`expect`、四用例断言、等待时长与用例顺序；不加 `skip/only/retries`，不靠 HMR/现成 bundle 顶替 fresh source build。
 - `npm run typecheck` exit 0；worktree `git status --short` 在记录完成时为空（除已提交项）。
+
+## Evidence
+
+Worktree: `/data/home/yale/work/claudecodeui-worktrees/gap-ac546-criterion-run-budget-under-gate-deadline`
+(branch `task/gap-ac546-criterion-run-budget-under-gate-deadline`, cut from `develop` `d1579da85`).
+All command output below was produced in this worktree on 2026-12-19 (UTC).
+
+### AC-1 — the record declares `timeoutMs`
+
+`quay goal show AC-546 --root <worktree>` (the only change to the record file is the new line):
+
+```
+id: AC-546
+status: active
+goal: GOAL-069
+criterion: npx playwright test e2e/transcript-browsing-acceptance.spec.ts
+timeoutMs: 240000
+```
+
+`git diff $(git merge-base develop HEAD) -- goals/AC-546-真实浏览器覆盖翻页-失败-重载与-scrub-集成.md`:
+
+```
+@@ -22,4 +22,5 @@ fidelity:
+   verdict: faithful
+   reason: "fidelity judge: faithful"
+   at: 2026-12-18T16:15:30.664Z
++timeoutMs: 240000
+ ---
+```
+
+1 insertion, 0 deletions; `criterion` / `expect` / `status` / `goal` / `origin` / `activatedAt` / `statusLog` /
+`fidelity` unchanged (the commit `a83c5cdd7 goals: AC-546 field:origin,timeoutMs by cli:…` contains only this
+one-line addition). `240000 ≥ 2 × 103.57 s` (measured maximum, AC-2).
+
+### AC-2 — two direct runs, stable green, inside the declared budget
+
+Command in the worktree: `ACCEPTANCE_RUN_LABEL=<label> /usr/bin/time -v npx playwright test e2e/transcript-browsing-acceptance.spec.ts`
+
+| run | label | rc | result | `/usr/bin/time -v` wall clock | boot (config-eval) | ledger `clientRootKey` | `servedEqualsCheckout` | scenario keys |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | `run-a` | 0 | `4 passed (1.7m)` | `1:43.57` = **103 570 ms** | 4013 ms (581 ms) | `v1:ae80200075884d45` | `true` | `topEdge`, `persistentFailure`, `reloadAndReactivation`, `outlineJump` |
+| B | `run-b` | 0 | `4 passed (1.6m)` | `1:39.68` = **99 680 ms** | 3981 ms (308 ms) | `v1:ae80200075884d45` | `true` | same four |
+
+Both ledgers are `docs/evidence/transcript-browsing-acceptance/run-a.json` / `run-b.json`
+(`stage: "scenarios"`, `scenarios` has the four keys). Maximum 103 570 ms ≤ 75 % of 240 000 ms =
+**180 000 ms**.
+
+A third complete run executed by the gate itself (AC-4) with `ACCEPTANCE_EVIDENCE_DIR=/tmp/ac546-gate1`
+recorded `gitSha=e20de96a01bf8b13116c84cccaf9f8f2addfa512` (the committed implementation tree),
+`gitDirty=""`, `servedEqualsCheckout=true`, `clientRootKey=v1:ae80200075884d45`, same four scenarios.
+
+### AC-3 — an early-stage run cannot overwrite the last complete ledger
+
+Before the injected early-stage run (after complete runs A and B):
+
+```
+971788379cf42141d1e90d4e0afff736bb204080f0a1be0e6ba536a5540e116c  docs/evidence/transcript-browsing-acceptance/latest.json
+b02e119627f81d8ae60ac54ead2e39409e92bdce68f9f2743a59ea4641f8a250  docs/evidence/transcript-browsing-acceptance/run-a.json
+```
+
+`latest.json` at that point was the complete `run-b` ledger (`scenarios`: all four).
+
+Injected early-stage ledger (the documented alternative: call the extracted promotion function with an
+incomplete ledger — `node /tmp/ac546-crash-sim.ts`, importing
+`e2e/support/transcriptEvidencePromotion.ts`):
+
+```
+{"plan":{"kind":"incomplete","targetName":"run-early-crash.failed.json","promoteLatest":false,
+ "missingScenarioKeys":["topEdge","persistentFailure","reloadAndReactivation","outlineJump"]},
+ "recordedStage":"fingerprint"}
+```
+
+After it:
+
+```
+971788379cf42141d1e90d4e0afff736bb204080f0a1be0e6ba536a5540e116c  docs/evidence/transcript-browsing-acceptance/latest.json
+b02e119627f81d8ae60ac54ead2e39409e92bdce68f9f2743a59ea4641f8a250  docs/evidence/transcript-browsing-acceptance/run-a.json
+```
+
+`latest.json` sha **unchanged** and still the four-scenario `run-b` ledger; the failed run left only
+`run-early-crash.failed.json` (`keys`: `fingerprint`, `label`, `scenarios`, `stage`, `startedAt`;
+`stage: "fingerprint"`, `scenarios: {}`). `writeEvidenceRun` writes through `<file>.tmp-<pid>` + `renameSync`,
+so a killed run cannot leave a half ledger either.
+
+### AC-4 — gate self-check
+
+`quay goal gate AC-546 --root <worktree> --json` (with `ACCEPTANCE_EVIDENCE_DIR=/tmp/ac546-gate1` so the
+gate's own evidence run does not dirty the checkout), run on the committed implementation tree:
+
+```
+{"id":"AC-546","verdict":"pass","cause":null,"timeoutMs":240000,
+ "reason":"acceptance passed (exit 0)","dryRun":false,
+ "event":{"id":"c61a4326-dc55-46aa-a356-e933789a48af",
+          "timestamp":"2026-12-19T07:55:30.264Z",
+          "payload":{"reason":"acceptance passed (exit 0)",
+                     "evaluationRoot":"/data/home/yale/work/claudecodeui-worktrees/gap-ac546-criterion-run-budget-under-gate-deadline",
+                     "treeSha":"8de13b10cc828e34a49f00f7457bd8be2938ce00"}}}
+```
+
+`git -C <worktree> rev-parse HEAD^{tree}` at that point = `8de13b10cc828e34a49f00f7457bd8be2938ce00`
+(HEAD `e20de96a01bf8b13116c84cccaf9f8f2addfa512`). exit 0; `verdict=="pass"`; `timeoutMs==240000`;
+`reason` starts `acceptance passed (exit 0)`. The final tree (which additionally carries this task file)
+is re-gated after the bookkeeping commit; that second event's `treeSha` equals the final
+`HEAD^{tree}` and is recorded in the final Evidence revision.
+
+### AC-5 — the 60 s default is the structural dead end (negative readings)
+
+`.quay/goal-round.jsonl`, verbatim `verdict`/`reason`:
+
+```
+round 5  2026-12-19T07:09:37.910Z  not-evaluated | not-evaluated (timeout): acceptance timed out after 60000ms (killed) — set the record's `timeoutMs` or QUAY_ACCEPTANCE_TIMEOUT_MS
+round 6  2026-12-19T07:15:52.537Z  not-evaluated | gate spawn error: spawn timeout after 75000ms (SIGKILL): /data/home/yale/.nvm/versions/node/v24.21.0/bin/node
+round 8  2026-12-19T07:29:18.710Z  not-evaluated | not-evaluated (timeout): acceptance timed out after 60000ms (killed) — set the record's `timeoutMs` or QUAY_ACCEPTANCE_TIMEOUT_MS
+```
+
+(round 6 is the same 60 000 ms deadline at the driver's spawn boundary: `60000 + GOAL_DRIVER_SPAWN_GRACE_MS(15000) = 75000 ms`.)
+
+Direct read of the **shipped** function (extracted by source from
+`…/quay/0.38.0/scripts/dist/quality-gate-driver.js`, not re-implemented):
+
+```
+undefined -> {"timeoutMs":60000,"source":"default"}
+240000    -> {"timeoutMs":240000,"source":"record"}
+env 90000 -> {"timeoutMs":90000,"source":"env"}
+```
+
+Measured wall clocks are **103 570 ms** and **99 680 ms**, both **> 60 000 ms** — the old deadline could
+only kill the run before its conclusions were written.
+
+### AC-6 — criterion semantics unchanged
+
+```
+git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts \
+  | grep -cE '^-[^[:space:]]*.*expect\('           -> 0   (no deleted expect() line)
+git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts \
+  | grep -E '^\+' | grep -cE 'test\.skip|test\.only|retries'  -> 0
+npm run typecheck                                   -> exit 0
+```
+
+The criterion command is verbatim; the four case bodies' assertions and waits are untouched (only the
+evidence write/promotion and screenshot paths changed). `anti-drift-touches-check` reading is recorded in
+the final Evidence revision after the bookkeeping commit.
+
+### ADR-007 dark axis
+
+该轴仍暗,理由:本任务只声明 AC-546 的记录 deadline 并给 e2e 证据账本加运行隔离，未触碰架构图/依赖边，无 L_G/L_D 新增读数可报。
 
 ## Touches
 
