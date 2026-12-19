@@ -14,9 +14,11 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -28,18 +30,29 @@ process.env.NODE_ENV = 'test';
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-login-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
 
-const { accessTokensDb, closeConnection, initializeDatabase, userDb } = await import('@/modules/database/index.js');
+const { accessTokensDb, closeConnection, getConnection, initializeDatabase, userDb } = await import('@/modules/database/index.js');
 await initializeDatabase();
 
 const { AppError } = await import('@/shared/utils.js');
 const { createAccountService } = await import('../shared-instance/accounts.js');
+const { createPasswordVerifier } = await import('../shared-instance/passwords.js');
 const { createSessionService, buildSessionCookie } = await import('../shared-instance/sessions.js');
 const { createTokenService } = await import('../shared-instance/tokens.js');
 const { createSharedInstanceAuth } = await import('../auth.middleware.js');
 const { createSharedInstanceAuthRouter } = await import('../auth.routes.js');
 
+const require = createRequire(import.meta.url);
+const bcrypt = require('bcrypt') as {
+  hash(password: string, saltRounds: number): Promise<string>;
+  compare(password: string, passwordHash: string): Promise<boolean>;
+};
+
 const SECRET = 'shared-instance-login-criterion-secret';
-const accountService = createAccountService({ accounts: userDb });
+// The production composition: new writes stay scrypt, and a legacy bcrypt row keeps logging in.
+const accountService = createAccountService({
+  accounts: userDb,
+  verifier: createPasswordVerifier({ legacy: { compare: (password, stored) => bcrypt.compare(password, stored) } }),
+});
 const sessionService = createSessionService({ accounts: accountService, secret: SECRET });
 const tokenService = createTokenService({ tokens: accessTokensDb, accounts: accountService });
 const auth = createSharedInstanceAuth({ sessions: sessionService, tokens: tokenService });
@@ -195,4 +208,31 @@ test('two accounts resolve to their own principals (session isolation)', async (
   assert.equal(ownerSession.principal.role, 'owner');
   assert.equal(readerSession.principal.role, 'reader');
   assert.notEqual(ownerSession.principal.userId, readerSession.principal.userId);
+});
+
+test('a pre-existing bcrypt row logs in through the shared-instance router, read-only', async () => {
+  const password = 'legacy-bcrypt-password';
+  const bcryptHash = await bcrypt.hash(password, 12);
+  assert.match(bcryptHash, /^\$2[aby]\$/, 'precondition: the legacy row is a bcrypt digest');
+
+  getConnection()
+    .prepare("INSERT INTO users (username, password_hash, role, status, session_version) VALUES (?, ?, 'owner', 'active', 0)")
+    .run('legacy-owner', bcryptHash);
+
+  const hashBefore = createHash('sha256').update(bcryptHash, 'utf8').digest('hex');
+  const response = await login('legacy-owner', password);
+  assert.equal(response.status, 200);
+
+  const setCookie = (response.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.()[0] ?? '';
+  assert.match(setCookie, /cp_shared_session=/, 'a bcrypt row must mint the shared-instance session cookie');
+  const body = (await response.json()) as { role: string; user: { username: string } };
+  assert.equal(body.role, 'owner');
+  assert.equal(body.user.username, 'legacy-owner');
+
+  // Verification is read-only: a successful login must NOT rewrite the stored hash.
+  const row = getConnection()
+    .prepare('SELECT password_hash FROM users WHERE username = ?')
+    .get('legacy-owner') as { password_hash: string };
+  const hashAfter = createHash('sha256').update(row.password_hash, 'utf8').digest('hex');
+  assert.equal(hashAfter, hashBefore, 'a successful login must not rewrite password_hash (no automatic rehash)');
 });

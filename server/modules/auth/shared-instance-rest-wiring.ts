@@ -18,17 +18,37 @@
  * bootstrap accounts without a second production instance.
  */
 
+import { createRequire } from 'node:module';
+
 import type { Express } from 'express';
 
 import { accessTokensDb, userDb } from '@/modules/database/index.js';
 
 import { createSharedInstanceAuth, JWT_SECRET } from './auth.middleware.js';
 import { createSharedInstanceAuthRouter } from './auth.routes.js';
+import type { BcryptAdapter } from './auth.module.js';
+import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 import { createRestGate } from './shared-instance/rest-gate.js';
 import { createSessionService } from './shared-instance/sessions.js';
 import { createTokenService } from './shared-instance/tokens.js';
+
+// bcrypt ships no TypeScript declarations here; the composition root narrows the
+// same CJS surface `auth.module.ts` injects as the legacy verifier port.
+const require = createRequire(import.meta.url);
+const bcrypt = require('bcrypt') as BcryptAdapter;
+
+/**
+ * The composite password verifier production runs on: new writes stay scrypt,
+ * and a pre-existing bcrypt row (a single-user install switched to shared mode)
+ * keeps logging in. Verification is read-only — no automatic rehash.
+ */
+function createProductionPasswordVerifier() {
+  return createPasswordVerifier({
+    legacy: { compare: (password, passwordHash) => bcrypt.compare(password, passwordHash) },
+  });
+}
 
 /** The services the mounted surface runs on. */
 export type SharedInstanceRestWiring = {
@@ -51,7 +71,7 @@ export type SharedInstanceRestWiring = {
 export function createSharedInstanceServices(): SharedInstanceRestWiring | null {
   if (!isSharedInstanceEnabled()) return null;
 
-  const accounts = createAccountService({ accounts: userDb });
+  const accounts = createAccountService({ accounts: userDb, verifier: createProductionPasswordVerifier() });
   const sessions = createSessionService({
     accounts,
     secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET,
