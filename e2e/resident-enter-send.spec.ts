@@ -83,10 +83,21 @@ const clientBaseURL = (): string => {
 };
 
 /**
+ * True when the file's shared page is already inside this run's client.
+ *
+ * `beforeAll` pays the client's one cold load and stops on `/`; the two legs below then switch to the
+ * new-session screen through the app's own sidebar entry. A document navigation after that replays the whole
+ * module graph, and when Vite is re-optimising dependencies the second replay is what the case wall used to
+ * be killed on. So the legs only navigate when the page is *not* in the app yet (`about:blank`, Chromium's
+ * error page) — the only state that still needs a document load.
+ */
+const appIsLoaded = (page: Page): boolean => page.url().startsWith(clientBaseURL());
+
+/**
  * How long this run's client is given to answer before the first navigation is attempted.
  *
- * The bound sits inside the criterion's own ceilings — `playwright.config.ts` kills a single-spec run at 55s
- * and the gate at 60s — so a client that never boots fails naming its own URL and the last answer it gave,
+ * The bound sits inside the file's declared budget in `playwright.config.ts` (340s) and the criterion's gate
+ * deadline (360000ms) — so a client that never boots fails naming its own URL and the last answer it gave,
  * rather than being killed from outside with nothing to read. A healthy run pays this only once, on the first
  * poll, because the client is already up by the time the spec runs.
  */
@@ -226,8 +237,24 @@ const test = base.extend<{ page: Page }>({
   },
 });
 
-/** Puts the captured session into the context the test's own options already built, mirroring the provider. */
+/**
+ * Puts the captured session into the shared page, mirroring the provider.
+ *
+ * A page that is already inside the app has no next document for an init script to run in, so the same keys
+ * are written straight into the live `localStorage`; a page that has not loaded the client yet (`about:blank`,
+ * an error page) still gets the init script, because there its origin stays opaque until the navigation.
+ */
 const restoreSession = async (page: Page, provider?: string) => {
+  const values = [AUTH_TOKEN_KEY, authToken, provider ? PREFERENCES_MIRROR_KEY : null, provider ?? null] as const;
+  if (appIsLoaded(page)) {
+    await page.evaluate(([key, token, mirrorKey, mirrorValue]) => {
+      window.localStorage.setItem(key, token);
+      if (mirrorValue) {
+        window.localStorage.setItem(mirrorKey!, JSON.stringify({ selectedProvider: mirrorValue }));
+      }
+    }, values);
+    return;
+  }
   await page.addInitScript(([key, token, mirrorKey, mirrorValue]) => {
     try {
       window.localStorage.setItem(key, token);
@@ -237,7 +264,7 @@ const restoreSession = async (page: Page, provider?: string) => {
     } catch {
       // about:blank has an opaque origin; the real navigation below is what matters.
     }
-  }, [AUTH_TOKEN_KEY, authToken, provider ? PREFERENCES_MIRROR_KEY : null, provider ?? null] as const);
+  }, values);
 };
 
 /** Writes the account's selected provider through the app's own preference API, and reads it back. */
@@ -396,8 +423,9 @@ const projectRow = (page: Page) =>
  * The row appears only once the client has booted and answered its own project listing, and a loaded host
  * pushes that past the fixed five seconds the click here used to carry: the click then timed out, the
  * failure was swallowed, and the retry loop behind it spent what was left of the case on a row that was
- * never on screen. This budget is chosen under the criterion's own ceilings — the gate kills the run at
- * 60s and the config's watchdog at 55s — so a slow sidebar is waited out rather than given up on.
+ * never on screen. This budget is chosen under the case's own 90s wall — it is the first of the leg's inner
+ * waits (20s row + 15s toggle + 20s session URL + 20s mode = 75s, leaving 15s of headroom) — so a slow
+ * sidebar is waited out rather than given up on.
  */
 const PROJECT_ROW_READY_MS = 20_000;
 
@@ -407,7 +435,7 @@ const PROJECT_ROW_READY_MS = 20_000;
  * The key does not wait for the server: the client first POSTs the new session, and only a returned id lets it
  * navigate. Under lane load a trace was measured with that POST still unanswered (`status: -1`) well past the
  * five-second default this wait used to carry, so "the server is slow" was reported as "the key never sent".
- * The bound is above that slow round trip and below the case's own 45s budget, so a late send is waited out
+ * The bound is above that slow round trip and below the case's own 90s wall, so a late send is waited out
  * while one that really failed still fails naming itself.
  */
 const SESSION_URL_READY_MS = 20_000;
@@ -454,6 +482,45 @@ const openComposer = async (page: Page) => {
   await expect(textarea).toBeVisible({ timeout: 15_000 });
 };
 
+/**
+ * Returns the shared page to the new-session screen through the app's own sidebar entry, without a document load.
+ *
+ * On `/session/<id>` the transcript's composer is already on screen, so `openComposer`'s early exit would keep
+ * the leg inside the session the previous leg created — and its send would update that session instead of
+ * allocating a fresh one whose stored mode this file reads. The sidebar's "New Session" button routes in-app
+ * (`navigate('/')`), so the module graph `beforeAll` paid for is reused. Only called on a page already inside
+ * the app; a page that has not loaded the client still navigates.
+ */
+const returnToNewSession = async (page: Page) => {
+  if (new URL(page.url()).pathname === '/') return;
+  const newSession = page.getByRole('button', { name: 'New Session' }).first();
+  const row = projectRow(page);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (!(await page.getByRole('button', { name: 'Close sidebar' }).isVisible().catch(() => false))) {
+      const menu = page.getByRole('button', { name: 'Open menu' });
+      if (await menu.isVisible().catch(() => false)) {
+        await menu.click().catch(() => undefined);
+        await page.waitForTimeout(400);
+      }
+    }
+    if (!(await newSession.isVisible().catch(() => false))) {
+      await row.click().catch(() => undefined);
+      await page.waitForTimeout(500);
+    }
+    if (await newSession.isVisible().catch(() => false)) {
+      await newSession.click().catch(() => undefined);
+      try {
+        await expect.poll(() => new URL(page.url()).pathname, { timeout: 5_000 }).toBe('/');
+        return;
+      } catch {
+        // The click may have landed mid-render; the next attempt clicks again.
+      }
+    }
+    await page.waitForTimeout(500);
+  }
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: SESSION_URL_READY_MS }).toBe('/');
+};
+
 /** The switch, on the new-session empty state — its only home — once the capability matrix has answered. */
 const residentToggle = (page: Page) => page.getByRole('switch', { name: enChat.resident.toggle });
 
@@ -469,7 +536,13 @@ const residentToggle = (page: Page) => page.getByRole('switch', { name: enChat.r
  * there. Nothing is ticked afterwards — the switch position is the whole of the intent.
  */
 const openResidentComposer = async (page: Page, { switchOn }: { switchOn: boolean }) => {
-  await page.goto('/');
+  // A page already inside the client is switched through the app's own sidebar entry, so the module graph the
+  // file's `beforeAll` loaded is reused; only a page that has not loaded the client gets one document load.
+  if (!appIsLoaded(page)) {
+    await page.goto('/');
+  } else {
+    await returnToNewSession(page);
+  }
   await openComposer(page);
 
   const toggle = residentToggle(page);
@@ -493,11 +566,13 @@ const openResidentComposer = async (page: Page, { switchOn }: { switchOn: boolea
 };
 
 test.describe.configure({ mode: 'serial' });
-// Each of the two cases gets an explicit budget of its own. It sits above the two `waitFor*` budgets (20s each)
-// so it never pre-empts a legitimate wait, and below both the criterion's 60s gate and the config's 55s run
-// watchdog so a case that outruns either fails while naming itself rather than being killed from outside — the
-// default per-case budget is the 60s the gate also uses, which no case can ever reach before being killed.
-test.describe.configure({ timeout: 45_000 });
+// Each of the two cases gets an explicit budget of its own. It sits above the leg's inner waits
+// (PROJECT_ROW_READY_MS 20s + the toggle's 15s + SESSION_URL_READY_MS 20s + waitForMode's 20s = 75s) so it
+// never pre-empts a legitimate wait, and below both the file's declared budget in `playwright.config.ts`
+// (340s) and the criterion's gate deadline (360000ms) so a case that outruns either fails while naming
+// itself rather than being killed from outside — the earlier 45s was sized against the retired 55s watchdog
+// and, once the file budget grew, became the first wall the run met.
+test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(async ({ browser }) => {
   // Onboarding is the expensive part of a fresh database and only happens once for the file — and it now happens

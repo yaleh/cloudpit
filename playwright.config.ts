@@ -923,10 +923,16 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // this watchdog at 55002ms (config-eval-ms=2887) with boot not observed until 18768ms (11:01:20.549Z) —
   // neither round recorded an AC-180 assertion failure. The healthy whole invocation had already read 20.5 s,
   // 28.6 s and 47.6 s (that third round's boot at 23.4 s), leaving ~7 s of headroom on the slowest one.
-  // 240_000 is the sibling heavy-spec value (~5x the slowest healthy invocation), and AC-180's gate deadline
-  // (`timeoutMs: 260000`) outlasts it by 20 s so a crossing is written down before the gate kills it — the
-  // same shape as the AC-109 / AC-172 / AC-254 / AC-120 entries below.
-  'resident-enter-send.spec.ts': 240_000,
+  // That 240_000 entry then became the next wall's ceiling rather than a bound: the file's own
+  // `test.describe.configure` case budget stayed at 45 s — sized against the retired 55 s watchdog — and the
+  // 2026-12-19 round was killed on it (Test timeout of 45000ms exceeded) with the case stuck on a SECOND full
+  // page goto('/') whose module requests never returned (status -1 once Vite re-optimised dependencies), so
+  // no AC-180 assertion was ever reached. The spec now reuses the SPA `beforeAll` loaded and its case wall is
+  // 90_000. 340_000 = beforeAll's 120_000 onboarding ceiling + 2 x 90_000 case walls, with the rest a runway
+  // guard rather than a live bound. AC-180's gate deadline (`timeoutMs: 360000`) still outlasts it by 20 s so
+  // a crossing is written down before the gate kills it — the same shape as the AC-109 / AC-172 / AC-254 /
+  // AC-120 entries below.
+  'resident-enter-send.spec.ts': 340_000,
   // The resident Shell-tab criterion (GOAL-013 / AC-174): one serial case driving a real project through the
   // per-run arm, the mode write, the resident arm, the close-mode arm and two server readbacks, behind the
   // shared server boot and the onboarding the file drives once. It had no entry here, so the criterion's
