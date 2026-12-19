@@ -55,10 +55,12 @@ Re-record the fixture from each scope's duplicates/<scopeKey>/manifest.json tota
 - **降到 0 的部分（已有机制在管）**：`readRows` 对的去重由并行任务 `gap-routine-architecture-analysis-dup-jsonl-row-readers-discussion-liaison` 执行（其 Touches 正是 `server/modules/discussions/discussion-records.ts`、`server/modules/liaison/liaison-store.ts` 与 `server/shared/utils` helper）。本任务不触碰这两个 store 文件，避免与并发 worker 的 worktree 冲突；该去重落地后，下一次 census 重录把 fixture/baseline 的 server 同步从 1 下调到 0，棘轮仍只降不升。
 - **实跑读数**：`npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → `tests 10 / pass 10 / fail 0`，输出含 `[architecture-ratchet] duplicates status=evaluated server=1 src=0 shared=0` 与 false-form 的 `red: ratchet: duplicateGroups server 0→1`、`green violations=0`。`architecture-ratchet-instrument-repair.test.ts` + `architecture-ratchet-pin-freshness.test.ts` 同跑 → `tests 10 / pass 10 / fail 0`。
 - **静态**：`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint server/shared/tests/architecture-ratchet.test.ts` exit 0。
+- **registry-bare-filename-scan**：worktree 无 `plugin/scripts/registry-bare-filename-scan.ts`（非 quay-shaped 树）⇒ 手工 `--check` 的 known-sample 基线红 exit 1 不是本 delta 的 bare-pin；`--scan` 读数 `0 refs / 198 carriers`，机械 fan-in 按 not-applicable 继续。
 - L_G archguard duplicates: server_groups=1 src_groups=0 shared_groups=0
 
 ## Touches
 - `server/shared/tests/fixtures/architecture-ratchet-duplicates.json`
+- `server/shared/tests/architecture-ratchet.baseline.json`
 - `server/shared/tests/architecture-ratchet.test.ts`
 - `.archguard/query/duplicates/bcc56acf/manifest.json`
 - `.archguard/query/duplicates/index.json`
