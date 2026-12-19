@@ -203,9 +203,19 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/quay', 'GET', '/:projectId/lanes', 'read', 'metadata.read'],
   ['/api/quay', '*', '*', 'write', null],
 
+  // Session hosts: the listing and one-session read back the Resident marker, the
+  // address-copy payload and the lifecycleMode reading, so they are Reader-browsable
+  // project metadata. Starting/closing a resident host spawns or reaps a provider
+  // process, so those stay Writer operations. The trailing row keeps every unnamed
+  // shape on the mount refused (no widen: DELETE etc. remain UNCLASSIFIED).
+  ['/api/session-hosts', 'GET', '/', 'read', 'metadata.read'],
+  ['/api/session-hosts', 'GET', '/:sessionId', 'read', 'metadata.read'],
+  ['/api/session-hosts', 'POST', '/:sessionId/start', 'write', 'sessions.update'],
+  ['/api/session-hosts', 'POST', '/:sessionId/close', 'write', 'sessions.update'],
+  ['/api/session-hosts', '*', '*', 'write', null],
+
   // Composition-table mounts with no classified operation yet.
   ['/api/observation', '*', '*', 'write', null],
-  ['/api/session-hosts', '*', '*', 'write', null],
   ['/api/debug-agent', '*', '*', 'write', null],
 ]);
 

@@ -75,6 +75,10 @@ mount('get', '/api/projects', 'project.list');
 mount('get', '/api/projects/p1/taskmaster', 'project.detail');
 mount('get', '/api/projects/p1/sessions', 'session.list');
 mount('get', '/api/providers/sessions/s1/messages', 'history.read');
+mount('get', '/api/session-hosts', 'session-hosts.list');
+mount('get', '/api/session-hosts/probe', 'session-hosts.show');
+mount('post', '/api/session-hosts/probe/start', 'session-hosts.start');
+mount('post', '/api/session-hosts/probe/close', 'session-hosts.close');
 app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
   if (error instanceof AppError) {
     response.status(error.statusCode).json({ success: false, error: { code: error.code, message: error.message } });
@@ -218,6 +222,40 @@ test('writer-retains-existing-ops: REST browse, WS send ack, MCP read tool', asy
   assert.equal(verdict.allowed, true, 'a Writer must keep the MCP read tool');
   assert.equal(verdict.role, 'writer');
   assert.equal(verdict.capability, 'metadata.read');
+});
+
+test('writer-retains-existing-ops: session-hosts start/close for Writer/Owner, refused for Reader', async () => {
+  const writer = await login('writer');
+  const owner = await login('owner');
+  const reader = await login('reader');
+
+  for (const [route, name] of [
+    ['/api/session-hosts/probe/start', 'session-hosts.start'],
+    ['/api/session-hosts/probe/close', 'session-hosts.close'],
+  ] as const) {
+    for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
+      const before = handlers[name] ?? 0;
+      const response = await fetch(`${base}${route}`, {
+        method: 'POST',
+        headers: { ...headersOf(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${label} POST ${route} must not be refused by the role gate`);
+      assert.equal(handlers[name], before + 1, `${label} POST ${route} must reach its handler`);
+    }
+
+    const refused = await fetch(`${base}${route}`, {
+      method: 'POST',
+      headers: { ...headersOf(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(refused.status, 403, `Reader POST ${route} must be refused`);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_FORBIDDEN',
+      `Reader POST ${route} must be a role denial, not an unclassified route`,
+    );
+  }
 });
 
 test('writer-denied-account-admin: four Owner actions refused over REST and WS, no side effect', async () => {
