@@ -1,7 +1,7 @@
 ---
 id: gap-session-hosts-rest-inventory-unclassified
 title: 共享实例 REST 清单把 /api/session-hosts 默认拒绝：Resident 标记、地址复制与 lifecycleMode 读数全部 403
-status: todo
+status: ready
 labels:
   - gap
   - defect
