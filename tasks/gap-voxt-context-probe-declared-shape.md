@@ -2,7 +2,7 @@
 id: gap-voxt-context-probe-declared-shape
 title: AC-541 判据回红：外部 context-probe 产物被 8 样本重跑改成 24 行，check-goal 硬钉 12
   行；改为声明形状+身份 fail-closed 校验并补齐同文原因
-status: todo
+status: ready
 labels:
   - gap
   - voxt
