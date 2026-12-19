@@ -11,8 +11,8 @@
  * - an explicit `control` press that lands during an in-flight page is queued
  *   (one slot, so three presses are still one page);
  * - the settle of that page serves the queued press exactly once;
- * - proximity and direction intent never queue — they are re-derived from the
- *   next report/gesture;
+ * - a repeat intent and a plain report never queue — the auto-load is a gesture
+ *   the reader can repeat, and a report never starts a page;
  * - the queue is dropped when the session changes, when the landing leaves no
  *   older page, and when the read fails, so a press can never be served
  *   against the wrong transcript or a dead page.
@@ -37,8 +37,8 @@ type ScrollInputs = Omit<ChatSessionScrollArgs, 'hooks'>;
 
 /** The pane geometry the dispatcher reads; two screens tall. */
 const CLIENT_HEIGHT = 400;
-/** Inside the two-screen prefetch band, so a proximity report asks for a page. */
-const BAND_SCROLL_TOP = 100;
+/** The loaded window's top edge, so an upward intent asks for a page. */
+const TOP_EDGE_SCROLL_TOP = 100;
 
 /** A pane whose only behaviour under test is its offset. */
 const pane = (scrollTop: number): HTMLDivElement =>
@@ -48,6 +48,8 @@ type Pending = { source: string; resolve: (value: boolean) => void; reject: (err
 
 type Harness = {
   press: () => void;
+  /** The direction intent the listener forwards at the loaded top. */
+  requestIntent: () => Promise<void>;
   reportProximity: (gestureRequestedOlderPage?: boolean) => Promise<void>;
   /** Resolves the oldest in-flight page read. */
   settle: (value: boolean) => void;
@@ -70,7 +72,7 @@ type Harness = {
  * artifact.
  */
 function harness(): Harness {
-  const container = pane(BAND_SCROLL_TOP);
+  const container = pane(TOP_EDGE_SCROLL_TOP);
   let sequence = 0;
   let sessionId = 'session-1';
   let slotHasMore = true;
@@ -133,6 +135,9 @@ function harness(): Harness {
 
   return {
     press: () => { runtime.getSnapshot().loadOlderPage(); },
+    requestIntent: async () => {
+      await requestOlderPageRef.current();
+    },
     reportProximity: async (gestureRequestedOlderPage = false) => {
       await sessionScrollHandlerRef.current(container, gestureRequestedOlderPage, false);
     },
@@ -164,8 +169,8 @@ function harness(): Harness {
 
 test('a press while a page is in flight is queued and served once when it settles', async () => {
   const h = harness();
-  const firstPage = h.reportProximity();
-  assert.equal(h.pending(), 1, 'the proximity report must start the in-flight page');
+  const firstPage = h.requestIntent();
+  assert.equal(h.pending(), 1, 'the intent at the top must start the in-flight page');
 
   h.press();
   h.press();
@@ -174,7 +179,7 @@ test('a press while a page is in flight is queued and served once when it settle
 
   h.settle(true);
   await h.flush();
-  assert.deepEqual(h.sources(), ['proximity', 'control'], 'the settle must serve exactly one queued control page');
+  assert.deepEqual(h.sources(), ['intent', 'control'], 'the settle must serve exactly one queued control page');
   assert.equal(h.pending(), 1, 'the queued page is now the in-flight one');
 
   h.settle(true);
@@ -183,21 +188,23 @@ test('a press while a page is in flight is queued and served once when it settle
   h.idle();
 });
 
-test('proximity and direction intent never queue behind an in-flight page', async () => {
+test('a repeat intent and a plain report never queue behind an in-flight page', async () => {
   const h = harness();
-  const firstPage = h.reportProximity();
+  const firstPage = h.requestIntent();
+  await h.requestIntent();
+  assert.equal(h.calls(), 1, 'a repeat intent must not start or queue a page');
   await h.reportProximity();
-  assert.equal(h.calls(), 1, 'a repeat proximity report must not start or queue a page');
+  assert.equal(h.calls(), 1, 'a plain report never starts a page');
 
   h.settle(true);
   await firstPage;
-  assert.deepEqual(h.sources(), ['proximity'], 'no control page may be invented from a proximity report');
+  assert.deepEqual(h.sources(), ['intent'], 'no control page may be invented from an intent or a report');
   h.idle();
 });
 
 test('a landing with no older page left drops the queued press', async () => {
   const h = harness();
-  const firstPage = h.reportProximity();
+  const firstPage = h.requestIntent();
   h.press();
   h.setSlotHasMore(false);
   h.setAllMessagesLoaded(true);
@@ -206,22 +213,22 @@ test('a landing with no older page left drops the queued press', async () => {
   await firstPage;
   await h.flush();
   assert.equal(h.calls(), 1, 'an exhausted landing must not serve the queued press');
-  assert.deepEqual(h.sources(), ['proximity']);
+  assert.deepEqual(h.sources(), ['intent']);
   h.idle();
 });
 
 test('a failed read drops the queued press', async () => {
   const h = harness();
-  const failing = h.reportProximity();
+  const failing = h.requestIntent();
   h.press();
 
   h.fail(new Error('older page read failed'));
   await assert.rejects(failing, /older page read failed/);
   await h.flush();
 
-  // The next page (from a fresh report) must not serve the press the failure
+  // The next page (from a fresh intent) must not serve the press the failure
   // left behind.
-  const secondPage = h.reportProximity();
+  const secondPage = h.requestIntent();
   h.settle(true);
   await secondPage;
   assert.equal(h.calls(), 2, 'the failed page’s queued press must not survive to the next landing');
@@ -230,7 +237,7 @@ test('a failed read drops the queued press', async () => {
 
 test('a session switch drops the queued press', async () => {
   const h = harness();
-  const firstPage = h.reportProximity();
+  const firstPage = h.requestIntent();
   h.press();
 
   h.setSession('session-2');
@@ -239,6 +246,6 @@ test('a session switch drops the queued press', async () => {
   await h.flush();
 
   assert.equal(h.calls(), 1, 'a press from the previous session must never be served');
-  assert.deepEqual(h.sources(), ['proximity']);
+  assert.deepEqual(h.sources(), ['intent']);
   h.idle();
 });

@@ -47,6 +47,10 @@ import { createStreamCommands } from '@/modules/chat-session/store/sessionStoreS
 import { createRealtimeCommands } from '@/modules/chat-session/store/sessionStoreRealtimeCommands';
 import { createDeliveryCommands } from '@/modules/chat-session/store/sessionStoreDeliveryCommands';
 import { createWindowCommands } from '@/modules/chat-session/store/sessionStoreWindowCommands';
+import {
+  createOlderPageOperationLedgerStore,
+  isOlderPageReadLatched,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
 
 export type { SessionStatus, SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
 export type { ScrubWindowPage } from '@/modules/chat-session/store/sessionStoreWindow';
@@ -116,6 +120,7 @@ export function createSessionStore() {
   const getOlderPageFailureSource = (sessionId: string): OlderPageFailureSource =>
     olderPageFailures.get(sessionId)?.source ?? 'older';
 
+  const olderPageOperations = createOlderPageOperationLedgerStore();
   const context: SessionStoreContext = {
     getSlot,
     findSlot,
@@ -130,7 +135,7 @@ export function createSessionStore() {
     fetchMore,
     refreshLatestFromServer,
     jumpToLatest,
-  } = createHistoryCommands(context);
+  } = createHistoryCommands(context, olderPageOperations);
   const { updateStreaming, finalizeStreaming, addResidentPending } = createStreamCommands(context);
   const { truncateAt, appendRealtime } = createRealtimeCommands(context);
   const { applyCommandLifecycle, applyDeliveries } = createDeliveryCommands(context);
@@ -140,7 +145,7 @@ export function createSessionStore() {
     applyScrubWindow,
     loadBefore,
     loadAfter,
-  } = createWindowCommands(context);
+  } = createWindowCommands(context, olderPageOperations);
 
   /**
    * Check if a session's data is stale (>30s old).
@@ -217,6 +222,10 @@ export function createSessionStore() {
     getOlderPageFailureSource,
     setOlderPageFailure,
     clearOlderPageFailure,
+    /** The request identity/attempts/outcome of the last older read, for review. */
+    getOlderPageOperation: (sessionId: string) => olderPageOperations.read(sessionId).current,
+    /** Whether the slot's current older-page cursor is under a latched failure. */
+    isOlderPageCursorLatched: (sessionId: string) => isOlderPageReadLatched(olderPageOperations, sessionId, slotMap.get(sessionId)),
     getTurnInterrupted,
     ensureOutline,
     fetchOutline,

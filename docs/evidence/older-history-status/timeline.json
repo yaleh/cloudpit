@@ -1,0 +1,31 @@
+{
+  "viewport": {
+    "width": 1200,
+    "height": 460
+  },
+  "phone": {
+    "width": 390,
+    "height": 844
+  },
+  "opened": {
+    "scrollTop": 1627,
+    "clientHeight": 236
+  },
+  "requestedAt": [
+    {
+      "offset": 20,
+      "t": 5570
+    }
+  ],
+  "loading": {
+    "now": 5710,
+    "kind": "loading",
+    "source": "page",
+    "text": "Loading older messages...",
+    "barState": "loading",
+    "shown": 20
+  },
+  "barVisibleDuringLoading": false,
+  "automaticAttempts": 2,
+  "retryAttempts": 1
+}

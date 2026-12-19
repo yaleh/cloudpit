@@ -952,6 +952,17 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // (~8.5x the healthy invocation and ~11x the cold round's pre-case cost), while AC-109's gate deadline
   // (`timeoutMs: 260000`) still outlasts it by 20 s so a crossing is written down before the gate kills it.
   'transcript-follow.spec.ts': 240_000,
+  // The transcript-browsing acceptance criterion (GOAL-069 / AC-546): four serial cases
+  // against the shared long fixture — top-edge paging with a held response and a takeover
+  // gesture, a persistent-5xx latch and an explicit Retry, a reload plus a workspace-tab
+  // reactivation, and two outline jumps with held window reads. Each case walks a real
+  // wheel to the loaded top and reads a ledger of requests/writes/inputs/frames, so the
+  // invocation is a cross-scenario walk rather than one arm. MEASURED on this worktree
+  // 2026-12-19: the first three cases reached the fourth at the default 55s ceiling, and
+  // the fourth needs its own two held window reads (2 × 1.5s) plus placement. 240_000 is
+  // the sibling transcript entry's value and clears the whole invocation ~4x while
+  // leaving the boot window (115s) and the browser launch inside it.
+  'transcript-browsing-acceptance.spec.ts': 240_000,
   // The MCP-settings criterion (GOAL-020 / AC-254): ONE shared Vite client warmed against a fresh
   // `VITE_CACHE_DIR`, a disabled-state server booted alongside that warm-up, and two serial cases driving a
   // real Chromium against a real backend with a throwaway data directory. The file has no entry here, so the

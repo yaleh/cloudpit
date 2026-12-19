@@ -20,7 +20,7 @@ export type { TurnInterruptedReading } from '@/modules/chat-session/utils/sessio
 export { INTERRUPTED_TOOL_RESULT_CONTENT } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 export { MarkdownWorkspaceContext } from '@/modules/chat-session/context/MarkdownWorkspaceContext';
 export { OLDER_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
-export { OLDER_PAGE_PREFETCH_VIEWPORTS } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+export { OLDER_PAGE_TOP_EDGE_PX } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 export { OUTLINE_PREVIEW_MAX_CHARS } from '@/modules/chat-session/store/sessionOutline';
 export { OUTLINE_REFRESH_TTL_MS } from '@/modules/chat-session/store/sessionOutline';
 export { RESIDENT_PENDING_MESSAGE_TYPE } from '@/modules/chat-session/hooks/useChatMessages';
@@ -63,9 +63,25 @@ export { findUnansweredUserTurn } from '@/modules/chat-session/hooks/useChatMess
 export { applyDerivedSendFailure } from '@/modules/chat-session/hooks/useChatMessages';
 export { applyTurnInterruptedToTranscript } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 export { planLatestPageBridge } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
-export { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+export { planOlderPageTopEdge } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 export type { OlderHistoryInput, OlderHistoryReading, OlderHistoryState } from '@/modules/chat-session/utils/session/history/olderHistoryState';
 export { selectOlderHistory } from '@/modules/chat-session/utils/session/history/olderHistoryState';
+export {
+  admitOlderPageOperation,
+  createOlderPageOperationLedger,
+  createOlderPageOperationLedgerStore,
+  isOlderPageOperationLatched,
+  isOlderPageReadLatched,
+  noteOlderPageAttempt,
+  olderPageCursorRevision,
+  settleOlderPageOperation,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+export type {
+  OlderPageOperationKey,
+  OlderPageReadStrategy,
+} from '@/modules/chat-session/store/sessionHistoryOperation';
+export type { OlderPageFetchResult } from '@/modules/chat-session/store/sessionOlderPageRead';
+export { createEmptySlot } from '@/modules/chat-session/store/sessionStoreSlot';
 export { previewOf } from '@/modules/chat-session/store/sessionOutline';
 export { projectInputOutline } from '@/modules/chat-session/store/sessionOutline';
 export { resolveTranscriptScrollDirection } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';

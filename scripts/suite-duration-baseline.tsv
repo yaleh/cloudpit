@@ -1029,3 +1029,9 @@
 1	server/modules/websocket/tests/pre-turn-error-frame.test.ts
 1	server/shared/tests/cli-installed.test.ts
 1	server/shared/tests/log-ring.test.ts
+
+# APPENDED AFTER ROUND 1924: server/modules/websocket/tests/shared-instance-wiring.test.ts
+# (gap-shared-instance-ws-gate-production-wiring, added 2026-12-18: the production
+# composition criterion; no green ledger round contains it yet). One isolated bare
+# run measured 2020 ms, so the row keeps a real reading below the top-8 slowest probe.
+2020	server/modules/websocket/tests/shared-instance-wiring.test.ts

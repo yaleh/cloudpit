@@ -377,8 +377,13 @@ describe('locale key sets', () => {
   // and `misc.waitingForOutput` to English and Simplified Chinese (task
   // gap-bash-running-row-expand-gated-on-output); the pin still catches any
   // later accidental add.
-  const EN_KEY_SET_DIGEST = '81fb30070b89fa4ca63ee1d0221c3f59ff5f82a8aa42e8a10ce775a8a4505762';
-  const ZH_KEY_SET_DIGEST = 'c37aa66fad6aefba561b1bd8b68236aeec6cc41f20cc33328b6fa8c3b0054496';
+  // Re-measured again on 2026-12-19 when the pane-level older-history status
+  // surface added `session.messages.olderPageErrorAll`, `showingHeld` and
+  // `allShown` so a failure or a local reveal cannot reuse the network copy
+  // (task gap-transcript-offscreen-history-status); the pin still catches any
+  // later accidental add.
+  const EN_KEY_SET_DIGEST = '307b61360da6e88ab9ae04f905647f29ba28abe65e16c189b03c043472189aec';
+  const ZH_KEY_SET_DIGEST = 'f7dc9d6bff970acd701db545c24fbea38ffc3dbab3ced384e25947b8fb93dca1';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

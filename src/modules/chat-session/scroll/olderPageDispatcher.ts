@@ -6,16 +6,20 @@
  * reads and plans with the pagination utilities in the history package, so the
  * dependency stays one-way (`scroll` -> `history`). It owns:
  *
- * - the proximity prefetch a pane scroll makes,
- * - direction intent read at a wheel/touch/key/scrollbar, and
- * - the explicit Load Earlier control.
+ * - direction intent read at a wheel/touch/key/scrollbar,
+ * - the explicit Load Earlier control, and
+ * - the armed hold that keeps one arrival from asking twice.
+ *
+ * A plain scroll report never starts a read. The automatic path triggers only when
+ * an upward gesture arrives at the loaded window's top edge (see
+ * `planOlderPageTopEdge`): ordinary mid-window scrolling, downward input and the
+ * app's own prepend restore are reports, not reaches for older rows.
  *
  * It also owns the one-slot queue an explicit press may occupy while a page is
- * already in flight. Only the explicit control queues: a proximity prefetch is
- * re-derived from the next scroll report, and direction intent is a gesture the
- * reader can repeat, so neither may turn an in-flight page into a second one.
- * The queue is an intent, not a request counter: a second press overwrites the
- * slot, so a burst is still one page.
+ * already in flight. Only the explicit control queues: direction intent is a
+ * gesture the reader can repeat, so it may not turn an in-flight page into a
+ * second one. The queue is an intent, not a request counter: a second press
+ * overwrites the slot, so a burst is still one page.
  *
  * The in-flight guard is checked here for all three sources, so a direct
  * gesture arriving while a page is on its way never issues a second one. The
@@ -29,7 +33,7 @@
  * skips that armed hold — one press means one page — but still respects
  * in-flight.
  */
-import { planOlderPagePrefetch } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
+import { planOlderPageTopEdge } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import type { TranscriptViewportAuthorization } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
 import type { MutableRef, ReactFreeHooks } from '@/shared/hooks/hookRuntime';
@@ -84,8 +88,6 @@ export type OlderPageDispatcher = {
   dispatchOlderPage: (
     container: HTMLDivElement,
     source: 'proximity' | 'intent' | 'control',
-    gestureRequestedOlderPage?: boolean,
-    programmatic?: boolean,
   ) => Promise<boolean>;
   /** Drops a queued explicit press without issuing it. */
   cancelQueuedOlderIntent: () => void;
@@ -163,8 +165,6 @@ export function createOlderPageDispatcher(args: OlderPageDispatcherArgs): OlderP
   const dispatchOlderPage = hooks.useCallback(async (
     container: HTMLDivElement,
     source: 'proximity' | 'intent' | 'control',
-    gestureRequestedOlderPage = false,
-    programmatic = false,
   ): Promise<boolean> => {
     if (!isActive || isJumpActive()) return false;
     if (isLoadingMoreRef.current || isLoadingMoreMessages) {
@@ -190,31 +190,26 @@ export function createOlderPageDispatcher(args: OlderPageDispatcherArgs): OlderP
     const newerGesture = hold !== null && inputSequence > hold.sequence;
     if (newerGesture) topLoadLockRef.current = null;
     if (source === 'proximity') {
-      // The prefetch arms a couple of screens above the top edge, so a steady scroll up has
-      // the next page in hand before the viewport reaches the loaded rows — the absolute
-      // `scrollTop < 100` it replaces only asked once the blank above the rows was already
-      // on screen. The armed position holds a second request for the same arrival and is
-      // released by the anchor restore the completed prepend lands with.
-      const prefetchPlan = planOlderPagePrefetch({
+      // A plain scroll report is not a reach for older rows: an ordinary mid-window
+      // scroll, a downward move and the app's own prepend restore all raise one.
+      // None of them may start a read. The one thing a report can do is release an
+      // armed arrival once the restore has carried the viewport below where the
+      // page was asked from — the position that re-arms the next upward gesture.
+      const plan = planOlderPageTopEdge({
         scrollTop: container.scrollTop,
-        clientHeight: container.clientHeight,
         armedAtScrollTop: newerGesture ? null : armedAt,
       });
-      if (prefetchPlan === 'release') {
-        topLoadLockRef.current = null;
-        return false;
-      }
-      // The app's own placement may release a held arrival, never start a read.
-      if (programmatic) return false;
-      if (prefetchPlan === 'hold') return false;
-      // The gesture that caused this report already asked for one page. As it
-      // keeps moving the pane after that page lands, its reports would otherwise
-      // re-trigger here once the armed position is released — one reach for old
-      // rows must not become a page per frame of its own momentum.
-      if (gestureRequestedOlderPage) return false;
-    } else if (source === 'intent' && armedAt !== null && !newerGesture) {
-      // Same arrival, still owed its restore: the gesture is not a new page.
+      if (plan === 'release') topLoadLockRef.current = null;
       return false;
+    } else if (source === 'intent') {
+      // Same arrival, still owed its restore: the gesture is not a new page.
+      if (armedAt !== null && !newerGesture) return false;
+      // Re-check the top edge at dispatch time. The intent listener gates first,
+      // so a gesture that has not arrived at the loaded window's top never reads.
+      if (planOlderPageTopEdge({
+        scrollTop: container.scrollTop,
+        armedAtScrollTop: null,
+      }) !== 'trigger') return false;
     }
 
     // Captured before the read: the anchor restore runs after the fetch lands,

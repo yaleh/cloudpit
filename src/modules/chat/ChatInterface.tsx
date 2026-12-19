@@ -5,8 +5,7 @@ import { ArrowDownIcon, PencilIcon } from 'lucide-react';
 import { NextTaskBanner, useTasksSettings } from '@/modules/task-master';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { invalidateProjectFileIndex, resolveFileIndexProjectId } from '@/modules/file-tree';
-import { PermissionContext } from '@/modules/chat-session';
-import { MarkdownWorkspaceContext } from '@/modules/chat-session';
+import { MarkdownWorkspaceContext, PermissionContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import { readModelOptionProviderId } from '@/shared/utils';
@@ -1490,6 +1489,7 @@ function ChatInterface({
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
             olderPageError={olderPageError}
+            olderPageFailureSource={sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') ?? 'older'}
             onRetryOlderPage={retryOlderPage}
             createDiff={createDiff}
             onFileOpen={onFileOpen}

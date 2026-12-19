@@ -322,7 +322,7 @@ const compositionTable = createCompositionTable([
         chatControl: chatControl,
         uiNavigations: mcpDeps.uiNavigations,
         cockpitHub: core.cockpitHub,
-        voiceRealtime: voiceHandler.voiceRealtime,
+        voiceRealtime: voiceHandler.voiceRealtime, resolveSharedInstance: () => httpRoutes.sharedInstance,
     }),
     createSettingsModule({ app, authenticateToken, serverSettings }),
     createQuayModule({ app, authenticateToken }),
