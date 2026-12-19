@@ -61,9 +61,9 @@ export const SETTINGS_SURFACE_LABELS = {
   browser: 'Browser',
   plugins: 'Plugins',
   notifications: 'Notifications',
-  sharedInstanceUsers: 'Users & Roles',
   about: 'About',
   diagnostics: 'Diagnostics',
+  sharedInstanceUsers: 'Users & Roles',
 };
 
 /** Old narrative that must not come back into the landing page. */

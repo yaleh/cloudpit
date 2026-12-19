@@ -629,6 +629,20 @@ test('e2e-lane false form: the lane block, not the command, is what blocks — a
   assert.doesNotMatch(r.stdout, new RegExp(escapeRe(E2E_SPEC)), 'the lane must not run on the scoped path');
 });
 
+// ── server seam (scripts/server-suite.sh): parallel server-only `npm run test:server` ───────────
+test('server seam: a positional server file runs alone, with the static/client/e2e phases skipped', () => {
+  const r = runSuite(['server/shared/tests/log-ring.test.ts'], { QUAY_TEST_STOP_AFTER: 'server' });
+  assert.equal(r.status, 0, `the server seam must run the file; stdout:\n${r.stdout}\nstderr:\n${r.stderr}`);
+  assert.match(
+    r.stdout,
+    /^__PERFILE__ duration_ms=\d+ server\/shared\/tests\/log-ring\.test\.ts passed=true end_ms=\d+$/m,
+    'the named server file must be the reported unit',
+  );
+  assert.doesNotMatch(r.stdout, /^__PERFILE__ duration_ms=\d+ (typecheck|lint) /m, 'static stages must be skipped');
+  assert.doesNotMatch(r.stdout, /e2e-start|session-lifecycle-scenario/, 'the e2e lane must be skipped');
+  assert.doesNotMatch(r.stdout, /client-.*\.test\.(ts|tsx)/, 'the client phase must be skipped');
+});
+
 // ── phase boundary timing (gap-suite-phase-boundary-timing) ───────────────────────────────────
 // The server-teardown -> e2e-launch span is only joinable if the FOUR control-flow positions each
 // emit a reading carrying the SAME run id on stderr. These pins are structural (a deleted call

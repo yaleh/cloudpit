@@ -39,6 +39,11 @@
 #                                  the server and client phases (the structural C1 check's seam).
 #      QUAY_TEST_STOP_AFTER=e2e       the complementary seam: run ONLY the e2e lane below, then
 #                                  report normally (skips the static stages and both heavy phases).
+#      QUAY_TEST_STOP_AFTER=server    run ONLY the server phase with the full collection (find +
+#                                  longest-first dispatch + the pool-red isolated re-run), skipping
+#                                  the static, client and e2e phases. This is the parallel seam
+#                                  scripts/server-suite.sh uses for `npm run test:server`; it keeps
+#                                  the npm entrypoint's historical server-only scope.
 #      QUAY_TEST_E2E_CMD=<cmd>        test seam: replace the e2e lane's command (default: the
 #                                  Scenario Runner browser spec through node_modules/.bin/playwright).
 #                                  It exists so the lane's pass/red plumbing can be exercised with a
@@ -1316,11 +1321,20 @@ fi
 # two static stages and skips the heavy phases — the structural parallel check's seam (AC5/AC6),
 # which never changes a verdict, only how much runs. `e2e` is its complement: it runs ONLY the e2e
 # lane, so the lane's pass/red plumbing can be exercised without paying for the whole suite.
-RUN_STATIC=1; RUN_HEAVY=1; RUN_E2E=1
+# `server` is the npm entrypoint's seam: the full server collection (longest-first dispatch and the
+# pool-red isolated re-run), with the static/client/e2e phases skipped so `npm test:server` keeps
+# its historical scope while gaining the parallel runner. See scripts/server-suite.sh.
+RUN_STATIC=1; RUN_HEAVY=1; RUN_E2E=1; RUN_CLIENT=1
 case "${QUAY_TEST_STOP_AFTER:-}" in
   stages) RUN_HEAVY=0 ;;
   e2e)    RUN_STATIC=0; RUN_HEAVY=0 ;;
+  server) RUN_STATIC=0; RUN_E2E=0; RUN_CLIENT=0 ;;
 esac
+# The seam is CONSUMED here: unset it before any stage spawns a child. The server phase runs each
+# test file as a child process, and `quay-test-script.test.ts` itself spawns nested `test.sh`
+# invocations; inheriting `server` would turn a nested full-run criterion into a recursive server
+# suite (measured 2026-12-19: `npm run test:server` stalled >2 min before the first per-file row).
+unset QUAY_TEST_STOP_AFTER
 
 # Static stages run only when the WHOLE tree is the target (the scoped path is the task's own
 # subset and skips them, as before). They are independent, so they run concurrently — C1.
@@ -1512,7 +1526,7 @@ if [ "$RUN_E2E" = "1" ] && [ ${#FILES[@]} -eq 0 ]; then
 fi
 
 # client: single vitest run, JSON report parsed per file
-if [ "$RUN_HEAVY" = "1" ] && [ ${#CLIENT_FILES[@]} -gt 0 ]; then
+if [ "$RUN_HEAVY" = "1" ] && [ "$RUN_CLIENT" = "1" ] && [ ${#CLIENT_FILES[@]} -gt 0 ]; then
   # This phase is ONE process whose whole span is a single silence: `--reporter=json`
   # writes the per-file report at the end, so neither stdout nor the report grows while
   # it runs. The heartbeat goes in here, at the phase's own start, so the silence the

@@ -126,7 +126,7 @@ Inside a session the tab strip shows these views:
 | Plugin tabs | Each enabled plugin's own view | The plugin is installed and enabled |
 
 Settings has 16 sections: Agents, Appearance, This device, Git, API & Tokens, Remote Access, Voice,
-Tasks, Inference, Cockpit, Browser, Plugins, Notifications, Users & Roles, About and Diagnostics.
+Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About, Diagnostics and Users & Roles.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data
