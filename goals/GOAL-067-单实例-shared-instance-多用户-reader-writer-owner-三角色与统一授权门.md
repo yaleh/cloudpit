@@ -1,12 +1,18 @@
 ---
 id: GOAL-067
 title: 单实例 Shared Instance 多用户：Reader/Writer/Owner 三角色与统一授权门
-status: active
+status: achieved
 kind: goal
 origin: 用户 yale 2026-12-18 明确同意创建并激活单实例 Shared Instance 多用户 Goal：Reader
   只读、Writer 现有操作、Owner 账号权限；统一 Principal/Capability/Authorization Gate；不做项目
   ACL/Workspace/多租户/Pitlane；单用户默认不变，shared-instance 显式启用。
 activatedAt: 2026-12-18T00:03:41.907Z
+statusLog:
+  - at: 2026-12-19T07:25:49.180Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
