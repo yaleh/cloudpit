@@ -2,7 +2,7 @@
 id: gap-voice-validation-scores-artifact-path-decouple-from-voxt
 title: GOAL-066/AC-531 判据回归：15 臂 scores 产物被 sibling AC-541 覆盖，改为 goal-066 独占路径并补
   fail-closed 身份校验
-status: ready
+status: done
 labels:
   - gap
   - voice
