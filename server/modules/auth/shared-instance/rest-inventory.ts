@@ -189,8 +189,31 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/discussions', 'POST', '/:id/return', 'write', 'sessions.update'],
   ['/api/discussions', '*', '*', 'write', null],
 
-  // Composition-table mounts with no classified operation yet.
+  // Quay: every reading is Reader-browsable project metadata (task/goal counts, lanes,
+  // session→task chain, mentions, the pinned interface conversation). The three mutation
+  // verbs — pinning that conversation and starting a task-history generation — are Writer
+  // operations; the trailing row keeps every unnamed quay shape refused.
+  ['/api/quay', 'GET', '/fleet-summary', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/resolve', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/summary', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/last-opened-session', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/initiatives', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/initiatives/:attentionId/counter-voice', 'read', 'metadata.read'],
+  ['/api/quay', 'POST', '/initiatives/:slug/decide', 'write', 'projects.update'],
+  ['/api/quay', 'GET', '/:projectId/interface-session', 'read', 'metadata.read'],
+  ['/api/quay', 'PUT', '/:projectId/interface-session', 'write', 'projects.update'],
+  ['/api/quay', 'DELETE', '/:projectId/interface-session', 'write', 'projects.update'],
+  ['/api/quay', 'GET', '/:projectId/status', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/:projectId/task-history-report', 'read', 'metadata.read'],
+  ['/api/quay', 'POST', '/:projectId/task-history-report/refresh', 'write', 'projects.update'],
+  ['/api/quay', 'GET', '/:projectId/task-history-report/generation', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/:projectId/snapshot', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/:projectId/session-task-chain', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/:projectId/session-mentions', 'read', 'metadata.read'],
+  ['/api/quay', 'GET', '/:projectId/lanes', 'read', 'metadata.read'],
   ['/api/quay', '*', '*', 'write', null],
+
+  // Composition-table mounts with no classified operation yet.
   ['/api/observation', '*', '*', 'write', null],
   ['/api/session-hosts', '*', '*', 'write', null],
   ['/api/debug-agent', '*', '*', 'write', null],

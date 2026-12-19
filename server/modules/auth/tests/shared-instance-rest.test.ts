@@ -83,6 +83,14 @@ const READER_GETS: readonly [string, string][] = [
   ['/api/user', 'metadata-user'],
   ['/api/assets/a.png', 'transcript-asset'],
   ['/api/git/status', 'project-git-status'],
+  ['/api/quay/fleet-summary', 'quay-fleet-summary'],
+  ['/api/quay/initiatives', 'quay-initiatives'],
+  ['/api/quay/p1/status', 'quay-status'],
+  ['/api/quay/p1/snapshot', 'quay-snapshot'],
+  ['/api/quay/p1/lanes', 'quay-lanes'],
+  ['/api/quay/p1/session-task-chain', 'quay-session-task-chain'],
+  ['/api/quay/p1/session-mentions', 'quay-session-mentions'],
+  ['/api/quay/p1/interface-session', 'quay-interface-session'],
 ];
 for (const [route, name] of READER_GETS) mountRoute('get', route, name);
 
@@ -97,6 +105,10 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
   ['post', '/api/file-tree/projects/p1/files/upload', 'file-upload'],
   ['put', '/api/settings/credentials', 'settings-write'],
   ['post', '/api/plugins/install', 'plugin-write'],
+  ['put', '/api/quay/p1/interface-session', 'quay-pin'],
+  ['delete', '/api/quay/p1/interface-session', 'quay-unpin'],
+  ['post', '/api/quay/p1/task-history-report/refresh', 'quay-report-refresh'],
+  ['post', '/api/quay/initiatives/i1/decide', 'quay-initiative-decide'],
 ];
 for (const [method, route, name] of WRITES) mountRoute(method, route, name);
 
@@ -223,6 +235,9 @@ test('Writer keeps project/session/file operations; Reader stays refused', async
     ['put', '/api/providers/sessions/s1', 'session-update'],
     ['delete', '/api/providers/sessions/s1', 'session-delete'],
     ['put', '/api/file-tree/projects/p1/file', 'file-write'],
+    ['put', '/api/quay/p1/interface-session', 'quay-pin'],
+    ['delete', '/api/quay/p1/interface-session', 'quay-unpin'],
+    ['post', '/api/quay/p1/task-history-report/refresh', 'quay-report-refresh'],
   ];
   for (const [method, route, name] of allowedWrites) {
     const writerResponse = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(writer, true), body: '{}' });
@@ -313,6 +328,15 @@ test('an unclassified route is refused for every role and leaks no path', async 
 
   const unauthenticated = await fetch(`${base}/api/fixture-unclassified`, { method: 'POST' });
   assert.equal(unauthenticated.status, 403, 'an unauthenticated unclassified request is still refused');
+
+  // The quay mount is classified per route, not widened wholesale: a quay shape with no row
+  // still falls through to that mount's default-deny row.
+  const quayUnknown = await fetch(`${base}/api/quay/p1/unknown-shape`, { headers: { cookie: owner.cookie } });
+  assert.equal(quayUnknown.status, 403, 'an unnamed quay route stays refused even for the Owner');
+  assert.equal(
+    ((await quayUnknown.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+  );
 });
 
 test('a classified route without a Principal is refused 401', async () => {
