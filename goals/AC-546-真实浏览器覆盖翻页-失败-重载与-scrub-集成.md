@@ -1,7 +1,7 @@
 ---
 id: AC-546
 title: 真实浏览器覆盖翻页、失败、重载与 scrub 集成
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-069
 criterion: npx playwright test e2e/transcript-browsing-acceptance.spec.ts
@@ -18,6 +18,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-19T08:51:18.005Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
