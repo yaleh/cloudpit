@@ -53,6 +53,7 @@ MU-11 的独立审计 `scripts/shared-instance/security-audit.mjs` 把 F1（生�
 - scripts/shared-instance/security-audit.mjs
 - scripts/shared-instance/tests/security-audit.test.mjs
 - docs/security/shared-instance-audit.md
+- tasks/gap-shared-instance-audit-f1-stale-after-remediation.md
 
 ## ADR-007 暗轴记录
 
