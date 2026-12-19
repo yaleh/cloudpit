@@ -51,6 +51,9 @@ re-export 到 `@/shared/utils.js`；`discussion-records.ts` 与 `liaison-store.t
   ENOENT（缺文件即空 store）四个读数。
 - 棘轮：`architecture-ratchet` / `server-import-cycle-budget` / `cloudpit-goal-exit-gate` /
   `shared-domain-boundary` = 35 pass / 0 fail（scope=server cycles=0 maxScc=1；lineBudget pinned total 下降）。
+- 棘轮 pin 下调（本轮补）：共享抽取使 `discussion-records.ts` 307→279 行、`serialization/index.ts`
+  307→309 行，grandfathered 总行数 312730→312704；`architecture-ratchet-pin-freshness.test.ts`
+  + `architecture-ratchet.test.ts` = 13 pass / 0 fail（lineBudget pin=312704 measured=312704）。
 - `npx tsc --noEmit -p server/tsconfig.json` exit 0。
 
 ## Effect Prediction
@@ -74,4 +77,14 @@ re-export 到 `@/shared/utils.js`；`discussion-records.ts` 与 `liaison-store.t
 - `server/shared/utils/serialization/jsonl-store.ts`
 - `server/shared/utils/serialization/index.ts`
 - `server/shared/tests/shared-utils-helpers.test.ts`
+- `server/shared/tests/architecture-ratchet.baseline.json`
 - `tasks/gap-routine-architecture-analysis-dup-jsonl-row-readers-discussion-liaison.md`
+
+## Blocker
+
+**2026-12-19T03:20:43.025Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312730 measured=312704 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：690c9416-65ce-43dc-8bde-2c4d0fc7c961
+
