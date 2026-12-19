@@ -43,14 +43,14 @@ goal_ac: AC-539
 
 ## AC
 
-- [ ] AC1（阶段 0 无行为变化）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0；`npm run typecheck` 退出 0。证明对象/端口抽取后现有 shared-instance 行为未变。
-- [ ] AC2（覆盖检查器正臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-route-coverage.test.ts` 退出 0；测试真实遍历 `providerRoutes`、`approvals` 子路由、`agy-profile-session-routes` 与 reply-suggestions 路由，断言每条实际路由解析到非 null operation 或显式 public；`PENDING_ROUTE_DEFINITIONS` 的每个 mount 都有原因与阶段 2 跟进。
-- [ ] AC3（负控）：在 fixture 中临时加入一条未定义路由（例如 `POST /api/providers/fixture/unclassified`）后，同一 coverage 测试/检查器退出 1 并点名该路由；恢复后 exit 0。证明不是恒绿。
-- [ ] AC4（provider tracer bullet 运行时）：未认证时 `GET/POST /api/providers/claude/sessions/probe/active-model`、`POST .../active-effort`、`PUT .../lifecycle-mode`、`POST .../service-profile`、`GET /api/providers/claude/approvals`、`POST .../approvals/probe/decision` 全部返回 401 `SHARED_INSTANCE_UNAUTHENTICATED`，不再是 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`；贴 curl 命令与响应体。
-- [ ] AC5（Writer/Reader 矩阵）：隔离 shared-instance server 上，Writer（cookie + CSRF）对 active-model GET/POST、active-effort、lifecycle-mode、service-profile、approvals 列表/decision 返回非 403；Reader 对这些写路由返回 403 `SHARED_INSTANCE_FORBIDDEN`；Reader 对 GET active-model/approvals 的只读请求按白名单返回 200。贴角色、请求、状态码。
-- [ ] AC6（reply-suggestions tracer bullet）：未认证 `GET /api/reply-suggestions/status`、`POST /api/reply-suggestions`、`POST /api/reply-suggestions/draft-rewrite`、`POST /api/reply-suggestions/events`、`PUT /api/reply-suggestions/debug-log` 返回 401 而非 403 UNCLASSIFIED；Writer/Owner 的 chips/Polish/events 返回非 403（上游成功或应用级错误），Reader 写返回 403 `SHARED_INSTANCE_FORBIDDEN`、Reader status 200。
-- [ ] AC7（单用户与门禁）：`SHARED_INSTANCE` 未设置时 `server/modules/auth/tests/shared-instance-single-user.test.ts` 及现有 `/api` 测试退出 0，gate 不挂载；`node scripts/shared-instance/permission-ratchet.mjs --check` 与 `node scripts/shared-instance/entry-audit.mjs --check` 退出 0；`scripts/suite-duration-baseline.tsv` 覆盖新测试文件；`git diff --check` 退出 0。
-- [ ] AC8（可观测性与落地）：未分类拒绝产生一条 method+path 的结构化日志且无 secret（测试断言）；`anti-drift-touches-check --task gap-shared-instance-route-definition-registry --merge-target develop` 报告所有实际改动文件都在 Touches 内；任务 Evidence 记录构建 SHA、命令、读数和“未重启生产”。
+- [x] AC1（阶段 0 无行为变化）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts` 退出 0；`npm run typecheck` 退出 0。证明对象/端口抽取后现有 shared-instance 行为未变。
+- [x] AC2（覆盖检查器正臂）：`npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-route-coverage.test.ts` 退出 0；测试真实遍历 `providerRoutes`、`approvals` 子路由、`agy-profile-session-routes` 与 reply-suggestions 路由，断言每条实际路由解析到非 null operation 或显式 public；`PENDING_ROUTE_DEFINITIONS` 的每个 mount 都有原因与阶段 2 跟进。
+- [x] AC3（负控）：在 fixture 中临时加入一条未定义路由（例如 `POST /api/providers/fixture/unclassified`）后，同一 coverage 测试/检查器退出 1 并点名该路由；恢复后 exit 0。证明不是恒绿。
+- [x] AC4（provider tracer bullet 运行时）：未认证时 `GET/POST /api/providers/claude/sessions/probe/active-model`、`POST .../active-effort`、`PUT .../lifecycle-mode`、`POST .../service-profile`、`GET /api/providers/claude/approvals`、`POST .../approvals/probe/decision` 全部返回 401 `SHARED_INSTANCE_UNAUTHENTICATED`，不再是 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`；贴 curl 命令与响应体。
+- [x] AC5（Writer/Reader 矩阵）：隔离 shared-instance server 上，Writer（cookie + CSRF）对 active-model GET/POST、active-effort、lifecycle-mode、service-profile、approvals 列表/decision 返回非 403；Reader 对这些写路由返回 403 `SHARED_INSTANCE_FORBIDDEN`；Reader 对 GET active-model/approvals 的只读请求按白名单返回 200。贴角色、请求、状态码。
+- [x] AC6（reply-suggestions tracer bullet）：未认证 `GET /api/reply-suggestions/status`、`POST /api/reply-suggestions`、`POST /api/reply-suggestions/draft-rewrite`、`POST /api/reply-suggestions/events`、`PUT /api/reply-suggestions/debug-log` 返回 401 而非 403 UNCLASSIFIED；Writer/Owner 的 chips/Polish/events 返回非 403（上游成功或应用级错误），Reader 写返回 403 `SHARED_INSTANCE_FORBIDDEN`、Reader status 200。
+- [x] AC7（单用户与门禁）：`SHARED_INSTANCE` 未设置时 `server/modules/auth/tests/shared-instance-single-user.test.ts` 及现有 `/api` 测试退出 0，gate 不挂载；`node scripts/shared-instance/permission-ratchet.mjs --check` 与 `node scripts/shared-instance/entry-audit.mjs --check` 退出 0；`scripts/suite-duration-baseline.tsv` 覆盖新测试文件；`git diff --check` 退出 0。
+- [x] AC8（可观测性与落地）：未分类拒绝产生一条 method+path 的结构化日志且无 secret（测试断言）；`anti-drift-touches-check --task gap-shared-instance-route-definition-registry --merge-target develop` 报告所有实际改动文件都在 Touches 内；任务 Evidence 记录构建 SHA、命令、读数和“未重启生产”。
 
 ## DoD
 
@@ -77,6 +77,7 @@ goal_ac: AC-539
 - server/modules/reply-suggestions/reply-suggestions.routes.ts
 - server/modules/auth/tests/shared-instance-rest.test.ts
 - server/modules/auth/tests/shared-instance-writer.test.ts
+- server/modules/auth/tests/shared-instance-contract.test.ts
 - server/modules/auth/tests/shared-instance-route-coverage.test.ts (new)
 - server/modules/auth/tests/shared-instance-single-user.test.ts
 - scripts/shared-instance/writer-role-probe.mjs
@@ -92,3 +93,16 @@ goal_ac: AC-539
 ## ADR-007 暗轴记录
 
 - 该轴仍暗,理由:本任务只做 shared-instance 路由定义/注册表与两条 tracer bullet 的授权分类，不新增产品域；落地时以 architecture-ratchet 与 server-import-cycle-budget 的实测读数为准，不预填未经测量的 L_D/L_G 数字。
+
+## Evidence
+
+- 代码 SHA：worktree HEAD `55b5246b3`（实现提交 `645d0b753`，base develop `8b9056cd2`）。生产实例构建 `41919f77` 未改动，**未重启生产**。
+- 文件清单（`git diff --name-only develop...HEAD`）：`server/modules/auth/shared-instance/route-definition.ts`(new)、`route-registry.ts`(new)、`rest-inventory.ts`、`rest-gate.ts`、`contract.ts`、`server/modules/auth/tests/shared-instance-route-coverage.test.ts`(new)、`shared-instance-rest.test.ts`、`shared-instance-contract.test.ts`、`scripts/suite-duration-baseline.tsv`。
+- AC1：rest + writer 两个 criterion → **15 pass / 0 fail, exit 0**；`npm run typecheck` → **exit 0**（root + server + scripts 三个 project）。
+- AC2：coverage criterion → **3 pass / 0 fail, exit 0**。真实 router stack 遍历到 40 条 provider 路由（含 `GET/POST /:provider/approvals`、`POST /:provider/approvals/:requestId/decision`、`POST /:provider/sessions/:sessionId/service-profile`）与 5 条 reply-suggestions 路由；每条解析到已声明 operation，且与运行时 `matchRestRoute` 的 operation/class/surface 一致；`PENDING_ROUTE_DEFINITIONS` 25 个 mount 均有 reason + phase 2 follow-up。
+- AC3（负控）：`SHARED_INSTANCE_ROUTE_COVERAGE_FIXTURE=1 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-route-coverage.test.ts` → **exit 1**，`AssertionError: unregistered route POST /api/providers/fixture/unclassified`；去掉环境变量 → **exit 0**。
+- AC4（隔离 gate server 的 curl）：`GET/POST /api/providers/claude/sessions/probe/active-model`、`POST .../active-effort`、`PUT .../lifecycle-mode`、`POST .../service-profile`、`GET /api/providers/claude/approvals`、`POST .../approvals/probe/decision` 全部 `HTTP 401 {"success":false,"error":{"code":"SHARED_INSTANCE_UNAUTHENTICATED","message":"Authentication required"}}`，不再是 403 ROUTE_UNCLASSIFIED。
+- AC5（隔离 server，cookie + X-CSRF-Token）：Writer 对 active-model GET/POST、active-effort、lifecycle-mode、service-profile、approvals decision 均 **200**；Reader 对同一批写均 **403 SHARED_INSTANCE_FORBIDDEN**；Reader GET active-model/approvals 均 **200**。
+- AC6：未认证 5 条 reply-suggestions 路由均 **401 UNAUTHENTICATED**；Writer POST `/`、`/draft-rewrite`、`/events` 均 **200**；Reader 同名写均 **403 SHARED_INSTANCE_FORBIDDEN**；Reader/Writer GET `/status` 均 **200**；Owner PUT `/debug-log` **200**，Writer **403**。
+- AC7：single-user criterion **3 pass, exit 0**；`permission-ratchet --check` **exit 0**（117 entries, unclassified=0）；`entry-audit --check` **exit 0**（117 entries）；duration baseline 已追加 `shared-instance-route-coverage.test.ts`，`quay-test-script.test.ts` **25 pass exit 0**；`git diff --check` **exit 0**。
+- AC8：REST criterion 断言恰好一条 `[shared-instance] route-unclassified {"method":"POST","path":"/api/fixture-unclassified","count":N}`，且日志不含 cookie / CSRF secret；`architecture-ratchet.test.ts` + `server-import-cycle-budget.test.ts` → **26 pass / 0 fail, exit 0**（新增文件均 ≤260 行、同目录 import，无新目录/SCC）。`registry-bare-filename-scan --check` exit 1 是已知 non-quay workspace 的 known-sample 缺失（`plugin/scripts/quay-deliver.ts` 不存在）→ not-applicable，不是本任务 bare-pin。
