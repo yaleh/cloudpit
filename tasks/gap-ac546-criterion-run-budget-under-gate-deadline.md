@@ -87,4 +87,6 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
 - e2e/support/transcriptEvidencePromotion.ts (仅当抽出账本提升纯函数时的新文件)
 - docs/evidence/transcript-browsing-acceptance/README.md
 - docs/evidence/transcript-browsing-acceptance/latest.json
+- docs/evidence/transcript-browsing-acceptance/run-*.json
+- docs/evidence/transcript-browsing-acceptance/run-*.png
 - tasks/gap-ac546-criterion-run-budget-under-gate-deadline.md
