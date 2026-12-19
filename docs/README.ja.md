@@ -266,3 +266,5 @@ Cloudpit は [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) �
 
 GNU Affero General Public License v3.0 またはそれ以降（AGPL-3.0-or-later）— 第 7 条の追加条項
 を含む全文は [LICENSE](../LICENSE) を参照してください。
+
+- [Shared Instance security model](./security/shared-instance.md) · [operations runbook](./operations/shared-instance.md)

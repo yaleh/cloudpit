@@ -260,3 +260,5 @@ derlenen Docker imajları upstream'e aittir, bu depoya değil. Çatala özgü ge
 
 GNU Affero General Public License v3.0 veya sonrası (AGPL-3.0-or-later) — Bölüm 7 kapsamındaki ek
 koşullar dahil tam metin için [LICENSE](../LICENSE) dosyasına bak.
+
+- [Shared Instance security model](./security/shared-instance.md) · [operations runbook](./operations/shared-instance.md)
