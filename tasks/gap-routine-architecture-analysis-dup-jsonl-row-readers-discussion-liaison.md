@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-dup-jsonl-row-readers-discussion-liaison
 title: "architecture-analysis: Fresh 2026-12-19 archguard duplicate scan of the
   server scope reports exactly 1 group (hash 52e19b19eaf72c41, 184 tokens / 16
   statements / 21 lines): readRow"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
