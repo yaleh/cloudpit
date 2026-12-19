@@ -107,17 +107,28 @@ try {
   await probe.close();
 }
 
+const expectedRows = samples.length * tiers.length;
+if (rows.length !== expectedRows) {
+  console.error(`context-probe: FAIL rows ${rows.length} != declared ${samples.length} samples x ${tiers.length} tiers (${expectedRows})`);
+  process.exit(1);
+}
+
 const bySample = new Map();
 for (const row of rows) {
   const bucket = bySample.get(row.sampleId) ?? [];
   bucket.push({ tier: row.tier, text: row.text });
   bySample.set(row.sampleId, bucket);
 }
-const distinct = [...bySample.entries()].map(([sampleId, outputs]) => ({
-  sampleId,
-  distinctOutputs: new Set(outputs.map((item) => item.text)).size,
-  outputs,
-}));
+const distinct = [...bySample.entries()].map(([sampleId, outputs]) => {
+  const distinctOutputs = new Set(outputs.map((item) => item.text)).size;
+  const identical = distinctOutputs === 1;
+  // Record an output-derived reason when all tiers produced the same text; never
+  // fabricate a difference. The criterion rejects identical tiers without a reason.
+  const reason = identical
+    ? `all three tiers returned identical text '${String(outputs[0]?.text ?? '').slice(0, 40)}'; no context-driven difference observed`
+    : null;
+  return { sampleId, distinctOutputs, identical, reason, outputs };
+});
 const projectHotwords = contexts['project-index-hotwords'];
 const oracleHotwords = contexts['oracle-hotwords'];
 const systemChecks = tiers.map((tier) => {
