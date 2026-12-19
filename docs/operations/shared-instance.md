@@ -86,6 +86,30 @@ Web UI changes need a running server. `cloudpit passwd` writes directly through 
 credential use cases the API uses — same scrypt hash, same policy, same atomic `session_version`
 bump — against the database file, so it also works while the server is stopped.
 
+### Through the Web UI / HTTP
+
+Settings → **Account** is the self-service surface for both install modes. In shared mode it calls:
+
+```bash
+# Self-service: prove the current password; the answer re-signs this browser.
+curl -s -b cookies.txt -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
+  -d '{"currentPassword":"<old>","newPassword":"<new>"}' \
+  http://127.0.0.1:3001/api/shared-instance/password
+
+# Owner reset of another account (Users & Roles): no current password of the target.
+curl -s -b cookies.txt -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
+  -d '{"newPassword":"<new>"}' \
+  http://127.0.0.1:3001/api/shared-instance/accounts/<id>/password
+```
+
+A wrong current password is `400` and does not end the session. A shared self-change answers a new
+cookie + CSRF token; every other session of that account is refused on its next request/frame, and
+an Owner reset closes the target's live sockets in this process (`4001`). The single-user mode
+exposes `POST /api/auth/password` instead; that route does not exist while `SHARED_INSTANCE` is on.
+CLI/MCP bearer tokens are not revoked by a password change.
+
+### With the server stopped
+
 ```bash
 # Self-service: prompts on the terminal; input is not echoed.
 cloudpit passwd                 # the only active account

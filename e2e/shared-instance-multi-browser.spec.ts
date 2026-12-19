@@ -23,6 +23,13 @@
  *  · Two identical approval decisions on the Writer's socket apply ONCE: one
  *    append-only ledger row (`shared_instance_approval_ledger`), attributable to the
  *    Writer's role/capability — read back from committed SQLite bytes.
+ *  · Password change (PW-05) through the real Settings surfaces: a Reader changes
+ *    their own password (wrong current password is 400 and does not sign them out;
+ *    the old password stops working, the new one logs in, another live Reader
+ *    context is refused on its next request) and the Owner resets the Writer from
+ *    Users & Roles (old cookie 401, live socket closed 4001, new password works);
+ *    Reader/Writer direct resets are refused 403, and the single-user
+ *    `POST /api/auth/password` route is absent in shared mode.
  *
  * One file spawns its own stack (server + Vite) on private ports, so it is
  * self-sufficient: the criterion's one-file invocation leaves Playwright's own
@@ -48,6 +55,9 @@ const VITE_BIN = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const PROVISION_SCRIPT = path.join(REPO_ROOT, 'scripts', 'shared-instance', 'provision-accounts.mjs');
 
 const PASSWORD = 'shared-instance-e2e-password';
+/** Replacement passwords the acceptance rotates through the REAL Settings surfaces. */
+const NEW_READER_PASSWORD = 'reader-changed-password';
+const NEW_WRITER_PASSWORD = 'writer-changed-password';
 const PROJECT_ID = 'mu12-project';
 const PROJECT_PATH = '/mu12-project';
 const SESSION_ID = 'mu12-session';
@@ -193,13 +203,18 @@ async function readHttp(response: { status(): number; text(): Promise<string> })
 }
 
 /** Signs one real browser context in through the shipped shared-instance login form. */
-async function loginThroughUi(context: BrowserContext, clientUrl: string, username: Session['username']): Promise<Session> {
+async function loginThroughUi(
+  context: BrowserContext,
+  clientUrl: string,
+  username: Session['username'],
+  password: string = PASSWORD,
+): Promise<Session> {
   const page = await context.newPage();
   await page.goto(clientUrl, { waitUntil: 'domcontentloaded' });
   const form = page.getByTestId('shared-instance-login-form');
   await form.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
   await page.locator('#username').fill(username);
-  await page.locator('#password').fill(PASSWORD);
+  await page.locator('#password').fill(password);
   const loginResponse = page.waitForResponse(
     (response) => response.url().includes('/api/shared-instance/login') && response.request().method() === 'POST',
     { timeout: CHILD_READY_TIMEOUT_MS },
@@ -259,6 +274,9 @@ async function openSocket(page: Page, serverPort: number): Promise<void> {
       close: { code: null, reason: '' },
     };
     (window as unknown as { __mu12Socket: unknown }).__mu12Socket = { socket, state };
+    // A revoked session may reload the page before the test reads the handle; persist
+    // the server's close verdict where a reload cannot lose it.
+    try { sessionStorage.removeItem('mu12-socket-close'); } catch { /* storage unavailable */ }
     socket.onmessage = (event) => {
       try {
         state.frames.push(JSON.parse(String(event.data)) as Record<string, unknown>);
@@ -268,6 +286,7 @@ async function openSocket(page: Page, serverPort: number): Promise<void> {
     };
     socket.onclose = (event) => {
       state.close = { code: event.code, reason: event.reason };
+      try { sessionStorage.setItem('mu12-socket-close', JSON.stringify(state.close)); } catch { /* storage unavailable */ }
     };
     socket.onopen = () => resolve();
     socket.onerror = () => reject(new Error('the browser WebSocket errored before opening'));
@@ -281,7 +300,27 @@ async function sendFrame(page: Page, frame: Record<string, unknown>): Promise<vo
 }
 
 async function socketState(page: Page): Promise<{ frames: Array<Record<string, unknown>>; close: { code: number | null; reason: string } }> {
-  return page.evaluate(() => (window as unknown as { __mu12Socket: { state: unknown } }).__mu12Socket.state);
+  return page.evaluate(() => {
+    const live = (window as unknown as { __mu12Socket?: { state?: { frames?: Array<Record<string, unknown>>; close?: { code: number | null; reason: string } } } }).__mu12Socket;
+    return live?.state ?? { frames: [], close: { code: null, reason: '' } };
+  });
+}
+
+/** Reads the close verdict from the live handle OR the reload-surviving sessionStorage copy. */
+async function readSocketClose(page: Page): Promise<{ code: number | null; reason: string }> {
+  return page.evaluate(() => {
+    try {
+      const stored = sessionStorage.getItem('mu12-socket-close');
+      if (stored !== null) {
+        const parsed = JSON.parse(stored) as { code?: unknown; reason?: unknown };
+        return { code: typeof parsed.code === 'number' ? parsed.code : null, reason: String(parsed.reason ?? '') };
+      }
+    } catch {
+      // Fall through to the live handle.
+    }
+    const live = (window as unknown as { __mu12Socket?: { state?: { close?: { code: number | null; reason: string } } } }).__mu12Socket;
+    return live?.state?.close ?? { code: null, reason: '' };
+  });
 }
 
 async function waitForDenial(page: Page, frameType: string): Promise<Record<string, unknown>> {
@@ -310,6 +349,102 @@ async function expectNoDenial(page: Page, frameType: string, settleMs = 700): Pr
   expect(denied, `an allowed "${frameType}" frame must not be refused`).toEqual([]);
 }
 
+/** Waits for the gate's revocation to close the context's live socket, and returns the close frame. */
+async function waitForSocketClose(page: Page, timeoutMs = WS_FRAME_TIMEOUT_MS): Promise<{ code: number | null; reason: string }> {
+  const deadline = Date.now() + timeoutMs;
+  let close: { code: number | null; reason: string } = { code: null, reason: '' };
+  while (Date.now() < deadline) {
+    close = await readSocketClose(page);
+    if (close.code !== null) return close;
+    await page.waitForTimeout(100);
+  }
+  return close;
+}
+
+/** Signs in through the REAL shared-instance login route in a throwaway request context. */
+async function loginReading(
+  serverUrl: string,
+  username: string,
+  password: string,
+): Promise<{ status: number; setCookie: string; reading: HttpReading }> {
+  const context = await playwrightRequest.newContext();
+  try {
+    const response = await context.post(`${serverUrl}/api/shared-instance/login`, {
+      data: { username, password },
+      failOnStatusCode: false,
+    });
+    return {
+      status: response.status(),
+      setCookie: response.headers()['set-cookie'] ?? '',
+      reading: await readHttp(response),
+    };
+  } finally {
+    await context.dispose();
+  }
+}
+
+/** Opens the Settings dialog on one named tab through the shipped sidebar. */
+async function openSettingsTab(session: Session, tab: 'account' | 'sharedInstanceUsers'): Promise<void> {
+  await session.page.locator('[data-testid="open-settings"]:visible').click();
+  const tabButton = session.page.locator(`[data-settings-tab="${tab}"]:visible`);
+  await tabButton.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+  await tabButton.click();
+}
+
+/** Fills and submits the Account tab's password form, returning the server's own answer. */
+async function submitPasswordForm(page: Page, currentPassword: string, newPassword: string): Promise<HttpReading> {
+  const form = page.getByTestId('account-password-form');
+  await form.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+  await form.locator('input[name="currentPassword"]').fill(currentPassword);
+  await form.locator('input[name="newPassword"]').fill(newPassword);
+  await form.locator('input[name="confirmPassword"]').fill(newPassword);
+  const answered = page.waitForResponse(
+    (response) => response.url().includes('/api/shared-instance/password') && response.request().method() === 'POST',
+    { timeout: CHILD_READY_TIMEOUT_MS },
+  );
+  await form.locator('button[type="submit"]').click();
+  return readHttp(await answered);
+}
+
+/** Reads the CSRF token the shared-instance hook publishes into session storage. */
+async function readCsrf(page: Page): Promise<string> {
+  return page.evaluate(() => sessionStorage.getItem('shared-instance-csrf') ?? '');
+}
+
+/** Waits for a self change to adopt the NEW cookie's CSRF token into this browser. */
+async function waitForCsrfChange(page: Page, previous: string): Promise<string> {
+  await page.waitForFunction(
+    (old) => {
+      const next = sessionStorage.getItem('shared-instance-csrf');
+      return next !== null && next !== old;
+    },
+    previous,
+    { timeout: CHILD_READY_TIMEOUT_MS },
+  );
+  return readCsrf(page);
+}
+
+/** Resets another account through the Owner's Users & Roles dialog, returning the REST answer. */
+async function resetPasswordThroughUi(owner: Session, targetId: number, newPassword: string): Promise<HttpReading> {
+  await openSettingsTab(owner, 'sharedInstanceUsers');
+  const row = owner.page.getByTestId(`shared-instance-account-${targetId}`);
+  await row.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+  await row.getByTestId(`shared-instance-account-${targetId}-reset-password`).click();
+  const dialog = owner.page.getByTestId('shared-instance-reset-password-dialog');
+  await dialog.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+  await dialog.locator('input[name="resetPassword"]').fill(newPassword);
+  await dialog.locator('input[name="resetPasswordConfirm"]').fill(newPassword);
+  const answered = owner.page.waitForResponse(
+    (response) => response.url().includes(`/api/shared-instance/accounts/${targetId}/password`)
+      && response.request().method() === 'POST',
+    { timeout: CHILD_READY_TIMEOUT_MS },
+  );
+  await dialog.locator('button[type="submit"]').click();
+  const reading = await readHttp(await answered);
+  await dialog.waitFor({ state: 'hidden', timeout: CHILD_READY_TIMEOUT_MS });
+  return reading;
+}
+
 test('three real browsers: Reader browse/write denial, Writer operations, Owner revocation, one approval row', async ({ browser }) => {
   test.setTimeout(300_000);
   const dataDir = fs.mkdtempSync(path.join(process.env.QUAY_E2E_DATA_DIR ?? os.tmpdir(), 'shared-instance-multi-browser-'));
@@ -324,7 +459,7 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
   const contexts: BrowserContext[] = [];
   const readings: Record<string, unknown> = {
     mode: 'shared-instance',
-    runner: 'playwright chromium, 3 browser contexts',
+    runner: 'playwright chromium, 4 browser contexts (Reader x2, Writer, Owner)',
     buildSha: buildSha(),
     serverUrl,
     clientUrl,
@@ -404,11 +539,16 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
     contexts.push(writerContext);
     const ownerContext = await browser.newContext();
     contexts.push(ownerContext);
+    // A SECOND real Reader context, signed in before the password change: its stale
+    // cookie is what the next-request assertion checks after the session is re-signed.
+    const readerOtherContext = await browser.newContext();
+    contexts.push(readerOtherContext);
     const reader = await loginThroughUi(readerContext, clientUrl, 'reader');
-    const writer = await loginThroughUi(writerContext, clientUrl, 'writer');
+    let writer = await loginThroughUi(writerContext, clientUrl, 'writer');
     const owner = await loginThroughUi(ownerContext, clientUrl, 'owner');
-    expect([reader.role, writer.role, owner.role]).toEqual(['reader', 'writer', 'owner']);
-    readings.signedIn = { reader: reader.role, writer: writer.role, owner: owner.role };
+    const readerOther = await loginThroughUi(readerOtherContext, clientUrl, 'reader');
+    expect([reader.role, writer.role, owner.role, readerOther.role]).toEqual(['reader', 'writer', 'owner', 'reader']);
+    readings.signedIn = { reader: reader.role, writer: writer.role, owner: owner.role, readerOther: readerOther.role };
 
     // ---- Reader: browse is allowed, every write is refused server-side ----------
     const browse: Record<string, unknown> = {};
@@ -498,6 +638,103 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
       if (account === undefined) throw new Error(`account "${username}" is missing from the Owner listing`);
       return account.id;
     };
+    const writerId = idOf('writer');
+
+    // ---- Password change: self-service, Owner reset, next-request revocation ----
+    // The three browser contexts meet the REAL Settings surfaces; every verdict below
+    // is the server's status/code, and the stale-cookie readings come from a second
+    // real Reader context signed in before the change.
+    const password: Record<string, unknown> = {};
+
+    // The reset route is Owner-only at the gate: the UI hides it, but a direct POST
+    // from either browser role is refused 403 before the handler.
+    const readerResetAttempt = await call(reader, clientUrl, 'POST', `/api/shared-instance/accounts/${writerId}/password`, {
+      csrf: true,
+      data: { newPassword: 'reader-reset-attempt' },
+    });
+    expectRefused(readerResetAttempt, 'Reader resetting another account');
+    const writerResetAttempt = await call(writer, clientUrl, 'POST', `/api/shared-instance/accounts/${idOf('reader')}/password`, {
+      csrf: true,
+      data: { newPassword: 'writer-reset-attempt' },
+    });
+    expectRefused(writerResetAttempt, 'Writer resetting another account');
+
+    // Reader: Settings → Account, wrong current password first (400, still signed in),
+    // then the real change (200). The reader's Settings sidebar keeps only Reader tabs.
+    await openSettingsTab(reader, 'account');
+    const readerTabs = await reader.page.locator('[data-settings-tab]').evaluateAll((elements) =>
+      elements
+        .filter((element) => (element as HTMLElement).offsetParent !== null)
+        .map((element) => element.getAttribute('data-settings-tab')),
+    );
+    expect(readerTabs, 'Reader keeps the Account tab').toContain('account');
+    expect(readerTabs, 'Reader has no Users & Roles tab').not.toContain('sharedInstanceUsers');
+
+    const wrongCurrent = await submitPasswordForm(reader.page, 'definitely-wrong-current', NEW_READER_PASSWORD);
+    expect(wrongCurrent.status, 'a wrong current password is 400, not 401').toBe(400);
+    expect(wrongCurrent.body?.error?.code).toBe('SHARED_INSTANCE_PASSWORD_CURRENT_INVALID');
+    await expect(reader.page.getByTestId('account-error')).toHaveAttribute('data-code', 'invalidCurrent');
+    const afterWrongCurrent = await call(reader, clientUrl, 'GET', '/api/shared-instance/session');
+    expect(afterWrongCurrent.status, 'a wrong current password does not sign the Reader out').toBe(200);
+
+    const readerChanged = await submitPasswordForm(reader.page, PASSWORD, NEW_READER_PASSWORD);
+    expect(readerChanged.status, 'Reader changes their own password').toBe(200);
+    expect(readerChanged.body?.success).toBe(true);
+    expect(readerChanged.body?.role).toBe('reader');
+    await expect(reader.page.getByTestId('account-success')).toBeVisible();
+    reader.csrf = await waitForCsrfChange(reader.page, reader.csrf);
+    const afterReaderChange = await call(reader, clientUrl, 'GET', '/api/shared-instance/session');
+    expect(afterReaderChange.status, 'the re-signed Reader browser stays signed in').toBe(200);
+
+    const oldReaderLogin = await loginReading(serverUrl, 'reader', PASSWORD);
+    expect(oldReaderLogin.status, 'the old Reader password is refused').toBe(401);
+    const newReaderLogin = await loginReading(serverUrl, 'reader', NEW_READER_PASSWORD);
+    expect(newReaderLogin.status, 'the new Reader password logs in').toBe(200);
+    expect(newReaderLogin.setCookie, 'the successful login sets the shared cookie').toContain('cp_shared_session=');
+    const readerOtherAfter = await call(readerOther, clientUrl, 'GET', '/api/projects?skipSynchronization=1');
+    expect(readerOtherAfter.status, 'another Reader context is refused on its next request').toBe(401);
+    password.readerSelf = {
+      wrongCurrent: wrongCurrent.status,
+      afterWrongCurrent: afterWrongCurrent.status,
+      changed: readerChanged.status,
+      afterChange: afterReaderChange.status,
+      oldPasswordLogin: oldReaderLogin.status,
+      newPasswordLogin: newReaderLogin.status,
+      otherContextNextRequest: readerOtherAfter.status,
+      readerTabs,
+    };
+
+    // Owner resets Writer through Users & Roles. The target's next request is 401 and
+    // its live socket is closed by the revocation fan-out; the new password logs in.
+    const writerReset = await resetPasswordThroughUi(owner, writerId, NEW_WRITER_PASSWORD);
+    expect(writerReset.status, 'Owner resets the Writer password').toBe(200);
+    expect(writerReset.body?.success).toBe(true);
+    const writerOldCookie = await call(writer, clientUrl, 'GET', '/api/projects?skipSynchronization=1');
+    expect(writerOldCookie.status, 'the reset Writer cookie is refused on its next request').toBe(401);
+    const writerSocketAfterReset = await waitForSocketClose(writer.page);
+    expect(writerSocketAfterReset.code, 'the reset Writer live socket is closed').toBe(4001);
+    const oldWriterLogin = await loginReading(serverUrl, 'writer', PASSWORD);
+    expect(oldWriterLogin.status, 'the old Writer password is refused').toBe(401);
+    const newWriterLogin = await loginReading(serverUrl, 'writer', NEW_WRITER_PASSWORD);
+    expect(newWriterLogin.status, 'the new Writer password logs in').toBe(200);
+
+    // Restore a live Writer session for the demotion readings below.
+    writer = await loginThroughUi(writerContext, clientUrl, 'writer', NEW_WRITER_PASSWORD);
+    password.ownerReset = {
+      reset: writerReset.status,
+      oldCookieNextRequest: writerOldCookie.status,
+      liveSocketClose: writerSocketAfterReset,
+      oldPasswordLogin: oldWriterLogin.status,
+      newPasswordLogin: newWriterLogin.status,
+    };
+
+    // Shared mode does not mount the single-user change route at all.
+    const singleUserPassword = await call(owner, clientUrl, 'POST', '/api/auth/password', {
+      data: { currentPassword: PASSWORD, newPassword: 'not-used-in-shared-mode' },
+    });
+    expect(singleUserPassword.status, 'the single-user password route is unavailable in shared mode').toBe(404);
+    password.singleUserRouteInSharedMode = { status: singleUserPassword.status };
+    readings.passwordChange = password;
 
     // A CLI token is bound to Writer: it works WITHOUT a cookie, and revocation is next-request.
     // (Run AFTER the demotion/socket readings: MU-03's revocation closes every live connection
@@ -520,27 +757,17 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
     expect(disabledReader.status, 'Owner disables Reader').toBe(200);
     const readerAfterDisable = await call(reader, clientUrl, 'GET', '/api/projects');
     expect(readerAfterDisable.status, 'the disabled Reader cookie is refused on its next request').toBe(401);
-    const closeDeadline = Date.now() + WS_FRAME_TIMEOUT_MS;
-    let readerClose: { code: number | null; reason: string } = { code: null, reason: '' };
-    while (Date.now() < closeDeadline) {
-      readerClose = (await socketState(reader.page)).close;
-      if (readerClose.code !== null) break;
-      await reader.page.waitForTimeout(100);
-    }
+    const readerClose = await waitForSocketClose(reader.page);
     expect(readerClose.code, 'disable closes the live Reader socket').toBe(4001);
 
     // Downgrade takes effect immediately: the live Writer socket is closed (revocation
     // fan-out covers role changes), and a NEW socket bound as Reader is refused the
-    // approval frame while REST browse still works.
+    // approval frame while REST browse still works. The Writer re-signed in after the
+    // Owner reset, so open its socket again for the demotion reading.
+    await openSocket(writer.page, serverPort);
     const demoted = await call(owner, clientUrl, 'PATCH', `/api/shared-instance/accounts/${idOf('writer')}/role`, { csrf: true, data: { role: 'reader' } });
     expect(demoted.status, 'Owner demotes Writer to Reader').toBe(200);
-    const demoteCloseDeadline = Date.now() + WS_FRAME_TIMEOUT_MS;
-    let writerClose: { code: number | null; reason: string } = { code: null, reason: '' };
-    while (Date.now() < demoteCloseDeadline) {
-      writerClose = (await socketState(writer.page)).close;
-      if (writerClose.code !== null) break;
-      await writer.page.waitForTimeout(100);
-    }
+    const writerClose = await waitForSocketClose(writer.page);
     expect(writerClose.code, 'a role change closes the live Writer socket').toBe(4001);
     const writerAfterDemote = await call(writer, clientUrl, 'PUT', `/api/projects/${PROJECT_ID}/session-filter`, { csrf: true, data: { hide: ['^after-demote-'] } });
     expectRefused(writerAfterDemote, 'the demoted Writer write');

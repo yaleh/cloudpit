@@ -26,12 +26,12 @@ discovers the same entries from source and fails closed when the two disagree:
 `--json` prints the normalized inventory (`counts` plus sorted `entries`); the counts today are:
 
 ```
-rest mounts: 50
+rest mounts: 51
 websocket paths: 5
 websocket message types: 18
 MCP tools: 38
 process entries (implicit launch + port forwarding): 5
-total: 116
+total: 117
 ```
 
 ## Roles and Reader policy vocabulary
@@ -70,6 +70,7 @@ trusted with it.
 | /api/cockpit/cards | `server/http-routes-wiring.ts:176` | jwt | mixed | allow-read-only | owner | open-card projection; the one confirmation write drives an action |
 | /api/commands | `server/http-routes-wiring.ts:171` | jwt | read | allow | writer | reads slash-command definitions from project directories |
 | /api/debug-agent | `server/modules/debug-agent/debug-agent.gate.ts:155` | jwt | write | deny | owner | arms debug scenarios, fakes the clock/queue, opens unattended turns; only mounted when DEBUG_AGENT is on |
+| /api/discussions | `server/http-routes-wiring.ts:248` | jwt | mixed | allow-read-only | writer | read-only discussion listing and by-session read; creating one forks a provider session; end/continue/open/return write the discussion record |
 | /api/diagnostics | `server/http-routes-wiring.ts:325` | jwt | read | deny | owner | diagnostics bundle and log-ring reads; content can include transcript text and local paths |
 | /api/file-tree | `server/http-routes-wiring.ts:150` | jwt | mixed | allow-read-only | writer | browse project files and filesystem; create folder; write file; rename; delete |
 | /api/git | `server/http-routes-wiring.ts:162` | jwt | mixed | allow-read-only | writer | read git status/log/diff; commit, branch, checkout (spawns git in project dirs) |
@@ -109,6 +110,23 @@ trusted with it.
 | error-middleware | `server/mcp-gateway-oauth-wiring.ts:565` | none | middleware | n/a | service | translates thrown errors to responses (4-argument error handler) |
 | /.well-known/oauth-* | `server/modules/mcp-gateway/oauth-metadata.mount.ts:57` | none | read | allow | service | serves the .well-known OAuth authorization-server/resource metadata |
 | static-assets | `server/mcp-gateway-oauth-wiring.ts:554` | none | static | allow | service | serves dist/public and the SPA catch-all for non-API paths |
+
+### Password change and reset subroutes (PW-05)
+
+These are subroutes of mounts already enumerated above (`/api/shared-instance` and `/api/auth`),
+so they add no mount row; they are listed here because they are identity/credential writes with a
+Reader-facing decision. All three verify a current password or an Owner capability; none of them
+is a UI-gated action.
+
+| Entry | file:line | Auth today | Class | Reader | Writer/Owner | Side effects |
+| --- | --- | --- | --- | --- | --- | --- |
+| POST /api/shared-instance/password | `server/modules/auth/auth.routes.ts:187` | shared session cookie or CLI/MCP token + `x-csrf-token` | write | allow (self only; must prove the current password) | owner | verifies the current password, writes the scrypt hash + `session_version` in one row, re-signs the acting browser's cookie/CSRF; other sessions answer `401` on their next request/frame |
+| POST /api/shared-instance/accounts/:userId/password | `server/modules/auth/auth.routes.ts:199` | shared session cookie or CLI/MCP token + `x-csrf-token`; Owner capability `account.manage` (`accounts.reset-password`) | write | deny (`403` before the handler) | owner | atomic hash + `session_version` write; `password-changed` revocation fan-out closes the target's live sockets (`4001`); target must log in again; Owner self-reset is `400` |
+| POST /api/auth/password | `server/modules/auth/auth.routes.ts:92` | single-user JWT (`authenticateToken`) | write | n/a (single-user has one account; route is not mounted while `SHARED_INSTANCE` is on) | owner (the local account) | verifies the current password and returns a replacement JWT; wrong current password `400`, no token |
+
+Shared-mode self-change answers `400 SHARED_INSTANCE_PASSWORD_CURRENT_INVALID` for a wrong current
+password and reserves `401` for a missing/invalid session; the route-level evidence is the real
+three-browser criterion (`e2e/shared-instance-multi-browser.spec.ts`).
 
 ## WebSocket surfaces
 
@@ -365,6 +383,6 @@ What remains for the next task (`未分类默认拒绝`):
 Add a row in the same change that adds a mount, a socket message or an MCP tool. The checker
 will name an unregistered entry by `file:line` and path, so the omission is mechanical rather
 than a review habit. The shipped counts are the baseline the next task starts from:
-49 REST mounts, 5 WebSocket paths, 18 inbound WebSocket message types, 38 MCP tools and 5
+51 REST mounts, 5 WebSocket paths, 18 inbound WebSocket message types, 38 MCP tools and 5
 process entries.
 

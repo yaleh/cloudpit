@@ -8,7 +8,9 @@
  *   2. `npm test`                                   — the repository's full suite
  *                                                     (server node:test + scripts)
  *   3. the real three-browser browser criterion     — `e2e/shared-instance-multi-browser.spec.ts`,
- *                                                     through the local Playwright CLI
+ *                                                     through the local Playwright CLI; it covers
+ *                                                     role refusals, account management AND the
+ *                                                     password self-change / Owner-reset paths
  *
  * It runs the suites FAIL-FAST, in that order, and reports each step's exit code
  * and wall clock on stdout. A step that reds stops the run: a later suite cannot

@@ -111,6 +111,55 @@ the **next request or frame**, with no server restart and no cache:
   with close code `4001` (reason `revoked`); a frame from an identity that has disappeared is
   refused as well.
 
+## Password change and recovery
+
+A password can be replaced without stopping the server, and recovered without a successful login
+when the server is stopped. Both paths use the same credential write: the composite verifier, the
+same scrypt hash for every new write, and one SQL statement that updates `password_hash` and bumps
+`session_version` together.
+
+| Path | Route / command | Who | Requires |
+| --- | --- | --- | --- |
+| Self-service (shared) | `POST /api/shared-instance/password` | any signed-in role, Reader included | the current password |
+| Owner reset (shared) | `POST /api/shared-instance/accounts/:userId/password` | Owner | Owner capability; no current password of the target |
+| Self-service (single-user) | `POST /api/auth/password` | the one local account | the current password; this route is **not mounted** in shared mode |
+| Local recovery | `cloudpit passwd` / `cloudpit passwd --user <name> --reset` | whoever can read/write `auth.db` | TTY input or `--password-stdin`; `--reset` uses a local service principal through the Owner gate |
+
+Semantics:
+
+- **Current password required for self-service.** A wrong current password is `400`
+  `SHARED_INSTANCE_PASSWORD_CURRENT_INVALID` (single-user answers its own `400`); it is not `401`.
+  `401` is reserved for "no or invalid session", so a mistyped current password never logs the
+  browser out. Policy refusals (empty, shorter than six characters, unchanged) are `400` with a
+  stable code as well.
+- **The current browser is re-signed.** A successful shared self-change returns a new
+  `cp_shared_session` cookie and CSRF token, so the browser that made the change stays signed in.
+  Every other session of that account (including another browser context and the CLI's cookie
+  sessions) is refused on its **next** request or WebSocket frame because its `session_version`
+  no longer matches.
+- **Owner resets force the target to sign in again.** `resetByOwner` writes the same atomic row and
+  fans out a `password-changed` revocation; in the server process that closes the target's live
+  WebSockets with close code `4001`. A Reader may change their **own** password but cannot reset
+  anyone else; an Owner cannot reset themselves through this route (`400`) and must prove the
+  current password instead.
+- **Tokens are not auto-revoked.** CLI/MCP bearer tokens are explicit credentials and do not read
+  `session_version`, so a password change neither extends nor revokes them. Revoke a token with
+  `DELETE /api/shared-instance/tokens/:tokenId`.
+- **The CLI is a separate process.** `cloudpit passwd` writes the same database row and is the
+  recovery path while the service is stopped, but it cannot close sockets the server already
+  holds. Its effect is "next request or frame", not "all connections dropped immediately"; the
+  next frame of a cookie session is refused. See the
+  [operations runbook](../operations/shared-instance.md#change-a-password--local-recovery).
+- **bcrypt/scrypt migration.** The one composite verifier accepts legacy bcrypt
+  (`$2a$`/`$2b$`/`$2y$`) and the `scrypt$...` form written by provisioning, account creation and
+  every change. Verification is read-only and never rehashes automatically, so switching a live
+  bcrypt database to `SHARED_INSTANCE=1` no longer locks the original Owner out; the old hash keeps
+  working until that password is explicitly changed.
+- **Rollback and backup.** Back up `auth.db` and its `-wal`/`-shm` siblings before a reset: a reset
+  is irreversible and the plaintext cannot be recovered from the hash. Rolling back to single-user
+  (`SHARED_INSTANCE` unset) leaves the added columns and the audit table in place; the single-user
+  path ignores them.
+
 ## Audit ledger
 
 `shared_instance_approval_ledger` is an append-only SQLite table. Its `BEFORE UPDATE` and
