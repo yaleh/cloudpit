@@ -147,8 +147,10 @@ restore works.
 
 ## Security
 
-Cloudpit is a **single-user, self-hosted** application. The first registration creates the only
-account; every later request is scoped to that account's token.
+Cloudpit is a **single-user, self-hosted** application by default. The first registration creates
+the only account; every later request is scoped to that account's token. An opt-in
+[Shared Instance](docs/security/shared-instance.md) mode adds Reader/Writer/Owner roles behind one
+server-side gate; it is never enabled unless you set `SHARED_INSTANCE=1`.
 
 - **Bind and authenticate.** `HOST=0.0.0.0` is the default so a phone on your network can connect.
   Set `HOST=127.0.0.1` when you do not need that, and put a reverse proxy with TLS in front before
@@ -161,6 +163,12 @@ account; every later request is scoped to that account's token.
   server's operating-system user. Enable resident mode only for projects and machines you trust.
 - **Keep the data root private.** `auth.db` contains the account, API keys and OAuth tokens; back it
   up and restrict it like any other credential store.
+- **Shared Instance is opt-in.** Enable it explicitly with `SHARED_INSTANCE=1`, provision the first
+  Owner, and give each person Reader (browse), Writer (the existing project operations) or Owner
+  (accounts and revocation). Every entry point is refused server-side unless classified, and users
+  are disabled/revoked on their next request — not hidden in the UI. Read the
+  [security model](docs/security/shared-instance.md) and the
+  [operations runbook](docs/operations/shared-instance.md) before exposing it.
 
 See [Data and backup](docs/admin/data-and-backup.md) for the state layout and
 [Deployment](docs/admin/deployment.md) for a hardened install.

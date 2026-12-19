@@ -1,0 +1,132 @@
+# Operating a Shared Instance
+
+This is the operator runbook for the **opt-in** Shared Instance mode. The security model, role
+matrix and audit ledger are described in [the Shared Instance security page](../security/shared-instance.md);
+single-user installs do not need any of it.
+
+> The task that introduced this runbook did not restart the running production server. Every step
+> below is a deployment-time action for whoever operates the instance.
+
+## Before you start
+
+- Put the service behind a reverse proxy with TLS before exposing it. The browser cookie is
+  `Secure` only when the server runs with `NODE_ENV=production`; plain HTTP is for local testing.
+- Back up `auth.db` (path given to the server as `DATABASE_PATH`). Shared Instance adds columns to
+  `users` and creates `shared_instance_approval_ledger`; both are additive and idempotent, but a
+  backup is still the normal rollback.
+- Decide who will be the first Owner. That account is created out of band (next section); there is
+  deliberately no public "first user becomes Owner" route in shared-instance mode.
+
+## Enable shared instance
+
+1. Stop the server.
+2. Provision the first Owner (and any initial Writer/Reader accounts) against the same database:
+
+   ```bash
+   node scripts/shared-instance/provision-accounts.mjs \
+     --database /path/to/auth.db \
+     --password '<initial password>' \
+     --account owner:alice
+   ```
+
+   The command is idempotent per username and prints one `__PROVISION__<json>` summary line with
+   the account ids. It never prints the password.
+
+3. Start the server with the mode explicitly on:
+
+   ```bash
+   SHARED_INSTANCE=1 DATABASE_PATH=/path/to/auth.db npm run server
+   ```
+
+   `SHARED_INSTANCE` accepts `1` or `true` (trimmed, case-insensitive). Anything else — including
+   an empty value — is off.
+
+4. Verify the mount:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3001/api/shared-instance/session
+   ```
+
+   `401` means the shared-instance identity router is mounted. A `404` means the server did not
+   boot with the mode on (single-user installs never mount that path). Then open the UI, sign in
+   with the Owner, and confirm the account-management surface is present.
+
+## Day-2 account operations
+
+All of these are Owner-only and go through the shared-instance gate; a Writer or Reader receives
+`403`. In the UI these are the account-management actions. Over HTTP they are:
+
+```bash
+# List accounts (Owner cookie + x-csrf-token from the login answer).
+curl -s -b cookies.txt -H "x-csrf-token: $CSRF" http://127.0.0.1:3001/api/shared-instance/accounts
+
+# Create a Reader.
+curl -s -b cookies.txt -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
+  -d '{"username":"carol","password":"<password>","role":"reader"}' \
+  http://127.0.0.1:3001/api/shared-instance/accounts
+
+# Change a role, disable an account, or revoke a minted token.
+curl -s -X PATCH -b cookies.txt -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
+  -d '{"role":"writer"}' http://127.0.0.1:3001/api/shared-instance/accounts/<id>/role
+curl -s -b cookies.txt -H "x-csrf-token: $CSRF" -H 'content-type: application/json' \
+  -d '{"status":"disabled"}' http://127.0.0.1:3001/api/shared-instance/accounts/<id>/status
+curl -s -X DELETE -b cookies.txt -H "x-csrf-token: $CSRF" \
+  http://127.0.0.1:3001/api/shared-instance/tokens/<tokenId>
+```
+
+A role change, a disable or a token revocation is effective on the account's **next** request or
+frame, including closing its live WebSocket with code `4001`. No restart is needed.
+
+CLI/MCP clients authenticate with `Authorization: Bearer <token>`; the token is bound to the
+account and re-reads the live role/status on every use.
+
+## Reading the audit ledger
+
+Approval decisions are recorded append-only in `shared_instance_approval_ledger`. To inspect them
+without a running application:
+
+```bash
+sqlite3 /path/to/auth.db \
+  "SELECT at, actor_user_id, actor_role, surface, operation, target, result, idempotency_key
+   FROM shared_instance_approval_ledger ORDER BY id DESC LIMIT 20;"
+```
+
+The same rows are available to code through `approvalLedger.query(filter)` /
+`approvalLedger.exportLedger(filter)` (`server/modules/auth/shared-instance/approval-ledger.ts`).
+The table has no UPDATE/DELETE path: the triggers installed by the migration abort both.
+
+## Verify an install
+
+```bash
+# The acceptance criterion AC-540 runs: typecheck, the full suite, then the real
+# three-browser Shared Instance criterion. Fails fast if an input is missing.
+node scripts/shared-instance/final-acceptance.mjs
+
+# Or the browser criterion alone, against an isolated spawned server.
+npx playwright test e2e/shared-instance-multi-browser.spec.ts
+
+# The independent entry audit (negative controls included).
+node scripts/shared-instance/security-audit.mjs --check --write-doc docs/security/shared-instance-audit.md
+```
+
+## Troubleshooting
+
+| Symptom | Meaning / action |
+| --- | --- |
+| `404` on `/api/shared-instance/...` | The server is in single-user mode: `SHARED_INSTANCE` was absent/false at boot. Restart with the explicit value. |
+| `401 SHARED_INSTANCE_UNAUTHENTICATED` | No/expired session cookie or revoked token. Sign in again. A disabled account keeps answering `401` until re-enabled. |
+| `403 SHARED_INSTANCE_CSRF_INVALID` | The cookie request is missing (or mistyping) `x-csrf-token` from the login answer. A bearer token needs none. |
+| `403 SHARED_INSTANCE_FORBIDDEN` | The role lacks the capability (e.g. Reader writing, Writer managing accounts). This is server-side authorization, not a hidden control. |
+| `403 SHARED_INSTANCE_ROUTE_UNCLASSIFIED` | The route is not in the REST inventory, so it is default-denied for every role (including Owner). Classifying it is a code change in `server/modules/auth/shared-instance/rest-inventory.ts`, not a UI setting. |
+| A minted token stops working | It was revoked, expired, or its account was disabled/demoted. Check `access_tokens.revoked_at` and `users.status`/`role`. |
+
+## Roll back to single-user
+
+1. Stop the server.
+2. Start it with `SHARED_INSTANCE` unset/`0`.
+3. The shared-instance router and REST gate are not mounted; the existing JWT single-user flow is
+   active again. The added columns and the audit table remain in the database and are simply not
+   read by the single-user path.
+
+Do not delete the audit table to "roll back": it is append-only by design and leaving it in place
+is harmless.
