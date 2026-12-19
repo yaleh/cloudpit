@@ -91,6 +91,8 @@ const READER_GETS: readonly [string, string][] = [
   ['/api/quay/p1/session-task-chain', 'quay-session-task-chain'],
   ['/api/quay/p1/session-mentions', 'quay-session-mentions'],
   ['/api/quay/p1/interface-session', 'quay-interface-session'],
+  ['/api/session-hosts', 'session-hosts-list'],
+  ['/api/session-hosts/probe', 'session-hosts-show'],
 ];
 for (const [route, name] of READER_GETS) mountRoute('get', route, name);
 
@@ -109,6 +111,8 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
   ['delete', '/api/quay/p1/interface-session', 'quay-unpin'],
   ['post', '/api/quay/p1/task-history-report/refresh', 'quay-report-refresh'],
   ['post', '/api/quay/initiatives/i1/decide', 'quay-initiative-decide'],
+  ['post', '/api/session-hosts/probe/start', 'session-host-start'],
+  ['post', '/api/session-hosts/probe/close', 'session-host-close'],
 ];
 for (const [method, route, name] of WRITES) mountRoute(method, route, name);
 
@@ -369,6 +373,51 @@ test('an unclassified route is refused for every role and leaks no path', async 
 test('a classified route without a Principal is refused 401', async () => {
   const response = await fetch(`${base}/api/projects`);
   assert.equal(response.status, 401);
+});
+
+test('session-hosts is classified per route: 401 when unauthenticated instead of 403 UNCLASSIFIED', async () => {
+  // Before the rows existed the gate refused these as UNCLASSIFIED before it ever
+  // looked for identity. Now every named shape reaches authentication, so a request
+  // with no credential is a 401 — the same answer any other classified read gives.
+  const cases: readonly [('get' | 'post'), string][] = [
+    ['get', '/api/session-hosts?scope=active'],
+    ['get', '/api/session-hosts/probe'],
+    ['post', '/api/session-hosts/probe/start'],
+    ['post', '/api/session-hosts/probe/close'],
+  ];
+  for (const [method, route] of cases) {
+    const response = await fetch(`${base}${route}`, { method: method.toUpperCase() });
+    assert.equal(response.status, 401, `${method.toUpperCase()} ${route} must ask for identity, not be unclassified`);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_UNAUTHENTICATED',
+      `${route} must answer the missing-identity code`,
+    );
+  }
+});
+
+test('session-hosts is not widened: an unnamed shape on the mount stays UNCLASSIFIED', async () => {
+  const owner = await login('owner');
+  const before = counter('session-hosts-list');
+
+  const response = await fetch(`${base}/api/session-hosts/probe`, {
+    method: 'DELETE',
+    headers: headers(owner, true),
+  });
+  assert.equal(response.status, 403, 'DELETE has no row and must reach the mount default-deny');
+  assert.equal(
+    ((await response.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+    'the tail row must still refuse, so the mount is classified per route not opened wholesale',
+  );
+
+  const unauthenticated = await fetch(`${base}/api/session-hosts/probe`, { method: 'PATCH' });
+  assert.equal(unauthenticated.status, 403, 'the tail deny runs before authentication');
+  assert.equal(
+    ((await unauthenticated.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+  );
+  assert.equal(counter('session-hosts-list'), before, 'the listing handler must not run for an unnamed shape');
 });
 
 test('single-user mode mounts no gate', async () => {
