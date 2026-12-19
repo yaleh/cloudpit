@@ -23,7 +23,7 @@
   - `/data/home/yale/voice-validation-data/out/REVISION-final.report.json`
   - `/data/home/yale/voice-validation-data/out/REVISION-final.run.json`
   - `/data/home/yale/voice-validation-data/out/REVISION-final.server.log`
-  - `/data/home/yale/voice-validation-data/out/context-probe.jsonl` (12 rows)
+  - `/data/home/yale/voice-validation-data/out/context-probe.jsonl` (24 rows = 8 samples x 3 tiers, shape declared by the report)
   - `/data/home/yale/voice-validation-data/out/context-probe.report.json`
 - Scoring: `/data/home/yale/voice-validation-data/out/scores.json`
 - Report: `experiments/voxt-validation/REPORT.md`
@@ -37,6 +37,7 @@
 - No deployable configuration is `go`; 27 revision configs `no-go`, 9 raw baselines. No deployable context gain from project-index; oracle is diagnostic only.
 - No true streaming timestamps; “post-stop” is batch-only. No post-stop optimisation is claimed.
 - Production paths zero diff; audio/weights/references outside git; no audio/text sent to a new third party.
+- The context probe shape is **declared by its report** (4-8 samples x 3 tiers) and validated, not pinned to a fixed row count; a sample whose three tiers are identical must record an output-derived `reason`.
 
 ## Known limits
 

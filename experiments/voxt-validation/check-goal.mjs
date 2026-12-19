@@ -8,6 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { buildConfigs, loadContexts } from './lib/revision.mjs';
+import { assertContextProbe } from './lib/probe-check.mjs';
+import { PROMPT_VERSION } from '../voice-model-validation/qwen3-asr/prompt.mjs';
 
 const args = process.argv.slice(2);
 function flag(name, fallback) {
@@ -45,11 +47,12 @@ const dataRoot = flag('--data-root', '/data/home/yale/voice-validation-data');
 const manifestPath = resolve(flag('--manifest', 'experiments/voice-model-validation/manifest/voice-corpus.json'));
 const revisionPath = resolve(flag('--revision', join(dataRoot, 'out', 'REVISION-final.jsonl')));
 const probePath = join(dataRoot, 'out', 'context-probe.jsonl');
+const probeReportPath = join(dataRoot, 'out', 'context-probe.report.json');
 const scoresPath = join(dataRoot, 'out', 'scores.json');
 const runPath = join(dataRoot, 'out', 'REVISION-final.run.json');
 const adjudicationPath = join(dirname(reportPath), 'ADJUDICATION.md');
 
-for (const path of [preregPath, reportPath, adjudicationPath, manifestPath, revisionPath, probePath, scoresPath, runPath]) {
+for (const path of [preregPath, reportPath, adjudicationPath, manifestPath, revisionPath, probePath, probeReportPath, scoresPath, runPath]) {
   if (!existsSync(path)) fail(`missing required file ${path}`);
 }
 ok('PREREG, REPORT, ADJUDICATION, scores, revision JSONL, context probe and run metadata exist');
@@ -114,21 +117,15 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(run.llamaCpp?.baseUr
 ok('run metadata marks batch-only, no streaming, loopback-only revision server');
 
 const probe = readJsonl(probePath);
-if (probe.length !== 4 * 3) fail(`expected 12 context-probe rows, got ${probe.length}`);
+const probeReport = readJson(probeReportPath);
 const contexts = loadContexts(dataRoot);
-const projectTerms = contexts['project-index-hotwords'];
-const oracleTerms = contexts['oracle-hotwords'];
-for (const sample of manifest.samples.slice(0, 4)) {
-  const sampleRows = probe.filter((row) => row.sampleId === sample.id);
-  if (sampleRows.length !== 3) fail(`probe ${sample.id} has ${sampleRows.length} tiers`);
-  const no = sampleRows.find((row) => row.tier === 'no-context');
-  const project = sampleRows.find((row) => row.tier === 'project-index-hotwords');
-  const oracle = sampleRows.find((row) => row.tier === 'oracle-hotwords');
-  if (!no || !project || !oracle) fail(`probe ${sample.id} missing tiers`);
-  if (projectTerms.some((term) => no.systemText.includes(term))) fail(`no-context probe ${sample.id} contains project hotwords`);
-  if (!projectTerms.every((term) => project.systemText.includes(term))) fail(`project probe ${sample.id} missing hotwords`);
-  if (!oracleTerms.every((term) => oracle.systemText.includes(term))) fail(`oracle probe ${sample.id} missing hotwords`);
+let probeReading;
+try {
+  probeReading = assertContextProbe({ probeRows: probe, report: probeReport, manifest, contexts, promptVersion: PROMPT_VERSION });
+} catch (error) {
+  fail(error.message);
 }
+ok(`context probe declares ${probeReading.samples} samples x ${probeReading.tiers} tiers, ${probeReading.rows} rows`);
 ok('ASR context probe proves hotwords enter the Qwen3-ASR system context');
 
 const taskDir = join(repoRoot, 'tasks');
