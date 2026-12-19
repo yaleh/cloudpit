@@ -34,6 +34,9 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const CHECKER = path.join(REPO_ROOT, 'scripts', 'legacy-entrypoint-check.mjs');
 const SCOPE_SERVICE = 'server/modules/providers/services/claude-activity/claude-session-scope.service.ts';
 const CLI_SERVICE = 'server/modules/cli/cli.service.ts';
+// The usage/help text lives in the dedicated help module; the old pin read the service file,
+// where the Cloudpit usage line no longer is (only the "Run ... help" error hint remains).
+const CLI_HELP = 'server/modules/cli/cli-help.ts';
 const UNIT_TEMPLATE = 'scripts/systemd/cloudpit-server.service';
 const OLD_UNIT_TEMPLATE = 'scripts/systemd/claudecodeui-server.service';
 
@@ -204,9 +207,9 @@ test('AC4: structural pins on the renamed unit, scope prefix, slice and CLI help
   assert.doesNotMatch(scope, /'cloudcli-resident\.slice'/, 'the old resident slice must be gone');
 
   // CLI help alias.
-  const cli = read(CLI_SERVICE);
-  assert.doesNotMatch(cli, /claude-code-ui/, 'the CLI help must not list the old alias');
-  assert.match(cli, /cloudpit \[command\] \[options\]/, 'the CLI help must carry the Cloudpit usage line');
+  const cliHelp = read(CLI_HELP);
+  assert.doesNotMatch(cliHelp, /claude-code-ui/, 'the CLI help must not list the old alias');
+  assert.match(cliHelp, /cloudpit \[command\] \[options\]/, 'the CLI help must carry the Cloudpit usage line');
 });
 
 test('AC5: an empty scan surface fails closed instead of passing vacuously', () => {
