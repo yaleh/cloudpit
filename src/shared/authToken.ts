@@ -225,6 +225,36 @@ export const expireAuthSession = (reason?: AuthLapseReason): void => {
  */
 export const getStoredAuthToken = (): string | null => localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
 
+// ─── Shared-instance CSRF ────────────────────────────────────────────────────
+
+/**
+ * Where the per-tab CSRF token a shared-instance login issues lives.
+ *
+ * The session cookie is HttpOnly, so this token is the only proof an unsafe
+ * cookie-authenticated request can add; the server's `requireCsrf` refuses one
+ * without it (`SHARED_INSTANCE_CSRF_INVALID`, 403, before any handler).
+ * sessionStorage keeps it per tab — a second tab signs in for its own copy — and
+ * it is never sent as a cookie or rendered.
+ *
+ * Exported so its writer (`sharedInstanceSession.ts`) and reader (`authenticatedFetch`)
+ * cannot drift onto different slots.
+ */
+export const SHARED_INSTANCE_CSRF_STORAGE_KEY = 'shared-instance-csrf';
+
+/**
+ * The stored CSRF token, or null when this tab holds none: a single-user install,
+ * a tab that never signed in through the shared form, or storage being unreachable
+ * (private mode). Null means "send no header" — never "forge one".
+ */
+export const getSharedInstanceCsrfToken = (): string | null => {
+  try {
+    const token = sessionStorage.getItem(SHARED_INSTANCE_CSRF_STORAGE_KEY);
+    return typeof token === 'string' && token.length > 0 ? token : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * A token's `iat` as epoch milliseconds, or null when it is not a readable JWT.
  *

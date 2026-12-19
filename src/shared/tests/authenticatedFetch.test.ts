@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
-import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT } from '@/shared/authToken';
+import {
+  AUTH_SESSION_EXPIRED_EVENT,
+  AUTH_TOKEN_REFRESHED_EVENT,
+  SHARED_INSTANCE_CSRF_STORAGE_KEY,
+} from '@/shared/authToken';
 
 /**
  * The consumer side of the JWT lifecycle that authToken.ts owns.
@@ -56,6 +60,7 @@ const sentHeaders = () => (lastInit?.headers ?? {}) as Record<string, string>;
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   lastInit = undefined;
 });
 
@@ -141,6 +146,49 @@ test('a caller header wins over the default', async () => {
   });
 
   assert.equal(sentHeaders()['Content-Type'], 'text/plain');
+});
+
+// ─── Shared-instance CSRF on the app's own request path ─────────────────────
+//
+// The session cookie is HttpOnly and the server refuses an unsafe request that
+// does not echo the per-tab CSRF token (403 `SHARED_INSTANCE_CSRF_INVALID`,
+// before any handler). These pin the reading whose absence made a new session
+// impossible under shared mode: `POST /api/providers/sessions` went out with no
+// header and could never reach the handler.
+
+test('an unsafe shared-instance request echoes the per-tab CSRF token', async () => {
+  sessionStorage.setItem(SHARED_INSTANCE_CSRF_STORAGE_KEY, 'csrf-owner-tab');
+  respondWith();
+
+  await (await loadFetch(false))('/api/providers/sessions', { method: 'POST', body: '{}' });
+
+  assert.equal(sentHeaders()['x-csrf-token'], 'csrf-owner-tab');
+});
+
+test('every unsafe verb carries the token; safe methods never do', async () => {
+  sessionStorage.setItem(SHARED_INSTANCE_CSRF_STORAGE_KEY, 'csrf-owner-tab');
+  const fetch = respondWith();
+  const send = await loadFetch(false);
+
+  await send('/api/providers/sessions/x', { method: 'DELETE' });
+  assert.equal(sentHeaders()['x-csrf-token'], 'csrf-owner-tab');
+
+  await send('/api/providers/sessions/x', { method: 'PUT', body: '{}' });
+  assert.equal(sentHeaders()['x-csrf-token'], 'csrf-owner-tab');
+
+  await send('/api/projects');
+  assert.equal('x-csrf-token' in sentHeaders(), false);
+  await send('/api/projects', { method: 'HEAD' });
+  assert.equal('x-csrf-token' in sentHeaders(), false);
+  assert.equal(fetch.mock.calls.length, 4);
+});
+
+test('no stored token means no header — the client never forges one', async () => {
+  respondWith();
+
+  await (await loadFetch(false))('/api/providers/sessions', { method: 'POST', body: '{}' });
+
+  assert.equal('x-csrf-token' in sentHeaders(), false);
 });
 
 test('a refreshed token on the response replaces the stored one', async () => {

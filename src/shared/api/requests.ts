@@ -22,6 +22,7 @@
 import {
   acceptRefreshedAuthToken,
   expireAuthSession,
+  getSharedInstanceCsrfToken,
   getStoredAuthToken,
   recordAuthLapse,
 } from '@/shared/authToken';
@@ -47,6 +48,9 @@ export type ApiRequestOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
 };
 
+/** The methods the server's CSRF rule exempts. Unsafe ones must echo the token. */
+const CSRF_SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 // Utility function for authenticated API calls
 export const authenticatedFetch = (
   url: string,
@@ -63,6 +67,19 @@ export const authenticatedFetch = (
 
   if (!IS_PLATFORM && token) {
     defaultHeaders['Authorization'] = `Bearer ${token}`;
+  }
+
+  // A shared-instance browser authenticates by an HttpOnly cookie, and the server
+  // requires the per-tab CSRF token on every unsafe method (`requireCsrf`); without
+  // it the request is refused 403 before any handler — which is why the app's own
+  // `POST /api/providers/sessions` could never create a session. The token belongs
+  // here, on the ONE request path, rather than on each endpoint. Safe methods never
+  // carry it, and a tab holding none (single-user install) sends no header at all:
+  // the server's refusal is the honest answer, never a forged token.
+  const csrfToken =
+    CSRF_SAFE_METHODS.has((options.method ?? 'GET').toUpperCase()) ? null : getSharedInstanceCsrfToken();
+  if (csrfToken !== null) {
+    defaultHeaders['x-csrf-token'] = csrfToken;
   }
 
   // A request is about to leave holding no credential. That is itself the fact

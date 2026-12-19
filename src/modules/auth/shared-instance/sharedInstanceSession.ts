@@ -23,12 +23,12 @@ import {
   fetchSharedInstance,
   readSharedInstancePayload,
 } from '@/modules/auth/shared-instance/sharedInstanceRequest';
+import { SHARED_INSTANCE_CSRF_STORAGE_KEY } from '@/shared/authToken';
 
 /** The three shared-instance roles (GOAL-067). */
 export type SharedInstanceRole = 'reader' | 'writer' | 'owner';
 
 /** Per-tab copies of the server's login answer; the session cookie itself stays HttpOnly. */
-const SHARED_INSTANCE_CSRF_STORAGE_KEY = 'shared-instance-csrf';
 const SHARED_INSTANCE_IDENTITY_STORAGE_KEY = 'shared-instance-identity';
 
 type SharedInstanceProbeResult = 'shared-authenticated' | 'shared-unauthenticated' | 'single-user';
