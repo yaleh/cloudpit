@@ -100,3 +100,11 @@ WT=/data/home/yale/work/claudecodeui-worktrees/gap-ac180-control-leg-second-clie
 - 等效负控（已实测，供人工改写 AC4 用）：删除 `ChatInterface.tsx:899` 的 `newSessionLifecycleMode: lifecycleModeForCreate(),` ⇒ EXIT=1、1 passed / 1 failed；(a) 仍绿（resident）；(b) 在 `createdMode` 处红：`Expected: "per-run" / Received: "resident"`。⇒ 意图路径只在 (b) 可观测，不在 (a)。
 - AC5：`git diff --name-only $(git merge-base develop HEAD)` 仅 `e2e/resident-enter-send.spec.ts`、`playwright.config.ts`、`goals/AC-180-用-enter-键发送与点发送按钮等价-未勾选知情不能发出-勾选后落成常驻.md`、`tasks/gap-ac180-control-leg-second-client-load-and-case-wall.md`；`git diff … -- src/** server/** | wc -c` = 0；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` = 0；`npm run typecheck`、`npm run lint` exit 0。
 - 未落地：worktree 保留；本任务未由执行者置 done（AC4 未满足），待人工裁定 AC4 与新架构的对应关系。
+
+## Blocker
+
+**2026-12-19T20:42:50.968Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 4/5，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：24dec059-f727-43c9-9f87-762ef5fe1b31
