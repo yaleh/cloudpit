@@ -1,7 +1,7 @@
 ---
 id: gap-architecture-tab-first-run-analysis
 title: 架构标签首启分析与缓存恢复
-status: ready
+status: done
 labels:
   - gap
   - defect
