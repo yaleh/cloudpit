@@ -59,6 +59,15 @@ export {
 export type { ResolvedSession, SessionService } from './shared-instance/sessions.js';
 export { createTokenService } from './shared-instance/tokens.js';
 export type { TokenService } from './shared-instance/tokens.js';
+// The password-change use cases (PW-02) and their principal vocabulary. The CLI
+// composition root builds these over the same SQLite stores so `cloudpit passwd`
+// reuses the Web/API verification, hashing and `session_version` write instead of
+// a second implementation.
+export { createAccountCredentials } from './shared-instance/credentials.js';
+export type { AccountCredentials } from './shared-instance/credentials.js';
+export { createPasswordChangeService } from './shared-instance/password-change.service.js';
+export type { PasswordChangeService } from './shared-instance/password-change.service.js';
+export type { Principal } from './shared-instance/contract.js';
 // The WebSocket authorization gate (MU-05): frame classification + the
 // connection-bound principal, consumed by the transport's upgrade check and the
 // chat gateway.

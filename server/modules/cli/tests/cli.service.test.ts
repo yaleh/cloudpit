@@ -21,6 +21,7 @@ function createHarness(
   };
   let serverStarts = 0;
   let sandboxArguments: string[] = [];
+  let passwordArguments: string[] = [];
   const service = createCliService({
     applicationRoot: '/application',
     defaultDatabasePath: '/home/user/.cloudcli/auth.db',
@@ -41,6 +42,12 @@ function createHarness(
     assetMigrationService: {
       execute: async () => 0,
     },
+    passwordService: {
+      execute: async (argumentsList) => {
+        passwordArguments = argumentsList;
+        return 9;
+      },
+    },
     getLatestPackageVersion: async () => '1.2.3',
     updateGlobalPackage: () => undefined,
     startServer: async () => {
@@ -56,6 +63,7 @@ function createHarness(
     errorMessages,
     getServerStarts: () => serverStarts,
     getSandboxArguments: () => sandboxArguments,
+    getPasswordArguments: () => passwordArguments,
   };
 }
 
@@ -81,6 +89,21 @@ test('passes only sandbox arguments to the injected sandbox service', async () =
 
   assert.equal(exitCode, 7);
   assert.deepEqual(harness.getSandboxArguments(), ['ls']);
+});
+
+test('passes only passwd arguments to the injected password service', async () => {
+  const harness = createHarness();
+
+  const exitCode = await harness.service.run([
+    'passwd',
+    '--user',
+    'alice',
+    '--reset',
+    '--password-stdin',
+  ]);
+
+  assert.equal(exitCode, 9);
+  assert.deepEqual(harness.getPasswordArguments(), ['--user', 'alice', '--reset', '--password-stdin']);
 });
 
 test('returns a failure code for an unknown command without exiting the process', async () => {
