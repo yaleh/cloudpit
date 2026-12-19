@@ -2,7 +2,7 @@
 id: gap-ac546-criterion-run-budget-under-gate-deadline
 title: AC-546 真实浏览器验收在 goal 闸内结构性不可判定：记录未声明 timeoutMs（闸落 60s 默认，实测墙钟 96s ⇒ round
   5/6/8 全 timeout），且 latest.json/八张截图被每跑共用使红绿不可归因；为记录声明 deadline 并把证据按运行隔离
-status: ready
+status: done
 labels:
   - gap
   - defect
