@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-account-logout-control
 title: Shared Instance Account 页面提供可见登出控制
-status: todo
+status: ready
 labels:
   - gap
   - defect
