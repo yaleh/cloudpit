@@ -476,10 +476,16 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
       accountCreate: { status: writerAccountWrite.status, code: writerAccountWrite.body?.error?.code },
     };
 
-    // Writer approval decisions are the duplicate the ledger must collapse.
+    // Writer approval decisions are the duplicate the ledger must collapse. Both frames
+    // leave the page in ONE evaluate tick, so the wire carries them back-to-back and the
+    // ledger's synchronous reservation — not handler latency — is what must de-duplicate.
     await openSocket(writer.page, serverPort);
-    await sendFrame(writer.page, { type: 'chat.permission-response', requestId: APPROVAL_REQUEST_ID, idempotencyKey: APPROVAL_REQUEST_ID, allow: true });
-    await sendFrame(writer.page, { type: 'chat.permission-response', requestId: APPROVAL_REQUEST_ID, idempotencyKey: APPROVAL_REQUEST_ID, allow: true });
+    const approvalFrame = { type: 'chat.permission-response', requestId: APPROVAL_REQUEST_ID, idempotencyKey: APPROVAL_REQUEST_ID, allow: true };
+    await writer.page.evaluate((payload) => {
+      const socket = (window as unknown as { __mu12Socket: { socket: WebSocket } }).__mu12Socket.socket;
+      socket.send(JSON.stringify(payload));
+      socket.send(JSON.stringify(payload));
+    }, approvalFrame);
     await expectNoDenial(writer.page, 'chat.permission-response');
 
     // ---- Owner: accounts, token binding, immediate revocation -------------------
@@ -589,7 +595,7 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
     });
     expect(persistedFilter.session_filter, 'the Writer session-filter really landed in the database').toBe(JSON.stringify({ hide: ['^e2e-writer-'] }));
     expect(accountCount, 'Reader/Writer account writes created nothing (3 provisioned + 1 Owner-created)').toBe(4);
-    readings.audit = { approvalRows: rows, persistedFilter, accountCount };
+    readings.audit = { approvalSubmission: 'two identical chat.permission-response frames in one evaluate tick', approvalRows: rows, persistedFilter, accountCount };
     readings.ok = true;
     console.log(`__MU12_EVIDENCE__${JSON.stringify(readings)}`);
   } catch (error) {
