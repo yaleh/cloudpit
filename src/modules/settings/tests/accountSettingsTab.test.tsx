@@ -117,7 +117,8 @@ test('the Account tab exposes a sign-out control that calls the auth facade exac
   assert.equal(authState.changePassword.mock.calls.length, 0, 'signing out does not touch the password path');
 });
 
-test('a wrong current password is an inline error and never signs the user out', async () => {  authState.changePassword.mockResolvedValue({ success: false, code: 'invalidCurrent', error: 'Current password is incorrect.' });
+test('a wrong current password is an inline error and never signs the user out', async () => {
+  authState.changePassword.mockResolvedValue({ success: false, code: 'invalidCurrent', error: 'Current password is incorrect.' });
   const view = render(<AccountSettingsTab />);
 
   fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'wrong-password' } });
