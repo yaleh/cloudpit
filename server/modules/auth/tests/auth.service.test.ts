@@ -14,6 +14,7 @@ function createDependencies(overrides: Partial<AuthDependencies> = {}): AuthDepe
       createUser: (username, passwordHash) => ({ id: 1, username, password_hash: passwordHash }),
       getUserByUsername: () => undefined,
       updateLastLogin: () => undefined,
+      changePassword: () => ({ sessionVersion: 1 }),
     },
     transaction: {
       begin: () => undefined,
@@ -47,6 +48,10 @@ test('register hashes credentials and commits through injected dependencies', as
       },
       getUserByUsername: () => undefined,
       updateLastLogin: (userId) => operations.push(`login:${userId}`),
+      changePassword: (userId, passwordHash) => {
+        operations.push(`password:${userId}:${passwordHash}`);
+        return { sessionVersion: 1 };
+      },
     },
   }));
 
@@ -64,6 +69,7 @@ test('login rejects an invalid password without issuing a token', async () => {
       createUser: () => { throw new Error('unused'); },
       getUserByUsername: () => ({ id: 1, username: 'alice', password_hash: 'hash' }),
       updateLastLogin: () => undefined,
+      changePassword: () => ({ sessionVersion: 1 }),
     },
     comparePassword: async () => false,
     generateToken: () => {
@@ -121,6 +127,7 @@ test('single-user login accepts scrypt and legacy bcrypt rows, and register writ
         createUser: (username, passwordHash) => userDb.createUser(username, passwordHash),
         getUserByUsername: (username) => userDb.getUserByUsername(username),
         updateLastLogin: (userId) => userDb.updateLastLogin(userId),
+        changePassword: (userId, passwordHash) => userDb.changePassword(userId, passwordHash),
       },
       transaction: {
         begin: () => getConnection().prepare('BEGIN').run(),

@@ -7,6 +7,7 @@ import { createAuthRouter } from './auth.routes.js';
 import { createAuthService } from './auth.service.js';
 import { createCredentialVerifier } from './credential-verifier.js';
 import { createPasswordVerifier, scryptPasswordHasher } from './password/index.js';
+import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 
 /** The narrow slice of the CJS `bcrypt` surface the composition root injects as the legacy port. */
 export type BcryptAdapter = {
@@ -32,6 +33,7 @@ const authService = createAuthService({
     createUser: (username, passwordHash) => userDb.createUser(username, passwordHash),
     getUserByUsername: (username) => userDb.getUserByUsername(username),
     updateLastLogin: (userId) => userDb.updateLastLogin(userId),
+    changePassword: (userId, passwordHash) => userDb.changePassword(userId, passwordHash),
   },
   transaction: {
     begin: () => databaseConnection.prepare('BEGIN').run(),
@@ -43,8 +45,20 @@ const authService = createAuthService({
   generateToken,
 });
 
-/** Auth router assembled for the server entrypoint. */
-export const authRoutes = createAuthRouter(authService, authenticateToken);
+/**
+ * Auth router assembled for the server entrypoint.
+ *
+ * In shared-instance mode the shared router owns password changes and this
+ * single-user route must not exist, so the composition root injects `null`
+ * instead of letting the handler decide from the environment.
+ */
+export const authRoutes = createAuthRouter(
+  authService,
+  authenticateToken,
+  isSharedInstanceEnabled()
+    ? null
+    : (user, currentPassword, newPassword) => authService.changePassword(user, currentPassword, newPassword),
+);
 
 /**
  * The non-throwing credential check over THIS module's `authService`. Consumers:

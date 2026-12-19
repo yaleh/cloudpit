@@ -13,6 +13,7 @@ type AuthDependencies = {
     createUser(username: string, passwordHash: string): AuthUser;
     getUserByUsername(username: string): AuthLoginUser | undefined;
     updateLastLogin(userId: number): void;
+    changePassword(userId: number, passwordHash: string): { sessionVersion: number };
   };
   transaction: {
     begin(): void;
@@ -128,6 +129,54 @@ export function createAuthService(dependencies: AuthDependencies) {
 
     getCurrentUser(user: unknown) {
       return { user };
+    },
+
+    /**
+     * Single-user password change: proves the current password, writes the new
+     * scrypt hash and issues a replacement JWT. A wrong current password is 400
+     * (the browser keeps the session); 401 is reserved for a missing identity.
+     */
+    async changePassword(user: unknown, currentInput: unknown, nextInput: unknown) {
+      if (
+        typeof user !== 'object'
+        || user === null
+        || !('username' in user)
+        || typeof user.username !== 'string'
+      ) {
+        throw new AppError('Authenticated user is required', {
+          code: 'AUTH_USER_REQUIRED',
+          statusCode: 401,
+        });
+      }
+      const row = dependencies.users.getUserByUsername(user.username);
+      if (row === undefined) {
+        throw new AppError('Invalid token. User not found.', {
+          code: 'AUTH_TOKEN_INVALID',
+          statusCode: 401,
+        });
+      }
+      const current = typeof currentInput === 'string' ? currentInput : '';
+      const next = typeof nextInput === 'string' ? nextInput : '';
+      if (!(await dependencies.comparePassword(current, row.password_hash))) {
+        throw new AppError('Current password is incorrect', {
+          code: 'AUTH_PASSWORD_CURRENT_INVALID',
+          statusCode: 400,
+        });
+      }
+      if (next.length < 6) {
+        throw new AppError('New password must be at least 6 characters', {
+          code: 'AUTH_PASSWORD_TOO_SHORT',
+          statusCode: 400,
+        });
+      }
+      if (next === current) {
+        throw new AppError('New password must differ from the current password', {
+          code: 'AUTH_PASSWORD_UNCHANGED',
+          statusCode: 400,
+        });
+      }
+      dependencies.users.changePassword(Number(row.id), await dependencies.hashPassword(next));
+      return { success: true as const, token: dependencies.generateToken({ id: row.id, username: row.username }) };
     },
 
     refreshSession(user: unknown) {

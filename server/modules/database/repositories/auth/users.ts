@@ -232,6 +232,18 @@ export const userDb = {
   },
 
   /**
+   * Writes a new password hash and invalidates every session in the SAME statement:
+   * no failure can leave a changed hash accepted by an old cookie. Returns the version.
+   */
+  changePassword(userId: number, passwordHash: string): { sessionVersion: number } {
+    const db = getConnection();
+    db.prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?')
+      .run(passwordHash, userId);
+    const row = db.prepare('SELECT session_version FROM users WHERE id = ?').get(userId) as { session_version: number } | undefined;
+    return { sessionVersion: row?.session_version ?? 0 };
+  },
+
+  /**
    * Invalidates every outstanding session cookie for the user by bumping
    * `session_version`; a signed cookie carries the version it was minted with.
    * Returns the new version.
