@@ -440,6 +440,15 @@ const RUN_SERVERS = [
 const SINGLE_SPEC_CEILING_MS = 55_000;
 /** Per-spec budgets that differ from `SINGLE_SPEC_CEILING_MS`. Keyed by basename so the rule holds from any cwd. */
 const SPEC_BUDGET_MS: Record<string, number> = {
+  // The Shared Instance three-browser acceptance (GOAL-067 / MU-12 / AC-540): ONE case drives
+  // three real Chromium contexts (Reader/Writer/Owner), a spawned server, a spawned Vite client
+  // and its cold dependency pre-bundle, six REST write refusals, the WebSocket gate, an Owner
+  // token mint/revoke and a committed-SQLite audit read. MEASURED 2026-12-19 on the MU-12
+  // worktree with the config's own two webServers live: `1 passed (24.1s)` for the whole
+  // invocation, the case body closing at 22.2s. 300_000 keeps ~12x over that reading and clears
+  // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
+  // fan-in host, which is the same headroom the sibling resident/voice entries declare.
+  'shared-instance-multi-browser.spec.ts': 300_000,
   // The architecture tab's geometry criterion: cases in one worker, each
   // driving a real page (two viewports of the main arm, the semantic-zoom
   // readings, and control arms that inject a defect style and re-read).

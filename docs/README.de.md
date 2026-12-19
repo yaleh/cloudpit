@@ -270,3 +270,5 @@ gebauten Docker-Images gehören Upstream, nicht diesem Repository. Forkspezifisc
 
 GNU Affero General Public License v3.0 oder später (AGPL-3.0-or-later) — siehe [LICENSE](../LICENSE)
 für den vollständigen Text einschließlich der zusätzlichen Bedingungen nach Abschnitt 7.
+
+- [Shared Instance security model](./security/shared-instance.md) · [operations runbook](./operations/shared-instance.md)

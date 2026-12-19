@@ -33,7 +33,6 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, 'task-history-snapshot.mjs');
 const FIXTURE = path.join(HERE, '__fixtures__', 'task-history', 'frozen-10');
-const FIXTURE_CONFIG = path.join(FIXTURE, 'config.json');
 
 /**
  * Per-test temp root, removed afterwards.
@@ -122,11 +121,18 @@ function runCli(args) {
 
 test('frozen 10-task set: window discovery, Agent Teams closure, 9/1 baseline, stable hash, offline replay', (t) => {
   const outDir = tempDir(t);
-  const tasksDir = path.join(FIXTURE, 'tasks');
+  // The replay leg below must be able to move the task store away. That move is done on a
+  // PER-TEST COPY: `npm run test:scripts` runs files concurrently, and renaming the shared
+  // `__fixtures__` directory out from under `task-history-report.test.mjs` turned a sibling
+  // read into ENOENT (measured 2026-12-19). The copy keeps the same bytes and config shape.
+  const fixture = tempDir(t);
+  fs.cpSync(FIXTURE, fixture, { recursive: true });
+  const fixtureConfig = path.join(fixture, 'config.json');
+  const tasksDir = path.join(fixture, 'tasks');
   const before = hashTree(tasksDir);
 
   const first = runCli([
-    'run', '--config', FIXTURE_CONFIG, '--now', '2026-12-14T00:00:00Z', '--out-dir', outDir,
+    'run', '--config', fixtureConfig, '--now', '2026-12-14T00:00:00Z', '--out-dir', outDir,
   ]);
   assert.equal(first.status, 0, first.stderr);
   const summary = JSON.parse(first.stdout);
@@ -156,7 +162,7 @@ test('frozen 10-task set: window discovery, Agent Teams closure, 9/1 baseline, s
   // AC2: a second read at a different query time hashes identically.
   const secondDir = tempDir(t);
   const second = runCli([
-    'run', '--config', FIXTURE_CONFIG, '--now', '2026-12-15T12:34:56Z', '--out-dir', secondDir,
+    'run', '--config', fixtureConfig, '--now', '2026-12-15T12:34:56Z', '--out-dir', secondDir,
   ]);
   assert.equal(second.status, 0, second.stderr);
   const secondManifest = JSON.parse(fs.readFileSync(path.join(secondDir, 'manifest.json'), 'utf8'));
