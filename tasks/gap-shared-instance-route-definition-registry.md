@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-route-definition-registry
 title: 共享实例路由定义对象与注册表（阶段 0–1）：真实路由覆盖检查器 + provider/reply-suggestions tracer bullet
-status: todo
+status: ready
 labels:
   - gap
   - defect
