@@ -113,8 +113,11 @@ test('every catalogued operation is classified with declared values', () => {
   // MU-02's 27, plus the two Reader rows (files.read / mcp.tool.read) that landed
   // after this branch forked, plus MU-09's three transport-scoped approval decisions
   // (`approvals.decide.rest|ws|mcp`, all `message.write`), plus PW-02's Owner
-  // password reset (`accounts.reset-password`, `account.manage`).
-  assert.equal(names.length, 33);
+  // password reset (`accounts.reset-password`, `account.manage`), plus MU-12's five
+  // REST tracer-bullet operations: `providers.manage` (project.write),
+  // `replySuggestions.suggest|rewrite|event` (message.write) and `settings.manage`
+  // (account.manage, Owner-only — the reply-suggestions debug-log switch).
+  assert.equal(names.length, 38);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

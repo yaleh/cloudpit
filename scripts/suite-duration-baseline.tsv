@@ -1047,3 +1047,6 @@
 # (PW-02, added 2026-12-19: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/auth-password-change.test.ts
+# APPENDED AFTER MU-12 (gap-shared-instance-route-definition-registry): a new criterion file;
+# no green ledger round contains it yet. 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-route-coverage.test.ts
