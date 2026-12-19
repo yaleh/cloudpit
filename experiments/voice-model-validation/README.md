@@ -28,6 +28,8 @@ experiments/voice-model-validation/
 ├── references.json            # 逐字层（基线 ASR）+ 意图层（relay 改写 finalText）+ 标识符
 ├── contexts/                  # no-context / oracle-hotwords / project-index-hotwords（冻结 hash 在 PREREG）
 └── out/                       # 模型输出；当前没有（check-prereg 打印 "no model output yet"）
+                               # AC-531 专属 scores：out/goal-066/scores.json（目录 0700 / 文件 0600，本实验独占）
+                               # out/scores.json 归 AC-541（Voxt 验证），本实验不读不写
 
 /data/home/yale/models/voice-validation/   # 权重下载目标；本仓库不下载、不提交
 ```

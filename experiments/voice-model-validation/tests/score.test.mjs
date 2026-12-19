@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import {
+  AC531_THRESHOLDS,
+  DATA_ROOT,
+  SCORES_ARTIFACT,
+  SCORES_ARTIFACT_REL,
+  assertAc531Scores,
+  readAc531Scores,
+  scoresArtifactPath,
+} from '../artifact.mjs';
 import {
   cerUnits,
   hanNumeralToArabic,
@@ -276,4 +288,105 @@ test('report refuses a PREREG whose thresholds were changed', () => {
   const scores = scoring([['s1', reference('你好')]], [record('s1', '你好')]);
   assert.throws(() => renderReport(scores, 'corpusId: `voice-corpus-0000000000000000` 没有门槛'), /frozen threshold/);
   assert.equal(assertPreregThresholds('x 0.02 y 0.05 z 2%', THRESHOLDS), true);
+});
+
+const AC531_CORPUS = 'voice-corpus-0c2e455b90e9b149';
+
+function ac531Artifact(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    corpusId: AC531_CORPUS,
+    thresholds: { ...AC531_THRESHOLDS },
+    arms: Object.fromEntries(
+      Array.from({ length: 15 }, (_, index) => [`fake-model/tier-${index}`, { status: 'evaluated', aggregate: { n: 48 } }]),
+    ),
+    ...overrides,
+  };
+}
+
+/** AC-541 (Voxt validation) `out/scores.json` shape: 36 arms, delta thresholds, corpus nested. */
+function ac541Artifact() {
+  return {
+    schemaVersion: 1,
+    nativeVoxt: false,
+    portableAnalogue: true,
+    corpus: { id: AC531_CORPUS, samples: 48 },
+    thresholds: {
+      cerDeltaMax: 0.02,
+      identifierDeltaMin: -0.05,
+      harmfulRateDeltaMax: 0.02,
+      contentRecallMin: 0.8,
+      hallucinationRateMax: 0.02,
+      intentF1Min: 0.8,
+      intentF1DeltaMin: -0.05,
+      contextIdentifierGainMin: 0.05,
+      expectedSamples: 48,
+    },
+    counts: { configs: 36, rows: 1728 },
+    arms: Object.fromEntries(Array.from({ length: 36 }, (_, index) => [`voxt/config-${index}`, {}])),
+  };
+}
+
+test('AC-531 scores artifact resolves to its own goal-066 path, not the shared out/scores.json', () => {
+  assert.equal(SCORES_ARTIFACT_REL, 'out/goal-066/scores.json');
+  assert.equal(SCORES_ARTIFACT, join(DATA_ROOT, SCORES_ARTIFACT_REL));
+  assert.equal(scoresArtifactPath('/tmp/data-root'), join('/tmp/data-root', 'out', 'goal-066', 'scores.json'));
+  assert.equal(scoresArtifactPath(), SCORES_ARTIFACT);
+  assert.ok(!SCORES_ARTIFACT.endsWith(join('out', 'scores.json')));
+});
+
+test('a valid AC-531 artifact passes the identity assertion', () => {
+  const scores = ac531Artifact();
+  assert.equal(assertAc531Scores(scores), scores);
+  assert.equal(Object.values(scores.arms).length, 15);
+});
+
+test('the AC-541 36-arm shape is rejected by name, before any arm counting', () => {
+  const foreign = ac541Artifact();
+  assert.equal(Object.values(foreign.arms).length, 36);
+  assert.throws(
+    () => assertAc531Scores(foreign),
+    (error) => {
+      assert.match(error.message, /not AC-531 scores artifact/);
+      // Names the actual corpus and the threshold keys it actually carries.
+      assert.match(error.message, new RegExp(AC531_CORPUS));
+      assert.match(error.message, /cerDeltaMax/);
+      assert.match(error.message, /identifierDeltaMin/);
+      // The failure is identity, not the downstream "15 arms" count.
+      assert.doesNotMatch(error.message, /expected 15 scored arms/);
+      return true;
+    },
+  );
+});
+
+test('moved AC-531 thresholds are rejected even when the arm count is right', () => {
+  const moved = ac531Artifact({ thresholds: { ...AC531_THRESHOLDS, echoRateMax: 0.2 } });
+  assert.throws(() => assertAc531Scores(moved), /not AC-531 scores artifact: .*moved=\[echoRateMax\]/);
+  const missingArmObject = ac531Artifact({ arms: undefined });
+  assert.throws(() => assertAc531Scores(missingArmObject), /not AC-531 scores artifact: .*arms=/);
+});
+
+test('readAc531Scores reads a temp artifact and fail-closes on a foreign file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ac531-artifact-'));
+  try {
+    const validPath = join(dir, 'goal-066-scores.json');
+    const foreignPath = join(dir, 'shared-scores.json');
+    writeFileSync(validPath, JSON.stringify(ac531Artifact()));
+    writeFileSync(foreignPath, JSON.stringify(ac541Artifact()));
+
+    const scores = readAc531Scores(validPath);
+    assert.equal(scores.corpusId, AC531_CORPUS);
+    assert.equal(Object.values(scores.arms).length, 15);
+    assert.throws(() => readAc531Scores(foreignPath), /not AC-531 scores artifact.*cerDeltaMax/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('report repro command points at the AC-531 goal-066 artifact', () => {
+  const scores = scoring([['s1', reference('你好')]], [record('s1', '你好')]);
+  const prereg = `corpusId: \`${CORPUS_ID}\`\n配对非劣 CER/WER 不高于基线 + 0.02；标识符不低于基线 − 0.05；回声 ≤ 2%。`;
+  assert.match(renderReport(scores, prereg), /--scores .*out\/goal-066\/scores\.json/);
+  assert.match(renderReport(scores, prereg, { scoresPath: '/tmp/explicit.json' }), /--scores \/tmp\/explicit\.json/);
 });

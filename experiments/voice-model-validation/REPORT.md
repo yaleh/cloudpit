@@ -1,6 +1,6 @@
 # Voice 小模型验证：统一打分报告
 
-生成时间：2026-12-17T18:27:02.682Z · corpusId `voice-corpus-0c2e455b90e9b149` · N=48 · 臂数 15（evaluated 15 / partial 0 / not-evaluated 0 / missing 0）。
+生成时间：2026-12-19T09:10:25.574Z · corpusId `voice-corpus-0c2e455b90e9b149` · N=48 · 臂数 15（evaluated 15 / partial 0 / not-evaluated 0 / missing 0）。
 
 本报告由 `score.mjs` 从真实模型 JSONL 与冻结参考生成；逐样本读数在前，聚合在后。它不修改生产代码，也不作出 go/no-go 结论。
 
@@ -978,10 +978,10 @@ node experiments/voice-model-validation/score.mjs \
   --manifest experiments/voice-model-validation/manifest/voice-corpus.json \
   --inputs /data/home/yale/voice-validation-data/out-final \
   --references /data/home/yale/voice-validation-data/references.json \
-  --out /data/home/yale/voice-validation-data/out-final/scores.json
+  --out /data/home/yale/voice-validation-data/out/goal-066/scores.json
 
 node experiments/voice-model-validation/report.mjs \
-  --scores /data/home/yale/voice-validation-data/out-final/scores.json \
+  --scores /data/home/yale/voice-validation-data/out/goal-066/scores.json \
   --prereg experiments/voice-model-validation/PREREG.md \
   --out experiments/voice-model-validation/REPORT.md
 ```

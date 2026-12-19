@@ -1,6 +1,6 @@
 # GOAL-066 Adjudication
 
-Generated from `/data/home/yale/voice-validation-data/out/scores.json` (corpus `voice-corpus-0c2e455b90e9b149`, N=48).
+Generated from `/data/home/yale/voice-validation-data/out/goal-066/scores.json` (corpus `voice-corpus-0c2e455b90e9b149`, N=48).
 
 ## 1. What this can and cannot decide
 
@@ -41,7 +41,7 @@ The reference layer is the recorded relay output (`verbatim`), not an independen
 ## 5. Evidence
 
 - PREREG: `experiments/voice-model-validation/PREREG.md`
-- Scores: `/data/home/yale/voice-validation-data/out/scores.json`
+- Scores: `/data/home/yale/voice-validation-data/out/goal-066/scores.json`
 - Report: `experiments/voice-model-validation/REPORT.md`
 - Thresholds: {"cerWerAbsolute":0.02,"identifierAbsolute":-0.05,"echoRateMax":0.02,"semanticAbsolute":-0.05,"expectedSamples":48}
 - CPU latency is not production latency; model weights and raw audio are outside git.

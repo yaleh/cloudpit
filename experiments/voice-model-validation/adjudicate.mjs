@@ -5,13 +5,16 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { SCORES_ARTIFACT } from './artifact.mjs';
+
 const args = process.argv.slice(2);
 function flag(name, fallback) {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 }
 
-const scoresPath = flag('--scores', '/data/home/yale/voice-validation-data/out/scores.json');
+// AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; `out/scores.json` belongs to AC-541.
+const scoresPath = flag('--scores', SCORES_ARTIFACT);
 const preregPath = flag('--prereg', 'experiments/voice-model-validation/PREREG.md');
 const outPath = flag('--out', 'experiments/voice-model-validation/ADJUDICATION.md');
 
