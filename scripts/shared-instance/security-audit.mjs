@@ -922,7 +922,9 @@ function renderMarkdown(report, title) {
   lines.push('');
   lines.push('## Verdict');
   lines.push('');
-  const byConclusion = new Map(CONCLUSIONS.map((conclusion) => [conclusion, 0]));
+  /** @type {Map<string, number>} */
+  const byConclusion = new Map();
+  for (const conclusion of CONCLUSIONS) byConclusion.set(conclusion, 0);
   for (const entry of report.entries) byConclusion.set(entry.conclusion, (byConclusion.get(entry.conclusion) ?? 0) + 1);
   const summary = [...byConclusion.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => `${key}=${count}`);
   lines.push(`- Inventory coverage: **${report.entries.length}/${report.inventory.total}** entries mapped (${summary.join(', ')}).`);
@@ -1069,7 +1071,7 @@ function main() {
   }
 
   /** @type {{ present: boolean, count: number, lines: string[] }} */
-  let wsWiring;
+  let wsWiring = { present: false, count: 0, lines: [] };
   /** @type {EntryReading[]} */
   let readings = [];
   try {
@@ -1160,7 +1162,9 @@ function main() {
   } else if (errors.length === 0) {
     // Every conclusion (including a zero) so the reading names an absent bypass
     // explicitly instead of dropping it from the summary.
-    const conclusions = new Map(CONCLUSIONS.map((conclusion) => [conclusion, 0]));
+    /** @type {Map<string, number>} */
+    const conclusions = new Map();
+    for (const conclusion of CONCLUSIONS) conclusions.set(conclusion, 0);
     for (const entry of readings) conclusions.set(entry.conclusion, (conclusions.get(entry.conclusion) ?? 0) + 1);
     const summary = [...conclusions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => `${key}=${count}`);
     const fixedFindings = findings.filter((finding) => finding.status === 'fixed').length;
