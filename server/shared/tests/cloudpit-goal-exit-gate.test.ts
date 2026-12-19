@@ -85,6 +85,15 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // THIRTY-FIFTH RECORDED CHANGE (2026-12-19, PW-01 unified-password-verifier):
+  // the bcrypt+scrypt composite password verifier lands in the neutral leaf
+  // package `modules/auth/password`. It imports only `node:crypto` and its own
+  // files (the legacy bcrypt port is injected by the composition root), so no
+  // other `server/modules/**` directory is imported and the directory graph
+  // stays acyclic (sccs=[], cycleGroups untouched) with `utilsLineCount`
+  // unchanged at 116. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires.
+  'modules/auth/password',
   // THIRTY-FOURTH RECORDED CHANGE (2026-12-18,
   // gap-shared-instance-single-user-default-mode): GOAL-067 AC-538's opt-in
   // switch lands in the new leaf package `modules/auth/shared-instance` (a pure
