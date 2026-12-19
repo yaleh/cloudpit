@@ -33,6 +33,26 @@ Fresh 2026-12-19 archguard duplicate scan of the server scope reports exactly 1 
 ## Requested action
 Extract one JSONL store helper (readJsonlRows/appendJsonlRow taking a store label for the corruption message) into server/shared/utils next to parseJsonObjectRecord, import it from both stores, add accept/corrupt/ENOENT/append unit readings, and re-scan to 0 groups.
 
+## Disposition
+修掉。`readRows`/`appendRow` 的字节级克隆抽成零依赖叶子
+`server/shared/utils/serialization/jsonl-store.ts`（`readJsonlRows(filePath, storeLabel)` /
+`appendJsonlRow(filePath, row)`，与 `parseJsonObjectRecord` 同子包），经 `serialization/index.ts`
+re-export 到 `@/shared/utils.js`；`discussion-records.ts` 与 `liaison-store.ts` 删除本地副本并改为
+导入共享实现。corruption 标签作为参数保留（`discussion store` / `liaison store`），错误文案逐字不变。
+
+## Evidence
+- 基线（本 worktree，改动前）archguard `detectDuplicates(root, ['server'], {minStatements:6,minTokens:50})`：
+  `groupCount=1`，hash `52e19b19eaf72c41`，184 tokens / 16 statements / 21 lines，
+  members=`discussion-records.ts:125-145` + `liaison-store.ts:46-66` —— 与 finding 逐字段一致。
+- 修复后同一调用：`groupCount=0`，目标 hash 消失（src/shared 原本即为 0）。
+- 单元读数：`npx tsx --test --tsconfig server/tsconfig.json` 跑
+  `shared-utils-helpers` / `discussions-records-lifecycle` / `liaison-deliver` = 24 pass / 0 fail；
+  新增 accept（append 建目录并按序读回）/ blank-line skip / corrupt-line（命名 file:line）/
+  ENOENT（缺文件即空 store）四个读数。
+- 棘轮：`architecture-ratchet` / `server-import-cycle-budget` / `cloudpit-goal-exit-gate` /
+  `shared-domain-boundary` = 35 pass / 0 fail（scope=server cycles=0 maxScc=1；lineBudget pinned total 下降）。
+- `npx tsc --noEmit -p server/tsconfig.json` exit 0。
+
 ## Effect Prediction
 - metric: concept_recurs_after_merge
 - expected: false
@@ -40,14 +60,18 @@ Extract one JSONL store helper (readJsonlRows/appendJsonlRow taking a store labe
 - recorded_at: 2026-12-19T03:02:12.436Z
 
 ## AC
-- [ ] `.quay/routine-findings.jsonl` 中 finding `dup-jsonl-row-readers-discussion-liaison`（routine `architecture-analysis`，runId `architecture-analysis-1797649332436`）所描述的问题被复核并处置
-- [ ] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
+- [x] `.quay/routine-findings.jsonl` 中 finding `dup-jsonl-row-readers-discussion-liaison`（routine `architecture-analysis`，runId `architecture-analysis-1797649332436`）所描述的问题被复核并处置
+- [x] 处置结论可核：要么修掉，要么写明「已有机制在管、失败在哪一步」，⛔ 不以「已注意到」结案
 
 ## DoD
-- [ ] 上面的判据实跑通过
-- [ ] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- [x] 上面的判据实跑通过
+- [x] ⛔ 探针只立案不执行：本任务若需要跑产出者/修复，由派发链执行，⛔ 不由例程代跑
+- L_G cycles=0 (server-import-cycle-budget, scope=server; maxScc=1)
 
 ## Touches
 - `server/modules/discussions/discussion-records.ts`
 - `server/modules/liaison/liaison-store.ts`
+- `server/shared/utils/serialization/jsonl-store.ts`
+- `server/shared/utils/serialization/index.ts`
+- `server/shared/tests/shared-utils-helpers.test.ts`
 - `tasks/gap-routine-architecture-analysis-dup-jsonl-row-readers-discussion-liaison.md`
