@@ -115,6 +115,11 @@ goal_ac: AC-507
 - AC5：`agy-private-store-fork.test.ts` 的 `version:()=>'1.5.29'` 与 `'9.9.9'` 在 `forkToNewConversation` 抛 `AGY_HISTORY_EDIT_UNSUPPORTED_VERSION`；`agy-session-history-edit.test.ts` 的同样两个版本在 `applyEdit`（共享 `rewriteConversation` 核）抛同码；两文件 exit 0。
 - AC6：`npm run typecheck` exit 0；`architecture-ratchet` + `server-import-cycle-budget` + `provider-runtime-contract` 合计 54/54 pass（violations=0）；provider test LOC 实测 `107854` == pin `107854`（无变化）；`scripts/suite-duration-baseline.tsv` 该文件行按 CHEAP 实测重钉 `4628 → 2793 ms`（isolated default 三次读数 2793 / 2422 / 2414）。
 
+### 预合并检查（2b）
+
+- `registry-bare-filename-scan.js --check --root <worktree>` → exit 1，唯一 RED 是扫描器自带的 delta canary：`known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`。本仓库 `plugin/scripts/` 只有 `runner-static-gate.ts`，没有 quay 的 carrier，因此该 canary 永远找不到；同一读数在 develop 上也复现，属环境性/pre-existing，不是本任务引入的 bare-pin。按既有裁定（2026-12-16）⛔ 不添加 carrier；fan-in 对非 quay 树记 `dead-set-check: not-applicable`。
+- anti-drift：`ANTI-DRIFT OK — 8 actual file(s), all within declared Touches (13 glob(s))`。
+
 ## ADR-007 暗轴记录
 
 该轴仍暗,理由:本任务只把已实测的 agy 1.6.1 加入显式实测清单并刷新真实 fork 验收证据，未新增包/目录/跨模块依赖边；architecture-ratchet 与 server-import-cycle-budget 实测 violations=0，L_D/L_G 两轴没有新的可信读数。
