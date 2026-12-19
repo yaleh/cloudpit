@@ -750,7 +750,10 @@
 # Re-measured 2026-12-15 by gap-agy-1-5-31-measured-layout-fork-acceptance after the
 # measured-set gate change: default (cheap) runs measured 4628 ms and 4527 ms, above the
 # old 3907 ms reading, so the line is re-pinned 3907 -> 4628 ms.
-4628	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# Re-measured 2026-12-19 by gap-agy-1-6-1-measured-layout-fork-acceptance: the file's own
+# isolated default (gate off) runs measured 2793 / 2422 / 2414 ms, all below the 4628 ms
+# pin, so the line is re-pinned 4628 -> 2793 ms (the highest of the three readings).
+2793	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/quay-history/tests/task-history-report.refresh.test.ts
 # (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
 # so the probe keeps a real reading rather than a placeholder. Re-keyed from
