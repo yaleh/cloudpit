@@ -80,6 +80,51 @@ frame, including closing its live WebSocket with code `4001`. No restart is need
 CLI/MCP clients authenticate with `Authorization: Bearer <token>`; the token is bound to the
 account and re-reads the live role/status on every use.
 
+## Change a password / local recovery
+
+Web UI changes need a running server. `cloudpit passwd` writes directly through the same
+credential use cases the API uses — same scrypt hash, same policy, same atomic `session_version`
+bump — against the database file, so it also works while the server is stopped.
+
+```bash
+# Self-service: prompts on the terminal; input is not echoed.
+cloudpit passwd                 # the only active account
+cloudpit passwd alice
+
+# Owner-style reset from this machine (no current password): the recovery path.
+cloudpit passwd --user alice --reset
+
+# Non-interactive automation: the value comes from stdin, never from argv.
+printf '%s\n' "$NEW_PASSWORD" | cloudpit passwd --user alice --reset --password-stdin
+
+# Point at an explicit database (the same file the server gets as DATABASE_PATH).
+cloudpit passwd --user alice --reset --database-path /path/to/auth.db
+```
+
+Rules:
+
+- Passwords are never accepted on argv (`--password` exits `2`): the process list and shell
+  history would expose them. Interactive input is read with terminal echo off.
+- `--password-stdin` is valid only with `--reset`. A self-service change needs both the current
+  and the new password, and stdin cannot say which is which.
+- `--reset` authorizes through the account service's Owner gate with a local service principal;
+  a machine that can write `auth.db` is already trusted. It is not bare SQL.
+- A Reader may change their OWN password (proving the current one) but cannot reset anyone else.
+
+Effect and limits:
+
+- The write is atomic: the new hash and the `session_version` bump land in one statement. Every
+  outstanding cookie session is refused on its **next request or WebSocket frame**.
+- `cloudpit passwd` is a separate process, so it cannot close sockets the server already holds.
+  Expect "next request/frame", not "all connections dropped immediately".
+- CLI/MCP bearer tokens do **not** lose validity automatically on a password change (they are
+  explicit credentials). Revoke one with `DELETE /api/shared-instance/tokens/<tokenId>`.
+- Back up `auth.db` (plus its `-wal`/`-shm` siblings) before a batch of resets; a reset is
+  irreversible.
+
+Exit codes: `0` success, `1` authentication/runtime failure (wrong current password, unknown
+account, refused role), `2` usage or security refusal.
+
 ## Reading the audit ledger
 
 Approval decisions are recorded append-only in `shared_instance_approval_ledger`. To inspect them

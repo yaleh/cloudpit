@@ -1,23 +1,17 @@
 /**
  * The shared-instance authorization contract (GOAL-067 / MU-02).
  *
- * Three local roles: a Reader browses projects, sessions, historical transcripts, the
- * read-only live output and their metadata; a Writer keeps every operation the
- * single-user product already allows; an Owner adds account, role and revocation
- * management. Every entry point (REST, WebSocket, MCP, proxy, file, terminal,
- * port-forward, implicit launch) reaches ONE decision table, and an operation absent from
- * it is denied.
+ * Three local roles: a Reader browses projects/sessions/transcripts/read-only live output
+ * and metadata; a Writer keeps every single-user operation; an Owner adds account, role and
+ * revocation management. Every entry point (REST, WebSocket, MCP, proxy, file, terminal,
+ * port-forward, implicit launch) reaches ONE decision table; an absent operation is denied.
  *
- * This file is the source of truth for that vocabulary and role matrix, with no I/O and
- * no route wiring: the executable decision lives in `gate.ts`. The entry inventory
- * (`docs/security/shared-instance-entry-inventory.json`) classifies every entry with one
- * of the `OPERATION_CLASSES` declared here; `scripts/shared-instance/permission-ratchet.mjs`
- * fails when a row carries an undeclared class or its Reader decision escapes the
- * explicit whitelist.
- *
- * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`
- * (denied by `gate.ts`), so a new surface stays refused until named here; `READER_WHITELIST`
- * is the browse table and `READER_ENTRY_ALLOWLIST` gates write-class rows.
+ * This file is the source of truth for that vocabulary, with no I/O: `gate.ts` makes the
+ * decision, `route-definition.ts` names the operations per route, and the entry inventory
+ * (`docs/security/shared-instance-entry-inventory.json`) classifies every entry with one of the
+ * `OPERATION_CLASSES` declared here. `scripts/shared-instance/permission-ratchet.mjs` fails on
+ * an undeclared class or a Reader decision outside the explicit whitelist.
+ * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`, so a new surface stays refused until named here; `READER_WHITELIST` is the browse table.
  *
  * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
@@ -153,6 +147,10 @@ export const WRITER_OPERATIONS = {
   'approvals.decide.rest': { capability: 'message.write', surface: 'rest' },
   'approvals.decide.ws': { capability: 'message.write', surface: 'ws' },
   'approvals.decide.mcp': { capability: 'message.write', surface: 'mcp' },
+  'providers.manage': { capability: 'project.write', surface: 'rest' },
+  'replySuggestions.suggest': { capability: 'message.write', surface: 'rest' },
+  'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
+  'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {
@@ -162,6 +160,7 @@ export const OWNER_OPERATIONS = {
   'accounts.disable': { capability: 'account.manage', surface: 'rest' },
   'accounts.revoke': { capability: 'account.manage', surface: 'rest' },
   'accounts.reset-password': { capability: 'account.manage', surface: 'rest' },
+  'settings.manage': { capability: 'account.manage', surface: 'rest' },
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 
 /** One catalogued operation as the gate sees it. */

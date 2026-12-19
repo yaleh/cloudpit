@@ -115,6 +115,33 @@ for (const [method, route, name] of WRITES) mountRoute(method, route, name);
 mountRoute('post', '/api/fixture-unclassified', 'fixture-unclassified');
 mountRoute('get', '/api/oauth/token-info', 'pat-self-check');
 
+// The MU-12 tracer bullet: the REAL provider/reply-suggestions route shapes (mounted
+// as stubs at the exact paths the routers serve), so the gate's classification is
+// proven at the runtime request boundary, not only by the coverage walk.
+const PROVIDER_READ_PATHS: readonly [string, string][] = [
+  ['/api/providers/claude/sessions/probe/active-model', 'provider-active-model-get'],
+  ['/api/providers/claude/approvals', 'provider-approvals-list'],
+];
+for (const [route, name] of PROVIDER_READ_PATHS) mountRoute('get', route, name);
+
+const PROVIDER_WRITE_PATHS: readonly [('post' | 'put'), string, string][] = [
+  ['post', '/api/providers/claude/sessions/probe/active-model', 'provider-active-model-post'],
+  ['post', '/api/providers/claude/sessions/probe/active-effort', 'provider-active-effort'],
+  ['put', '/api/providers/claude/sessions/probe/lifecycle-mode', 'provider-lifecycle-mode'],
+  ['post', '/api/providers/claude/sessions/probe/service-profile', 'provider-service-profile'],
+  ['post', '/api/providers/claude/approvals/probe/decision', 'provider-approval-decision'],
+];
+for (const [method, route, name] of PROVIDER_WRITE_PATHS) mountRoute(method, route, name);
+
+const REPLY_SUGGESTION_PATHS: readonly [('get' | 'post' | 'put'), string, string][] = [
+  ['get', '/api/reply-suggestions/status', 'reply-status'],
+  ['post', '/api/reply-suggestions', 'reply-suggest'],
+  ['post', '/api/reply-suggestions/draft-rewrite', 'reply-rewrite'],
+  ['post', '/api/reply-suggestions/events', 'reply-event'],
+  ['put', '/api/reply-suggestions/debug-log', 'reply-debug-log'],
+];
+for (const [method, route, name] of REPLY_SUGGESTION_PATHS) mountRoute(method, route, name);
+
 app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
   if (error instanceof AppError) {
     response.status(error.statusCode).json({ success: false, error: { code: error.code, message: error.message } });
@@ -372,4 +399,136 @@ test('single-user mode mounts no gate', async () => {
     if (previous === undefined) delete process.env.SHARED_INSTANCE;
     else process.env.SHARED_INSTANCE = previous;
   }
+});
+
+// ── MU-12: the provider and reply-suggestions tracer bullets at the request boundary ──
+const ALL_PROVIDER_PATHS: readonly [string, string][] = [
+  ...PROVIDER_READ_PATHS.map(([route]) => ['GET', route] as [string, string]),
+  ...PROVIDER_WRITE_PATHS.map(([method, route]) => [method.toUpperCase(), route] as [string, string]),
+];
+const ALL_REPLY_PATHS: readonly [string, string][] = REPLY_SUGGESTION_PATHS.map(
+  ([method, route]) => [method.toUpperCase(), route] as [string, string],
+);
+
+test('MU-12: migrated provider/reply-suggestions routes answer 401 UNAUTHENTICATED, never 403 UNCLASSIFIED', async () => {
+  for (const [method, route] of [...ALL_PROVIDER_PATHS, ...ALL_REPLY_PATHS]) {
+    const response = await fetch(`${base}${route}`, { method });
+    assert.equal(response.status, 401, `${method} ${route} must be 401 for an unauthenticated caller`);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'SHARED_INSTANCE_UNAUTHENTICATED', `${method} ${route} must authenticate before classifying`);
+    assert.notEqual(body.error.code, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+  }
+});
+
+test('MU-12: Writer keeps provider writes; Reader gets 403 SHARED_INSTANCE_FORBIDDEN on them, 200 on the reads', async () => {
+  const writer = await login('writer');
+  const reader = await login('reader');
+
+  for (const [method, route, name] of PROVIDER_WRITE_PATHS) {
+    const writerResponse = await fetch(`${base}${route}`, {
+      method: method.toUpperCase(),
+      headers: { ...headers(writer, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(writerResponse.status, 200, `Writer ${method.toUpperCase()} ${route} must be allowed`);
+    assert.equal(((await writerResponse.json()) as { handler: string }).handler, name);
+
+    const before = counter(name);
+    const readerResponse = await fetch(`${base}${route}`, {
+      method: method.toUpperCase(),
+      headers: { ...headers(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(readerResponse.status, 403, `Reader ${method.toUpperCase()} ${route} must be refused`);
+    assert.equal(((await readerResponse.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+    assert.equal(counter(name), before, 'a Reader write must not reach its handler');
+  }
+
+  for (const [route, name] of PROVIDER_READ_PATHS) {
+    const response = await fetch(`${base}${route}`, { headers: { cookie: reader.cookie } });
+    assert.equal(response.status, 200, `Reader GET ${route} is on the browse whitelist`);
+    assert.equal(((await response.json()) as { handler: string }).handler, name);
+  }
+});
+
+test('MU-12: reply-suggestions chips/Polish/events are Writer/Reader matrixed; status is Reader-readable', async () => {
+  const writer = await login('writer');
+  const reader = await login('reader');
+  const owner = await login('owner');
+
+  for (const [method, route, name] of REPLY_SUGGESTION_PATHS) {
+    if (name === 'reply-status') {
+      for (const session of [writer, reader, owner]) {
+        const response = await fetch(`${base}${route}`, { headers: { cookie: session.cookie } });
+        assert.equal(response.status, 200, `GET ${route} must be readable by ${session.role}`);
+        assert.equal(((await response.json()) as { handler: string }).handler, name);
+      }
+      continue;
+    }
+    if (name === 'reply-debug-log') {
+      // Owner-only settings switch: Writer and Reader are refused, the Owner may set it.
+      for (const session of [writer, reader]) {
+        const refused = await fetch(`${base}${route}`, {
+          method: method.toUpperCase(),
+          headers: { ...headers(session, true), 'content-type': 'application/json' },
+          body: '{"enabled":false}',
+        });
+        assert.equal(refused.status, 403, `${session.role} PUT ${route} must be refused`);
+        assert.equal(((await refused.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+      }
+      const allowed = await fetch(`${base}${route}`, {
+        method: method.toUpperCase(),
+        headers: { ...headers(owner, true), 'content-type': 'application/json' },
+        body: '{"enabled":false}',
+      });
+      assert.equal(allowed.status, 200, `Owner PUT ${route} must be allowed`);
+      continue;
+    }
+    const writerResponse = await fetch(`${base}${route}`, {
+      method: method.toUpperCase(),
+      headers: { ...headers(writer, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(writerResponse.status, 200, `Writer ${method.toUpperCase()} ${route} must not be refused`);
+    assert.equal(((await writerResponse.json()) as { handler: string }).handler, name);
+
+    const before = counter(name);
+    const readerResponse = await fetch(`${base}${route}`, {
+      method: method.toUpperCase(),
+      headers: { ...headers(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(readerResponse.status, 403, `Reader ${method.toUpperCase()} ${route} must be refused`);
+    assert.equal(((await readerResponse.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_FORBIDDEN');
+    assert.equal(counter(name), before, 'a refused reply-suggestion write must not reach its handler');
+  }
+});
+
+test('MU-12: an unclassified rejection emits one structured method+path line with no secret', async () => {
+  const captured: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => {
+    captured.push(args.map((value) => String(value)).join(' '));
+  };
+  try {
+    const response = await fetch(`${base}/api/fixture-unclassified`, {
+      method: 'POST',
+      headers: {
+        cookie: 'cp_shared_session=secret-cookie-value',
+        'x-csrf-token': 'secret-csrf-value',
+      },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(((await response.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+  } finally {
+    console.warn = original;
+  }
+
+  const lines = captured.filter((line) => line.includes('[shared-instance] route-unclassified'));
+  assert.equal(lines.length, 1, `exactly one structured line, saw ${captured.length} warn lines`);
+  assert.match(lines[0], /"method":"POST"/);
+  assert.match(lines[0], /"path":"\/api\/fixture-unclassified"/);
+  assert.match(lines[0], /"count":\d+/);
+  assert.ok(!lines[0].includes('secret-cookie-value'), 'the log must not carry a cookie');
+  assert.ok(!lines[0].includes('secret-csrf-value'), 'the log must not carry a CSRF token');
 });
