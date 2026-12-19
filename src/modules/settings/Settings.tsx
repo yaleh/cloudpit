@@ -10,6 +10,7 @@ import SettingsSidebar from '@/modules/settings/SettingsSidebar';
 import { READER_SETTINGS_TABS, useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab';
 import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
+import AccountSettingsTab from '@/modules/settings/tabs/AccountSettingsTab';
 import ThisDeviceSettingsTab from '@/modules/settings/tabs/ThisDeviceSettingsTab';
 import CredentialsSettingsTab from '@/modules/settings/tabs/api-settings/CredentialsSettingsTab';
 import VoiceSettingsTab from '@/modules/settings/tabs/VoiceSettingsTab';
@@ -246,6 +247,8 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
               )}
 
               {activeTab === 'thisDevice' && <ThisDeviceSettingsTab />}
+
+              {activeTab === 'account' && <AccountSettingsTab />}
 
               {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'remoteAccess' && <RemoteAccessSettingsTab />}              {activeTab === 'agents' && (
                 <AgentsSettingsTab

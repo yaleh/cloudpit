@@ -67,8 +67,13 @@ export function resolveSharedInstanceAccess(
   };
 }
 
-/** Settings a Reader may still open: local appearance and product information, no server write. */
-export const READER_SETTINGS_TABS = ['appearance', 'thisDevice', 'about'] as const;
+/**
+ * Settings a Reader may still open: local appearance, product information and the
+ * Reader's OWN password. Changing your own credentials is a local identity operation,
+ * not a server project write, so the server route accepts every authenticated role;
+ * every other write tab stays closed.
+ */
+export const READER_SETTINGS_TABS = ['appearance', 'account', 'thisDevice', 'about'] as const;
 
 const SINGLE_USER_ACCESS = resolveSharedInstanceAccess('single-user', null);
 

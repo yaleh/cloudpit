@@ -16,6 +16,8 @@ export const SHARED_INSTANCE_PATHS = {
   login: '/api/shared-instance/login',
   logout: '/api/shared-instance/logout',
   accounts: '/api/shared-instance/accounts',
+  /** Self-service password change (any authenticated role; CSRF-guarded). */
+  password: '/api/shared-instance/password',
 } as const;
 
 const SHARED_INSTANCE_CSRF_HEADER = 'x-csrf-token';

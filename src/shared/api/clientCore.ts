@@ -47,6 +47,11 @@ export const apiCore = {
     }),
     refresh: () => post('/api/auth/refresh'),
     user: () => get('/api/auth/user'),
+    // Single-user self-service password change. The route proves the current
+    // password (a wrong one is 400, never 401) and answers a replacement JWT; the
+    // shared-instance mode mounts its own cookie-based route instead.
+    changePassword: (currentPassword: string, newPassword: string) =>
+      post('/api/auth/password', { currentPassword, newPassword }),
   },
 
   // The OAuth consent hand-off: the SPA served at `/oauth/consent` reads the request's

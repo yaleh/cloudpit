@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket, Users } from 'lucide-react';
+import { Activity, Bell, Bot, BrainCircuit, GitBranch, Globe, Info, Key, Laptop, ListChecks, Mic, MonitorPlay, Palette, Puzzle, Rocket, User, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
@@ -27,6 +27,8 @@ const NAV_ITEMS: NavItem[] = [
   // The device-scoped settings: theme, send key and voice shortcuts. Placed
   // next to Appearance because that is where a user expects to find the theme.
   { id: 'thisDevice', labelKey: 'mainTabs.thisDevice', defaultLabel: 'This device', icon: Laptop },
+  // The signed-in principal's own identity: username, role and password change.
+  { id: 'account', labelKey: 'mainTabs.account', defaultLabel: 'Account', icon: User },
   { id: 'git', labelKey: 'mainTabs.git', icon: GitBranch },
   { id: 'api', labelKey: 'mainTabs.apiTokens', icon: Key },
   { id: 'remoteAccess', labelKey: 'mainTabs.remoteAccess', defaultLabel: 'Remote Access', icon: Globe },

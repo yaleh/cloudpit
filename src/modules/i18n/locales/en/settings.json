@@ -70,7 +70,27 @@
     "username": "Username",
     "email": "Email",
     "profile": "Profile",
-    "changePassword": "Change Password"
+    "changePassword": "Change Password",
+    "passwordTitle": "Change password",
+    "passwordDescription": "Enter your current password and choose a new one. Other devices are signed out; this browser stays signed in.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "saving": "Saving...",
+    "success": "Password updated.",
+    "signedInAs": "Signed in as {{username}}",
+    "roleLabel": "Role: {{role}}",
+    "errors": {
+      "currentRequired": "Enter your current password.",
+      "tooShort": "New password must be at least 6 characters.",
+      "mismatch": "The new passwords do not match.",
+      "unchanged": "New password must differ from the current password.",
+      "invalidCurrent": "Current password is incorrect.",
+      "policy": "The new password does not meet the password policy.",
+      "sessionExpired": "Your session expired. Please log in again.",
+      "network": "Could not change the password. Try again.",
+      "unknown": "Could not change the password."
+    }
   },
   "mcp": {
     "title": "MCP Servers",
@@ -229,7 +249,8 @@
     "cockpit": "Cockpit",
     "inference": "Inference",
     "diagnostics": "Diagnostics",
-    "sharedInstanceUsers": "Users & Roles"
+    "sharedInstanceUsers": "Users & Roles",
+    "account": "Account"
   },
   "notifications": {
     "title": "Notifications",
@@ -1353,7 +1374,18 @@
       "update": "Could not update the account.",
       "revoke": "Could not revoke tokens.",
       "forbidden": "You are not allowed to manage accounts.",
-      "credentials": "Username must be at least 3 characters and password at least 6."
-    }
+      "credentials": "Username must be at least 3 characters and password at least 6.",
+      "resetPassword": "Could not reset the password.",
+      "resetPasswordTooShort": "New password must be at least 6 characters.",
+      "resetPasswordMismatch": "The new passwords do not match."
+    },
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "resetPassword": "Reset password",
+    "resetPasswordTitle": "Reset password for {{username}}",
+    "resetPasswordDescription": "Set a new password for this account. Their devices are signed out immediately.",
+    "resetPasswordSubmit": "Reset password",
+    "resetPasswordCancel": "Cancel",
+    "resetPasswordSuccess": "Reset {{username}}'s password."
   }
 }

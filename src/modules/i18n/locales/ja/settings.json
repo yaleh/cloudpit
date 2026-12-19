@@ -15,7 +15,27 @@
     "username": "ユーザー名",
     "email": "メールアドレス",
     "profile": "プロフィール",
-    "changePassword": "パスワードを変更"
+    "changePassword": "パスワードを変更",
+    "passwordTitle": "パスワードを変更",
+    "passwordDescription": "現在のパスワードを入力し、新しいパスワードを設定します。他のデバイスはサインアウトされますが、このブラウザはサインインしたままです。",
+    "currentPassword": "現在のパスワード",
+    "newPassword": "新しいパスワード",
+    "confirmPassword": "新しいパスワード（確認）",
+    "saving": "保存中...",
+    "success": "パスワードを更新しました。",
+    "signedInAs": "{{username}} としてサインイン中",
+    "roleLabel": "ロール: {{role}}",
+    "errors": {
+      "currentRequired": "現在のパスワードを入力してください。",
+      "tooShort": "新しいパスワードは6文字以上にしてください。",
+      "mismatch": "新しいパスワードが一致しません。",
+      "unchanged": "新しいパスワードは現在のものと異なる必要があります。",
+      "invalidCurrent": "現在のパスワードが正しくありません。",
+      "policy": "新しいパスワードがポリシーを満たしていません。",
+      "sessionExpired": "セッションの有効期限が切れました。再度サインインしてください。",
+      "network": "パスワードを変更できませんでした。もう一度お試しください。",
+      "unknown": "パスワードを変更できませんでした。"
+    }
   },
   "mcp": {
     "title": "MCPサーバー",
@@ -93,7 +113,8 @@
     "plugins": "プラグイン",
     "about": "概要",
     "cockpit": "コックピット",
-    "diagnostics": "診断"
+    "diagnostics": "診断",
+    "account": "Account"
   },
   "notifications": {
     "title": "通知",
@@ -787,5 +808,20 @@
     "probeFailed": "エンドポイントテストに失敗しました",
     "probeModel": "モデル={{model}}",
     "probeResponse": "応答={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "新しいパスワード",
+    "confirmPassword": "新しいパスワード（確認）",
+    "resetPassword": "パスワードをリセット",
+    "resetPasswordTitle": "{{username}} のパスワードをリセット",
+    "resetPasswordDescription": "このアカウントの新しいパスワードを設定します。デバイスは即座にサインアウトされます。",
+    "resetPasswordSubmit": "パスワードをリセット",
+    "resetPasswordCancel": "キャンセル",
+    "resetPasswordSuccess": "{{username}} のパスワードをリセットしました。",
+    "errors": {
+      "resetPassword": "パスワードをリセットできませんでした。",
+      "resetPasswordTooShort": "新しいパスワードは6文字以上にしてください。",
+      "resetPasswordMismatch": "新しいパスワードが一致しません。"
+    }
   }
 }

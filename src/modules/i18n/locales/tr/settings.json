@@ -15,7 +15,27 @@
     "username": "Kullanıcı Adı",
     "email": "E-posta",
     "profile": "Profil",
-    "changePassword": "Şifreyi Değiştir"
+    "changePassword": "Şifreyi Değiştir",
+    "passwordTitle": "Parolayı değiştir",
+    "passwordDescription": "Mevcut parolanızı girin ve yeni bir tane seçin. Diğer cihazların oturumu kapatılır; bu tarayıcı oturum açmış kalır.",
+    "currentPassword": "Mevcut parola",
+    "newPassword": "Yeni parola",
+    "confirmPassword": "Yeni parolayı onayla",
+    "saving": "Kaydediliyor...",
+    "success": "Parola güncellendi.",
+    "signedInAs": "{{username}} olarak oturum açıldı",
+    "roleLabel": "Rol: {{role}}",
+    "errors": {
+      "currentRequired": "Mevcut parolanızı girin.",
+      "tooShort": "Yeni parola en az 6 karakter olmalıdır.",
+      "mismatch": "Yeni parolalar eşleşmiyor.",
+      "unchanged": "Yeni parola mevcut paroladan farklı olmalıdır.",
+      "invalidCurrent": "Mevcut parola yanlış.",
+      "policy": "Yeni parola parola ilkesini karşılamıyor.",
+      "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+      "network": "Parola değiştirilemedi. Tekrar deneyin.",
+      "unknown": "Parola değiştirilemedi."
+    }
   },
   "mcp": {
     "title": "MCP Sunucuları",
@@ -94,7 +114,8 @@
     "plugins": "Eklentiler",
     "about": "Hakkında",
     "cockpit": "Kokpit",
-    "diagnostics": "Tanılama"
+    "diagnostics": "Tanılama",
+    "account": "Account"
   },
   "notifications": {
     "title": "Bildirimler",
@@ -794,5 +815,20 @@
     "probeFailed": "Uç nokta testi başarısız",
     "probeModel": "model={{model}}",
     "probeResponse": "yanıt={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Yeni parola",
+    "confirmPassword": "Yeni parolayı onayla",
+    "resetPassword": "Parolayı sıfırla",
+    "resetPasswordTitle": "{{username}} için parolayı sıfırla",
+    "resetPasswordDescription": "Bu hesap için yeni bir parola belirleyin. Cihazlarının oturumu hemen kapatılır.",
+    "resetPasswordSubmit": "Parolayı sıfırla",
+    "resetPasswordCancel": "İptal",
+    "resetPasswordSuccess": "{{username}} parolası sıfırlandı.",
+    "errors": {
+      "resetPassword": "Parola sıfırlanamadı.",
+      "resetPasswordTooShort": "Yeni parola en az 6 karakter olmalıdır.",
+      "resetPasswordMismatch": "Yeni parolalar eşleşmiyor."
+    }
   }
 }

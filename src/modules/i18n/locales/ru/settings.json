@@ -15,7 +15,27 @@
     "username": "Имя пользователя",
     "email": "Email",
     "profile": "Профиль",
-    "changePassword": "Изменить пароль"
+    "changePassword": "Изменить пароль",
+    "passwordTitle": "Сменить пароль",
+    "passwordDescription": "Введите текущий пароль и выберите новый. Другие устройства будут отключены; этот браузер останется в системе.",
+    "currentPassword": "Текущий пароль",
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтвердите новый пароль",
+    "saving": "Сохранение...",
+    "success": "Пароль обновлён.",
+    "signedInAs": "Вы вошли как {{username}}",
+    "roleLabel": "Роль: {{role}}",
+    "errors": {
+      "currentRequired": "Введите текущий пароль.",
+      "tooShort": "Новый пароль должен содержать не менее 6 символов.",
+      "mismatch": "Новые пароли не совпадают.",
+      "unchanged": "Новый пароль должен отличаться от текущего.",
+      "invalidCurrent": "Текущий пароль неверен.",
+      "policy": "Новый пароль не соответствует требованиям.",
+      "sessionExpired": "Сеанс истёк. Войдите снова.",
+      "network": "Не удалось изменить пароль. Повторите попытку.",
+      "unknown": "Не удалось изменить пароль."
+    }
   },
   "mcp": {
     "title": "MCP серверы",
@@ -93,7 +113,8 @@
     "plugins": "Плагины",
     "about": "О программе",
     "cockpit": "Кокпит",
-    "diagnostics": "Диагностика"
+    "diagnostics": "Диагностика",
+    "account": "Account"
   },
   "notifications": {
     "title": "Уведомления",
@@ -787,5 +808,20 @@
     "probeFailed": "Проверка конечной точки не удалась",
     "probeModel": "модель={{model}}",
     "probeResponse": "ответ={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтвердите новый пароль",
+    "resetPassword": "Сбросить пароль",
+    "resetPasswordTitle": "Сбросить пароль для {{username}}",
+    "resetPasswordDescription": "Задайте новый пароль для этой учётной записи. Её устройства будут немедленно отключены.",
+    "resetPasswordSubmit": "Сбросить пароль",
+    "resetPasswordCancel": "Отмена",
+    "resetPasswordSuccess": "Пароль {{username}} сброшен.",
+    "errors": {
+      "resetPassword": "Не удалось сбросить пароль.",
+      "resetPasswordTooShort": "Новый пароль должен содержать не менее 6 символов.",
+      "resetPasswordMismatch": "Новые пароли не совпадают."
+    }
   }
 }
