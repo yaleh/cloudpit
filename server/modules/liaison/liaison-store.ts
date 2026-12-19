@@ -22,10 +22,9 @@
  * criterion, which drives it over a temp directory.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 
-import { isRecord } from '@/shared/utils.js';
+import { appendJsonlRow, isRecord, readJsonlRows } from '@/shared/utils.js';
 
 import type {
   LiaisonDeliveryMark,
@@ -41,34 +40,6 @@ type QueuedRow = { kind: 'queued'; entry: LiaisonInboxEntry };
 type DeliveredRow = { kind: 'delivered'; deliveryId: string; mark: LiaisonDeliveryMark };
 type DeliveryRow = { kind: 'delivery'; record: LiaisonDeliveryRecord };
 type InboxRow = QueuedRow | DeliveredRow;
-
-/** Reads one JSONL file into rows, naming the file and line of the first unreadable row. */
-function readRows(filePath: string): unknown[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-  const rows: unknown[] = [];
-  const lines = text.split('\n');
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!;
-    if (line.trim() === '') continue;
-    try {
-      rows.push(JSON.parse(line));
-    } catch {
-      throw new Error(`liaison store is corrupt: ${filePath}:${index + 1} is not JSON`);
-    }
-  }
-  return rows;
-}
-
-function appendRow(filePath: string, row: unknown): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.appendFileSync(filePath, `${JSON.stringify(row)}\n`, 'utf8');
-}
 
 function isInboxEntry(value: unknown): value is LiaisonInboxEntry {
   return (
@@ -103,7 +74,7 @@ export function createFileLiaisonStore(options: { directory: string }): LiaisonS
   const deliveriesPath = path.join(options.directory, LIAISON_DELIVERIES_FILENAME);
 
   const inboxRows = (): InboxRow[] =>
-    readRows(inboxPath).filter((row): row is InboxRow => {
+    readJsonlRows(inboxPath, 'liaison store').filter((row): row is InboxRow => {
       if (!isRecord(row)) return false;
       if (row.kind === 'queued') return isInboxEntry(row.entry);
       return row.kind === 'delivered' && typeof row.deliveryId === 'string' && isRecord(row.mark);
@@ -111,7 +82,7 @@ export function createFileLiaisonStore(options: { directory: string }): LiaisonS
 
   return {
     enqueue(entry) {
-      appendRow(inboxPath, { kind: 'queued', entry } satisfies QueuedRow);
+      appendJsonlRow(inboxPath, { kind: 'queued', entry } satisfies QueuedRow);
     },
     pendingInbox() {
       const pending = new Map<string, LiaisonInboxEntry>();
@@ -128,13 +99,13 @@ export function createFileLiaisonStore(options: { directory: string }): LiaisonS
       return inboxRows().some((row) => row.kind === 'delivered' && row.deliveryId === deliveryId);
     },
     markDelivered(deliveryId, mark) {
-      appendRow(inboxPath, { kind: 'delivered', deliveryId, mark } satisfies DeliveredRow);
+      appendJsonlRow(inboxPath, { kind: 'delivered', deliveryId, mark } satisfies DeliveredRow);
     },
     recordDelivery(record) {
-      appendRow(deliveriesPath, { kind: 'delivery', record } satisfies DeliveryRow);
+      appendJsonlRow(deliveriesPath, { kind: 'delivery', record } satisfies DeliveryRow);
     },
     listDeliveries() {
-      return readRows(deliveriesPath)
+      return readJsonlRows(deliveriesPath, 'liaison store')
         .filter((row): row is DeliveryRow => isRecord(row) && row.kind === 'delivery' && isDeliveryRecord(row.record))
         .map((row) => row.record);
     },

@@ -1155,6 +1155,37 @@ if (IS_TEST_ENTRY) {
     assert.deepEqual(violations, [], violations.join('\n'));
   });
 
+  test('(instrument-duplicates-false-form) a listed group reds against a zero baseline', () => {
+    // The false zero this arm pins down: the committed snapshot once recorded `server: 0` while
+    // the census's per-scope manifest (`bcc56acf`) listed a group, so the ratchet could not red on
+    // new duplication. A group that IS listed in the census must red a zero floor — and must not
+    // be reported as a "lowering" hint instead.
+    const listedGroup: DuplicateSnapshot = {
+      status: 'evaluated',
+      measuredAt: '2026-12-19',
+      source: '.archguard/query/duplicates/bcc56acf/groups.json — hash 52e19b19eaf72c41 (readRows: discussion-records.ts:125-145 ↔ liaison-store.ts:46-66)',
+      scopes: { server: 1, src: 0, shared: 0 },
+    };
+    const falseZero: DuplicateBaseline = {
+      measuredAt: '2026-12-13',
+      source: 'the measurement error this task corrected: a listed group recorded as 0',
+      scopes: { server: 0, src: 0, shared: 0 },
+    };
+    const red = compareDuplicateGroups(listedGroup, falseZero);
+    console.log(`(instrument-duplicates-false-form) red: ${red.violations.join(' | ')}`);
+    assert.ok(
+      red.violations.some((violation) => violation.includes('duplicateGroups server 0→1')),
+      'a listed server group must red against a zero baseline',
+    );
+    assert.deepEqual(red.notes, [], 'a listed group above the floor is a violation, never a lowering hint');
+
+    // Negative control: no listed group against the same floor stays green.
+    const empty: DuplicateSnapshot = { ...listedGroup, source: 'no listed groups', scopes: { server: 0, src: 0, shared: 0 } };
+    const green = compareDuplicateGroups(empty, falseZero);
+    console.log(`(instrument-duplicates-false-form) green violations=${green.violations.length}`);
+    assert.deepEqual(green.violations, [], 'a snapshot with no listed group must stay green against a zero floor');
+  });
+
   // -------------------------------------------------------------------------
   // Legacy duplicate report — printed only (kept for the graph by hand)
   // -------------------------------------------------------------------------

@@ -4,22 +4,32 @@
 // test executions, and that an UNMAPPED entry is a RED rather than a silent
 // "not covered". These tests prove both halves: the committed inventory is fully
 // mapped, the required controls are all declared, and a fixture entry the audit
-// cannot classify fails the check. They also prove the filed-finding gate: a
-// bypass without a real task file is red.
+// cannot classify fails the check.
+//
+// They also pin the finding state machine added for F1: the status is DERIVED
+// from the live source reading — wired ⇒ fixed (task must be done), absent ⇒
+// filed (task must still be open) — and BOTH directions of drift are red: a
+// reopened task under a wired tree, and a still-wired-looking tree whose gate
+// was removed.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..', '..');
 const SCRIPT = join(ROOT, 'scripts/shared-instance/security-audit.mjs');
 const INVENTORY = join(ROOT, 'docs/security/shared-instance-entry-inventory.json');
 const FINDING_TASK = 'gap-shared-instance-ws-gate-production-wiring';
+const DEPENDENT_PROCESS = ['implicit:chat-send', 'implicit:unattended-run', 'port-forward:plugin-ws'];
+
+// The exported readings so the state machine can be exercised without a fixture
+// repository (the source read is `readFileSync` over the two named files).
+const auditModule = await import(pathToFileURL(SCRIPT).href);
 
 /**
  * @param {string[]} args
@@ -40,18 +50,19 @@ function tempDir(t) {
 }
 
 /**
- * A task store with the one filed finding, so the structural tests do not depend
- * on the live workspace's store.
  * @param {string} dir
+ * @param {'done' | 'todo' | 'ready'} status
  */
-function writeFiledTask(dir) {
-  writeFileSync(join(dir, `${FINDING_TASK}.md`), '---\nstatus: todo\n---\n\n# filed finding\n');
+function writeFindingTask(dir, status) {
+  writeFileSync(join(dir, `${FINDING_TASK}.md`), `---\nstatus: ${status}\n---\n\n# remediation task\n`);
 }
 
 test('the committed inventory is fully mapped and the controls are declared', () => {
   const tasks = mkdtempSync(join(tmpdir(), 'security-audit-tasks-'));
   try {
-    writeFiledTask(tasks);
+    // Post-fix the source is wired, so the finding is `fixed` and its task must
+    // be `done` for the audit to be green.
+    writeFindingTask(tasks, 'done');
     const result = run(['--no-dynamic', '--json', '--tasks-dir', tasks]);
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout);
@@ -68,12 +79,19 @@ test('the committed inventory is fully mapped and the controls are declared', ()
         `${entry.id}: conclusion ${entry.conclusion} is outside the closed set`,
       );
     }
-    // The bypass readings are anchored on the WS transport, not silently green.
-    assert.equal(report.entries.filter((/** @type {{ conclusion: string }} */ entry) => entry.conclusion === 'bypass-filed').length, 26);
+    // The fix has landed: no entry is left as a bypass, and the WS transport plus
+    // the three WS-dependent process launches read `enforced` from source.
+    assert.equal(report.entries.filter((/** @type {{ conclusion: string }} */ entry) => entry.conclusion === 'bypass-filed').length, 0);
     assert.equal(
       report.entries
         .filter((/** @type {{ transport: string }} */ entry) => entry.transport === 'ws')
-        .every((/** @type {{ conclusion: string }} */ entry) => entry.conclusion === 'bypass-filed'),
+        .every((/** @type {{ conclusion: string }} */ entry) => entry.conclusion === 'enforced'),
+      true,
+    );
+    assert.equal(
+      report.entries
+        .filter((/** @type {{ id: string }} */ entry) => DEPENDENT_PROCESS.includes(entry.id))
+        .every((/** @type {{ conclusion: string }} */ entry) => entry.conclusion === 'enforced'),
       true,
     );
 
@@ -90,6 +108,7 @@ test('the committed inventory is fully mapped and the controls are declared', ()
     );
     assert.equal(report.findings.length, 1);
     assert.equal(report.findings[0].taskId, FINDING_TASK);
+    assert.equal(report.findings[0].status, 'fixed');
     assert.equal(report.findings[0].ok, true);
   } finally {
     rmSync(tasks, { recursive: true, force: true });
@@ -137,16 +156,69 @@ test('an unknown transport or process entry fails closed', (t) => {
   assert.match(result.stderr, /unmapped transport quantum/);
 });
 
-test('a bypass without a filed task is RED', (t) => {
+test('fixed arm: a missing or still-open finding task is RED', (t) => {
+  // Missing task file.
   const emptyTasks = tempDir(t);
-  const result = run(['--no-dynamic', '--check', '--tasks-dir', emptyTasks]);
-  assert.equal(result.status, 1, 'a finding without a task file must fail the check');
-  assert.match(result.stderr, /finding F1: finding task not filed/);
+  const missing = run(['--no-dynamic', '--check', '--tasks-dir', emptyTasks]);
+  assert.equal(missing.status, 1, 'a fixed finding without a task file must fail the check');
+  assert.match(missing.stderr, /finding F1: fixed finding task not filed/);
+
+  // Task present but not done while the source says the fix landed — drift.
+  const openTasks = tempDir(t);
+  writeFindingTask(openTasks, 'todo');
+  const reopened = run(['--no-dynamic', '--check', '--tasks-dir', openTasks]);
+  assert.equal(reopened.status, 1, 'a fixed finding whose task is not done must fail the check');
+  assert.match(reopened.stderr, /finding F1: fixed finding task is not done/);
+});
+
+test('ws-gate-wiring reads red when the source carries no wiring reference', (t) => {
+  const dir = tempDir(t);
+  mkdirSync(join(dir, 'server'), { recursive: true });
+  writeFileSync(join(dir, 'server/websocket-wiring.ts'), 'export const legacy = true;\n');
+  writeFileSync(join(dir, 'server/index.ts'), 'export const server = true;\n');
+
+  const absent = auditModule.readWsWiring(dir);
+  assert.equal(absent.present, false);
+  assert.equal(absent.count, 0);
+  assert.equal(auditModule.wsWiringStaticCheck(absent).ok, false, 'no source hits must be RED');
+  assert.match(auditModule.wsWiringStaticCheck(absent).reading, /no production reference/);
+
+  // The same reading flips to green once the gate reference is present.
+  writeFileSync(join(dir, 'server/websocket-wiring.ts'), 'import { createWsGate } from "./gate.js";\n');
+  const present = auditModule.readWsWiring(dir);
+  assert.equal(present.present, true);
+  assert.equal(auditModule.wsWiringStaticCheck(present).ok, true);
+});
+
+test('finding task validation is fail-closed in both directions', (t) => {
+  const dir = tempDir(t);
+  const file = join(dir, `${FINDING_TASK}.md`);
+
+  // A filed finding whose remediation task is already done is drift (red).
+  writeFindingTask(dir, 'done');
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'filed').ok, false);
+
+  // A filed finding with an open task is the consistent pre-fix state (green).
+  writeFindingTask(dir, 'ready');
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'filed').ok, true);
+
+  // A fixed finding with an open task is drift (red).
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'fixed').ok, false);
+
+  // A fixed finding with a done task is the consistent post-fix state (green).
+  writeFindingTask(dir, 'done');
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'fixed').ok, true);
+
+  // A missing task is red for both expected statuses.
+  rmSync(file);
+  assert.equal(existsSync(file), false);
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'fixed').ok, false);
+  assert.equal(auditModule.verifyFindingTask(dir, dir, FINDING_TASK, 'filed').ok, false);
 });
 
 test('--write-doc emits a complete, secret-free report from the readings', (t) => {
   const dir = tempDir(t);
-  writeFiledTask(dir);
+  writeFindingTask(dir, 'done');
   const doc = join(dir, 'audit.md');
   const result = run(['--no-dynamic', '--write-doc', doc, '--tasks-dir', dir]);
   assert.equal(result.status, 0, result.stderr);
@@ -154,7 +226,11 @@ test('--write-doc emits a complete, secret-free report from the readings', (t) =
 
   assert.match(text, /# Shared-instance independent security audit \(MU-11\)/);
   assert.match(text, /Inventory coverage: \*\*117\/117\*\*/);
-  assert.match(text, /## Findings \(filed\)/);
+  assert.match(text, /bypass-filed=0/);
+  assert.match(text, /## Findings/);
+  assert.match(text, /### F1 — high/);
+  assert.match(text, /- Status: \*\*fixed\*\*/);
+  assert.match(text, /fixed=1/);
   assert.match(text, new RegExp(FINDING_TASK));
   assert.match(text, /## Negative controls \(executed\)/);
   assert.match(text, /## Non-goals: no project ACL \/ Workspace \/ multi-tenant \/ Pitlane/);
@@ -180,7 +256,7 @@ test('--write-doc emits a complete, secret-free report from the readings', (t) =
 test('the static gate ordering check is load-bearing', () => {
   const tasks = mkdtempSync(join(tmpdir(), 'security-audit-tasks-'));
   try {
-    writeFiledTask(tasks);
+    writeFindingTask(tasks, 'done');
     const result = run(['--no-dynamic', '--json', '--tasks-dir', tasks]);
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout);
