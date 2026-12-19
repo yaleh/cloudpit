@@ -51,6 +51,7 @@ export const SETTINGS_SURFACE_LABELS = {
   agents: 'Agents',
   appearance: 'Appearance',
   thisDevice: 'This device',
+  account: 'Account',
   git: 'Git',
   api: 'API & Tokens',
   remoteAccess: 'Remote Access',

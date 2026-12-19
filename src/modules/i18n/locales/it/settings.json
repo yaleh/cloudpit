@@ -15,7 +15,27 @@
     "username": "Nome utente",
     "email": "Email",
     "profile": "Profilo",
-    "changePassword": "Cambia password"
+    "changePassword": "Cambia password",
+    "passwordTitle": "Cambia password",
+    "passwordDescription": "Inserisci la password attuale e scegline una nuova. Gli altri dispositivi verranno disconnessi; questo browser rimane connesso.",
+    "currentPassword": "Password attuale",
+    "newPassword": "Nuova password",
+    "confirmPassword": "Conferma nuova password",
+    "saving": "Salvataggio...",
+    "success": "Password aggiornata.",
+    "signedInAs": "Accesso come {{username}}",
+    "roleLabel": "Ruolo: {{role}}",
+    "errors": {
+      "currentRequired": "Inserisci la password attuale.",
+      "tooShort": "La nuova password deve contenere almeno 6 caratteri.",
+      "mismatch": "Le nuove password non corrispondono.",
+      "unchanged": "La nuova password deve essere diversa da quella attuale.",
+      "invalidCurrent": "La password attuale non è corretta.",
+      "policy": "La nuova password non rispetta i requisiti.",
+      "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
+      "network": "Impossibile cambiare la password. Riprova.",
+      "unknown": "Impossibile cambiare la password."
+    }
   },
   "mcp": {
     "title": "Server MCP",
@@ -93,7 +113,8 @@
     "plugins": "Plugin",
     "about": "Informazioni",
     "cockpit": "Cockpit",
-    "diagnostics": "Diagnostica"
+    "diagnostics": "Diagnostica",
+    "account": "Account"
   },
   "notifications": {
     "title": "Notifiche",
@@ -793,5 +814,20 @@
     "probeFailed": "Test dell'endpoint fallito",
     "probeModel": "modello={{model}}",
     "probeResponse": "risposta={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Nuova password",
+    "confirmPassword": "Conferma nuova password",
+    "resetPassword": "Reimposta password",
+    "resetPasswordTitle": "Reimposta la password di {{username}}",
+    "resetPasswordDescription": "Imposta una nuova password per questo account. I suoi dispositivi verranno disconnessi subito.",
+    "resetPasswordSubmit": "Reimposta password",
+    "resetPasswordCancel": "Annulla",
+    "resetPasswordSuccess": "Password di {{username}} reimpostata.",
+    "errors": {
+      "resetPassword": "Impossibile reimpostare la password.",
+      "resetPasswordTooShort": "La nuova password deve contenere almeno 6 caratteri.",
+      "resetPasswordMismatch": "Le nuove password non corrispondono."
+    }
   }
 }

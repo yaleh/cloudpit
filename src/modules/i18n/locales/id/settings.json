@@ -16,7 +16,27 @@
     "username": "Nama Pengguna",
     "email": "Email",
     "profile": "Profil",
-    "changePassword": "Ubah Kata Sandi"
+    "changePassword": "Ubah Kata Sandi",
+    "passwordTitle": "Ubah kata sandi",
+    "passwordDescription": "Masukkan kata sandi saat ini dan pilih yang baru. Perangkat lain akan dikeluarkan; peramban ini tetap masuk.",
+    "currentPassword": "Kata sandi saat ini",
+    "newPassword": "Kata sandi baru",
+    "confirmPassword": "Konfirmasi kata sandi baru",
+    "saving": "Menyimpan...",
+    "success": "Kata sandi diperbarui.",
+    "signedInAs": "Masuk sebagai {{username}}",
+    "roleLabel": "Peran: {{role}}",
+    "errors": {
+      "currentRequired": "Masukkan kata sandi saat ini.",
+      "tooShort": "Kata sandi baru minimal 6 karakter.",
+      "mismatch": "Kata sandi baru tidak cocok.",
+      "unchanged": "Kata sandi baru harus berbeda dari yang saat ini.",
+      "invalidCurrent": "Kata sandi saat ini salah.",
+      "policy": "Kata sandi baru tidak memenuhi kebijakan kata sandi.",
+      "sessionExpired": "Sesi Anda berakhir. Silakan masuk lagi.",
+      "network": "Tidak dapat mengubah kata sandi. Coba lagi.",
+      "unknown": "Tidak dapat mengubah kata sandi."
+    }
   },
   "mcp": {
     "title": "Server MCP",
@@ -130,7 +150,8 @@
     "plugins": "Plugin",
     "about": "Tentang",
     "cockpit": "Cockpit",
-    "diagnostics": "Diagnostik"
+    "diagnostics": "Diagnostik",
+    "account": "Account"
   },
   "notifications": {
     "title": "Notifikasi",
@@ -1087,5 +1108,20 @@
     "probeFailed": "Uji endpoint gagal",
     "probeModel": "model={{model}}",
     "probeResponse": "respons={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Kata sandi baru",
+    "confirmPassword": "Konfirmasi kata sandi baru",
+    "resetPassword": "Atur ulang kata sandi",
+    "resetPasswordTitle": "Atur ulang kata sandi untuk {{username}}",
+    "resetPasswordDescription": "Tetapkan kata sandi baru untuk akun ini. Perangkatnya langsung dikeluarkan.",
+    "resetPasswordSubmit": "Atur ulang kata sandi",
+    "resetPasswordCancel": "Batal",
+    "resetPasswordSuccess": "Kata sandi {{username}} diatur ulang.",
+    "errors": {
+      "resetPassword": "Tidak dapat mengatur ulang kata sandi.",
+      "resetPasswordTooShort": "Kata sandi baru minimal 6 karakter.",
+      "resetPasswordMismatch": "Kata sandi baru tidak cocok."
+    }
   }
 }

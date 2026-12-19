@@ -9,14 +9,15 @@ below the `md` breakpoint it becomes a horizontal pill bar. Settings that live o
 (agent logins, inference, plugins) are stored by the server; a few settings are explicitly
 **This device** and stay in the browser.
 
-The dialog currently has **fourteen** sections. That is the live reading of the sidebar's
-`data-settings-tab` entries on the isolated demo instance (2026-12-16), and it is the list below:
+The dialog currently has **seventeen** sections. That is the live reading of the sidebar's
+`data-settings-tab` entries on the isolated demo instance (2026-12-19), and it is the list below:
 
 | Section | What it holds |
 | --- | --- |
 | **Agents** | A connection card for each of the seven providers, the **BUILT-IN MODELS** library, and provider-specific surfaces (**CodeBuddy models.json**, **DeepSeek Harness profile**, Antigravity's Gemini-compatible endpoint and service profiles) |
 | **Appearance** | Dark mode, the display **Language**, project sorting, and code-editor options (word wrap, minimap, line numbers, font size) |
 | **This device** | Theme, **Send by Ctrl+Enter**, and the voice shortcuts; saved in this browser only |
+| **Account** | The signed-in username and role, and **Change password** (self-service, both single-user and shared-instance modes) |
 | **Git** | **Git Configuration**: the name and email written to `git config --global` |
 | **API & Tokens** | Cloudpit API keys, personal access tokens, the **Cloudpit MCP** gateway, connected apps and OAuth clients |
 | **Voice** | Voice input, Live Voice and local voice data; see [Voice](./voice.md) |
@@ -53,6 +54,11 @@ provider (**Anthropic Messages** or **OpenAI-compatible**) and two profiles used
 suggestions and the task-history report. **Test connection** answers with the model and latency, or
 a named failure. A saved token is write-only and is never shown again.
 
+**Change your password.** **Account** → **Change password** proves the current password and writes
+the new one. A wrong current password is answered inline and does NOT sign you out. On a shared
+instance the current browser is re-signed (other devices are refused on their next request); an
+Owner resets another account from **Users & Roles**, which forces that account to log in again.
+
 **Read feature health.** **Diagnostics** shows **Feature health** with each registered feature's
 state — **Ready**, **Degraded**, **Off**, **Misconfigured** — its configuration source, and its
 last success/failure. **Recent failures** lists time, feature, error code, upstream status,
@@ -77,7 +83,8 @@ its only retention policy.
 **Where did the old "Account" settings go?**
 Account-shaped settings are in the section that owns them: the language is under **Appearance**,
 credentials under **Agents**, tokens under **API & Tokens**, and the theme/send key under
-**This device**. There is no separate Account section in the sidebar.
+**This device**. **Account** itself holds only the signed-in identity and the self-service
+password change; an Owner also resets other accounts from **Users & Roles**.
 
 **Why is a feature "Off" rather than "Misconfigured"?**
 **Off** means the feature is deliberately disabled; **Misconfigured** means it is enabled but a

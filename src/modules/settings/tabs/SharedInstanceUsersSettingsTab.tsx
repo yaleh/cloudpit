@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { ShieldAlert, Trash2, UserPlus } from 'lucide-react';
+import { KeyRound, ShieldAlert, Trash2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/modules/auth';
 import type { SharedInstanceRole } from '@/modules/auth';
 import { useSharedInstanceAccounts } from '@/modules/settings/tabs/useSharedInstanceAccounts';
+import type { SharedInstanceAccount } from '@/modules/settings/tabs/useSharedInstanceAccounts';
+import SharedInstanceResetPasswordDialog from '@/modules/settings/tabs/SharedInstanceResetPasswordDialog';
 
 const ROLES: SharedInstanceRole[] = ['reader', 'writer', 'owner'];
 
@@ -27,6 +29,9 @@ export default function SharedInstanceUsersSettingsTab() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<SharedInstanceRole>('reader');
+  // Owner reset: the target row whose dialog is open. The dialog owns its fields,
+  // so a half-typed reset never reaches the list state or another row's feedback.
+  const [resetTarget, setResetTarget] = useState<SharedInstanceAccount | null>(null);
 
   if (!isOwner) {
     return (
@@ -47,6 +52,14 @@ export default function SharedInstanceUsersSettingsTab() {
       setUsername('');
       setRole('reader');
     }
+  };
+
+  const openReset = (account: SharedInstanceAccount) => {
+    setResetTarget(account);
+  };
+
+  const closeReset = () => {
+    setResetTarget(null);
   };
 
   return (
@@ -158,6 +171,16 @@ export default function SharedInstanceUsersSettingsTab() {
                 </button>
                 <button
                   type="button"
+                  data-testid={`shared-instance-account-${account.id}-reset-password`}
+                  disabled={controller.busyAccountId === account.id}
+                  onClick={() => openReset(account)}
+                  className="flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-60"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {t('sharedInstanceUsers.resetPassword')}
+                </button>
+                <button
+                  type="button"
                   disabled={controller.busyAccountId === account.id}
                   onClick={() => void controller.revokeTokens(account)}
                   className="flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-60"
@@ -170,6 +193,14 @@ export default function SharedInstanceUsersSettingsTab() {
           ))}
         </ul>
       </div>
+
+      {resetTarget !== null && (
+        <SharedInstanceResetPasswordDialog
+          username={resetTarget.username}
+          onSubmit={(newPassword) => controller.resetPassword(resetTarget, newPassword)}
+          onClose={closeReset}
+        />
+      )}
     </section>
   );
 }

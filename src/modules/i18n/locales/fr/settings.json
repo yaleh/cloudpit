@@ -15,7 +15,27 @@
     "username": "Nom d'utilisateur",
     "email": "E-mail",
     "profile": "Profil",
-    "changePassword": "Changer le mot de passe"
+    "changePassword": "Changer le mot de passe",
+    "passwordTitle": "Changer le mot de passe",
+    "passwordDescription": "Saisissez votre mot de passe actuel et choisissez-en un nouveau. Les autres appareils seront déconnectés ; ce navigateur reste connecté.",
+    "currentPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe",
+    "confirmPassword": "Confirmer le nouveau mot de passe",
+    "saving": "Enregistrement...",
+    "success": "Mot de passe mis à jour.",
+    "signedInAs": "Connecté en tant que {{username}}",
+    "roleLabel": "Rôle : {{role}}",
+    "errors": {
+      "currentRequired": "Saisissez votre mot de passe actuel.",
+      "tooShort": "Le nouveau mot de passe doit contenir au moins 6 caractères.",
+      "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
+      "unchanged": "Le nouveau mot de passe doit être différent de l'actuel.",
+      "invalidCurrent": "Le mot de passe actuel est incorrect.",
+      "policy": "Le nouveau mot de passe ne respecte pas la politique de mots de passe.",
+      "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+      "network": "Impossible de changer le mot de passe. Réessayez.",
+      "unknown": "Impossible de changer le mot de passe."
+    }
   },
   "mcp": {
     "title": "Serveurs MCP",
@@ -93,7 +113,8 @@
     "plugins": "Plugins",
     "about": "À propos",
     "cockpit": "Cockpit",
-    "diagnostics": "Diagnostic"
+    "diagnostics": "Diagnostic",
+    "account": "Account"
   },
   "notifications": {
     "title": "Notifications",
@@ -845,5 +866,20 @@
     "probeFailed": "Le test du point de terminaison a échoué",
     "probeModel": "modèle={{model}}",
     "probeResponse": "réponse={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Nouveau mot de passe",
+    "confirmPassword": "Confirmer le nouveau mot de passe",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "resetPasswordTitle": "Réinitialiser le mot de passe de {{username}}",
+    "resetPasswordDescription": "Définissez un nouveau mot de passe pour ce compte. Ses appareils seront déconnectés immédiatement.",
+    "resetPasswordSubmit": "Réinitialiser le mot de passe",
+    "resetPasswordCancel": "Annuler",
+    "resetPasswordSuccess": "Mot de passe de {{username}} réinitialisé.",
+    "errors": {
+      "resetPassword": "Impossible de réinitialiser le mot de passe.",
+      "resetPasswordTooShort": "Le nouveau mot de passe doit contenir au moins 6 caractères.",
+      "resetPasswordMismatch": "Les nouveaux mots de passe ne correspondent pas."
+    }
   }
 }

@@ -12,8 +12,26 @@ import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/shared-i
 import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/shared-instance/authResponse';
 import { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedInstanceSession';
 import type { SharedInstanceRole } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import type { PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
+
+/** The single-user password-change answer: a replacement JWT or the shared error envelope. */
+type PasswordChangePayload = {
+  success?: boolean;
+  token?: string;
+  message?: string;
+  error?: string | { code?: unknown; message?: unknown };
+};
+
+/** @returns the server's structured error code, when the body carried one. */
+function readPasswordErrorCode(payload: PasswordChangePayload | null): string | null {
+  const error = payload?.error;
+  if (typeof error === 'object' && error !== null && typeof error.code === 'string') {
+    return error.code;
+  }
+  return null;
+}
 
 // How the startup self-check backs off after a failure that is NOT a server-side
 // rejection. A gateway 5xx while the server restarts, a reverse proxy's HTML body
@@ -47,6 +65,13 @@ type AuthContextValue = {
   error: string | null;
   login: (username: string, password: string) => Promise<AuthActionResult>;
   register: (username: string, password: string) => Promise<AuthActionResult>;
+  /**
+   * Self-service password change for the signed-in principal. Runs against the
+   * mode's own route: a shared-instance cookie session re-signs this browser, a
+   * single-user session replaces the stored JWT. A wrong current password is a
+   * validation failure, never an expiry — only a 401 lapses the session.
+   */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<PasswordChangeResult>;
   logout: () => void;
   refreshOnboardingStatus: () => Promise<void>;
   /** True when the server answers the shared-instance session probe (GOAL-067 / MU-07). */
@@ -478,6 +503,46 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [checkOnboardingStatus, setSession, t],
   );
 
+  const changePassword = useCallback<AuthContextValue['changePassword']>(
+    async (currentPassword, newPassword) => {
+      if (shared.mode) {
+        const result = await shared.changePassword(currentPassword, newPassword);
+        // A 401 is the one answer that means the session itself is gone; the hook
+        // has already dropped the per-tab copies, so record the lapse here.
+        if (!result.success && result.code === 'sessionExpired') {
+          notifySessionLapsed();
+        }
+        return result;
+      }
+
+      try {
+        const response = await api.auth.changePassword(currentPassword, newPassword);
+        const payload = await parseJsonSafely<PasswordChangePayload>(response);
+        if (response.status === 401) {
+          // A missing/refused identity. A WRONG current password is 400 and must
+          // never reach this branch, or typing it wrong would sign the user out.
+          notifySessionLapsed();
+          return { success: false, code: 'sessionExpired', error: t(AUTH_ERROR_MESSAGES.sessionExpired) };
+        }
+        if (!response.ok || !payload?.token) {
+          const code = readPasswordErrorCode(payload);
+          return {
+            success: false,
+            code: code === 'AUTH_PASSWORD_CURRENT_INVALID' ? 'invalidCurrent' : 'policy',
+            error: resolveApiErrorMessage(payload, t(AUTH_ERROR_MESSAGES.networkError)),
+          };
+        }
+        // The replacement JWT becomes the stored credential; the account is unchanged.
+        setToken(payload.token);
+        persistToken(payload.token);
+        return { success: true };
+      } catch {
+        return { success: false, code: 'network', error: t(AUTH_ERROR_MESSAGES.networkError) };
+      }
+    },
+    [notifySessionLapsed, shared, t],
+  );
+
   const logout = useCallback(() => {
     // The hook fires the server-side invalidation with the token this session was
     // issued and drops the per-tab copies; a refusal (403) must not strand the user
@@ -498,6 +563,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       error,
       login,
       register,
+      changePassword,
       logout,
       refreshOnboardingStatus,
       sharedInstance: shared.mode === true,
@@ -505,6 +571,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       sharedInstanceCsrfToken: shared.csrfToken,
     }),
     [
+      changePassword,
       error,
       hasCompletedOnboarding,
       isLoading,

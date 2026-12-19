@@ -1,0 +1,307 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import React from 'react';
+import { afterEach, beforeEach, test, vi } from 'vitest';
+
+import { READER_SETTINGS_TABS } from '@/shared/context/SharedInstanceAccessContext';
+import AccountSettingsTab from '@/modules/settings/tabs/AccountSettingsTab';
+import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab';
+import SharedInstanceResetPasswordDialog from '@/modules/settings/tabs/SharedInstanceResetPasswordDialog';
+
+/**
+ * PW-03: the Account settings tab (self-service password change) and the Owner
+ * reset control, plus the shipped copy in every locale.
+ *
+ * The real components render; only the data sources (`useAuth`, and the Owner
+ * account controller) are doubled. The UI half is what is under test here — the
+ * server's own 400/401 semantics are pinned by `shared-instance-password.test.ts`.
+ * The two properties this file exists to keep: a wrong current password renders
+ * inline and does NOT log the user out, and a Reader can reach Account while a
+ * non-Owner never sees the reset control.
+ */
+
+const authState = vi.hoisted(() => ({
+  role: 'reader' as 'reader' | 'writer' | 'owner' | null,
+  changePassword: vi.fn(),
+}));
+
+const accountsState = vi.hoisted(() => ({
+  resetPassword: vi.fn(),
+  accounts: [{ id: 7, username: 'writer', role: 'writer' as const, status: 'active' as const }],
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal() as object),
+  // The key is the readable label, so each case asserts the exact copy key rendered.
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('@/modules/auth', () => ({
+  useAuth: () => ({
+    user: { username: 'reader' },
+    sharedInstance: true,
+    sharedInstanceRole: authState.role,
+    changePassword: authState.changePassword,
+  }),
+}));
+
+vi.mock('@/modules/settings/tabs/useSharedInstanceAccounts', () => ({
+  useSharedInstanceAccounts: () => ({
+    accounts: accountsState.accounts,
+    isLoading: false,
+    isCreating: false,
+    busyAccountId: null,
+    feedback: null,
+    createAccount: vi.fn(),
+    changeRole: vi.fn(),
+    changeStatus: vi.fn(),
+    resetPassword: accountsState.resetPassword,
+    revokeTokens: vi.fn(),
+  }),
+}));
+
+function field(container: HTMLElement, name: string): HTMLInputElement {
+  const element = container.querySelector(`input[name="${name}"]`);
+  assert.ok(element instanceof HTMLInputElement, `the ${name} field must render`);
+  return element;
+}
+
+function submit(container: HTMLElement): void {
+  const form = container.querySelector('[data-testid="account-password-form"]');
+  assert.ok(form instanceof HTMLFormElement, 'the password form must render');
+  fireEvent.submit(form);
+}
+
+beforeEach(() => {
+  authState.role = 'reader';
+  authState.changePassword.mockReset();
+  accountsState.resetPassword.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+test('a Reader reaches Account: it names the principal and renders the password form', () => {
+  const view = render(<AccountSettingsTab />);
+  assert.ok(view.container.querySelector('[data-testid="account-settings"]'), 'the Account section renders');
+  assert.ok(view.getByText('account.signedInAs'), 'the signed-in username copy renders');
+  assert.ok(view.container.querySelector('[data-testid="account-role"]'), 'a shared-instance role is shown');
+  for (const name of ['currentPassword', 'newPassword', 'confirmPassword']) {
+    assert.ok(field(view.container, name), `the ${name} field renders`);
+  }
+  // The Reader allowlist is what makes the tab reachable at all.
+  assert.ok((READER_SETTINGS_TABS as readonly string[]).includes('account'), 'Account is a Reader settings tab');
+});
+
+test('a wrong current password is an inline error and never signs the user out', async () => {
+  authState.changePassword.mockResolvedValue({ success: false, code: 'invalidCurrent', error: 'Current password is incorrect.' });
+  const view = render(<AccountSettingsTab />);
+
+  fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'wrong-password' } });
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'new-password' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'new-password' } });
+  submit(view.container);
+
+  await waitFor(() => {
+    const error = view.container.querySelector('[data-testid="account-error"]');
+    assert.ok(error, 'the 400 renders inline');
+    assert.equal(error.getAttribute('data-code'), 'invalidCurrent', 'the server code maps to the inline vocabulary');
+  });
+  // The form is still on screen with its values: no logout, no navigation.
+  assert.ok(view.container.querySelector('[data-testid="account-password-form"]'), 'the form stays mounted');
+  assert.equal(field(view.container, 'currentPassword').value, 'wrong-password', 'the typed password is not silently discarded');
+  assert.equal(view.container.querySelector('[data-testid="account-success"]'), null, 'a refusal is not a success banner');
+});
+
+test('an expired session is surfaced as its own code, not as a policy refusal', async () => {
+  authState.changePassword.mockResolvedValue({ success: false, code: 'sessionExpired', error: 'Your session expired.' });
+  const view = render(<AccountSettingsTab />);
+
+  fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'current-password' } });
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'new-password' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'new-password' } });
+  submit(view.container);
+
+  await waitFor(() => {
+    assert.equal(
+      view.container.querySelector('[data-testid="account-error"]')?.getAttribute('data-code'),
+      'sessionExpired',
+    );
+  });
+});
+
+test('client-side checks answer before the request: required, minimum length, match, unchanged', async () => {
+  const view = render(<AccountSettingsTab />);
+
+  submit(view.container);
+  await waitFor(() => assert.equal(
+    view.container.querySelector('[data-testid="account-error"]')?.getAttribute('data-code'),
+    'currentRequired',
+  ));
+
+  fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'current-password' } });
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'short' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'short' } });
+  submit(view.container);
+  await waitFor(() => assert.equal(
+    view.container.querySelector('[data-testid="account-error"]')?.getAttribute('data-code'),
+    'tooShort',
+  ));
+
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'new-password' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'different-password' } });
+  submit(view.container);
+  await waitFor(() => assert.equal(
+    view.container.querySelector('[data-testid="account-error"]')?.getAttribute('data-code'),
+    'mismatch',
+  ));
+
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'current-password' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'current-password' } });
+  submit(view.container);
+  await waitFor(() => assert.equal(
+    view.container.querySelector('[data-testid="account-error"]')?.getAttribute('data-code'),
+    'unchanged',
+  ));
+  assert.equal(authState.changePassword.mock.calls.length, 0, 'no invalid request reaches the server');
+});
+
+test('a successful change clears the plaintext and shows one success banner', async () => {
+  authState.changePassword.mockResolvedValue({ success: true });
+  const view = render(<AccountSettingsTab />);
+
+  fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'current-password' } });
+  fireEvent.change(field(view.container, 'newPassword'), { target: { value: 'new-password' } });
+  fireEvent.change(field(view.container, 'confirmPassword'), { target: { value: 'new-password' } });
+  submit(view.container);
+
+  await waitFor(() => assert.ok(view.container.querySelector('[data-testid="account-success"]'), 'success is shown'));
+  assert.deepEqual(authState.changePassword.mock.calls[0], ['current-password', 'new-password']);
+  assert.equal(field(view.container, 'currentPassword').value, '');
+  assert.equal(field(view.container, 'newPassword').value, '');
+  assert.equal(field(view.container, 'confirmPassword').value, '');
+});
+
+test('an Owner sees the reset control; a Reader never does', () => {
+  authState.role = 'owner';
+  const ownerView = render(<SharedInstanceUsersSettingsTab />);
+  assert.ok(
+    ownerView.container.querySelector('[data-testid="shared-instance-account-7-reset-password"]'),
+    'the Owner row carries the reset control',
+  );
+  cleanup();
+
+  for (const role of ['reader', 'writer'] as const) {
+    authState.role = role;
+    const view = render(<SharedInstanceUsersSettingsTab />);
+    assert.equal(
+      view.container.querySelector('[data-testid="shared-instance-account-7-reset-password"]'),
+      null,
+      `${role} must not render the reset control`,
+    );
+    assert.ok(view.container.querySelector('[data-testid="shared-instance-users-forbidden"]'), `${role} gets the forbidden notice`);
+    cleanup();
+  }
+});
+
+test('the Owner reset dialog validates locally and only closes after the server accepts', async () => {
+  accountsState.resetPassword.mockResolvedValue(true);
+  const onClose = vi.fn();
+  const view = render(
+    <SharedInstanceResetPasswordDialog username="writer" onSubmit={(password) => accountsState.resetPassword(7, password)} onClose={onClose} />,
+  );
+  const dialog = view.container.querySelector('[data-testid="shared-instance-reset-password-dialog"]');
+  assert.ok(dialog, 'the dialog renders');
+
+  const password = view.container.querySelector('input[name="resetPassword"]');
+  const confirm = view.container.querySelector('input[name="resetPasswordConfirm"]');
+  assert.ok(password instanceof HTMLInputElement && confirm instanceof HTMLInputElement);
+
+  fireEvent.change(password, { target: { value: 'short' } });
+  fireEvent.change(confirm, { target: { value: 'short' } });
+  fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+  await waitFor(() => assert.ok(view.container.querySelector('[data-testid="shared-instance-reset-password-error"]'), 'too short is refused'));
+  assert.equal(accountsState.resetPassword.mock.calls.length, 0);
+
+  fireEvent.change(password, { target: { value: 'new-password' } });
+  fireEvent.change(confirm, { target: { value: 'different-password' } });
+  fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+  await waitFor(() => assert.ok(view.container.querySelector('[data-testid="shared-instance-reset-password-error"]'), 'mismatch is refused'));
+
+  fireEvent.change(confirm, { target: { value: 'new-password' } });
+  fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+  await waitFor(() => assert.deepEqual(accountsState.resetPassword.mock.calls[0], [7, 'new-password']));
+  assert.equal(onClose.mock.calls.length, 1, 'a 200 closes the dialog');
+});
+
+/** The copy every locale must ship for the two surfaces this task adds. */
+const REQUIRED_ACCOUNT_KEYS = [
+  'passwordTitle',
+  'passwordDescription',
+  'currentPassword',
+  'newPassword',
+  'confirmPassword',
+  'saving',
+  'success',
+  'signedInAs',
+  'roleLabel',
+  'errors.currentRequired',
+  'errors.tooShort',
+  'errors.mismatch',
+  'errors.unchanged',
+  'errors.invalidCurrent',
+  'errors.policy',
+  'errors.sessionExpired',
+  'errors.network',
+  'errors.unknown',
+];
+
+const REQUIRED_SHARED_USER_KEYS = [
+  'newPassword',
+  'confirmPassword',
+  'resetPassword',
+  'resetPasswordTitle',
+  'resetPasswordDescription',
+  'resetPasswordSubmit',
+  'resetPasswordCancel',
+  'resetPasswordSuccess',
+  'errors.resetPassword',
+  'errors.resetPasswordTooShort',
+  'errors.resetPasswordMismatch',
+];
+
+/** @returns the value at a dotted key path, or undefined. */
+function readKey(record: unknown, dotted: string): unknown {
+  return dotted.split('.').reduce<unknown>(
+    (current, part) => (typeof current === 'object' && current !== null ? (current as Record<string, unknown>)[part] : undefined),
+    record,
+  );
+}
+
+test('every shipped locale carries the Account and reset copy, with no raw key left to render', () => {
+  const localesDir = path.resolve(process.cwd(), 'src', 'modules', 'i18n', 'locales');
+  const locales = readdirSync(localesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  assert.ok(locales.length >= 12, `expected the twelve shipped locales, got ${locales.join(', ')}`);
+
+  for (const locale of locales) {
+    const bundle = JSON.parse(readFileSync(path.join(localesDir, locale, 'settings.json'), 'utf8')) as unknown;
+    assert.equal(readKey(bundle, 'mainTabs.account'), 'Account', `${locale}: mainTabs.account`);
+    for (const key of REQUIRED_ACCOUNT_KEYS) {
+      const value = readKey(bundle, `account.${key}`);
+      assert.equal(typeof value, 'string', `${locale}: account.${key} must be a string`);
+      assert.ok((value as string).length > 0, `${locale}: account.${key} must not be empty`);
+    }
+    for (const key of REQUIRED_SHARED_USER_KEYS) {
+      const value = readKey(bundle, `sharedInstanceUsers.${key}`);
+      assert.equal(typeof value, 'string', `${locale}: sharedInstanceUsers.${key} must be a string`);
+      assert.ok((value as string).length > 0, `${locale}: sharedInstanceUsers.${key} must not be empty`);
+    }
+  }
+});

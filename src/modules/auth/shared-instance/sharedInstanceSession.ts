@@ -23,6 +23,8 @@ import {
   fetchSharedInstance,
   readSharedInstancePayload,
 } from '@/modules/auth/shared-instance/sharedInstanceRequest';
+import { passwordFailureCode, requestPasswordChange } from '@/modules/auth/shared-instance/sharedInstancePassword';
+import type { PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
 import { SHARED_INSTANCE_CSRF_STORAGE_KEY } from '@/shared/authToken';
 
 /** The three shared-instance roles (GOAL-067). */
@@ -222,5 +224,37 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
     }).catch(() => undefined);
   }, [clear]);
 
-  return { mode, role, csrfToken, login, logout };
+  /**
+   * Self-service password change. Success re-signs THIS browser (new cookie +
+   * CSRF); a wrong current password is a 400 the form renders inline, never a
+   * logout, while a 401 is the session itself being refused.
+   */
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<PasswordChangeResult> => {
+      try {
+        const result = await requestPasswordChange(currentPassword, newPassword, csrfRef.current);
+        if (result.status === 401) {
+          // The session itself was refused: drop the per-tab copies and let the
+          // provider report the lapse. A wrong current password never reaches here.
+          clear();
+          return { success: false, code: 'sessionExpired', error: t('errors.sessionExpired') };
+        }
+        if (result.status >= 200 && result.status < 300 && result.user !== null
+          && result.csrfToken !== null && isSharedInstanceRole(result.role)) {
+          adopt({ user: result.user, role: result.role }, result.csrfToken);
+          return { success: true };
+        }
+        return {
+          success: false,
+          code: result.status === 400 ? passwordFailureCode(result.code) : 'unknown',
+          error: result.message ?? t('errors.networkError'),
+        };
+      } catch {
+        return { success: false, code: 'network', error: t('errors.networkError') };
+      }
+    },
+    [adopt, clear, t],
+  );
+
+  return { mode, role, csrfToken, login, logout, changePassword };
 }

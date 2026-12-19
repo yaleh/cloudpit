@@ -51,7 +51,27 @@
     "username": "用户名",
     "email": "邮箱",
     "profile": "个人资料",
-    "changePassword": "修改密码"
+    "changePassword": "修改密码",
+    "passwordTitle": "修改密码",
+    "passwordDescription": "输入当前密码并设置新密码。其他设备将被登出；此浏览器保持登录。",
+    "currentPassword": "当前密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "saving": "保存中...",
+    "success": "密码已更新。",
+    "signedInAs": "已登录为 {{username}}",
+    "roleLabel": "角色：{{role}}",
+    "errors": {
+      "currentRequired": "请输入当前密码。",
+      "tooShort": "新密码至少需要 6 个字符。",
+      "mismatch": "两次输入的新密码不一致。",
+      "unchanged": "新密码必须与当前密码不同。",
+      "invalidCurrent": "当前密码不正确。",
+      "policy": "新密码不符合密码策略。",
+      "sessionExpired": "会话已过期，请重新登录。",
+      "network": "无法修改密码，请重试。",
+      "unknown": "无法修改密码。"
+    }
   },
   "mcp": {
     "title": "MCP 服务器",
@@ -200,7 +220,8 @@
     "cockpit": "驾驶舱",
     "inference": "推理配置",
     "diagnostics": "诊断与日志",
-    "sharedInstanceUsers": "用户与角色"
+    "sharedInstanceUsers": "用户与角色",
+    "account": "Account"
   },
   "notifications": {
     "title": "通知",
@@ -1061,7 +1082,18 @@
       "update": "无法更新账号。",
       "revoke": "无法吊销令牌。",
       "forbidden": "你没有管理账号的权限。",
-      "credentials": "用户名至少 3 个字符，密码至少 6 个字符。"
-    }
+      "credentials": "用户名至少 3 个字符，密码至少 6 个字符。",
+      "resetPassword": "无法重置密码。",
+      "resetPasswordTooShort": "新密码至少需要 6 个字符。",
+      "resetPasswordMismatch": "两次输入的新密码不一致。"
+    },
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "resetPassword": "重置密码",
+    "resetPasswordTitle": "重置 {{username}} 的密码",
+    "resetPasswordDescription": "为此账户设置新密码。其设备将立即被登出。",
+    "resetPasswordSubmit": "重置密码",
+    "resetPasswordCancel": "取消",
+    "resetPasswordSuccess": "已重置 {{username}} 的密码。"
   }
 }

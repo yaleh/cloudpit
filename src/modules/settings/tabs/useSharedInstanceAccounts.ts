@@ -163,6 +163,36 @@ export function useSharedInstanceAccounts(csrfToken: string | null, isOwner: boo
     [call, loadAccounts, t],
   );
 
+  const resetPassword = useCallback(
+    async (account: SharedInstanceAccount, newPassword: string): Promise<boolean> => {
+      if (newPassword.length < 6) {
+        setFeedback({ tone: 'error', text: t('sharedInstanceUsers.errors.resetPasswordTooShort') });
+        return false;
+      }
+      setBusyAccountId(account.id);
+      try {
+        const { ok, status } = await call(`${ACCOUNTS_PATH}/${account.id}/password`, {
+          method: 'POST',
+          body: { newPassword },
+        });
+        setFeedback({
+          tone: ok ? 'success' : 'error',
+          text: ok
+            ? t('sharedInstanceUsers.resetPasswordSuccess', { username: account.username })
+            : status === 403 ? t('sharedInstanceUsers.errors.forbidden') : t('sharedInstanceUsers.errors.resetPassword'),
+        });
+        if (ok) await loadAccounts();
+        return ok;
+      } catch {
+        setFeedback({ tone: 'error', text: t('sharedInstanceUsers.errors.resetPassword') });
+        return false;
+      } finally {
+        setBusyAccountId(null);
+      }
+    },
+    [call, loadAccounts, t],
+  );
+
   const revokeTokens = useCallback(
     async (account: SharedInstanceAccount) => {
       setBusyAccountId(account.id);
@@ -202,6 +232,7 @@ export function useSharedInstanceAccounts(csrfToken: string | null, isOwner: boo
     createAccount,
     changeRole,
     changeStatus,
+    resetPassword,
     revokeTokens,
   };
 }
