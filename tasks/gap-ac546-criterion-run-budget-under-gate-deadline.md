@@ -83,12 +83,13 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
 ## Evidence
 
 Worktree: `/data/home/yale/work/claudecodeui-worktrees/gap-ac546-criterion-run-budget-under-gate-deadline`
-(branch `task/gap-ac546-criterion-run-budget-under-gate-deadline`, cut from `develop` `d1579da85`).
+(branch `task/gap-ac546-criterion-run-budget-under-gate-deadline`, cut from `develop` `d1579da85`; final
+HEAD `11eb9d1516b8aa7f401adc56d5aec9ceb759eb73`, final tree `a6a4ad8d9bab54797ac099ee4f3fc87fa2d02a7a`).
 All command output below was produced in this worktree on 2026-12-19 (UTC).
 
 ### AC-1 — the record declares `timeoutMs`
 
-`quay goal show AC-546 --root <worktree>` (the only change to the record file is the new line):
+`quay goal show AC-546 --root <worktree>`:
 
 ```
 id: AC-546
@@ -163,26 +164,31 @@ b02e119627f81d8ae60ac54ead2e39409e92bdce68f9f2743a59ea4641f8a250  docs/evidence/
 `stage: "fingerprint"`, `scenarios: {}`). `writeEvidenceRun` writes through `<file>.tmp-<pid>` + `renameSync`,
 so a killed run cannot leave a half ledger either.
 
-### AC-4 — gate self-check
+### AC-4 — gate self-check (final tree)
 
-`quay goal gate AC-546 --root <worktree> --json` (with `ACCEPTANCE_EVIDENCE_DIR=/tmp/ac546-gate1` so the
-gate's own evidence run does not dirty the checkout), run on the committed implementation tree:
+`quay goal gate AC-546 --root <worktree> --json`, with `ACCEPTANCE_EVIDENCE_DIR=/tmp/ac546-gate2` so the
+gate's own evidence run does not dirty the checkout, run on the FINAL tree (HEAD `11eb9d151…`, which
+includes this task file; `git status --short` empty before and after the gate):
 
 ```
 {"id":"AC-546","verdict":"pass","cause":null,"timeoutMs":240000,
  "reason":"acceptance passed (exit 0)","dryRun":false,
- "event":{"id":"c61a4326-dc55-46aa-a356-e933789a48af",
-          "timestamp":"2026-12-19T07:55:30.264Z",
+ "event":{"id":"296a900f-ac14-4314-bc91-c530e159e672",
+          "timestamp":"2026-12-19T07:58:18.273Z",
           "payload":{"reason":"acceptance passed (exit 0)",
                      "evaluationRoot":"/data/home/yale/work/claudecodeui-worktrees/gap-ac546-criterion-run-budget-under-gate-deadline",
-                     "treeSha":"8de13b10cc828e34a49f00f7457bd8be2938ce00"}}}
+                     "treeSha":"a6a4ad8d9bab54797ac099ee4f3fc87fa2d02a7a"}}}
 ```
 
-`git -C <worktree> rev-parse HEAD^{tree}` at that point = `8de13b10cc828e34a49f00f7457bd8be2938ce00`
-(HEAD `e20de96a01bf8b13116c84cccaf9f8f2addfa512`). exit 0; `verdict=="pass"`; `timeoutMs==240000`;
-`reason` starts `acceptance passed (exit 0)`. The final tree (which additionally carries this task file)
-is re-gated after the bookkeeping commit; that second event's `treeSha` equals the final
-`HEAD^{tree}` and is recorded in the final Evidence revision.
+`git -C <worktree> rev-parse HEAD^{tree}` = `a6a4ad8d9bab54797ac099ee4f3fc87fa2d02a7a` — exact match with
+`event.payload.treeSha`. exit 0; `verdict=="pass"`; `timeoutMs==240000`; `reason` starts
+`acceptance passed (exit 0)`.
+
+Corroborating earlier pass on the implementation tree before the bookkeeping merge
+(`event` `c61a4326-dc55-46aa-a356-e933789a48af`, `2026-12-19T07:55:30.264Z`,
+`treeSha` `8de13b10cc828e34a49f00f7457bd8be2938ce00` == that HEAD `e20de96a0…`'s tree). The gate's
+criterion execution in both runs produced a complete four-scenario ledger with
+`servedEqualsCheckout=true`.
 
 ### AC-5 — the 60 s default is the structural dead end (negative readings)
 
@@ -208,7 +214,7 @@ env 90000 -> {"timeoutMs":90000,"source":"env"}
 Measured wall clocks are **103 570 ms** and **99 680 ms**, both **> 60 000 ms** — the old deadline could
 only kill the run before its conclusions were written.
 
-### AC-6 — criterion semantics unchanged
+### AC-6 — criterion semantics unchanged / anti-drift
 
 ```
 git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts \
@@ -216,11 +222,26 @@ git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.sp
 git diff $(git merge-base develop HEAD) -- e2e/transcript-browsing-acceptance.spec.ts \
   | grep -E '^\+' | grep -cE 'test\.skip|test\.only|retries'  -> 0
 npm run typecheck                                   -> exit 0
+anti-drift-touches-check.js --task … --worktree <wt> --merge-target develop
+                                                    -> ANTI-DRIFT OK (24 actual files, all within
+                                                       declared Touches, 8 globs)
 ```
 
 The criterion command is verbatim; the four case bodies' assertions and waits are untouched (only the
-evidence write/promotion and screenshot paths changed). `anti-drift-touches-check` reading is recorded in
-the final Evidence revision after the bookkeeping commit.
+evidence write/promotion and screenshot paths changed).
+
+`registry-bare-filename-scan.js --check --root <wt>` exits 1 here for the known-sample canary
+(`known-sample supervisor-bus-identity.sh not found … carrier plugin/scripts/quay-deliver.ts`), the
+pre-existing non-quay-shaped-tree reading, not a bare-pin introduced by this delta: this repo has no
+`plugin/scripts/quay-deliver.ts` at all, and `--scan` reports **0 script(s) referenced by bare filename in
+198 carrier(s) (universe 1)**. The mechanical fan-in treats the check as `not-applicable` when
+`<worktree>/plugin/scripts/registry-bare-filename-scan.ts` is absent (it is), so no carrier was fabricated.
+
+### Final state
+
+`git -C <worktree> status --short` empty; HEAD `11eb9d1516b8aa7f401adc56d5aec9ceb759eb73` (merge of
+`develop` `3356e6b74`); `goals/AC-546-…md` + task branch carry the implementation; commit
+`e20de96a0 fix(e2e): isolate transcript acceptance evidence per run` is the code/evidence change.
 
 ### ADR-007 dark axis
 
