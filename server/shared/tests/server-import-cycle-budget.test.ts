@@ -294,6 +294,16 @@ const MANIFEST_PIN: readonly string[] = [
   // subdirectory imports only `server/shared/**` and itself, no file in it imports
   // `modules/auth` back, so the edge is one-way, `sccs=[]` and every cycle group are
   // untouched. `directoryManifest`/`nodeCount` rise 138 -> 139.
+  // RECORDED CHANGE (2026-12-19, PW-01 unified-password-verifier): the neutral
+  // password leaf (`contract.ts` / `scrypt.ts` / `verifier.ts` / `index.ts`) is
+  // registered under AC-394 (c)'s escape hatch. It is a leaf — it imports only
+  // `node:*` builtins and its own files, never a sibling `server/modules/**`
+  // directory — and its mandated inbound edges from `modules/auth` (the
+  // single-user composition root) and `modules/auth/shared-instance` (the
+  // re-export shim) are one-way: nothing in the leaf points back, so no SCC
+  // member is added, `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest`/`nodeCount` rise 139 -> 140.
+  'modules/auth/password',
   'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',

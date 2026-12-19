@@ -6,9 +6,10 @@ import { authenticateToken, generateToken } from './auth.middleware.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createAuthService } from './auth.service.js';
 import { createCredentialVerifier } from './credential-verifier.js';
+import { createPasswordVerifier, scryptPasswordHasher } from './password/index.js';
 
-type BcryptAdapter = {
-  hash(password: string, saltRounds: number): Promise<string>;
+/** The narrow slice of the CJS `bcrypt` surface the composition root injects as the legacy port. */
+export type BcryptAdapter = {
   compare(password: string, passwordHash: string): Promise<boolean>;
 };
 
@@ -17,6 +18,13 @@ type BcryptAdapter = {
 const require = createRequire(import.meta.url);
 const bcrypt = require('bcrypt') as BcryptAdapter;
 const databaseConnection = getConnection();
+
+// ONE composite verifier: new registrations write scrypt, and login accepts a
+// pre-existing bcrypt row through the legacy port (no auto-upgrade — verify is
+// read-only). The shared-instance composition builds the same verifier.
+const passwordVerifier = createPasswordVerifier({
+  legacy: { compare: (password, passwordHash) => bcrypt.compare(password, passwordHash) },
+});
 
 const authService = createAuthService({
   users: {
@@ -30,8 +38,8 @@ const authService = createAuthService({
     commit: () => databaseConnection.prepare('COMMIT').run(),
     rollback: () => databaseConnection.prepare('ROLLBACK').run(),
   },
-  hashPassword: (password) => bcrypt.hash(password, 12),
-  comparePassword: (password, passwordHash) => bcrypt.compare(password, passwordHash),
+  hashPassword: (password) => scryptPasswordHasher.hash(password),
+  comparePassword: (password, passwordHash) => passwordVerifier.verify(password, passwordHash).then((result) => result.valid),
   generateToken,
 });
 

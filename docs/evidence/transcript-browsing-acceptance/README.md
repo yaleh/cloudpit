@@ -133,3 +133,44 @@ behaviour.
 | `failure-latched-1200x460.png`, `failure-retry-resolved-1200x460.png` | persistent 5xx latch + resolved Retry |
 | `reload-reopened-1200x460.png`, `reactivation-restored-1200x460.png` | reload, and the reactivation result (the reader's row) |
 | `outline-jump-latest-1200x460.png` | the later outline target placed |
+
+## Gate deadline and run isolation (`gap-ac546-criterion-run-budget-under-gate-deadline`, 2026-12-19)
+
+The criterion's deadline is resolved by `resolveAcceptanceTimeout(recordTimeoutMs)` in the
+shipped gate: the record's `timeoutMs` first, then `QUAY_ACCEPTANCE_TIMEOUT_MS`, then the
+60 000 ms default. AC-546 carried no `timeoutMs`, so every goal-gate round killed the run at
+60 s while the four scenarios need **99.7–103.6 s** of wall clock (measured below) — the gate
+could not write a pass or a product verdict, only
+`not-evaluated (timeout): acceptance timed out after 60000ms (killed)`. The record now
+declares `timeoutMs: 240000` (≥ 2× the measured maximum; the spec's own watchdog budget is
+240 s, so the two clocks now agree). The gate event and its `treeSha` are recorded in the
+task's Evidence section.
+
+Run isolation (the second half of the same defect): each invocation writes its **own**
+`<label>.json` and its own `<label>-<screenshot>.png` set. The label comes from
+`ACCEPTANCE_RUN_LABEL`, otherwise `run-<UTC stamp>-<pid>`, so no two runs share a mutable
+path. Only a run that recorded **all four scenarios** may atomically promote `latest.json`
+(temp file + `renameSync`); an early-stage crash (module load / seed / `beforeAll`
+fingerprint) writes `<label>.failed.json` carrying its `stage` and leaves the last complete
+ledger untouched. The promotion rule lives in the pure `planEvidenceWrite`
+(`e2e/support/transcriptEvidencePromotion.ts`) and is self-checked inside the criterion's
+`afterAll` (complete ⇒ promotable, incomplete ⇒ `.failed.json` and no promotion), so the
+control is a reading of every real run rather than prose.
+
+- `ACCEPTANCE_EVIDENCE_DIR` redirects the evidence directory (used by gate/CI runs that must
+  not dirty the checkout); the repository's own recorded runs below use the default path.
+- Old-vs-new record shape: the earlier task's `run-1.json` / `run-2.json` /
+  `latest.json` and the unlabelled PNGs above remain as the record of that tree; the new
+  runs are `run-a.json` / `run-b.json` (both complete, four scenarios,
+  `servedEqualsCheckout=true`), `latest.json` = the later complete run (`run-b`), and
+  `run-early-crash.failed.json` = the injected early-stage control (`stage: "fingerprint"`,
+  no scenarios, `latest.json` untouched by construction).
+
+Measured on this worktree (2026-12-19, `/usr/bin/time -v`):
+
+| run | command | rc | result | wall clock | served == checkout |
+| --- | --- | --- | --- | --- | --- |
+| `run-a` | `npx playwright test e2e/transcript-browsing-acceptance.spec.ts` | 0 | `4 passed (1.7m)` | 103.57 s | `true` |
+| `run-b` | same | 0 | `4 passed (1.6m)` | 99.68 s | `true` |
+
+Both are below 75 % of the declared 240 000 ms deadline (180 000 ms).

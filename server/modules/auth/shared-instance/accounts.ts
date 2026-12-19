@@ -20,8 +20,7 @@
 import { AppError } from '@/shared/utils.js';
 
 import { authorize } from './gate.js';
-import { scryptPasswordHasher } from './passwords.js';
-import type { PasswordHasher } from './passwords.js';
+import { createPasswordVerifier, scryptPasswordHasher, type PasswordHasher, type PasswordVerifier } from './passwords.js';
 
 /** The three local roles. */
 export const ACCOUNT_ROLES = ['reader', 'writer', 'owner'] as const;
@@ -111,9 +110,11 @@ export type AccountService = ReturnType<typeof createAccountService>;
 export function createAccountService(dependencies: {
   accounts: AccountStore;
   hasher?: PasswordHasher;
+  verifier?: PasswordVerifier;
 }) {
   const { accounts } = dependencies;
   const hasher = dependencies.hasher ?? scryptPasswordHasher;
+  const verifier = dependencies.verifier ?? createPasswordVerifier();
   const listeners = new Set<RevocationListener>();
   const connections = new Map<number, Set<() => void>>();
   let dummyHash: Promise<string> | undefined;
@@ -170,9 +171,8 @@ export function createAccountService(dependencies: {
     },
 
     /**
-     * Verifies a username/password pair. A disabled account is refused even with the
-     * correct password; an unknown user burns the same scrypt work so the response
-     * time does not enumerate usernames.
+     * Verifies a username/password pair; a disabled account and an unknown user
+     * burn the same scrypt work so the response time does not enumerate usernames.
      */
     async authenticate(usernameInput: unknown, passwordInput: unknown): Promise<Account | null> {
       const username = typeof usernameInput === 'string' ? usernameInput : '';
@@ -180,12 +180,12 @@ export function createAccountService(dependencies: {
       const record = accounts.findAccountByUsername(username);
       if (record === undefined) {
         dummyHash ??= hasher.hash('shared-instance-nonexistent-account');
-        await hasher.verify(password, await dummyHash);
+        await verifier.verify(password, await dummyHash);
         return null;
       }
       const account = toAccount(record);
       if (account.status !== 'active') return null;
-      return (await hasher.verify(password, account.passwordHash)) ? account : null;
+      return (await verifier.verify(password, account.passwordHash)).valid ? account : null;
     },
 
     /** The current public account, or null when the id is unknown. */

@@ -7,6 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import {
+  REQUIRED_SCENARIO_KEYS,
+  planEvidenceWrite,
+  resolveRunLabel,
+  writeEvidenceRun,
+} from './support/transcriptEvidencePromotion';
+
 // GOAL-069 / AC-546: the final real-browser acceptance for transcript browsing.
 //
 // This file does not implement a second viewport owner, a second pagination
@@ -29,8 +36,12 @@ import type { Page } from '@playwright/test';
 // in-page instruments (fetch, the single scrollTop writer, inputs, frame samples,
 // row provenance), the live DOM (semantic anchor identity + pane-relative
 // coordinate, status markers), and Node-side source fingerprints of the tree the
-// client/server were built from. The run writes
-// `docs/evidence/transcript-browsing-acceptance/<ACCEPTANCE_RUN_LABEL>.json`.
+// client/server were built from. Each run writes its OWN
+// `docs/evidence/transcript-browsing-acceptance/<label>.json` (label from
+// `ACCEPTANCE_RUN_LABEL`, otherwise a UTC stamp + pid) and its own labelled
+// screenshots; only a run that recorded all four scenarios atomically promotes
+// `latest.json`, so an early-stage crash leaves `<label>.failed.json` (with its
+// `stage`) and cannot overwrite the last complete ledger.
 //
 // Real Chromium against the real backend + Vite client started by
 // playwright.config.ts (isolated data dir). Nothing is stubbed except the two
@@ -66,8 +77,10 @@ const PAGE_FLOOR = 50;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '..');
-const EVIDENCE_DIR = path.join(APP_ROOT, 'docs', 'evidence', 'transcript-browsing-acceptance');
-const RUN_LABEL = (process.env.ACCEPTANCE_RUN_LABEL ?? 'latest').replace(/[^a-zA-Z0-9._-]/g, '_');
+const EVIDENCE_DIR = process.env.ACCEPTANCE_EVIDENCE_DIR
+  ? path.resolve(process.env.ACCEPTANCE_EVIDENCE_DIR)
+  : path.join(APP_ROOT, 'docs', 'evidence', 'transcript-browsing-acceptance');
+const RUN_LABEL = resolveRunLabel(process.env.ACCEPTANCE_RUN_LABEL);
 
 /**
  * The source files whose behaviour this acceptance is about. They are fingerprinted
@@ -648,6 +661,8 @@ type HealthReading = { status: number; body: unknown } | null;
 type RunLedger = {
   label: string;
   startedAt: string;
+  /** The furthest the run got: an early crash is attributable, not an anonymous empty ledger. */
+  stage: 'module' | 'fingerprint' | 'scenarios';
   command: string;
   fingerprint: {
     gitSha: string | null;
@@ -667,6 +682,7 @@ type RunLedger = {
 const runLedger: RunLedger = {
   label: RUN_LABEL,
   startedAt: new Date().toISOString(),
+  stage: 'module',
   command: 'npx playwright test e2e/transcript-browsing-acceptance.spec.ts',
   fingerprint: null,
   scenarios: {},
@@ -725,6 +741,7 @@ test.beforeAll(async ({ request }) => {
     health = null;
   }
   runLedger.fingerprint = buildFingerprint(health);
+  runLedger.stage = 'fingerprint';
   // The served client tree must be this checkout's source, byte for byte. A
   // failure names the stale path instead of letting the run measure a bundle it
   // cannot attribute.
@@ -745,14 +762,35 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.afterAll(() => {
-  fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
-  const body = `${JSON.stringify(runLedger, null, 2)}\n`;
-  fs.writeFileSync(path.join(EVIDENCE_DIR, `${RUN_LABEL}.json`), body);
-  if (RUN_LABEL !== 'latest') fs.writeFileSync(path.join(EVIDENCE_DIR, 'latest.json'), body);
+  // Self-check the promotion rule inside the criterion itself (no extra test case, so the
+  // acceptance's own "4 passed" contract is unchanged): a complete ledger is promotable,
+  // an early-stage ledger is not and lands on its own `.failed.json`.
+  const complete = planEvidenceWrite('self-check-complete', {
+    scenarios: Object.fromEntries(REQUIRED_SCENARIO_KEYS.map((key) => [key, true])),
+  });
+  const incomplete = planEvidenceWrite('self-check-incomplete', { scenarios: { topEdge: true } });
+  expect(complete.kind, 'a ledger with all four scenarios is promotable').toBe('complete');
+  expect(complete.promoteLatest).toBe(true);
+  expect(complete.targetName).toBe('self-check-complete.json');
+  expect(incomplete.kind, 'an early-stage ledger is not promotable').toBe('incomplete');
+  expect(incomplete.promoteLatest).toBe(false);
+  expect(incomplete.targetName).toBe('self-check-incomplete.failed.json');
+  expect(incomplete.missingScenarioKeys).toContain('outlineJump');
+
+  const plan = writeEvidenceRun(EVIDENCE_DIR, RUN_LABEL, runLedger);
+  console.log(`evidence ${JSON.stringify({
+    label: RUN_LABEL,
+    kind: plan.kind,
+    target: plan.targetName,
+    promoteLatest: plan.promoteLatest,
+    stage: runLedger.stage,
+    missingScenarioKeys: plan.missingScenarioKeys,
+  })}`);
 });
 
 test.describe('transcript browsing acceptance', () => {
   test('top edge paging: the request is issued at the loaded top, the pending status survives the control leaving the pane, and the reading anchor holds', async ({ page }) => {
+    runLedger.stage = 'scenarios';
     await page.setViewportSize(VIEWPORT);
     await page.addInitScript(installAcceptanceLedger);
     await ensureSignedIn(page);
@@ -868,7 +906,7 @@ test.describe('transcript browsing acceptance', () => {
       )})`,
     ).toBeGreaterThan(0);
     expect(olderPageRequests(ledgerAfterFirst).length, 'the one arrival must issue exactly one page').toBe(1);
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/top-edge-settled-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-top-edge-settled-1200x460.png`) });
 
     // A direct layout growth above the reading position: ordinary reading uses
     // browser-native anchoring, so the app must not write the pane at all.
@@ -936,7 +974,7 @@ test.describe('transcript browsing acceptance', () => {
       page.locator('[data-older-history-notice="loading"]'),
       'the pending status must stay readable after the control leaves the pane',
     ).toBeInViewport({ timeout: 5_000 });
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/top-edge-loading-offscreen-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-top-edge-loading-offscreen-1200x460.png`) });
 
     const rowsAfterSecond = await waitForRowGrowth(page, rowsBeforeSecond);
     const takeoverSuccess = page.locator('[data-older-history-notice="page"]');
@@ -975,7 +1013,7 @@ test.describe('transcript browsing acceptance', () => {
       await page.evaluate(() => (document.querySelector('.chat-messages-pane') as HTMLElement).dataset.transcriptAnchorResidual ?? null),
       'a stale restore must not leave an unresolved residual',
     ).toBeNull();
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/top-edge-takeover-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-top-edge-takeover-1200x460.png`) });
 
     const finalLedger = await readLedger(page);
     runLedger.scenarios.topEdge = {
@@ -1028,6 +1066,7 @@ test.describe('transcript browsing acceptance', () => {
   });
 
   test('persistent failure: the cursor latches, passive top-edge scroll cannot retry it, and the explicit Retry is one bounded chain', async ({ page }) => {
+    runLedger.stage = 'scenarios';
     await page.setViewportSize(VIEWPORT);
     await page.addInitScript(installAcceptanceLedger);
     await ensureSignedIn(page);
@@ -1067,7 +1106,7 @@ test.describe('transcript browsing acceptance', () => {
     await expect(errorNotice.locator('button'), 'the unresolved failure must offer the manual Retry').toBeVisible();
     expect(await readShown(page), 'a failure must keep the last loaded count').toBe(shownBefore);
     expect(await readRows(page), 'a failure must not change the drawn rows').toBe(rowsBefore);
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/failure-latched-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-failure-latched-1200x460.png`) });
 
     // Passive top-edge reports at the same cursor must not reopen it.
     await pointAtPane(page);
@@ -1108,7 +1147,7 @@ test.describe('transcript browsing acceptance', () => {
       await page.evaluate(() => (document.querySelector('.chat-messages-pane') as HTMLElement).dataset.transcriptAnchorResidual ?? null),
       'a recovered read must leave no unresolved anchor residual',
     ).toBeNull();
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/failure-retry-resolved-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-failure-retry-resolved-1200x460.png`) });
 
     runLedger.scenarios.persistentFailure = {
       shownBefore,
@@ -1134,6 +1173,7 @@ test.describe('transcript browsing acceptance', () => {
   });
 
   test('reload and workspace-tab reactivation keep a real reading position', async ({ page }) => {
+    runLedger.stage = 'scenarios';
     await page.setViewportSize(VIEWPORT);
     await page.addInitScript(installAcceptanceLedger);
     await ensureSignedIn(page);
@@ -1184,7 +1224,7 @@ test.describe('transcript browsing acceptance', () => {
     expect(reloadReading.loadingNotice, 'no stale operation may still be drawn loading after the reopen settles').toBe(false);
     expect(reloadReading.residual, 'a reopen must not leave an unresolved anchor residual').toBeNull();
     expect(reopened.clientHeight, 'the reopened pane must have a real viewport').toBeGreaterThan(100);
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/reload-reopened-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-reload-reopened-1200x460.png`) });
 
     // The app's own reactivation lifecycle: leave the Chat view for the Shell
     // view (the transcript unmounts from layout but keeps its reading state) and
@@ -1265,10 +1305,11 @@ test.describe('transcript browsing acceptance', () => {
       switchReading.residual,
       'a reactivation must not leave an unresolved anchor residual',
     ).toBeNull();
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/reactivation-restored-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-reactivation-restored-1200x460.png`) });
   });
 
   test('outline jump and rapid re-targeting: the latest target wins and window reads stay serialised', async ({ page }) => {
+    runLedger.stage = 'scenarios';
     await page.setViewportSize(VIEWPORT);
     await page.addInitScript(installAcceptanceLedger);
     await ensureSignedIn(page);
@@ -1359,7 +1400,7 @@ test.describe('transcript browsing acceptance', () => {
     }
     const topAnchorAfterJumps = await readTopAnchor(page);
     expect(topAnchorAfterJumps, 'the landed window must expose a semantic reading anchor').not.toBeNull();
-    await page.screenshot({ path: 'docs/evidence/transcript-browsing-acceptance/outline-jump-latest-1200x460.png' });
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${RUN_LABEL}-outline-jump-latest-1200x460.png`) });
 
     runLedger.scenarios.outlineJump = {
       scrollSurface,

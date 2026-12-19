@@ -7,6 +7,7 @@
     "modules/assets",
     "modules/assets/services",
     "modules/auth",
+    "modules/auth/password",
     "modules/auth/shared-instance",
     "modules/browser-use",
     "modules/cli",

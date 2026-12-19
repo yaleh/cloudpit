@@ -147,10 +147,13 @@ decides re-exposure.
   keeps its one account and gains an `owner`/`active` row that the mode never reads while off.
 - There is no data rewrite and no second database. Disabling the mode leaves those columns in
   place, ignored.
-- A pre-existing single-user row is **not automatically a shared-instance login**: registration on
-  the legacy single-user path stores a bcrypt hash, while shared-instance login verifies the scrypt
-  format written by `provision-accounts.mjs` and by Owner account creation. Provision the first
-  Owner (above) when switching a live database on; the legacy row stays untouched for rollback.
+- A pre-existing single-user row is **accepted as a shared-instance login**: both login paths
+  verify through one composite password verifier (`server/modules/auth/password/`) that accepts the
+  legacy bcrypt (`$2a$`/`$2b$`/`$2y$`) format and the `scrypt$...` format written by
+  `provision-accounts.mjs` and by Owner account creation. New writes are always scrypt; verification
+  is read-only and does **not** automatically rehash a bcrypt row — whether and when to upgrade is
+  an explicit decision left to a later step. Switching a live bcrypt database to
+  `SHARED_INSTANCE=1` therefore no longer locks the original Owner out.
 - A legacy JWT is not a shared-instance credential: in shared mode the protected `/api` surfaces
   resolve only the `cp_shared_session` cookie or a CLI/MCP bearer token. `/api/auth/*` keeps its
   existing public routes (status/register/login) so a rollback to single-user is unchanged.
