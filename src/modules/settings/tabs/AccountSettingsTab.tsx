@@ -15,7 +15,7 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/modules/auth';
@@ -43,7 +43,7 @@ function isValidInlineError(value: unknown): value is InlineError {
 
 export default function AccountSettingsTab() {
   const { t } = useTranslation('settings');
-  const { user, sharedInstance, sharedInstanceRole, changePassword } = useAuth();
+  const { user, sharedInstance, sharedInstanceRole, changePassword, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -108,6 +108,22 @@ export default function AccountSettingsTab() {
             {t('account.roleLabel', { role: t(`sharedInstanceUsers.roles.${sharedInstanceRole}`) })}
           </span>
         )}
+        {/*
+          The one visible way out of the signed-in session. It goes through the
+          shipped `useAuth().logout` facade so both install modes keep their own
+          semantics (a shared instance invalidates the server cookie with its
+          CSRF token; a single-user install clears the stored JWT); the tab never
+          touches cookies or CSRF itself.
+        */}
+        <button
+          type="button"
+          data-testid="account-logout"
+          onClick={() => logout()}
+          className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <LogOut className="h-4 w-4" />
+          {t('auth:logout.button')}
+        </button>
       </div>
 
       {error !== null && (

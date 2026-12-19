@@ -28,6 +28,7 @@ import SharedInstanceResetPasswordDialog from '@/modules/settings/tabs/SharedIns
 const authState = vi.hoisted(() => ({
   role: 'reader' as 'reader' | 'writer' | 'owner' | null,
   changePassword: vi.fn(),
+  logout: vi.fn(),
 }));
 
 const accountsState = vi.hoisted(() => ({
@@ -48,6 +49,7 @@ vi.mock('@/modules/auth', async (importOriginal) => ({
     sharedInstance: true,
     sharedInstanceRole: authState.role,
     changePassword: authState.changePassword,
+    logout: authState.logout,
   }),
 }));
 
@@ -81,6 +83,7 @@ function submit(container: HTMLElement): void {
 beforeEach(() => {
   authState.role = 'reader';
   authState.changePassword.mockReset();
+  authState.logout.mockReset();
   accountsState.resetPassword.mockReset();
   window.sessionStorage.clear();
 });
@@ -102,8 +105,19 @@ test('a Reader reaches Account: it names the principal and renders the password 
   assert.ok((READER_SETTINGS_TABS as readonly string[]).includes('account'), 'Account is a Reader settings tab');
 });
 
-test('a wrong current password is an inline error and never signs the user out', async () => {
-  authState.changePassword.mockResolvedValue({ success: false, code: 'invalidCurrent', error: 'Current password is incorrect.' });
+test('the Account tab exposes a sign-out control that calls the auth facade exactly once', () => {
+  const view = render(<AccountSettingsTab />);
+  const button = view.container.querySelector('[data-testid="account-logout"]');
+  assert.ok(button instanceof HTMLButtonElement, 'the logout button renders');
+  // A visible label is the accessible name; the copy comes from the shipped auth namespace.
+  assert.equal(button.textContent, 'auth:logout.button', 'the shipped sign-out copy labels the control');
+  assert.equal(authState.logout.mock.calls.length, 0, 'rendering does not sign out');
+  fireEvent.click(button);
+  assert.equal(authState.logout.mock.calls.length, 1, 'one click is exactly one logout call');
+  assert.equal(authState.changePassword.mock.calls.length, 0, 'signing out does not touch the password path');
+});
+
+test('a wrong current password is an inline error and never signs the user out', async () => {  authState.changePassword.mockResolvedValue({ success: false, code: 'invalidCurrent', error: 'Current password is incorrect.' });
   const view = render(<AccountSettingsTab />);
 
   fireEvent.change(field(view.container, 'currentPassword'), { target: { value: 'wrong-password' } });
