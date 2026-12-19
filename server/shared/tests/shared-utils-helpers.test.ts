@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import {
+  appendJsonlRow,
   epochMsFromIso,
   errorMessage,
   isRecord,
   parseJsonObjectRecord,
+  readJsonlRows,
 } from '@/shared/utils.js';
 
 /**
@@ -35,6 +40,35 @@ test('parseJsonObjectRecord accepts a JSON object and returns null for every oth
   assert.equal(parseJsonObjectRecord('true'), null, 'a JSON boolean is not a record');
   assert.equal(parseJsonObjectRecord('not json'), null, 'invalid JSON is an empty reading, not a throw');
   assert.equal(parseJsonObjectRecord(''), null, 'empty text is an empty reading');
+});
+
+test('readJsonlRows reads appended rows, treats a missing file as empty, and names the first corrupt line', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shared-jsonl-'));
+  try {
+    const filePath = path.join(directory, 'nested', 'store.jsonl');
+
+    assert.deepEqual(readJsonlRows(filePath, 'demo store'), [], 'a missing file is an empty store');
+
+    appendJsonlRow(filePath, { kind: 'one' });
+    appendJsonlRow(filePath, { kind: 'two' });
+    assert.deepEqual(
+      readJsonlRows(filePath, 'demo store'),
+      [{ kind: 'one' }, { kind: 'two' }],
+      'append creates the directory and the rows read back in order',
+    );
+
+    fs.writeFileSync(filePath, '{"a":1}\n\n{"b":2}\n', 'utf8');
+    assert.deepEqual(readJsonlRows(filePath, 'demo store'), [{ a: 1 }, { b: 2 }], 'blank lines are skipped');
+
+    fs.writeFileSync(filePath, '{"ok":1}\nnot json\n{"later":2}\n', 'utf8');
+    assert.throws(
+      () => readJsonlRows(filePath, 'demo store'),
+      /demo store is corrupt: .*store\.jsonl:2 is not JSON/,
+      'the first unreadable line is named, not skipped',
+    );
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('epochMsFromIso names an instant, and answers null for absent or unparseable values', () => {

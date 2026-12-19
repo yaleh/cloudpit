@@ -32,10 +32,9 @@
  */
 
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 
-import { isRecord } from '@/shared/utils.js';
+import { appendJsonlRow, isRecord, readJsonlRows } from '@/shared/utils.js';
 
 export const DISCUSSION_RECORDS_FILENAME = 'discussions.jsonl';
 
@@ -119,34 +118,6 @@ function requireNonEmpty(value: unknown, field: string): string {
     throw new TypeError(`discussion ${field} must be a non-empty string`);
   }
   return value;
-}
-
-/** Reads one JSONL file into raw rows, naming the file and line of the first unreadable row. */
-function readRows(filePath: string): unknown[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-  const rows: unknown[] = [];
-  const lines = text.split('\n');
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!;
-    if (line.trim() === '') continue;
-    try {
-      rows.push(JSON.parse(line));
-    } catch {
-      throw new Error(`discussion store is corrupt: ${filePath}:${index + 1} is not JSON`);
-    }
-  }
-  return rows;
-}
-
-function appendRow(filePath: string, row: DiscussionRow): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.appendFileSync(filePath, `${JSON.stringify(row)}\n`, 'utf8');
 }
 
 function isDiscussionRecord(value: unknown): value is DiscussionRecord {
@@ -237,7 +208,8 @@ function foldRows(rows: unknown[], filePath: string): Map<string, DiscussionReco
 export function createFileDiscussionRecordStore(options: { directory: string }): DiscussionRecordStore {
   const filePath = path.join(options.directory, DISCUSSION_RECORDS_FILENAME);
 
-  const load = (): Map<string, DiscussionRecord> => foldRows(readRows(filePath), filePath);
+  const load = (): Map<string, DiscussionRecord> =>
+    foldRows(readJsonlRows(filePath, 'discussion store'), filePath);
 
   return {
     create(input) {
@@ -261,7 +233,7 @@ export function createFileDiscussionRecordStore(options: { directory: string }):
         endedAt: null,
         sidebarVisible: false,
       };
-      appendRow(filePath, { kind: 'created', record } satisfies CreatedRow);
+      appendJsonlRow(filePath, { kind: 'created', record } satisfies CreatedRow);
       return freezeRecord(record);
     },
 
@@ -300,7 +272,7 @@ export function createFileDiscussionRecordStore(options: { directory: string }):
         // No observable change: keep the file (and the row count) unchanged.
         return current;
       }
-      appendRow(filePath, { kind: 'state', id, patch } satisfies StateRow);
+      appendJsonlRow(filePath, { kind: 'state', id, patch } satisfies StateRow);
       return freezeRecord(next);
     },
   };

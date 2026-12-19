@@ -45,6 +45,8 @@ export function parseJsonObjectRecord(text: string): Record<string, unknown> | n
   }
 }
 
+export * from './jsonl-store.js';
+
 // ---------------------------
 //----------------- SESSION SYNCHRONIZER JSONL PARSING HELPERS ------------
 /**
