@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-duplicate-ratchet-fixture-false-zero
 title: "architecture-analysis: The committed fixture pins server=0 and cites
   'index.json scopes[].totalGroups', but .archguard/query/duplicates/index.json
   contains only a top-level `entrie"
-status: todo
+status: ready
 labels:
   - gap
   - routine-filed
