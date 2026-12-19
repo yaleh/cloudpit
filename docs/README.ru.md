@@ -264,3 +264,5 @@ upstream, а не этому репозиторию. История, специ�
 
 GNU Affero General Public License v3.0 или новее (AGPL-3.0-or-later) — полный текст, включая
 дополнительные условия по разделу 7, см. в [LICENSE](../LICENSE).
+
+- [Shared Instance security model](./security/shared-instance.md) · [operations runbook](./operations/shared-instance.md)

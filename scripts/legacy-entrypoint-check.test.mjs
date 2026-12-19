@@ -34,6 +34,11 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const CHECKER = path.join(REPO_ROOT, 'scripts', 'legacy-entrypoint-check.mjs');
 const SCOPE_SERVICE = 'server/modules/providers/services/claude-activity/claude-session-scope.service.ts';
 const CLI_SERVICE = 'server/modules/cli/cli.service.ts';
+/**
+ * The usage line moved out of the service when the help text became its own leaf
+ * (`cli-help.ts`); the structural pin reads the file that now owns it.
+ */
+const CLI_HELP = 'server/modules/cli/cli-help.ts';
 const UNIT_TEMPLATE = 'scripts/systemd/cloudpit-server.service';
 const OLD_UNIT_TEMPLATE = 'scripts/systemd/claudecodeui-server.service';
 
@@ -204,7 +209,7 @@ test('AC4: structural pins on the renamed unit, scope prefix, slice and CLI help
   assert.doesNotMatch(scope, /'cloudcli-resident\.slice'/, 'the old resident slice must be gone');
 
   // CLI help alias.
-  const cli = read(CLI_SERVICE);
+  const cli = read(CLI_HELP);
   assert.doesNotMatch(cli, /claude-code-ui/, 'the CLI help must not list the old alias');
   assert.match(cli, /cloudpit \[command\] \[options\]/, 'the CLI help must carry the Cloudpit usage line');
 });

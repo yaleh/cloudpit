@@ -125,8 +125,8 @@ Inside a session the tab strip shows these views:
 | Shell | A terminal in the project directory | Always; disabled for resident sessions |
 | Plugin tabs | Each enabled plugin's own view | The plugin is installed and enabled |
 
-Settings has 15 sections: Agents, Appearance, This device, Git, API & Tokens, Remote Access, Voice,
-Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About and Diagnostics.
+Settings has 16 sections: Agents, Appearance, This device, Git, API & Tokens, Remote Access, Voice,
+Tasks, Inference, Cockpit, Browser, Plugins, Notifications, Users & Roles, About and Diagnostics.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data
@@ -149,8 +149,8 @@ restore works.
 
 Cloudpit is a **single-user, self-hosted** application by default. The first registration creates
 the only account; every later request is scoped to that account's token. An opt-in
-[Shared Instance](docs/security/shared-instance.md) mode adds Reader/Writer/Owner roles behind one
-server-side gate; it is never enabled unless you set `SHARED_INSTANCE=1`.
+`Shared Instance` mode adds Reader/Writer/Owner roles behind one server-side gate; it is never
+enabled unless you set `SHARED_INSTANCE=1` (see the links in [Security](#security)).
 
 - **Bind and authenticate.** `HOST=0.0.0.0` is the default so a phone on your network can connect.
   Set `HOST=127.0.0.1` when you do not need that, and put a reverse proxy with TLS in front before

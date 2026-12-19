@@ -61,6 +61,7 @@ export const SETTINGS_SURFACE_LABELS = {
   browser: 'Browser',
   plugins: 'Plugins',
   notifications: 'Notifications',
+  sharedInstanceUsers: 'Users & Roles',
   about: 'About',
   diagnostics: 'Diagnostics',
 };
