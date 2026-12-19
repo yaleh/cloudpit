@@ -31,7 +31,7 @@
  * `QUAY_E2E_CLIENT_PORT`, which this run's config watchdog is watching.
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -57,6 +57,15 @@ const APPROVAL_REQUEST_ID = 'mu12-approval-request';
 
 const CHILD_READY_TIMEOUT_MS = 120_000;
 const WS_FRAME_TIMEOUT_MS = 10_000;
+
+/** The tree the browser criterion is reading, recorded with every evidence line. */
+function buildSha(): string {
+  try {
+    return execFileSync('git', ['-C', REPO_ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
 
 type Session = {
   username: 'reader' | 'writer' | 'owner';
@@ -313,7 +322,13 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
   let server: ChildProcess | undefined;
   let vite: ChildProcess | undefined;
   const contexts: BrowserContext[] = [];
-  const readings: Record<string, unknown> = { serverUrl, clientUrl, buildSha: null };
+  const readings: Record<string, unknown> = {
+    mode: 'shared-instance',
+    runner: 'playwright chromium, 3 browser contexts',
+    buildSha: buildSha(),
+    serverUrl,
+    clientUrl,
+  };
 
   try {
     fs.mkdirSync(path.join(dataDir, 'home'), { recursive: true });
