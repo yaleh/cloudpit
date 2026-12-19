@@ -3,10 +3,10 @@
  * GOAL-066 / AC-531 的 scores 产物归属与身份校验（唯一真源）。
  *
  * 历史问题：AC-531 与 AC-541（Voxt 验证）都曾把各自的 scores 写到同一个
- * `<DATA_ROOT>/out/scores.json`。sibling 每跑一轮打分就覆盖 AC-531 的底物，判据于是自己变红。
+ * `<DATA_ROOT>/out` 根下的 `scores.json`。sibling 每跑一轮打分就覆盖 AC-531 的底物，判据于是自己变红。
  * 自本文件起：
  *   - AC-531 独占 `<DATA_ROOT>/out/goal-066/scores.json`（out/goal-066/scores.json）；
- *   - AC-541 继续拥有 `<DATA_ROOT>/out/scores.json`，本目录不读它、不写它；
+ *   - AC-541 继续拥有 `<DATA_ROOT>/out` 根下的 `scores.json`，本目录不读它、不写它；
  *   - 所有读取 AC-531 产物的入口先走 `assertAc531Scores`，外来产物 fail-closed 并给出具名原因，
  *     不再冒名成“臂数不对”。
  *

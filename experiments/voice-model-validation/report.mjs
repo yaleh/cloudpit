@@ -268,7 +268,7 @@ export function main(argv) {
   for (const required of ['prereg', 'out']) {
     if (!args[required]) throw new Error(`--${required} is required`);
   }
-  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; `out/scores.json` belongs to AC-541.
+  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; the shared `scores.json` under `out/` belongs to AC-541.
   const scoresPath = resolve(args.scores ?? SCORES_ARTIFACT);
   const scores = JSON.parse(readFileSync(scoresPath, 'utf8'));
   const prereg = readFileSync(resolve(args.prereg), 'utf8');

@@ -803,7 +803,7 @@ export function main(argv) {
     manifestPath,
     referencesPath,
   });
-  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; `out/scores.json` belongs to AC-541.
+  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; the shared `scores.json` under `out/` belongs to AC-541.
   const outPath = resolve(args.out ?? SCORES_ARTIFACT);
   mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
   writeFileSync(outPath, `${JSON.stringify(scores, null, 2)}\n`, { mode: 0o600 });

@@ -305,7 +305,7 @@ function ac531Artifact(overrides = {}) {
   };
 }
 
-/** AC-541 (Voxt validation) `out/scores.json` shape: 36 arms, delta thresholds, corpus nested. */
+/** AC-541 (Voxt validation) shared `scores.json` under `out/` shape: 36 arms, delta thresholds, corpus nested. */
 function ac541Artifact() {
   return {
     schemaVersion: 1,
@@ -328,7 +328,7 @@ function ac541Artifact() {
   };
 }
 
-test('AC-531 scores artifact resolves to its own goal-066 path, not the shared out/scores.json', () => {
+test('AC-531 scores artifact resolves to its own goal-066 path, not the shared `out/` scores.json', () => {
   assert.equal(SCORES_ARTIFACT_REL, 'out/goal-066/scores.json');
   assert.equal(SCORES_ARTIFACT, join(DATA_ROOT, SCORES_ARTIFACT_REL));
   assert.equal(scoresArtifactPath('/tmp/data-root'), join('/tmp/data-root', 'out', 'goal-066', 'scores.json'));

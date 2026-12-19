@@ -66,7 +66,7 @@ const reportPath = resolve(flag('--report', 'experiments/voice-model-validation/
 const dataRoot = flag('--data-root', DATA_ROOT);
 const manifestPath = resolve(flag('--manifest', 'experiments/voice-model-validation/manifest/voice-corpus.json'));
 const inputDir = join(dataRoot, 'out-final');
-// AC-531 独占产物；默认 <DATA_ROOT>/out/goal-066/scores.json。AC-541 的 out/scores.json 不在读取面。
+// AC-531 独占产物；默认 <DATA_ROOT>/out/goal-066/scores.json。AC-541 写在 `out/` 根下的 scores.json 不在读取面。
 const scoresPath = resolve(flag('--scores', scoresArtifactPath(dataRoot)));
 const adjudicationPath = join(dirname(reportPath), 'ADJUDICATION.md');
 
@@ -148,7 +148,7 @@ const earliestOutput = Math.min(...outputs.map((name) => statSync(join(inputDir,
 if (preregCommit * 1000 >= earliestOutput) fail(`PREREG commit ${preregCommit}s is not before earliest output ${new Date(earliestOutput).toISOString()}`);
 ok('PREREG freeze predates every final model output');
 
-// Identity first: a foreign artifact (e.g. AC-541's 36-arm out/scores.json) must fail with its
+// Identity first: a foreign artifact (e.g. AC-541's 36-arm file under `out/`) must fail with its
 // own named reason, never as "expected 15 scored arms, got 36".
 let scores;
 try {

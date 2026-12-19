@@ -13,7 +13,7 @@ function flag(name, fallback) {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 }
 
-// AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; `out/scores.json` belongs to AC-541.
+// AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; the shared `scores.json` under `out/` belongs to AC-541.
 const scoresPath = flag('--scores', SCORES_ARTIFACT);
 const preregPath = flag('--prereg', 'experiments/voice-model-validation/PREREG.md');
 const outPath = flag('--out', 'experiments/voice-model-validation/ADJUDICATION.md');
