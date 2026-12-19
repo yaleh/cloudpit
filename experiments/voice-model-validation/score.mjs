@@ -16,12 +16,14 @@
  * independent human gold standard. A model score is therefore "agreement with the recorded relay
  * output", and the baseline's own distance is 0 by construction.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { editDistance } from '../../scripts/voice-phase0-report.mjs';
 import { findIdentifiers, identifierFidelity } from '../../src/shared/identifierFidelity.ts';
+
+import { SCORES_ARTIFACT } from './artifact.mjs';
 
 import {
   cerUnits,
@@ -780,7 +782,7 @@ function parseArgs(argv) {
 
 export function main(argv) {
   const args = parseArgs(argv);
-  for (const required of ['manifest', 'inputs', 'references', 'out']) {
+  for (const required of ['manifest', 'inputs', 'references']) {
     if (!args[required]) throw new Error(`--${required} is required`);
   }
   const manifestPath = resolve(args.manifest);
@@ -801,9 +803,12 @@ export function main(argv) {
     manifestPath,
     referencesPath,
   });
-  const outPath = resolve(args.out);
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, `${JSON.stringify(scores, null, 2)}\n`);
+  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; the shared `scores.json` under `out/` belongs to AC-541.
+  const outPath = resolve(args.out ?? SCORES_ARTIFACT);
+  mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
+  writeFileSync(outPath, `${JSON.stringify(scores, null, 2)}\n`, { mode: 0o600 });
+  // writeFileSync keeps an existing file's mode; the artifact must stay 0600 even on re-run.
+  chmodSync(outPath, 0o600);
   process.stdout.write(
     `score: wrote ${outPath} — arms=${scores.samples.arms} evaluated=${scores.samples.evaluated} ` +
       `partial=${scores.samples.partial} not-evaluated=${scores.samples.notEvaluated} missing=${scores.samples.missing}\n`,

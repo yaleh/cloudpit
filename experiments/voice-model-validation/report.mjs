@@ -15,6 +15,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { SCORES_ARTIFACT } from './artifact.mjs';
+
 const pct = (value) => (typeof value === 'number' && Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'n/a');
 const num = (value, digits = 4) => (typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : 'n/a');
 const signed = (value, digits = 4) =>
@@ -205,8 +207,7 @@ function renderGate(scores) {
   return lines;
 }
 
-function renderRepro(scores) {
-  const scoresPath = resolve(scores.inputs.dir, 'scores.json');
+function renderRepro(scores, scoresPath) {
   return [
     '## 6. 复跑',
     '',
@@ -226,11 +227,12 @@ function renderRepro(scores) {
   ];
 }
 
-export function renderReport(scores, preregText = '') {
+export function renderReport(scores, preregText = '', options = {}) {
   assertPreregThresholds(preregText, scores.thresholds);
   if (scores.corpusId && preregText.includes('corpusId:') && !preregText.includes(scores.corpusId)) {
     throw new Error(`scores corpusId ${scores.corpusId} does not match PREREG`);
   }
+  const scoresPath = options.scoresPath ? resolve(options.scoresPath) : SCORES_ARTIFACT;
   const lines = [
     '# Voice 小模型验证：统一打分报告',
     '',
@@ -243,7 +245,7 @@ export function renderReport(scores, preregText = '') {
     ...renderAggregates(scores),
     ...renderPairing(scores),
     ...renderGate(scores),
-    ...renderRepro(scores),
+    ...renderRepro(scores, scoresPath),
   ];
   return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
 }
@@ -263,12 +265,14 @@ function parseArgs(argv) {
 
 export function main(argv) {
   const args = parseArgs(argv);
-  for (const required of ['scores', 'prereg', 'out']) {
+  for (const required of ['prereg', 'out']) {
     if (!args[required]) throw new Error(`--${required} is required`);
   }
-  const scores = JSON.parse(readFileSync(resolve(args.scores), 'utf8'));
+  // AC-531 owns `<DATA_ROOT>/out/goal-066/scores.json`; the shared `scores.json` under `out/` belongs to AC-541.
+  const scoresPath = resolve(args.scores ?? SCORES_ARTIFACT);
+  const scores = JSON.parse(readFileSync(scoresPath, 'utf8'));
   const prereg = readFileSync(resolve(args.prereg), 'utf8');
-  const report = renderReport(scores, prereg);
+  const report = renderReport(scores, prereg, { scoresPath });
   const outPath = resolve(args.out);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, report);

@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import { DATA_ROOT, readAc531Scores, scoresArtifactPath } from './artifact.mjs';
+
 const args = process.argv.slice(2);
 function flag(name, fallback) {
   const i = args.indexOf(name);
@@ -61,16 +63,17 @@ function frontmatter(path) {
 const repoRoot = resolve('.');
 const preregPath = resolve(flag('--prereg', 'experiments/voice-model-validation/PREREG.md'));
 const reportPath = resolve(flag('--report', 'experiments/voice-model-validation/REPORT.md'));
-const dataRoot = flag('--data-root', '/data/home/yale/voice-validation-data');
+const dataRoot = flag('--data-root', DATA_ROOT);
 const manifestPath = resolve(flag('--manifest', 'experiments/voice-model-validation/manifest/voice-corpus.json'));
 const inputDir = join(dataRoot, 'out-final');
-const scoresPath = join(dataRoot, 'out', 'scores.json');
+// AC-531 独占产物；默认 <DATA_ROOT>/out/goal-066/scores.json。AC-541 写在 `out/` 根下的 scores.json 不在读取面。
+const scoresPath = resolve(flag('--scores', scoresArtifactPath(dataRoot)));
 const adjudicationPath = join(dirname(reportPath), 'ADJUDICATION.md');
 
 for (const path of [preregPath, reportPath, adjudicationPath, manifestPath, scoresPath]) {
   if (!existsSync(path)) fail(`missing required file ${path}`);
 }
-ok('PREREG, REPORT, ADJUDICATION and scores.json exist');
+ok('PREREG, REPORT, ADJUDICATION and the AC-531 scores artifact exist');
 
 const outputs = [
   'lfm3.jsonl', 'lfm3-project-index.jsonl',
@@ -145,8 +148,17 @@ const earliestOutput = Math.min(...outputs.map((name) => statSync(join(inputDir,
 if (preregCommit * 1000 >= earliestOutput) fail(`PREREG commit ${preregCommit}s is not before earliest output ${new Date(earliestOutput).toISOString()}`);
 ok('PREREG freeze predates every final model output');
 
-const scores = readJson(scoresPath);
-const arms = Object.values(scores.arms ?? {});
+// Identity first: a foreign artifact (e.g. AC-541's 36-arm file under `out/`) must fail with its
+// own named reason, never as "expected 15 scored arms, got 36".
+let scores;
+try {
+  scores = readAc531Scores(scoresPath);
+} catch (error) {
+  fail(error.message);
+}
+ok('scores artifact identifies as AC-531 (corpus, thresholds shape, arms object)');
+
+const arms = Object.values(scores.arms);
 if (arms.length !== 15) fail(`expected 15 scored arms, got ${arms.length}`);
 if (!arms.every((arm) => arm.status === 'evaluated')) fail('not every arm is evaluated');
 if (!arms.every((arm) => arm.aggregate?.n === 48)) fail('not every arm has N=48');
