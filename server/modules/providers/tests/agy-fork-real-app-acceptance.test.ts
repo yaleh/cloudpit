@@ -2,7 +2,7 @@
  * agy branch private-store fork — the REAL-app acceptance run (GOAL-062 AC-507).
  *
  * WHAT THIS PROVES. A real agy build from the measured layout set (1.5.30,
- * 1.5.31 or 1.6.0), in an isolated HOME and an isolated app
+ * 1.5.31, 1.6.0 or 1.6.1), in an isolated HOME and an isolated app
  * data root on a non-production port, runs a two-turn conversation with the
  * configured gateway profile (`tokyo-alpha`, model `v4.1flash`). The first
  * assistant answer offers the shipped fork control; pressing it opens a NEW app
