@@ -84,7 +84,7 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
 
 - goals/AC-546-真实浏览器覆盖翻页-失败-重载与-scrub-集成.md
 - e2e/transcript-browsing-acceptance.spec.ts
-- e2e/support/ (仅当抽出账本提升纯函数时的新文件)
+- e2e/support/transcriptEvidencePromotion.ts (仅当抽出账本提升纯函数时的新文件)
 - docs/evidence/transcript-browsing-acceptance/README.md
 - docs/evidence/transcript-browsing-acceptance/latest.json
 - tasks/gap-ac546-criterion-run-budget-under-gate-deadline.md
