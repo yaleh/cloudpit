@@ -104,4 +104,5 @@ depends_on:
 - AC6 `npm run typecheck` → 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx` → 0。
 - AC7 `npx vitest run src/shared/tests/settingsTabConsumers.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx src/modules/settings/tests` → 37 files / 176 tests passed；指定 e2e 文件与 `scripts/docs/capture-plan.mjs` 的 `git diff --name-only` 为空。
 - 附加读数：`registry-bare-filename-scan --check` exit 1，其 canary carrier 固定为 quay 源码树的 `plugin/scripts/quay-deliver.ts`（本工作区无此树）⇒ 按共享教训记 not-applicable，不伪造 carrier。
-- ADR-007: 该轴仍暗,理由:本任务只重排 leaf 注册表条目并改设置侧栏渲染，未新增模块导入边，本会话未运行 archguard 图分析，故无 L_D/L_G 读数。
+- ADR-007 记录：
+该轴仍暗,理由:本任务只重排 leaf 注册表条目并改设置侧栏渲染，未新增模块导入边，本会话未运行 archguard 图分析，故无 L_D/L_G 读数。
