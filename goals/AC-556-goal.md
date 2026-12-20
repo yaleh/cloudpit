@@ -1,6 +1,6 @@
 ---
 id: AC-556
-status: draft
+status: active
 kind: criterion
 goal: GOAL-073
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -12,4 +12,15 @@ expect: The query test exits 0 and proves read-only exact/prefix/substring and
   reports recall, source correctness, stale-result rate, and incremental cost.
 origin: GOAL-073 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:12:52.400Z
+statusLog:
+  - at: 2026-12-20T16:12:52.400Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:12:52.399Z
 ---
