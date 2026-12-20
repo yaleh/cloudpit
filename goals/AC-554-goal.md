@@ -1,6 +1,6 @@
 ---
 id: AC-554
-status: draft
+status: active
 kind: criterion
 goal: GOAL-073
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -11,4 +11,15 @@ expect: The case contract test exits 0 and proves stable case identity,
   mirror complete provider transcript content.
 origin: GOAL-073 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:10:55.680Z
+statusLog:
+  - at: 2026-12-20T16:10:55.680Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:10:55.679Z
 ---
