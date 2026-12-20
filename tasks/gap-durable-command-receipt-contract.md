@@ -1,7 +1,7 @@
 ---
 id: gap-durable-command-receipt-contract
 title: 冻结 durable command receipt 身份与未知结果 contract
-status: todo
+status: ready
 labels:
   - gap
 parent: null
