@@ -12,6 +12,7 @@ import { SHARED_SESSION_COOKIE, clearSessionCookie, parseCookies } from './share
 import type { createTokenService } from './shared-instance/tokens.js';
 import { createSharedInstanceBrowserSessionRouter } from './shared-instance-browser-session.routes.js';
 import type { BrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
+import type { BrowserSessionDeviceFlow } from './shared-instance/browser-session-device-flow.js';
 
 type AuthenticatedRequest = express.Request & { user?: unknown };
 type SharedInstanceRequest = express.Request & {
@@ -122,6 +123,8 @@ type SharedInstanceRouterDependencies = {
    * handoff routes at all rather than a differently-decided one.
    */
   browserSession?: BrowserSessionHandoff;
+  /** The server-mediated device authorizer mounted beside the handoff when present. */
+  browserSessionDeviceFlow?: BrowserSessionDeviceFlow;
   /**
    * Injected by the composition root; when absent the two password routes are not
    * mounted, so a test can build the older identity surface without them.
@@ -144,7 +147,7 @@ type SharedInstanceRouterDependencies = {
  * thrown `AppError` reaches the app's existing error envelope.
  */
 export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRouterDependencies): express.Router {
-  const { accounts, sessions, tokens, auth, browserSession, passwordChange, githubRoutes } = dependencies;
+  const { accounts, sessions, tokens, auth, browserSession, browserSessionDeviceFlow, passwordChange, githubRoutes } = dependencies;
   const router = express.Router();
   const secure = process.env.NODE_ENV === 'production';
 
@@ -182,7 +185,7 @@ export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRoute
   // Mounted only when the composition injects the handoff; a bare identity-surface harness
   // has no handoff routes at all rather than a differently-decided one.
   if (browserSession !== undefined) {
-    router.use(createSharedInstanceBrowserSessionRouter({ browserSession, auth, secure }));
+    router.use(createSharedInstanceBrowserSessionRouter({ browserSession, deviceFlow: browserSessionDeviceFlow, auth, secure }));
   }
 
   router.get('/shared-instance/accounts', auth.authenticate, auth.requireCsrf, handle((req, res) => {

@@ -137,7 +137,9 @@ test('every catalogued operation is classified with declared values', () => {
   // own-account table (+0) and adds three named operations: the cockpit card action
   // (`cockpit.cards.act`) and the observation seen cursor/watch pins
   // (`personal.observation.seen`/`.watch`): 67 catalogued operations.
-  assert.equal(names.length, 67);
+  // gap-shared-instance-mcp-device-flow adds the two device-authorization own-account
+  // operations (`.device-read`/`.device-decide`): 69 catalogued operations.
+  assert.equal(names.length, 69);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

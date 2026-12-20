@@ -14,19 +14,21 @@
  *   · the CLI exit codes are 0 / 1 for a good / bad file;
  *   · the `### Result` parser reads the MCP browser_evaluate payload.
  *
- * The live-origin half (gap-shared-instance-live-mcp-browser-session) additionally pins:
+ * The live-origin half (gap-shared-instance-live-mcp-browser-session, redesigned by
+ * gap-shared-instance-mcp-device-flow) additionally pins:
  *
  *   · the `--live` CLI contract (exact https origin + /session/<id> validation,
  *     unknown/untrusted-origin rejection, isolated profile, unchanged acceptance);
- *   · the loopback intake binds 127.0.0.1 only and refuses a foreign Origin, a wrong
- *     challenge, malformed tickets, replay and expiry;
+ *   · the runner polls the PUBLIC HTTPS origin (no loopback intake, no SSH tunnel)
+ *     and stays pending past 120 seconds, respecting `slow_down` and a bounded expiry;
  *   · public inspection is read-only by default (safe methods proceed, every non-safe
  *     request and mutating frame is refused before dispatch, zero live writes);
- *   · a redacted live artifact passes while every corrupted variant reds;
+ *   · a redacted device-flow artifact passes while every corrupted variant reds,
+ *     including a loopback-intake or unconfirmed-write artifact;
  *   · a real live-mode integration over an HTTPS throwaway-DB origin: Reader/Writer/
- *     Owner each mint their own grant through the secure intake, exchange it, and
- *     drive an actual Playwright MCP handshake + tool call against the selected
- *     origin, matching the issuing role with no credential in the URL or evidence.
+ *     Owner each start a device request, approve it from their own signed-in browser,
+ *     and drive an actual Playwright MCP handshake + tool call against the selected
+ *     origin, matching the approving role with no credential in the URL or evidence.
  */
 
 import assert from 'node:assert/strict';
@@ -53,7 +55,7 @@ const {
   normalizeSessionPath,
   evaluateRequestPolicy,
   evaluateFramePolicy,
-  createLiveIntake,
+  awaitDeviceTicket,
   exchangeTicketFile,
   runLiveSession,
 } = await import(pathToFileURL(SCRIPT_PATH).href);
@@ -274,16 +276,20 @@ test('the --live CLI needs an https origin and a /session/<id> path', () => {
   assert.match(help, /--live/);
 });
 
-// ───────────────────────────── live evidence checker ─────────────────────────────
+// ───────────────────────────── device-flow live evidence ─────────────────────────────
 
-function validLiveArtifact(role = 'writer') {
+const DEVICE_TASK_ID = 'gap-shared-instance-mcp-device-flow';
+const DEVICE_PROBE = 'device-flow';
+const DEVICE_ORIGIN = 'https://127.0.0.1:8443';
+
+function validDeviceArtifact(role = 'writer') {
   return {
     schemaVersion: 1,
-    task: 'gap-shared-instance-live-mcp-browser-session',
-    probe: 'live-origin',
-    generatedAt: '2026-12-20T00:00:00.000Z',
+    task: DEVICE_TASK_ID,
+    probe: DEVICE_PROBE,
+    generatedAt: '2026-12-21T00:00:00.000Z',
     buildSha: '4ce936de50efdb2afed03943990d01bd704ea693',
-    origin: 'https://127.0.0.1:8443',
+    origin: DEVICE_ORIGIN,
     database: { throwaway: true, productionData: false, seededSessionId: LIVE_SESSION_ID },
     mcp: {
       transport: 'stdio',
@@ -302,6 +308,20 @@ function validLiveArtifact(role = 'writer') {
     session: { path: `/session/${LIVE_SESSION_ID}`, status: 200 },
     identity: { path: '/api/shared-instance/session', status: 200, role },
     grant: { role },
+    deviceFlow: {
+      transport: 'https-polling',
+      verificationUri: `${DEVICE_ORIGIN}/device`,
+      loopbackIntake: false,
+      sshTunnelRequired: false,
+      approvedOnce: true,
+      polls: 2,
+      slowDownResponses: 0,
+      intervalMs: 5_000,
+      readOnlyDefault: true,
+      requestedMutations: [],
+      requestedFrames: [],
+      mutationsConfirmed: 'none',
+    },
     readOnly: {
       default: true,
       safe: [
@@ -325,15 +345,6 @@ function validLiveArtifact(role = 'writer') {
       allowedFrameSent: true,
       blockedFrames: [{ type: 'chat.send', reason: 'read-only-default' }],
     },
-    intake: {
-      host: '127.0.0.1',
-      originAccepted: true,
-      foreignOriginRejected: true,
-      challengeRejected: true,
-      malformedRejected: true,
-      replayRejected: true,
-      closed: true,
-    },
     credentialHygiene: {
       argv: true,
       env: true,
@@ -348,20 +359,30 @@ function validLiveArtifact(role = 'writer') {
   };
 }
 
-function liveErrorsOf(mutate) {
-  const artifact = validLiveArtifact();
+function deviceErrorsOf(mutate) {
+  const artifact = validDeviceArtifact();
   mutate?.(artifact);
   return checkLiveEvidence(artifact);
 }
 
-test('a complete redacted live artifact passes', () => {
-  assert.deepEqual(liveErrorsOf(), []);
+test('a complete redacted device-flow artifact passes', () => {
+  assert.deepEqual(deviceErrorsOf(), []);
 });
 
-test('every live-origin invariant is required', () => {
+test('a declared write opt-in passes only with explicit current-run confirmation', () => {
+  const confirmed = validDeviceArtifact();
+  confirmed.deviceFlow.requestedMutations = ['DELETE /api/shared-instance/browser-session/grants/1'];
+  confirmed.deviceFlow.mutationsConfirmed = 'explicit-user-approval';
+  assert.deepEqual(checkLiveEvidence(confirmed), []);
+  const unconfirmed = validDeviceArtifact();
+  unconfirmed.deviceFlow.requestedMutations = ['DELETE /api/shared-instance/browser-session/grants/1'];
+  assert.ok(checkLiveEvidence(unconfirmed).some((error) => /mutationsConfirmed/.test(error)));
+});
+
+test('every device-flow invariant is required', () => {
   const cases = {
-    'wrong task': (artifact) => { artifact.task = 'other'; },
-    'wrong probe': (artifact) => { artifact.probe = 'isolated-headless-mcp'; },
+    'wrong task': (artifact) => { artifact.task = 'gap-shared-instance-live-mcp-browser-session'; },
+    'wrong probe': (artifact) => { artifact.probe = 'live-origin'; },
     'non-throwaway database': (artifact) => { artifact.database.throwaway = false; },
     'production data': (artifact) => { artifact.database.productionData = true; },
     'non-https origin': (artifact) => { artifact.origin = 'http://127.0.0.1:8443'; },
@@ -383,11 +404,20 @@ test('every live-origin invariant is required', () => {
     'WS token in query': (artifact) => { artifact.ws.query = 'present'; },
     'read frame not permitted': (artifact) => { artifact.ws.allowedFrameSent = false; },
     'mutating frame not blocked': (artifact) => { artifact.ws.blockedFrames = []; },
-    'intake not loopback': (artifact) => { artifact.intake.host = '0.0.0.0'; },
-    'foreign origin accepted': (artifact) => { artifact.intake.foreignOriginRejected = false; },
-    'wrong challenge accepted': (artifact) => { artifact.intake.challengeRejected = false; },
-    'replay accepted': (artifact) => { artifact.intake.replayRejected = false; },
-    'intake left open': (artifact) => { artifact.intake.closed = false; },
+    'transport not https polling': (artifact) => { artifact.deviceFlow.transport = 'loopback'; },
+    'loopback intake': (artifact) => { artifact.deviceFlow.loopbackIntake = true; },
+    'SSH tunnel required': (artifact) => { artifact.deviceFlow.sshTunnelRequired = true; },
+    'approval not once': (artifact) => { artifact.deviceFlow.approvedOnce = false; },
+    'no polls': (artifact) => { artifact.deviceFlow.polls = 0; },
+    'slow_down count missing': (artifact) => { delete artifact.deviceFlow.slowDownResponses; },
+    'poll interval too fast': (artifact) => { artifact.deviceFlow.intervalMs = 500; },
+    'device read-only default off': (artifact) => { artifact.deviceFlow.readOnlyDefault = false; },
+    'verification URI not https': (artifact) => { artifact.deviceFlow.verificationUri = 'http://127.0.0.1:8443/device'; },
+    'verification URI other origin': (artifact) => { artifact.deviceFlow.verificationUri = 'https://evil.example/device'; },
+    'verification URI carries the user code': (artifact) => { artifact.deviceFlow.verificationUri = `${DEVICE_ORIGIN}/device?user-code=ABCD-EFGH`; },
+    'legacy intake section': (artifact) => { artifact.intake = { host: '127.0.0.1' }; },
+    'safe method as an opt-in': (artifact) => { artifact.deviceFlow.requestedMutations = ['GET /api/projects']; },
+    'unconfirmed frame opt-in': (artifact) => { artifact.deviceFlow.requestedFrames = ['chat.send']; },
     'secret in argv': (artifact) => { artifact.credentialHygiene.argv = false; },
     'private file not private': (artifact) => { artifact.privateFile.mode = '0644'; },
     'private file not removed': (artifact) => { artifact.privateFile.removed = false; },
@@ -397,88 +427,101 @@ test('every live-origin invariant is required', () => {
     'secret-shaped value': (artifact) => { artifact.note = 'cp_shared_session=abc.def'; },
   };
   for (const [name, mutate] of Object.entries(cases)) {
-    assert.ok(liveErrorsOf(mutate).length > 0, `${name} must red the live checker`);
+    assert.ok(deviceErrorsOf(mutate).length > 0, `${name} must red the device-flow checker`);
   }
 });
 
-test('--check-evidence exits 0 for a good live file and 1 for a corrupted one', async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-evidence-test-'));
+test('--check-evidence exits 0 for a good device-flow file and 1 for a corrupted one', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'hbs-device-evidence-test-'));
   try {
     const good = path.join(directory, 'good.json');
-    await writeFile(good, JSON.stringify(validLiveArtifact()));
+    await writeFile(good, JSON.stringify(validDeviceArtifact()));
     const goodRun = execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', good], { encoding: 'utf8' });
-    assert.match(goodRun, /live evidence ok: origin=https:\/\/127\.0\.0\.1:8443 role=writer/);
+    assert.match(goodRun, /device-flow evidence ok: origin=https:\/\/127\.0\.0\.1:8443 role=writer/);
 
     const bad = path.join(directory, 'bad.json');
-    const broken = validLiveArtifact();
-    broken.readOnly.executedWrites = [{ method: 'POST', path: '/api/projects/create-project', status: 200 }];
+    const broken = validDeviceArtifact();
+    broken.deviceFlow.loopbackIntake = true;
     await writeFile(bad, JSON.stringify(broken));
     assert.throws(
       () => execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', bad], { encoding: 'utf8' }),
-      (error) => error.status === 1 && /executedWrites/.test(String(error.stderr)),
+      (error) => error.status === 1 && /loopbackIntake/.test(String(error.stderr)),
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-// ───────────────────────────── secure intake ─────────────────────────────
+// ───────────────────────────── runner polling behavior ─────────────────────────────
 
-const INTAKE_ORIGIN = 'https://127.0.0.1:8443';
-
-function postIntake(port, { origin, challenge, ticket }) {
-  return new Promise((resolve, reject) => {
-    const request = http.request(
-      { host: '127.0.0.1', port, path: '/intake', method: 'POST', headers: { origin, 'content-type': 'application/json' } },
-      (response) => {
-        let body = '';
-        response.on('data', (chunk) => { body += chunk; });
-        response.on('end', () => resolve({ status: response.statusCode, body }));
-      },
-    );
-    request.on('error', reject);
-    request.end(JSON.stringify({ challenge, ticket }));
-  });
+function jsonAnswer(status, body) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-test('the loopback intake binds 127.0.0.1 and refuses foreign Origin, wrong challenge and malformed tickets', async () => {
-  const challenge = 'c'.repeat(43);
-  const intake = await createLiveIntake({ origin: INTAKE_ORIGIN, challenge, ttlMs: 5_000 });
+/** A fake clock the poller's injected seams read; sleeping advances it. */
+function fakeClock(start = 0) {
+  let value = start;
+  return {
+    now: () => value,
+    sleep: async (ms) => { value += ms; },
+    advance: (ms) => { value += ms; },
+  };
+}
+
+test('pending authorization stays pending past 120 seconds, respects slow_down, then retrieves one ticket', async () => {
+  const clock = fakeClock();
+  const originalFetch = globalThis.fetch;
+  let polls = 0;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, `${DEVICE_ORIGIN}/api/shared-instance/device/token`);
+    polls += 1;
+    if (polls <= 25) return jsonAnswer(400, { success: false, error: { code: 'authorization_pending' } });
+    if (polls === 26) return jsonAnswer(400, { success: false, error: { code: 'slow_down' }, interval: 10 });
+    assert.ok(clock.now() > 120_000, 'the approved poll must land after the old two-minute intake budget');
+    return jsonAnswer(200, { success: true, ticket: 't'.repeat(43), role: 'writer', expiresAt: clock.now() + 600_000 });
+  };
   try {
-    assert.equal(intake.address, '127.0.0.1');
-    assert.equal(intake.host, '127.0.0.1');
-
-    // No OPTIONS preflight escapes CORS: the foreign Origin still cannot post.
-    const foreign = await postIntake(intake.port, { origin: 'https://evil.example', challenge, ticket: 'a'.repeat(43) });
-    assert.equal(foreign.status, 403);
-    const wrongChallenge = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge: 'wrong', ticket: 'a'.repeat(43) });
-    assert.equal(wrongChallenge.status, 403);
-    const malformed = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: 'short' });
-    assert.equal(malformed.status, 400);
-
-    // The self-test never consumes the real ticket.
-    const selfTest = await intake.selfTest();
-    assert.deepEqual(selfTest, { foreignOriginRejected: true, challengeRejected: true, malformedRejected: true });
-
-    // A valid ticket is accepted exactly once; a replay is refused.
-    const real = 't'.repeat(43);
-    const accepted = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: real });
-    assert.equal(accepted.status, 200);
-    assert.equal(await intake.ticket(), real);
-    const replay = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: 'r'.repeat(43) });
-    assert.equal(replay.status, 409);
+    const result = await awaitDeviceTicket({
+      origin: DEVICE_ORIGIN,
+      deviceCode: 'd'.repeat(43),
+      intervalMs: 5_000,
+      expiresIn: 600,
+      now: clock.now,
+      sleep: clock.sleep,
+    });
+    assert.equal(result.ticket, 't'.repeat(43));
+    assert.equal(result.polls, 27);
+    assert.equal(result.slowDowns, 1);
+    assert.ok(clock.now() > 120_000);
   } finally {
-    await intake.close();
+    globalThis.fetch = originalFetch;
   }
-  assert.equal(intake.listening, false, 'the intake closes after one ticket');
 });
 
-test('an unused intake expires promptly', async () => {
-  const intake = await createLiveIntake({ origin: INTAKE_ORIGIN, challenge: 'e'.repeat(43), ttlMs: 40 });
+test('a denied or expired device request terminates with a stable outcome and no ticket', async () => {
+  const originalFetch = globalThis.fetch;
   try {
-    await assert.rejects(intake.ticket(), /expired/);
+    globalThis.fetch = async () => jsonAnswer(400, { success: false, error: { code: 'access_denied' } });
+    await assert.rejects(
+      awaitDeviceTicket({ origin: DEVICE_ORIGIN, deviceCode: 'd'.repeat(43), intervalMs: 5_000, expiresIn: 600 }),
+      /denied/,
+    );
+
+    globalThis.fetch = async () => jsonAnswer(400, { success: false, error: { code: 'expired_token' } });
+    await assert.rejects(
+      awaitDeviceTicket({ origin: DEVICE_ORIGIN, deviceCode: 'd'.repeat(43), intervalMs: 5_000, expiresIn: 600 }),
+      /expired/,
+    );
+
+    // The runner's own overall expiry is bounded: a server that never answers ends the wait.
+    const clock = fakeClock();
+    globalThis.fetch = async () => jsonAnswer(400, { success: false, error: { code: 'authorization_pending' } });
+    await assert.rejects(
+      awaitDeviceTicket({ origin: DEVICE_ORIGIN, deviceCode: 'd'.repeat(43), intervalMs: 5_000, expiresIn: 10, now: clock.now, sleep: clock.sleep }),
+      /configured expiry/,
+    );
   } finally {
-    await intake.close();
+    globalThis.fetch = originalFetch;
   }
 });
 
@@ -619,15 +662,24 @@ async function login(origin, username) {
   return { cookie: raw.split(';')[0], csrf: body.csrfToken, role: body.role };
 }
 
-async function issueGrant(origin, session) {
-  const response = await fetch(`${origin}/api/shared-instance/browser-session/grant`, {
+/** Approves a device request from the given already-signed-in role; returns what the page showed. */
+async function approveDevice(origin, session, userCode) {
+  const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf, origin, 'content-type': 'application/json' };
+  const lookup = await fetch(`${origin}/api/shared-instance/device/lookup`, {
     method: 'POST',
-    headers: { cookie: session.cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' },
-    body: JSON.stringify({}),
+    headers,
+    body: JSON.stringify({ userCode }),
   });
-  if (response.status !== 201) throw new Error(`grant ${session.role} answered ${response.status}`);
-  const body = await response.json();
-  return { ticket: body.ticket, role: body.role };
+  if (lookup.status !== 200) throw new Error(`device lookup answered ${lookup.status}: ${await lookup.text()}`);
+  const shown = (await lookup.json()).request;
+  // A body naming another id/role is ignored: the server binds the cookie principal.
+  const decision = await fetch(`${origin}/api/shared-instance/device/decision`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ userCode, decision: 'approve', userId: 1, role: 'owner' }),
+  });
+  if (decision.status !== 200) throw new Error(`device decision answered ${decision.status}: ${await decision.text()}`);
+  return { shown, decided: (await decision.json()).request };
 }
 
 test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as each role', { timeout: 300_000 }, async (t) => {
@@ -641,19 +693,16 @@ test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as 
         sessionPath: `/session/${LIVE_SESSION_ID}`,
         quiet: true,
         ignoreHttpsErrors: true,
-        onIntakeReady: async ({ url, challenge }) => {
+        onDeviceReady: async ({ origin: publicOrigin, verificationUri, userCode }) => {
           loginSession = await login(server.origin, role);
-          const grant = await issueGrant(server.origin, loginSession);
-          const status = await new Promise((resolve, reject) => {
-            const target = new URL(url);
-            const request = http.request(
-              { host: target.hostname, port: target.port, path: target.pathname, method: 'POST', headers: { origin: server.origin, 'content-type': 'application/json' } },
-              (response) => { response.resume(); resolve(response.statusCode); },
-            );
-            request.on('error', reject);
-            request.end(JSON.stringify({ challenge, ticket: grant.ticket }));
-          });
-          assert.equal(status, 200, `${role}: the intake must accept the real ticket`);
+          assert.equal(publicOrigin, server.origin);
+          assert.equal(verificationUri, `${server.origin}/device?user-code=${userCode}`);
+          const { shown, decided } = await approveDevice(server.origin, loginSession, userCode);
+          assert.equal(shown.origin, server.origin, `${role}: the page must show the literal polling origin`);
+          assert.equal(shown.sessionPath, `/session/${LIVE_SESSION_ID}`);
+          assert.equal(shown.readOnlyDefault, true);
+          assert.equal(shown.role, role, `${role}: the page must show the approving role`);
+          assert.equal(decided.role, role, `${role}: the approval must bind the cookie principal`);
         },
         onBeforeProbe: async () => {
           // Reset the mutating-handler counters so the probe's read-only default is
@@ -668,9 +717,10 @@ test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as 
       });
       t.diagnostic(`${role}: ${JSON.stringify({ origin: artifact.origin, role: artifact.grant.role, ws: artifact.ws.status, blocked: artifact.readOnly.blocked.map((entry) => entry.method), safe: artifact.readOnly.safe.map((entry) => `${entry.method}:${entry.status}`) })}`);
 
-      assert.equal(artifact.task, 'gap-shared-instance-live-mcp-browser-session');
+      assert.equal(artifact.task, DEVICE_TASK_ID);
+      assert.equal(artifact.probe, DEVICE_PROBE);
       assert.equal(artifact.grant.role, role);
-      assert.equal(artifact.identity.role, role, `${role}: identity must report the issuing role`);
+      assert.equal(artifact.identity.role, role, `${role}: identity must report the approving role`);
       assert.equal(artifact.session.path, `/session/${LIVE_SESSION_ID}`);
       assert.equal(artifact.session.status, 200);
       assert.equal(artifact.ws.status, 101, `${role}: /ws must upgrade 101`);
@@ -702,8 +752,15 @@ test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as 
       assert.equal(artifact.privateFile.removed, true);
       assert.equal(artifact.cleanup.profileRemoved, true);
       assert.equal(artifact.cleanup.tempRootRemoved, true);
-      assert.equal(artifact.intake.host, '127.0.0.1');
-      assert.equal(artifact.intake.closed, true);
+      assert.equal(artifact.deviceFlow.transport, 'https-polling');
+      assert.equal(artifact.deviceFlow.loopbackIntake, false);
+      assert.equal(artifact.deviceFlow.sshTunnelRequired, false);
+      assert.equal(artifact.deviceFlow.approvedOnce, true);
+      assert.ok(artifact.deviceFlow.polls >= 1);
+      assert.ok(artifact.deviceFlow.intervalMs >= 1_000);
+      assert.equal(artifact.deviceFlow.readOnlyDefault, true);
+      assert.equal(artifact.deviceFlow.mutationsConfirmed, 'none');
+      assert.deepEqual(artifact.deviceFlow.requestedMutations, []);
       lastArtifact = artifact;
     }
     // A committed redacted artifact is regenerated from a real run when asked.

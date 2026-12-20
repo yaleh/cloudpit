@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { OAUTH_CONSENT_SPA_PATH } from '@shared/oauthConsent';
 import { ThemeProvider } from '@/shared/context/ThemeContext';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
-import { AuthProvider, ProtectedRoute, SharedInstanceAccessGate, useAuth } from '@/modules/auth';
+import { AuthProvider, ProtectedRoute, SharedInstanceAccessGate, useAuth, BrowserSessionDeviceAuthorizationRoute } from '@/modules/auth';
 import { TaskMasterProvider } from '@/modules/task-master/context/TaskMasterContext';
 import { TasksSettingsProvider } from '@/modules/task-master/context/TasksSettingsContext';
 import { WebSocketProvider } from '@/shared/context/WebSocketContext';
@@ -28,12 +28,8 @@ import { i18n } from '@/modules/i18n';
  * points, and they live in `WorkspaceMain`.
  */
 const LazyArchitectureStandaloneRoute = lazy(() => import('@/modules/project-workspace/ArchitectureStandaloneRoute'));
-const LazyCockpitRoute = lazy(() =>
-  import('@/modules/cockpit').then((module) => ({ default: module.CockpitRoute })),
-);
-const LazyCockpitOverlayHost = lazy(() =>
-  import('@/modules/cockpit').then((module) => ({ default: module.CockpitOverlayHost })),
-);
+const LazyCockpitRoute = lazy(() => import('@/modules/cockpit').then((module) => ({ default: module.CockpitRoute })));
+const LazyCockpitOverlayHost = lazy(() => import('@/modules/cockpit').then((module) => ({ default: module.CockpitOverlayHost })));
 const LazyOAuthConsentRoute = lazy(() =>
   import('@/modules/oauth-consent').then((module) => ({ default: module.OAuthConsentRoute })),
 );
@@ -250,6 +246,8 @@ export default function App() {  const routerBasename = detectRouterBasename();
                           visitor lands on the login form with the query string untouched,
                           which is what sends them back here after they sign in. */}
                       <Route path={OAUTH_CONSENT_SPA_PATH} element={<LazySurface><LazyOAuthConsentRoute /></LazySurface>} />
+                      {/* The runner's same-origin device-authorization page (gap-shared-instance-mcp-device-flow). */}
+                      <Route path="/device" element={<BrowserSessionDeviceAuthorizationRoute />} />
                     </Routes>
                     {/* The phone's cockpit layer. A SIBLING of the routes, not a route: it draws
                         the cards over whatever the current location matched while the session page

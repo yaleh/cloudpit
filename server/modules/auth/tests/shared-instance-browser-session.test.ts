@@ -42,6 +42,7 @@ await initializeDatabase();
 const { AppError } = await import('@/shared/utils.js');
 const { mountSharedInstanceRestGate } = await import('../shared-instance-rest-wiring.js');
 const { createBrowserSessionHandoff, hashBrowserSessionTicket } = await import('../shared-instance/browser-session-handoff.js');
+const { createBrowserSessionDeviceFlow } = await import('../shared-instance/browser-session-device-flow.js');
 const { createWebSocketAuthorizer, SHARED_SESSION_COOKIE } = await import('../index.js');
 
 const app = express();
@@ -361,5 +362,278 @@ test('no raw ticket, cookie or CSRF value appears in captured server output', as
   const output = captured.join('\n');
   for (const secret of [issued.ticket, result.cookie, result.csrf]) {
     assert.ok(!output.includes(secret), 'server output must not carry a ticket, cookie or CSRF value');
+  }
+});
+
+// ─────────────── device authorization (gap-shared-instance-mcp-device-flow) ───────────────
+// The loopback ticket intake is replaced by a server-mediated Device Authorization
+// Grant: the runner starts a request for one exact origin/session + declared policy,
+// the user's already-signed-in browser reads and approves it, and the runner polls
+// for ONE handoff ticket. These arms prove the request lifecycle over the SHIPPED
+// routes and, with an injected clock, the expiry/interval/slow_down edges.
+
+const DEVICE_ORIGIN = 'https://cloudpit.example';
+const DEVICE_SESSION_PATH = '/session/hbs-seeded-test-session';
+
+async function startDevice(body: Record<string, unknown> = {}): Promise<{
+  status: number;
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}> {
+  const response = await fetch(`${base}/api/shared-instance/device/authorize`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH, ...body }),
+  });
+  const parsed = (await response.json()) as Record<string, unknown>;
+  return {
+    status: response.status,
+    deviceCode: String(parsed.deviceCode ?? ''),
+    userCode: String(parsed.userCode ?? ''),
+    verificationUri: String(parsed.verificationUri ?? ''),
+    expiresIn: Number(parsed.expiresIn ?? 0),
+    interval: Number(parsed.interval ?? 0),
+  };
+}
+
+async function deviceCall(
+  path: string,
+  session: Session,
+  body: Record<string, unknown>,
+  origin = DEVICE_ORIGIN,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`${base}/api/shared-instance/device/${path}`, {
+    method: 'POST',
+    headers: { ...authHeaders(session), 'content-type': 'application/json', origin },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+}
+
+async function pollDevice(deviceCode: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`${base}/api/shared-instance/device/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ deviceCode }),
+  });
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+}
+
+test('device flow: each role starts, the page shows the exact request, approval binds the principal, one ticket retrieves', async () => {
+  assert.ok(wires !== null);
+  for (const role of ['reader', 'writer', 'owner'] as const) {
+    const requested = ['DELETE /api/shared-instance/browser-session/grants/1'];
+    const started = await startDevice({ requestedMutations: requested });
+    assert.equal(started.status, 201, `${role}: the public start must answer 201`);
+    assert.ok(started.deviceCode.length >= 32, `${role}: a high-entropy device code is required`);
+    assert.match(started.userCode, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    assert.equal(started.verificationUri, `${DEVICE_ORIGIN}/device?user-code=${started.userCode}`);
+    assert.ok(started.expiresIn > 0 && started.expiresIn <= 15 * 60, `${role}: expiry is bounded to fifteen minutes`);
+    assert.ok(started.interval >= 5);
+
+    // Hash-only storage: no plaintext device or user code is persisted.
+    const row = getConnection()
+      .prepare('SELECT * FROM shared_instance_browser_session_device_requests WHERE device_code_hash = ?')
+      .get(createHash('sha256').update(started.deviceCode).digest('hex')) as Record<string, unknown>;
+    assert.ok(row, `${role}: the request must be stored`);
+    assert.equal(row.user_code_hash, createHash('sha256').update(started.userCode.replace(/-/g, '')).digest('hex'));
+    assert.equal(row.origin, DEVICE_ORIGIN);
+    assert.equal(row.session_path, DEVICE_SESSION_PATH);
+    assert.equal(row.requested_mutations, JSON.stringify(requested));
+    assert.equal(row.status, 'pending');
+    assert.ok(!JSON.stringify(row).includes(started.deviceCode), `${role}: the device code must not be stored in plaintext`);
+    assert.ok(!JSON.stringify(row).includes(started.userCode), `${role}: the user code must not be stored in plaintext`);
+
+    const session = await login(role);
+    // An approval posted from another origin is refused BEFORE it is written.
+    const foreign = await deviceCall('lookup', session, { userCode: started.userCode }, 'https://evil.example');
+    assert.equal(foreign.status, 403, `${role}: a foreign Origin must not read the request`);
+
+    const looked = await deviceCall('lookup', session, { userCode: started.userCode });
+    assert.equal(looked.status, 200);
+    const view = looked.body.request as Record<string, unknown>;
+    assert.equal(view.origin, DEVICE_ORIGIN);
+    assert.equal(view.sessionPath, DEVICE_SESSION_PATH);
+    assert.deepEqual(view.requestedMutations, requested);
+    assert.equal(view.readOnlyDefault, true);
+    assert.equal(view.role, role);
+
+    // A body naming another account or a higher role changes nothing.
+    const decided = await deviceCall('decision', session, {
+      userCode: started.userCode,
+      decision: 'approve',
+      userId: accounts.owner,
+      role: 'owner',
+    });
+    assert.equal(decided.status, 200, `${role}: the signed-in principal must be able to approve`);
+    assert.equal((decided.body.request as Record<string, unknown>).role, role, `${role}: the approval binds the principal's role`);
+
+    const approved = await pollDevice(started.deviceCode);
+    assert.equal(approved.status, 200, `${role}: the runner must retrieve the approved ticket`);
+    assert.equal(approved.body.role, role);
+    const exchanged = await exchange(String(approved.body.ticket ?? ''));
+    assert.equal(exchanged.status, 200, `${role}: the retrieved ticket must exchange`);
+    assert.equal(exchanged.role, role);
+    const resolved = wires.sessions.resolve(cookieValue(exchanged.cookie));
+    assert.equal(resolved?.principal.role, role, `${role}: the cookie must carry the approving principal`);
+    // Single retrieval: the same device code cannot mint a second ticket.
+    const replay = await pollDevice(started.deviceCode);
+    assert.equal(replay.status, 400);
+    assert.equal((replay.body.error as { code: string }).code, 'access_denied');
+  }
+});
+
+test('device flow: denial, wrong user, expiry and live role/session changes never produce a ticket', async () => {
+  assert.ok(wires !== null);
+  let clock = 1_000_000;
+  const flow = createBrowserSessionDeviceFlow({ accounts: wires.accounts, handoff: wires.browserSession, now: () => clock });
+  const readerSession = await login('reader');
+  const writerSession = await login('writer');
+  const readerPrincipal = wires.sessions.resolve(cookieValue(readerSession.cookie))?.principal;
+  const writerPrincipal = wires.sessions.resolve(cookieValue(writerSession.cookie))?.principal;
+  assert.ok(readerPrincipal && writerPrincipal);
+  const started = () => flow.start({ origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH }, 'device-criterion');
+
+  // Denial: the runner never receives a ticket.
+  const denied = started();
+  assert.equal(flow.decide(readerPrincipal, { userCode: denied.userCode, decision: 'deny' }, 'device-criterion').status, 'denied');
+  assert.equal(flow.poll(denied.deviceCode).status, 'access_denied');
+
+  // Wrong user: a second signed-in account cannot read or decide another's approval.
+  const wrong = started();
+  flow.decide(writerPrincipal, { userCode: wrong.userCode, decision: 'approve' }, 'device-criterion');
+  assert.throws(
+    () => flow.lookup(readerPrincipal, wrong.userCode, 'device-criterion'),
+    (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_WRONG_USER' && error.statusCode === 403,
+  );
+  assert.throws(
+    () => flow.decide(readerPrincipal, { userCode: wrong.userCode, decision: 'deny' }, 'device-criterion'),
+    (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_WRONG_USER',
+  );
+
+  // Expiry: a pending request past its window can never be approved or polled into a ticket.
+  const expiring = started();
+  const expiringRow = flow.inspect(expiring.deviceCode);
+  assert.ok(expiringRow);
+  clock = expiringRow.expires_at + 1;
+  const expiredPoll = flow.poll(expiring.deviceCode);
+  assert.equal(expiredPoll.status, 'expired_token');
+  assert.throws(
+    () => flow.decide(writerPrincipal, { userCode: expiring.userCode, decision: 'approve' }, 'device-criterion'),
+    (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_EXPIRED',
+  );
+
+  // A role change after approval refuses the pending ticket.
+  clock = 2_000_000;
+  const roleChanged = started();
+  flow.decide(writerPrincipal, { userCode: roleChanged.userCode, decision: 'approve' }, 'device-criterion');
+  assert.equal(wires.accounts.setRole(BOOTSTRAP, accounts.writer, 'reader'), true);
+  assert.equal(flow.poll(roleChanged.deviceCode).status, 'access_denied');
+  assert.equal(wires.accounts.setRole(BOOTSTRAP, accounts.writer, 'writer'), true);
+
+  // A session-version change (revocation/password change) refuses it too.
+  const revoked = started();
+  flow.decide(writerPrincipal, { userCode: revoked.userCode, decision: 'approve' }, 'device-criterion');
+  wires.accounts.revokeSessions(accounts.writer);
+  assert.equal(flow.poll(revoked.deviceCode).status, 'access_denied');
+
+  // A disabled account refuses it as well.
+  const disabled = started();
+  flow.decide(writerPrincipal, { userCode: disabled.userCode, decision: 'approve' }, 'device-criterion');
+  assert.equal(wires.accounts.setStatus(BOOTSTRAP, accounts.writer, 'disabled'), true);
+  assert.equal(flow.poll(disabled.deviceCode).status, 'access_denied');
+  assert.equal(wires.accounts.setStatus(BOOTSTRAP, accounts.writer, 'active'), true);
+});
+
+test('device flow: pending outlives 120 seconds, slow_down is respected, retrieval is single', async () => {
+  assert.ok(wires !== null);
+  let clock = 1_000_000;
+  const flow = createBrowserSessionDeviceFlow({ accounts: wires.accounts, handoff: wires.browserSession, now: () => clock });
+  const writerSession = await login('writer');
+  const principal = wires.sessions.resolve(cookieValue(writerSession.cookie))?.principal;
+  assert.ok(principal);
+  const started = flow.start({ origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH }, 'device-interval');
+
+  // Well past the old two-minute intake: still pending, not failed.
+  clock += 121_000;
+  assert.equal(flow.poll(started.deviceCode).status, 'pending');
+
+  // Polling faster than the advertised interval answers slow_down and grows it.
+  const fast = flow.poll(started.deviceCode);
+  assert.equal(fast.status, 'slow_down');
+  assert.ok(fast.status === 'slow_down' && fast.intervalMs > 5_000);
+
+  assert.equal(flow.decide(principal, { userCode: started.userCode, decision: 'approve' }, 'device-interval').status, 'approved');
+  clock += 11_000;
+  const approved = flow.poll(started.deviceCode);
+  assert.equal(approved.status, 'approved');
+  assert.ok(approved.status === 'approved' && approved.ticket.length > 20);
+  // A second poll after retrieval is refused.
+  clock += 11_000;
+  assert.equal(flow.poll(started.deviceCode).status, 'access_denied');
+});
+
+test('device flow: start and decision attempts are rate-limited and codes are never logged', async () => {
+  assert.ok(wires !== null);
+  const flow = createBrowserSessionDeviceFlow({
+    accounts: wires.accounts,
+    handoff: wires.browserSession,
+    now: () => 1_000_000,
+    startLimit: 2,
+    decisionLimit: 2,
+  });
+  const one = { origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH };
+  flow.start(one, 'start-ip');
+  flow.start(one, 'start-ip');
+  assert.throws(
+    () => flow.start(one, 'start-ip'),
+    (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_RATE_LIMITED' && error.statusCode === 429,
+  );
+  const started = flow.start(one, 'other-ip');
+  const readerSession = await login('reader');
+  const principal = wires.sessions.resolve(cookieValue(readerSession.cookie))?.principal;
+  assert.ok(principal);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    assert.throws(
+      () => flow.lookup(principal, 'AAAA-AAAA', 'decision-ip'),
+      (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_CODE_INVALID',
+    );
+  }
+  assert.throws(
+    () => flow.lookup(principal, started.userCode, 'decision-ip'),
+    (error: unknown) => error instanceof AppError && error.code === 'SHARED_INSTANCE_DEVICE_RATE_LIMITED',
+  );
+
+  // Captured output of one complete HTTP lifecycle must carry no code/ticket/cookie/CSRF.
+  const captured: string[] = [];
+  const originals = { log: console.log, warn: console.warn, error: console.error, info: console.info };
+  const capture = (...args: unknown[]): void => {
+    captured.push(args.map((value) => (typeof value === 'string' ? value : JSON.stringify(value))).join(' '));
+  };
+  console.log = capture;
+  console.warn = capture;
+  console.error = capture;
+  console.info = capture;
+  let reached: { started: Awaited<ReturnType<typeof startDevice>>; exchanged: Exchanged } | null = null;
+  try {
+    const live = await startDevice();
+    const session = await login('reader');
+    await deviceCall('lookup', session, { userCode: live.userCode });
+    await deviceCall('decision', session, { userCode: live.userCode, decision: 'approve' });
+    const polled = await pollDevice(live.deviceCode);
+    reached = { started: live, exchanged: await exchange(String(polled.body.ticket ?? '')) };
+  } finally {
+    console.log = originals.log;
+    console.warn = originals.warn;
+    console.error = originals.error;
+    console.info = originals.info;
+  }
+  assert.ok(reached);
+  const output = captured.join('\n');
+  for (const secret of [reached.started.deviceCode, reached.started.userCode, reached.exchanged.cookie, reached.exchanged.csrf]) {
+    assert.ok(!output.includes(secret), 'server output must not carry a device code, user code, cookie or CSRF value');
   }
 });

@@ -20,6 +20,12 @@
 export const SELF_SERVICE_OPERATIONS = {
   'browserSession.handoff-issue': { capability: 'session.handoff', surface: 'rest', operationClass: 'write' },
   'browserSession.handoff-revoke': { capability: 'session.handoff', surface: 'rest', operationClass: 'write' },
+  // Device authorization (gap-shared-instance-mcp-device-flow): the page reads the
+  // exact origin/session/policy it is asked to approve, then the signed-in user
+  // approves or denies for their OWN account. Both are own-account operations; the
+  // runner's public start/poll arms carry no identity and never reach the gate.
+  'browserSession.device-read': { capability: 'session.handoff', surface: 'rest', operationClass: 'read' },
+  'browserSession.device-decide': { capability: 'session.handoff', surface: 'rest', operationClass: 'write' },
   'mcp.consent.read': { capability: 'mcp.authorize', surface: 'rest', operationClass: 'read' },
   'mcp.consent.decide': { capability: 'mcp.authorize', surface: 'rest', operationClass: 'write' },
   'mcp.grants.read': { capability: 'mcp.authorize', surface: 'rest', operationClass: 'read' },
