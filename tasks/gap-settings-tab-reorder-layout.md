@@ -1,7 +1,7 @@
 ---
 id: gap-settings-tab-reorder-layout
 title: Settings tab 重排 + 侧栏滚动 + 分组与文档同步：按心智顺序排列并补 12 locale 标签
-status: ready
+status: done
 labels:
   - gap
 parent: null
