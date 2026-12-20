@@ -56,6 +56,7 @@ A developer starts the runner with a chosen public HTTPS origin and session path
 - src/modules/auth/tests/browserSessionDeviceAuthorization.test.tsx (new)
 - server/modules/auth/tests/shared-instance-browser-session.test.ts
 - server/modules/auth/tests/shared-instance-contract.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - scripts/shared-instance/mcp-browser-session.mjs
 - scripts/shared-instance/tests/mcp-browser-session.test.mjs
 - scripts/suite-duration-baseline.tsv
@@ -63,4 +64,4 @@ A developer starts the runner with a chosen public HTTPS origin and session path
 - docs/evidence/shared-instance-headless-browser-session/device-flow-latest.json
 
 ## ADR-007 dark-axis record
-- L_D architecture-ratchet lineBudget total=312780 pinned=312782 newFileLimit=260 burnDownPerRound=1000 (only-falls; every new file ≤260 lines)
+- L_D architecture-ratchet lineBudget total=312780 pinned=312780 newFileLimit=260 burnDownPerRound=1000 (only-falls; every new file ≤260 lines)
