@@ -2,7 +2,7 @@
 id: gap-goal-062-retire-old-acp-session-fork-dead-code-ac
 title: GOAL-062 范围第 6 条末项「清理旧 ACP session/fork 死代码」无在域 AC 覆盖：提议新增 AC-508（旧 ACP
   fork 死代码退役门），交人裁定
-status: needs-human
+status: superseded
 labels:
   - gap
 parent: null
@@ -80,3 +80,14 @@ bash -c 'f=server/modules/providers/tests/agy-fork-retired-acp-session-fork.test
 
 - tasks/gap-goal-062-retire-old-acp-session-fork-dead-code-ac.md
 - goals/AC-508-agy-old-acp-session-fork-dead-code-retirement.md (new)
+
+## Resolution
+
+**2026-12-20，人 yale 授权收尾 → `superseded`（不以 `done` 结案）。**
+
+- **处置**：本提案已被实际落地的 AC-508 消费。提案本身没有被采纳成新任务，故不是完成；再次派发只会重开一个已闭合的裁定。
+- **提案要补的那条 AC 已经存在且 achieved**：`goals/AC-508-旧-acp-session-fork-死代码退役-产品-fork-路径零-session-fork-帧-旧-fork-s.md` → `goal: GOAL-062`、`status: achieved`；其 criterion 为 `agy-fork-retired-acp-session-fork.test.ts`，expect 明确接受「旧 fork service 被删除**或在首段以 @experiment-only 明确标注**」。
+- **代码面读数（develop）**：`server/modules/providers/list/agy/host/agy-edit-fork.service.ts` 首段为 `EXPERIMENT-ONLY (AC-507): the native ACP session/fork experiment.`，与 AC-508 接受的退役形态一致；产品 fork 路径已不再走该文件。
+- **GOAL-062 已是 `achieved`**（`goals/GOAL-062-*.md` 的 frontmatter `status: achieved`），其范围第 6 条末项不再缺在域承载。
+- **本任务 AC 的去向**：AC1 是立案时的快照读数，保留原样；AC2–AC5 都以「若采纳」为前提，本次裁定为不再新增 AC，因而永远不成立。
+- **未做 / 未声称**：未写 goal store、未改 `goals/*.md`、未翻任何 GOAL/AC 状态。
