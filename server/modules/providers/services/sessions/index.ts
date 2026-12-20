@@ -29,13 +29,10 @@ import { readProviderRegistryPort } from '@/shared/ports/provider-registry.port.
 import type { FetchHistoryOptions } from '@/shared/types.js';
 
 import { sessionsService as baseSessionsService } from './sessions.service.js';
-import {
-  probeTranscriptSourceFile,
-  resolveTranscriptSourceAvailability,
-  type TranscriptSourceAvailability,
-  type TranscriptSourceFileProbe,
-  type TranscriptSourceReadProbe,
-  type SessionHistoryRead,
+import { readTranscriptSourceForPage } from './transcript-source-read.js';
+import type {
+  SessionHistoryRead,
+  TranscriptSourceIdentity,
 } from './transcript-source-availability.js';
 
 export { buildCostView } from './cost-view.js';
@@ -83,19 +80,22 @@ function isSessionRunning(sessionId: string): boolean {
 }
 
 /**
- * Reads the availability of one session's transcript source.
+ * Resolves which source one session's transcript page comes from.
  *
- * It observes the same row and provider facet the history reader reads, and the
- * filesystem directly — it never parses the transcript itself, so it cannot
- * become a second history reader. A session with no bound provider session id,
- * a provider without the transcript capability, and a file-backed source whose
- * file is absent/unreadable each resolve to their own state, which is what stops
- * an empty page from impersonating an empty transcript.
+ * It observes the same row and provider facet the history reader reads — it
+ * never parses the transcript itself, so it cannot become a second history
+ * reader. A session with no bound provider session id, a provider without the
+ * transcript capability, and a file-backed source whose file is absent or
+ * unreadable each resolve to their own state, which is what stops an empty page
+ * from impersonating an empty transcript.
+ *
+ * Identity is resolved BEFORE the page read: a response should name the source
+ * it was actually built from, even if the row is remapped while the read runs.
  */
-async function readTranscriptSourceAvailability(
-  sessionId: string,
-  read: TranscriptSourceReadProbe,
-): Promise<TranscriptSourceAvailability> {
+function resolveTranscriptSourceSubject(sessionId: string): {
+  identity: TranscriptSourceIdentity;
+  capability: 'present' | 'missing';
+} {
   const session = sessionsDb.getSessionById(sessionId);
   const provider = session?.provider ?? 'unknown';
   const providerSessionId = session?.provider_session_id ?? null;
@@ -113,22 +113,21 @@ async function readTranscriptSourceAvailability(
   }
 
   const transcriptPath = fileBacked ? session?.jsonl_path ?? null : null;
-  const file: TranscriptSourceFileProbe = fileBacked
-    ? await probeTranscriptSourceFile(transcriptPath)
-    : { status: 'not-probed' };
-
-  return resolveTranscriptSourceAvailability({
+  return {
     identity: { provider, providerSessionId, transcriptPath, fileBacked },
     capability,
-    file,
-    read,
-    running: isSessionRunning(sessionId),
-  });
+  };
 }
 
 /**
  * The session facade, with the source-availability contract composed into
  * `fetchHistory`. Everything else is the same service object.
+ *
+ * The read runs between two source snapshots and is classified by the sibling
+ * read module, so a page that was assembled from a source that changed under it
+ * comes back `stale`, and an empty page from a non-empty but unparseable file
+ * comes back as an explicit parse failure rather than an authoritative empty
+ * transcript. The page's readable rows are returned unchanged either way.
  */
 export const sessionsService = {
   ...baseSessionsService,
@@ -137,13 +136,15 @@ export const sessionsService = {
     sessionId: string,
     options: Pick<FetchHistoryOptions, 'limit' | 'offset'> = {},
   ): Promise<SessionHistoryRead> {
-    // The base read runs first: on a missing session it throws the same
-    // SESSION_NOT_FOUND it always did, which is an identity error, not a source
-    // state. Availability is read from the row and the filesystem afterward.
-    const page = await baseSessionsService.fetchHistory(sessionId, options);
-    const sourceAvailability = await readTranscriptSourceAvailability(sessionId, {
-      status: 'ok',
-      messageCount: page.total,
+    // The base read runs inside the snapshot window; on a missing session it
+    // throws the same SESSION_NOT_FOUND it always did, which is an identity
+    // error, not a source state.
+    const subject = resolveTranscriptSourceSubject(sessionId);
+    const { page, sourceAvailability } = await readTranscriptSourceForPage({
+      identity: subject.identity,
+      capability: subject.capability,
+      running: isSessionRunning(sessionId),
+      loadPage: () => baseSessionsService.fetchHistory(sessionId, options),
     });
     return { ...page, sourceAvailability };
   },
