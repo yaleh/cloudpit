@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-query-benchmark
 title: 提供 engineering case 结构化查询与可追溯 benchmark
-status: todo
+status: ready
 labels:
   - gap
 parent: null
