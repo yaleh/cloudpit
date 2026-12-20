@@ -24,6 +24,13 @@ type CreateClientResponse = {
 type UseOAuthSettingsArgs = {
   confirmRevokeGrantText: string;
   confirmDisableClientText: string;
+  /**
+   * Whether this principal may administer OAuth clients. Client administration is an
+   * Owner surface in shared-instance mode; a Reader/Writer keeps their own consent
+   * grants but must not request the management list at all (hidden surfaces make no
+   * requests). Single-user installs are unrestricted.
+   */
+  canManageOAuthClients: boolean;
 };
 
 const getApiError = (payload: { error?: string } | undefined, fallback: string) => (
@@ -43,6 +50,7 @@ const getApiError = (payload: { error?: string } | undefined, fallback: string) 
 export function useOAuthSettings({
   confirmRevokeGrantText,
   confirmDisableClientText,
+  canManageOAuthClients,
 }: UseOAuthSettingsArgs) {
   // The signed-in user's own consent grants, as the server last reported them.
   const [grants, setGrants] = useState<ConnectedAppGrant[]>([]);
@@ -66,24 +74,25 @@ export function useOAuthSettings({
     try {
       setLoading(true);
 
-      const [grantsResponse, clientsResponse] = await Promise.all([
-        api.settings.oauthGrants(),
-        api.settings.oauthClients(),
-      ]);
-
-      const [grantsPayload, clientsPayload] = await Promise.all([
-        grantsResponse.json() as Promise<GrantsResponse>,
-        clientsResponse.json() as Promise<ClientsResponse>,
-      ]);
-
+      // The signed-in user's own grants are personal state; the registered-client list
+      // is an Owner administration surface and is not requested by a Reader/Writer.
+      const grantsResponse = await api.settings.oauthGrants();
+      const grantsPayload = await grantsResponse.json() as GrantsResponse;
       setGrants(grantsPayload.grants || []);
-      setClients(clientsPayload.clients || []);
+
+      if (canManageOAuthClients) {
+        const clientsResponse = await api.settings.oauthClients();
+        const clientsPayload = await clientsResponse.json() as ClientsResponse;
+        setClients(clientsPayload.clients || []);
+      } else {
+        setClients([]);
+      }
     } catch (error) {
       console.error('Error fetching OAuth settings:', error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageOAuthClients]);
 
   const revokeGrant = useCallback(async (grantId: number) => {
     if (!window.confirm(confirmRevokeGrantText)) {
@@ -106,7 +115,7 @@ export function useOAuthSettings({
   }, [confirmRevokeGrantText, fetchData]);
 
   const disableClient = useCallback(async (clientId: string) => {
-    if (!window.confirm(confirmDisableClientText)) {
+    if (!canManageOAuthClients || !window.confirm(confirmDisableClientText)) {
       return;
     }
 
@@ -123,9 +132,12 @@ export function useOAuthSettings({
     } catch (error) {
       console.error('Error disabling OAuth client:', error);
     }
-  }, [confirmDisableClientText, fetchData]);
+  }, [confirmDisableClientText, canManageOAuthClients, fetchData]);
 
   const createManualClient = useCallback(async () => {
+    if (!canManageOAuthClients) {
+      return;
+    }
     const redirectUris = newClientRedirectUris
       .split(/[\s,]+/)
       .map((uri) => uri.trim())
@@ -162,7 +174,7 @@ export function useOAuthSettings({
     } catch (error) {
       console.error('Error creating OAuth client:', error);
     }
-  }, [fetchData, newClientName, newClientRedirectUris]);
+  }, [canManageOAuthClients, fetchData, newClientName, newClientRedirectUris]);
 
   const dismissNewClient = useCallback(() => {
     setNewlyCreatedClient(null);

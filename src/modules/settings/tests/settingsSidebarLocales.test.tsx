@@ -91,7 +91,7 @@ test('changing the language to zh-CN renders the Chinese labels in the sidebar',
   const owner = resolveSharedInstanceAccess('shared-instance', 'owner');
   const view = render(
     <SharedInstanceAccessProvider access={owner}>
-      <SettingsSidebar activeTab="thisDevice" onChange={() => undefined} canManageSharedInstanceUsers />
+      <SettingsSidebar activeTab="thisDevice" onChange={() => undefined} />
     </SharedInstanceAccessProvider>,
   );
   const aside = view.container.querySelector('aside');

@@ -872,5 +872,8 @@
       "resetPasswordTooShort": "Yeni parola en az 6 karakter olmalıdır.",
       "resetPasswordMismatch": "Yeni parolalar eşleşmiyor."
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Salt okunur erişim: yalnızca Görünüm, Bu cihaz, Bildirimler, API ve belirteçler, Hesap ve Hakkında ayarları kullanılabilir."
   }
 }

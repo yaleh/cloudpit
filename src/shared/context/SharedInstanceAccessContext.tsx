@@ -71,15 +71,16 @@ export function resolveSharedInstanceAccess(
 }
 
 /**
- * Settings a Reader may still open: local appearance, product information, device
- * settings and the Reader's OWN password. Changing your own credentials is a local
- * identity operation, not a server project write, so the server route accepts every
- * authenticated role; every other write tab stays closed.
+ * Settings a Reader may still open: the personal surfaces (appearance, this device,
+ * notifications, API & tokens, own account) plus product information. Changing your
+ * own credentials is a local identity operation, not a server project write, so the
+ * server route accepts every authenticated role; project and instance administration
+ * stays closed.
  *
- * Derived from the one settings registry (`readerAllowed`), not a second list.
+ * Derived from the one settings registry (`minRole`), not a second list.
  */
 export const READER_SETTINGS_TABS: SettingsMainTab[] = SETTINGS_MAIN_TABS
-  .filter((tab) => tab.readerAllowed)
+  .filter((tab) => tab.minRole === 'reader')
   .map((tab) => tab.id);
 
 const SINGLE_USER_ACCESS = resolveSharedInstanceAccess('single-user', null);

@@ -958,5 +958,8 @@
       "resetPasswordTooShort": "La nueva contraseña debe tener al menos 6 caracteres.",
       "resetPasswordMismatch": "Las nuevas contraseñas no coinciden."
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Acceso de solo lectura: solo están disponibles los ajustes Apariencia, Este dispositivo, Notificaciones, API y tokens, Cuenta y Acerca de."
   }
 }

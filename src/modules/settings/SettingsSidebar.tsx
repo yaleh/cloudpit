@@ -31,8 +31,6 @@ const SETTINGS_SIDEBAR_GROUPS: Array<{
 type SettingsSidebarProps = {
   activeTab: SettingsMainTab;
   onChange: (tab: SettingsMainTab) => void;
-  /** True only for an Owner of a shared instance; the owner-only entry is not rendered otherwise. */
-  canManageSharedInstanceUsers?: boolean;
 };
 
 type SidebarGroup = (typeof SETTINGS_SIDEBAR_GROUPS)[number];
@@ -55,13 +53,10 @@ type GroupedTabs = { group: SidebarGroup; tabs: SettingsMainTabMeta[] };
  * and reaches any visible section in two taps. Escape and the backdrop close it and return
  * focus to the trigger.
  */
-export default function SettingsSidebar({ activeTab, onChange, canManageSharedInstanceUsers = false }: SettingsSidebarProps) {
+export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebarProps) {
   const { t } = useTranslation('settings');
   const access = useSharedInstanceAccess();
-  const items = visibleSettingsTabs({
-    readOnly: access.readOnly,
-    canManageAccounts: canManageSharedInstanceUsers,
-  });
+  const items = visibleSettingsTabs(access);
   const roleLayout = access.mode === 'shared-instance' ? access.role ?? 'unauthenticated' : undefined;
   const groups: GroupedTabs[] = SETTINGS_SIDEBAR_GROUPS
     .map((group) => ({ group, tabs: items.filter((tab) => tab.group === group.id) }))

@@ -865,5 +865,8 @@
       "resetPasswordTooShort": "Das neue Passwort muss mindestens 6 Zeichen lang sein.",
       "resetPasswordMismatch": "Die neuen Passwörter stimmen nicht überein."
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Nur-Lese-Zugriff: Es sind nur die Einstellungen Darstellung, Dieses Gerät, Benachrichtigungen, API & Token, Konto und Über verfügbar."
   }
 }

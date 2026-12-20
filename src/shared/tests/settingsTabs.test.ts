@@ -20,7 +20,8 @@ import {
  * `useSettingsController`'s `KNOWN_MAIN_TABS` (13, silently dropping account/voice/
  * diagnostics/sharedInstanceUsers deep links) and `READER_SETTINGS_TABS` (4). The
  * criteria below pin the registry as the single source: its order is the sidebar's
- * visible order, and one `visibleSettingsTabs` derivation answers all four access modes.
+ * visible order, every entry carries one `minRole`, and one `visibleSettingsTabs`
+ * derivation answers single-user plus the three shared-instance roles.
  */
 
 /** The visible order named by the task: grouped by concern, Diagnostics last. */
@@ -73,10 +74,7 @@ const SHARED_OWNER = resolveSharedInstanceAccess('shared-instance', 'owner');
 const SHARED_READER = resolveSharedInstanceAccess('shared-instance', 'reader');
 
 function visibleIds(access: SharedInstanceAccess): string[] {
-  return visibleSettingsTabs({
-    readOnly: access.readOnly,
-    canManageAccounts: access.canManageAccounts,
-  }).map((tab) => tab.id);
+  return visibleSettingsTabs(access).map((tab) => tab.id);
 }
 
 test('the registry has exactly the 17 registered ids, in the shipped order', () => {
@@ -108,32 +106,40 @@ test('the five groups appear in the registry in draw order, models first and sys
   assert.deepEqual(order, ['models', 'personal', 'access', 'tools', 'system']);
 });
 
-test('readerAllowed is exactly appearance/account/thisDevice/about', () => {
-  const readerAllowed = SETTINGS_MAIN_TABS.filter((tab) => tab.readerAllowed).map((tab) => tab.id);
+test('minRole "reader" is exactly the personal set: appearance/thisDevice/notifications/account/api/about', () => {
+  const readerTabs = SETTINGS_MAIN_TABS.filter((tab) => tab.minRole === 'reader').map((tab) => tab.id);
   assert.deepEqual(
-    [...readerAllowed].sort(),
-    ['about', 'account', 'appearance', 'thisDevice'],
+    [...readerTabs].sort(),
+    ['about', 'account', 'api', 'appearance', 'notifications', 'thisDevice'],
   );
 });
 
-test('ownerOnly is exactly sharedInstanceUsers', () => {
-  const ownerOnly = SETTINGS_MAIN_TABS.filter((tab) => tab.ownerOnly).map((tab) => tab.id);
-  assert.deepEqual(ownerOnly, ['sharedInstanceUsers']);
+test('minRole "owner" is exactly the instance administration set', () => {
+  const ownerTabs = SETTINGS_MAIN_TABS.filter((tab) => tab.minRole === 'owner').map((tab) => tab.id);
+  assert.deepEqual(
+    [...ownerTabs].sort(),
+    ['browser', 'cockpit', 'diagnostics', 'plugins', 'remoteAccess', 'sharedInstanceUsers'],
+  );
 });
 
-test('visibleSettingsTabs answers every access mode: 16 / 16 / 17 / 4', () => {
-  assert.equal(visibleIds(SINGLE_USER).length, 16, 'single-user sees every non-owner tab');
-  assert.equal(visibleIds(SHARED_WRITER).length, 16, 'a shared writer sees every non-owner tab');
-  assert.equal(visibleIds(SHARED_OWNER).length, 17, 'an owner sees the owner-only tab too');
-  assert.equal(visibleIds(SHARED_READER).length, 4, 'a reader sees only readerAllowed tabs');
+test('visibleSettingsTabs answers every access mode: 17 / 11 / 17 / 6', () => {
+  assert.equal(visibleIds(SINGLE_USER).length, 17, 'single-user sees the full registry list');
+  assert.equal(visibleIds(SHARED_WRITER).length, 11, 'a shared writer sees its project + personal tabs');
+  assert.equal(visibleIds(SHARED_OWNER).length, 17, 'an owner sees every tab');
+  assert.equal(visibleIds(SHARED_READER).length, 6, 'a reader sees only the personal tabs');
 
-  assert.ok(!visibleIds(SINGLE_USER).includes('sharedInstanceUsers'));
+  assert.ok(visibleIds(SINGLE_USER).includes('sharedInstanceUsers'), 'single-user has no role restriction');
   assert.ok(!visibleIds(SHARED_WRITER).includes('sharedInstanceUsers'));
   assert.ok(visibleIds(SHARED_OWNER).includes('sharedInstanceUsers'));
   assert.deepEqual(
     [...visibleIds(SHARED_READER)].sort(),
-    ['about', 'account', 'appearance', 'thisDevice'],
+    ['about', 'account', 'api', 'appearance', 'notifications', 'thisDevice'],
   );
+});
+
+test('an unresolved shared-instance role is treated as the least-privileged (reader) set', () => {
+  const unauthenticated = visibleSettingsTabs({ mode: 'shared-instance', role: null }).map((tab) => tab.id);
+  assert.deepEqual([...unauthenticated].sort(), [...visibleIds(SHARED_READER)].sort());
 });
 
 test('isSettingsMainTab accepts the 17 registered ids and rejects legacy/unknown values', () => {

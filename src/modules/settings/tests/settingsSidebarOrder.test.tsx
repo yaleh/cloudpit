@@ -22,11 +22,12 @@ import {
  * The desktop sidebar's grouped rendering, read from the real component.
  *
  * WHAT THIS PINS. The dialog's left column draws FIVE group headings in
- * the sidebar's declared order and the registry's tabs under them: an Owner sees all
- * 17, a Writer and a single-user install see 16 (the owner-only entry is absent), and
- * a Reader sees only its four read-only tabs under the three groups that own them.
- * `settingsTabs.test.ts` pins the registry itself; this file pins what the sidebar
- * does with it, including that an empty group is not drawn.
+ * the sidebar's declared order and the registry's tabs under them: an Owner and a
+ * single-user install see all 17, a Writer sees 11 (the project/model tabs plus the
+ * personal set, with every instance-administration entry absent), and a Reader sees
+ * the 6 personal tabs under the three groups that own them. `settingsTabs.test.ts`
+ * pins the registry itself; this file pins what the sidebar does with it, including
+ * that an empty group is not drawn.
  */
 
 const SINGLE_USER = resolveSharedInstanceAccess('single-user', null);
@@ -51,7 +52,6 @@ function renderSidebar(access: SharedInstanceAccess) {
     <SettingsSidebar
       activeTab="agents"
       onChange={() => undefined}
-      canManageSharedInstanceUsers={access.canManageAccounts}
     />
   );
   const view = render(
@@ -78,24 +78,28 @@ test('an Owner sees all five group headings and the registry\'s 17 tabs', () => 
   view.unmount();
 });
 
-test('a Writer and a single-user install see 16 tabs under the same five groups', () => {
-  for (const access of [WRITER, SINGLE_USER]) {
-    const { view, groupHeadings, tabIds } = renderSidebar(access);
-    assert.deepEqual(groupHeadings, GROUP_IDS, `${access.mode}/${String(access.role)}`);
-    assert.equal(tabIds.length, 16, `${access.mode}/${String(access.role)} tab count`);
-    assert.ok(!tabIds.includes('sharedInstanceUsers'), `${access.mode}/${String(access.role)} must not see Users & Roles`);
-    assert.deepEqual(
-      tabIds,
-      visibleSettingsTabs({ readOnly: false, canManageAccounts: access.canManageAccounts }).map((tab) => tab.id),
-    );
-    view.unmount();
+test('a Writer sees 11 tabs under the same five groups; a single-user install sees all 17', () => {
+  const writer = renderSidebar(WRITER);
+  assert.deepEqual(writer.groupHeadings, GROUP_IDS, 'shared-instance/writer');
+  assert.equal(writer.tabIds.length, 11, 'shared-instance/writer tab count');
+  assert.deepEqual(writer.tabIds, visibleSettingsTabs(WRITER).map((tab) => tab.id));
+  const writerTabSet = new Set<string>(writer.tabIds);
+  for (const ownerTab of ['cockpit', 'remoteAccess', 'sharedInstanceUsers', 'browser', 'plugins', 'diagnostics']) {
+    assert.ok(!writerTabSet.has(ownerTab), `a Writer must not see ${ownerTab}`);
   }
+  writer.view.unmount();
+
+  const singleUser = renderSidebar(SINGLE_USER);
+  assert.deepEqual(singleUser.groupHeadings, GROUP_IDS, 'single-user');
+  assert.equal(singleUser.tabIds.length, 17, 'single-user sees the full registry list');
+  assert.deepEqual(singleUser.tabIds, visibleSettingsTabs(SINGLE_USER).map((tab) => tab.id));
+  singleUser.view.unmount();
 });
 
-test('a Reader sees only the three non-empty groups and its four read-only tabs', () => {
+test('a Reader sees only the three non-empty groups and its six personal tabs', () => {
   const { view, groupHeadings, tabIds } = renderSidebar(READER);
   assert.deepEqual(groupHeadings, ['personal', 'access', 'system'], 'empty groups are not drawn');
-  assert.deepEqual(tabIds, ['appearance', 'thisDevice', 'account', 'about']);
+  assert.deepEqual(tabIds, ['appearance', 'thisDevice', 'notifications', 'account', 'api', 'about']);
   view.unmount();
 });
 

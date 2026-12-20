@@ -18,8 +18,8 @@ import { SETTINGS_MAIN_TABS } from '@/shared/settingsTabRegistry';
  * The palette used to map `SETTINGS_MAIN_TABS`'s 10 stale entries with a hard-coded
  * English `label`, so it listed 7 fewer commands than the sidebar and ignored the
  * caller's access. It now calls `visibleSettingsTabs` on the registry and labels each
- * item through `t(labelKey, { defaultValue })`, so single-user/Writer see 16, an Owner
- * sees 17 and a Reader sees the 4 readerAllowed tabs.
+ * item through `t(labelKey, { defaultValue })`, so single-user/Owner see 17, a Writer
+ * sees 11 and a Reader sees the 6 personal tabs.
  */
 
 vi.mock('@/modules/command-palette/hooks/useSessionsSource', () => ({
@@ -101,22 +101,22 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-test('the settings command count follows access: 16 / 16 / 17 / 4', async () => {
+test('the settings command count follows access: 17 / 11 / 17 / 6', async () => {
   const expected: Array<[SharedInstanceAccess, number]> = [
-    [SINGLE_USER, 16],
-    [SHARED_WRITER, 16],
+    [SINGLE_USER, 17],
+    [SHARED_WRITER, 11],
     [SHARED_OWNER, 17],
-    [SHARED_READER, 4],
+    [SHARED_READER, 6],
   ];
   for (const [access, count] of expected) {
     const view = renderPalette(access);
     await openPalette();
     const ids = commandIds();
     expect(ids.length, `${access.mode}/${String(access.role)} command count`).toBe(count);
-    if (access !== SHARED_OWNER) {
-      expect(ids).not.toContain('sharedInstanceUsers');
-    } else {
+    if (access === SHARED_OWNER || access === SINGLE_USER) {
       expect(ids).toContain('sharedInstanceUsers');
+    } else {
+      expect(ids).not.toContain('sharedInstanceUsers');
     }
     view.unmount();
   }

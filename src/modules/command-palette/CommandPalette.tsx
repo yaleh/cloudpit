@@ -93,13 +93,10 @@ function CommandPalette({
   const cockpitHref = useHref(COCKPIT_COMMAND_PATH);
 
   const page = pages.at(-1);
-  // The settings group is the same registry-derived list the sidebar renders, so a
-  // shared-instance Reader sees 4, a Writer 16 and an Owner 17 — never a mismatched set.
+  // The settings group is the same registry-derived list the sidebar renders, so the
+  // command palette can never offer a tab the current role cannot see.
   const access = useSharedInstanceAccess();
-  const settingsCommands = visibleSettingsTabs({
-    readOnly: access.readOnly,
-    canManageAccounts: access.canManageAccounts,
-  });
+  const settingsCommands = visibleSettingsTabs(access);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

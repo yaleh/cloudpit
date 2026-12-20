@@ -13,8 +13,7 @@ import zhSettings from '@/modules/i18n/locales/zh-CN/settings.json';
  * The controller used to keep a SECOND hand-maintained whitelist (`KNOWN_MAIN_TABS`,
  * 13 ids) that omitted account, voice, diagnostics and sharedInstanceUsers, so those
  * deep links silently landed on Agents. `normalizeMainTab` now reads the one registry,
- * and `READER_SETTINGS_TABS` derives from its `readerAllowed` flag instead of a
- * fourth copy.
+ * and `READER_SETTINGS_TABS` derives from its `minRole` policy instead of a fourth copy.
  */
 
 vi.mock('@/shared/api', () => {
@@ -92,18 +91,26 @@ test('legacy "tools" and unknown values still normalize to agents', async () => 
   assert.equal(normalizeMainTab(''), 'agents');
 });
 
-test('the Reader allowed set is derived from the registry (4 ids, not a fourth list)', () => {
+test('the Reader allowed set is derived from the registry (6 personal ids, not a fourth list)', () => {
   const expected = SETTINGS_MAIN_TABS
-    .filter((tab) => tab.readerAllowed)
+    .filter((tab) => tab.minRole === 'reader')
     .map((tab) => tab.id)
     .sort();
   assert.deepEqual([...READER_SETTINGS_TABS].sort(), expected);
-  assert.deepEqual([...READER_SETTINGS_TABS].sort(), ['about', 'account', 'appearance', 'thisDevice']);
+  assert.deepEqual(
+    [...READER_SETTINGS_TABS].sort(),
+    ['about', 'account', 'api', 'appearance', 'notifications', 'thisDevice'],
+  );
 });
 
-test('en and zh-CN reader notices both name Account', () => {
+test('en and zh-CN reader notices both describe the personal set (notifications + API & tokens)', () => {
   const en = enSettings.sharedInstanceReader.readOnlyNotice;
   const zh = zhSettings.sharedInstanceReader.readOnlyNotice;
+  assert.ok(en.includes('Notifications'), `en notice must name Notifications; got ${JSON.stringify(en)}`);
+  assert.ok(en.includes('API & tokens'), `en notice must name API & tokens; got ${JSON.stringify(en)}`);
   assert.ok(en.includes('Account'), `en notice must name Account; got ${JSON.stringify(en)}`);
-  assert.ok(zh.includes('Account'), `zh-CN notice must name Account; got ${JSON.stringify(zh)}`);
+  assert.ok(zh.includes('通知'), `zh-CN notice must translate Notifications; got ${JSON.stringify(zh)}`);
+  assert.ok(zh.includes('API'), `zh-CN notice must name API; got ${JSON.stringify(zh)}`);
+  assert.ok(zh.includes('账户'), `zh-CN notice must translate Account; got ${JSON.stringify(zh)}`);
+  assert.notEqual(zh, en, 'zh-CN must not ship the English notice');
 });
