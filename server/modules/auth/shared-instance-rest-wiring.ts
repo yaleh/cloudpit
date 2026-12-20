@@ -30,6 +30,7 @@ import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
 import { createBrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
+import { createBrowserSessionDeviceFlow } from './shared-instance/browser-session-device-flow.js';
 import { createAccountCredentials } from './shared-instance/credentials.js';
 import { createGithubOAuthService, createGithubUpstream } from './shared-instance/github-auth.js';
 import { createGithubOAuthConfigSource } from './shared-instance/github-oauth-config.js';
@@ -65,6 +66,8 @@ export type SharedInstanceRestWiring = {
   readonly github: ReturnType<typeof createGithubOAuthService>;
   /** The one-time browser-session grant issuer/exchanger the MCP handoff drives. */
   readonly browserSession: ReturnType<typeof createBrowserSessionHandoff>;
+  /** The server-mediated device authorizer the runner polls; same grant issuer. */
+  readonly browserSessionDeviceFlow: ReturnType<typeof createBrowserSessionDeviceFlow>;
   readonly githubOAuthConfig: ReturnType<typeof createGithubOAuthConfigSource>;
   /** The secret the Lax bind proof is signed with (shared with the session service). */
   readonly sessionSecret: string;
@@ -92,6 +95,7 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
   const browserSession = createBrowserSessionHandoff({ accounts, sessions });
+  const browserSessionDeviceFlow = createBrowserSessionDeviceFlow({ accounts, handoff: browserSession });
   // The Owner-editable document (settings → env → none) is re-read on every OAuth
   // start/callback, so a Web save is effective in this process without a restart.
   const githubOAuthConfig = createGithubOAuthConfigSource();
@@ -108,6 +112,7 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
     passwordChange,
     github,
     browserSession,
+    browserSessionDeviceFlow,
     githubOAuthConfig,
     sessionSecret,
   };
@@ -128,7 +133,7 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens, passwordChange, github, browserSession, githubOAuthConfig, sessionSecret } = resolved;
+  const { accounts, sessions, tokens, passwordChange, github, browserSession, browserSessionDeviceFlow, githubOAuthConfig, sessionSecret } = resolved;
   const githubRoutes = createSharedInstanceGithubRouter({
     github,
     sessions,
@@ -140,7 +145,7 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
 
   app.use(
     '/api',
-    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, browserSession, githubRoutes }),
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, browserSession, browserSessionDeviceFlow, githubRoutes }),
     createRestGate({ auth }),
   );
 

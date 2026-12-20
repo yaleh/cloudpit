@@ -27,21 +27,26 @@
  *   --live --origin <https-origin> --session-path </session/<id>> [--out <artifact>]
  *          [--allow-mutation <METHOD:path>]... [--allow-frame <type>]... [--quiet]
  *     Connects a fresh ISOLATED headless Playwright MCP browser to an explicitly
- *     selected LIVE public shared-instance origin. The runner starts a loopback
- *     intake bound to 127.0.0.1, prints a per-run challenge and a browser snippet,
- *     and accepts exactly one ticket from the user's already-signed-in browser at
- *     that origin. The ticket is written to a private 0600 file, exchanged by the
- *     runner itself, and deleted; only the short-lived HttpOnly cookie plus the
- *     tab's CSRF copy reach the throwaway MCP profile. Public inspection is
- *     READ-ONLY by default: non-safe REST methods and mutating WebSocket frames are
- *     refused client-side before dispatch unless the exact `method path` / frame
- *     type was confirmed for this run.
+ *     selected LIVE public shared-instance origin through the server-mediated Device
+ *     Authorization Grant. The runner starts a request for that exact origin/session,
+ *     prints the verification URI and short user code, and POLLS THE SAME PUBLIC
+ *     ORIGIN over HTTPS — no loopback intake and no SSH tunnel. The user opens the
+ *     printed page in their already-signed-in browser and approves it for their own
+ *     account and role. On approval the runner retrieves ONE short-lived ticket,
+ *     writes it to a private 0600 file, exchanges it, and deletes it; only the
+ *     HttpOnly cookie plus the tab's CSRF copy reach the throwaway MCP profile.
+ *     Public inspection is READ-ONLY by default: non-safe REST methods and mutating
+ *     WebSocket frames are refused client-side before dispatch unless the exact
+ *     `method path` / frame type was confirmed for this run AND shown to the user on
+ *     the approval page. The device code is never printed, logged or stored in argv.
  *
- * The ticket is never passed in argv, a URL, the environment, MCP tool arguments
- * or stdout: the runner reads the 0600 file, exchanges it itself, and puts only
- * the resulting HttpOnly cookie (plus the tab's CSRF copy) into the throwaway
- * browser profile's storage state. The profile, storage state and ticket files
- * are deleted with the temp root at the end.
+ * The device code, ticket and cookie are never passed in argv, a URL, the
+ * environment, MCP tool arguments, stdout or logs: the runner polls the public
+ * origin itself, reads the approved ticket from that HTTPS response, writes it to a
+ * 0600 file, exchanges it, and puts only the resulting HttpOnly cookie (plus the
+ * tab's CSRF copy) into the throwaway browser profile's storage state. The profile,
+ * storage state and ticket files are deleted with the temp root at the end. Only the
+ * short user code is printed, because the user must type it on the approval page.
  *
  * Usage:
  *   node --import tsx scripts/shared-instance/mcp-browser-session.mjs --acceptance \
@@ -52,7 +57,7 @@
  */
 
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -72,6 +77,9 @@ const TICKET_COOKIE_LIKE_HEADER = 'x-browser-session-ticket';
 
 const LIVE_TASK_ID = 'gap-shared-instance-live-mcp-browser-session';
 const LIVE_PROBE = 'live-origin';
+/** The server-mediated transport this runner now uses (gap-shared-instance-mcp-device-flow). */
+const DEVICE_TASK_ID = 'gap-shared-instance-mcp-device-flow';
+const DEVICE_PROBE = 'device-flow';
 /** A live ticket is a base64url secret; anything shorter is malformed. */
 const LIVE_TICKET_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
 /** Only navigation, reads and subscription frames are safe by default. */
@@ -129,7 +137,6 @@ function parseArgs(argv) {
     sessionPath: null,
     allowMutations: [],
     allowFrames: [],
-    intakeTtlMs: null,
     ignoreHttpsErrors: false,
     quiet: false,
   };
@@ -157,10 +164,6 @@ function parseArgs(argv) {
       const value = argv[++index];
       if (!value) usage('--allow-frame needs a frame type');
       options.allowFrames.push(value);
-    } else if (arg === '--intake-ttl-ms') {
-      const value = Number(argv[++index]);
-      if (!Number.isFinite(value) || value <= 0) usage('--intake-ttl-ms needs a positive number');
-      options.intakeTtlMs = value;
     } else if (arg === '--ignore-https-errors') options.ignoreHttpsErrors = true;
     else if (arg === '--quiet') options.quiet = true;
     else if (arg === '--out') options.out = argv[++index];
@@ -329,14 +332,20 @@ function checkEvidenceFile(file) {
     fail(`cannot read evidence ${file}: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
-  const isLive = artifact?.task === LIVE_TASK_ID || artifact?.probe === LIVE_PROBE;
+  const isLive = artifact?.task === LIVE_TASK_ID || artifact?.probe === LIVE_PROBE
+    || artifact?.task === DEVICE_TASK_ID || artifact?.probe === DEVICE_PROBE;
   const errors = isLive ? checkLiveEvidence(artifact) : checkEvidence(artifact);
   if (errors.length > 0) {
     for (const error of errors) fail(error);
     process.exit(1);
   }
   if (isLive) {
-    say(`live evidence ok: origin=${artifact.origin} role=${artifact.grant.role} session=${artifact.session.path} ws=101 intake=127.0.0.1`);
+    const device = artifact?.task === DEVICE_TASK_ID || artifact?.probe === DEVICE_PROBE;
+    if (device) {
+      say(`device-flow evidence ok: origin=${artifact.origin} role=${artifact.grant.role} session=${artifact.session.path} ws=101 transport=https-polling`);
+    } else {
+      say(`live evidence ok: origin=${artifact.origin} role=${artifact.grant.role} session=${artifact.session.path} ws=101 intake=127.0.0.1`);
+    }
     process.exit(0);
   }
   const media = artifact.media ?? null;
@@ -431,8 +440,22 @@ function containsSecret(haystack, secrets) {
   return secrets.some((secret) => typeof secret === 'string' && secret.length > 0 && text.includes(secret));
 }
 
-/** @param {unknown} artifact */
+/**
+ * The live artifact contract. Two shapes are accepted: the legacy loopback-intake
+ * artifact (already-landed evidence keeps validating) and the current server-mediated
+ * device-flow artifact. A device-flow artifact is validated STRICTLY as such, so a
+ * legacy intake section can never be smuggled into one.
+ * @param {unknown} artifact
+ * @returns {string[]}
+ */
 export function checkLiveEvidence(artifact) {
+  const device = isObject(artifact)
+    && (isObject(artifact.deviceFlow) || artifact.task === DEVICE_TASK_ID || artifact.probe === DEVICE_PROBE);
+  return device ? checkDeviceFlowEvidence(artifact) : checkLegacyLiveEvidence(artifact);
+}
+
+/** @param {unknown} artifact */
+function checkLegacyLiveEvidence(artifact) {
   const errors = [];
   if (!isObject(artifact)) return ['artifact: not an object'];
   if (artifact.schemaVersion !== 1) errors.push('schemaVersion: must be 1');
@@ -516,6 +539,142 @@ export function checkLiveEvidence(artifact) {
     if (intake.malformedRejected !== true) errors.push('intake.malformedRejected: a malformed ticket must be refused');
     if (intake.replayRejected !== true) errors.push('intake.replayRejected: a replay must be refused');
     if (intake.closed !== true) errors.push('intake.closed: the intake must close after one ticket');
+  }
+
+  const hygiene = artifact.credentialHygiene;
+  if (!isObject(hygiene)) errors.push('credentialHygiene: missing');
+  else {
+    for (const surface of ['argv', 'env', 'stdout', 'stderr', 'mcpCalls', 'logs', 'evidence']) {
+      if (hygiene[surface] !== true) errors.push(`credentialHygiene.${surface}: a credential was found`);
+    }
+  }
+
+  if (artifact.privateFile?.mode !== '0600' || artifact.privateFile?.removed !== true) errors.push('privateFile: must be a deleted 0600 file');
+  if (artifact.cleanup?.profileRemoved !== true) errors.push('cleanup.profileRemoved: the isolated profile must be removed');
+  if (artifact.cleanup?.tempRootRemoved !== true) errors.push('cleanup.tempRootRemoved: the temp root must be removed');
+
+  scanSecrets(artifact, errors, 'artifact');
+  scanUserContent(artifact, errors, 'artifact');
+  return errors;
+}
+
+/**
+ * The device-flow artifact contract (gap-shared-instance-mcp-device-flow).
+ *
+ * A committed artifact must prove the SERVER-MEDIATED transport: the runner started
+ * a request on the exact public HTTPS origin, polled it, was approved once, and
+ * cleared its private profile/temp state. It must NOT carry a loopback intake, an
+ * SSH-tunnel requirement, a non-HTTPS origin, a wrong issuing role, a missing MCP
+ * handshake, a non-101 upgrade, a write that reached a handler, a write opt-in that
+ * the current-run user did not confirm, or any secret-shaped / user-specific value.
+ * @param {unknown} artifact
+ * @returns {string[]}
+ */
+export function checkDeviceFlowEvidence(artifact) {
+  const errors = [];
+  if (!isObject(artifact)) return ['artifact: not an object'];
+  if (artifact.schemaVersion !== 1) errors.push('schemaVersion: must be 1');
+  if (artifact.task !== DEVICE_TASK_ID) errors.push('task: wrong id');
+  if (artifact.probe !== DEVICE_PROBE) errors.push(`probe: must be ${DEVICE_PROBE}`);
+  if (typeof artifact.buildSha !== 'string' || !/^[0-9a-f]{7,40}$/.test(artifact.buildSha)) errors.push('buildSha: must be a commit sha');
+  if (artifact.database?.throwaway !== true) errors.push('database.throwaway: must be true');
+  if (artifact.database?.productionData !== false) errors.push('database.productionData: must be false');
+  if (typeof artifact.origin !== 'string' || !/^https:\/\//.test(artifact.origin)) errors.push('origin: must be the selected https origin');
+
+  const mcp = artifact.mcp;
+  if (!isObject(mcp)) errors.push('mcp: missing');
+  else {
+    if (!/playwright/i.test(String(mcp.serverName ?? ''))) errors.push('mcp.serverName: must identify Playwright');
+    if (mcp.transport !== 'stdio') errors.push('mcp.transport: must be stdio');
+    if (mcp.isolated !== true) errors.push('mcp.isolated: must be an isolated profile');
+    const flags = Array.isArray(mcp.flags) ? mcp.flags : [];
+    if (!flags.includes('--headless') || !flags.includes('--isolated')) errors.push('mcp.flags: must run a headless isolated profile');
+    if (!everyEntry(mcp.calls, (call) => call?.ok === true)) errors.push('mcp.calls: every call must have succeeded');
+    const named = new Set((mcp.calls ?? []).map((call) => call?.name));
+    for (const name of ['initialize', 'tools/list', 'browser_navigate', 'browser_evaluate']) {
+      if (!named.has(name)) errors.push(`mcp.calls: missing ${name}`);
+    }
+  }
+
+  if (!isObject(artifact.session) || !/^\/session\/[A-Za-z0-9_-]+$/.test(String(artifact.session?.path ?? ''))) {
+    errors.push('session.path: must name the seeded /session/<id>');
+  } else if (artifact.session.status !== 200) errors.push('session.status: must be 200');
+  const identity = artifact.identity;
+  if (!isObject(identity) || identity.path !== '/api/shared-instance/session' || identity.status !== 200) {
+    errors.push('identity: must report 200 from /api/shared-instance/session');
+  }
+  if (!isObject(artifact.grant) || !['reader', 'writer', 'owner'].includes(artifact.grant?.role)) {
+    errors.push('grant.role: must name the issuing role');
+  } else if (identity?.role !== artifact.grant.role) {
+    errors.push('identity.role: must match the issuing grant role');
+  }
+
+  const readOnly = artifact.readOnly;
+  if (!isObject(readOnly)) errors.push('readOnly: missing');
+  else {
+    if (readOnly.default !== true) errors.push('readOnly.default: must be read-only');
+    const safe = Array.isArray(readOnly.safe) ? readOnly.safe : [];
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      if (!safe.some((entry) => entry?.method === method && entry?.blocked === false && typeof entry?.status === 'number' && entry.status > 0)) {
+        errors.push(`readOnly.safe: ${method} must be dispatched (not blocked by the read-only guard)`);
+      }
+    }
+    if (!safe.some((entry) => entry?.method === 'GET' && entry?.path === '/api/projects' && entry?.status === 200)) {
+      errors.push('readOnly.safe: a real authorized GET /api/projects read must answer 200');
+    }
+    const blocked = Array.isArray(readOnly.blocked) ? readOnly.blocked : [];
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      if (!blocked.some((entry) => entry?.method === method && entry?.reason === 'read-only-default')) {
+        errors.push(`readOnly.blocked: ${method} must be refused before dispatch`);
+      }
+    }
+    if (!Array.isArray(readOnly.executedWrites) || readOnly.executedWrites.length !== 0) errors.push('readOnly.executedWrites: must be empty (zero live writes)');
+    if (readOnly.writesReachedHandler !== 0) errors.push('readOnly.writesReachedHandler: must be 0');
+  }
+
+  const ws = artifact.ws;
+  if (!isObject(ws)) errors.push('ws: missing');
+  else {
+    if (ws.path !== '/ws' || ws.status !== 101 || ws.query !== 'none') errors.push('ws: must upgrade 101 with no credential in the URL');
+    if (ws.allowedFrameSent !== true) errors.push('ws.allowedFrameSent: a subscription/read frame must be permitted');
+    const blockedFrames = Array.isArray(ws.blockedFrames) ? ws.blockedFrames : [];
+    if (!blockedFrames.some((frame) => frame?.type === 'chat.send' && frame?.reason === 'read-only-default')) {
+      errors.push('ws.blockedFrames: a mutating frame must be refused before dispatch');
+    }
+  }
+
+  const flow = artifact.deviceFlow;
+  if (!isObject(flow)) errors.push('deviceFlow: missing');
+  else {
+    if (flow.transport !== 'https-polling') errors.push('deviceFlow.transport: must be https-polling');
+    if (flow.loopbackIntake !== false) errors.push('deviceFlow.loopbackIntake: a loopback intake is not allowed');
+    if (flow.sshTunnelRequired !== false) errors.push('deviceFlow.sshTunnelRequired: no SSH tunnel may be required');
+    if (flow.approvedOnce !== true) errors.push('deviceFlow.approvedOnce: exactly one approval is required');
+    if (!(Number.isInteger(flow.polls) && flow.polls >= 1)) errors.push('deviceFlow.polls: at least one poll is required');
+    if (!(Number.isInteger(flow.slowDownResponses) && flow.slowDownResponses >= 0)) errors.push('deviceFlow.slowDownResponses: must be a count');
+    if (!(typeof flow.intervalMs === 'number' && flow.intervalMs >= 1_000)) errors.push('deviceFlow.intervalMs: must respect the poll interval');
+    if (flow.readOnlyDefault !== true) errors.push('deviceFlow.readOnlyDefault: must be read-only by default');
+    if (artifact.intake !== undefined) errors.push('intake: the device flow must not carry a loopback intake section');
+    const verification = typeof flow.verificationUri === 'string' ? flow.verificationUri : '';
+    if (!/^https:\/\//.test(verification)) errors.push('deviceFlow.verificationUri: must be https');
+    else {
+      const url = new URL(verification);
+      if (url.origin !== artifact.origin) errors.push('deviceFlow.verificationUri: must be same-origin with the selected origin');
+      if (url.pathname !== '/device' || url.search !== '' || url.hash !== '') errors.push('deviceFlow.verificationUri: must be the bare /device page (no user code in evidence)');
+    }
+    const mutations = Array.isArray(flow.requestedMutations) ? flow.requestedMutations : null;
+    const frames = Array.isArray(flow.requestedFrames) ? flow.requestedFrames : [];
+    if (mutations === null) errors.push('deviceFlow.requestedMutations: must be an array');
+    else {
+      const invalid = mutations.filter((entry) => typeof entry !== 'string' || !/^(POST|PUT|PATCH|DELETE) \//.test(entry));
+      if (invalid.length > 0) errors.push('deviceFlow.requestedMutations: only exact non-safe method/path opt-ins');
+      if (mutations.length > 0 && flow.mutationsConfirmed !== 'explicit-user-approval') {
+        errors.push('deviceFlow.mutationsConfirmed: a write opt-in needs the current-run user approval');
+      }
+    }
+    if (frames.length > 0 && flow.mutationsConfirmed !== 'explicit-user-approval') {
+      errors.push('deviceFlow.mutationsConfirmed: a frame opt-in needs the current-run user approval');
+    }
   }
 
   const hygiene = artifact.credentialHygiene;
@@ -1335,162 +1494,73 @@ async function runAcceptance(options) {
 // ───────────────────────────── live-origin run ─────────────────────────────
 
 /**
- * The loopback intake for a live run. It binds 127.0.0.1 only, accepts the exact
- * allowlisted browser Origin and the per-run challenge, and hands the ticket to the
- * in-process awaiter exactly once. It never receives a credential in the URL: the
- * ticket travels in a JSON POST body from the user's same-origin tab.
- *
- * `selfTest()` proves the refusal arms against the SAME server without consuming the
- * real ticket (foreign Origin, wrong challenge, malformed ticket); `replay()` proves
- * a second ticket is refused; `close()` shuts the socket down.
+ * Starts ONE server-mediated device request on the selected public HTTPS origin.
+ * The response carries the high-entropy device code (polled by this process, never
+ * printed) and the short user code the user types on the same-origin page. No
+ * loopback listener is opened and no SSH tunnel is involved.
  */
-export async function createLiveIntake({ origin, challenge, ttlMs = 120_000, host = '127.0.0.1' }) {
-  if (typeof challenge !== 'string' || challenge.length < 16) throw new Error('live intake needs a per-run challenge');
-  const normalized = normalizeLiveOrigin(origin);
-  let resolveTicket;
-  let rejectTicket;
-  const ticketPromise = new Promise((resolve, reject) => {
-    resolveTicket = resolve;
-    rejectTicket = reject;
+async function startDeviceRequest(origin, { sessionPath, allowMutations, allowFrames }) {
+  const response = await fetch(`${origin}/api/shared-instance/device/authorize`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ origin, sessionPath, requestedMutations: allowMutations, requestedFrames: allowFrames }),
   });
-  let used = false;
-  let closed = false;
-  const server = http.createServer((request, response) => {
-    const cors = {
-      'access-control-allow-origin': normalized,
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type',
-      'access-control-max-age': '60',
-      vary: 'origin',
-      'cache-control': 'no-store',
-    };
-    const reply = (statusCode, body) => {
-      response.writeHead(statusCode, { ...cors, 'content-type': 'application/json' });
-      response.end(JSON.stringify(body));
-    };
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, cors);
-      response.end();
-      return;
-    }
-    if (request.method !== 'POST' || (request.url ?? '') !== '/intake') {
-      reply(404, { ok: false, reason: 'not-found' });
-      return;
-    }
-    if ((request.headers.origin ?? '') !== normalized) {
-      reply(403, { ok: false, reason: 'origin' });
-      return;
-    }
-    if (used) {
-      reply(409, { ok: false, reason: 'replay' });
-      return;
-    }
-    let raw = '';
-    request.setEncoding('utf8');
-    request.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 8_192) request.destroy();
-    });
-    request.on('end', () => {
-      let body;
-      try {
-        body = JSON.parse(raw);
-      } catch {
-        reply(400, { ok: false, reason: 'malformed' });
-        return;
-      }
-      if (!isObject(body) || body.challenge !== challenge) {
-        reply(403, { ok: false, reason: 'challenge' });
-        return;
-      }
-      if (typeof body.ticket !== 'string' || !LIVE_TICKET_PATTERN.test(body.ticket)) {
-        reply(400, { ok: false, reason: 'ticket' });
-        return;
-      }
-      used = true;
-      reply(200, { ok: true });
-      resolveTicket(body.ticket);
-    });
-  });
-  const timer = setTimeout(() => {
-    if (!used) rejectTicket(new Error('live intake expired before a ticket arrived'));
-  }, ttlMs);
-  timer.unref();
-
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, host, resolve);
-  });
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : null;
-
-  async function close() {
-    if (closed) return;
-    closed = true;
-    clearTimeout(timer);
-    if (!server.listening) return;
-    await new Promise((resolve) => server.close(() => resolve()));
+  const body = await response.json().catch(() => ({}));
+  if (response.status !== 201 || typeof body.deviceCode !== 'string' || typeof body.userCode !== 'string') {
+    throw new Error(`device authorization start answered ${response.status}`);
   }
-
-  function post(headers, body) {
-    return new Promise((resolve, reject) => {
-      const request = http.request(
-        { host, port, path: '/intake', method: 'POST', headers: { 'content-type': 'application/json', ...headers } },
-        (response) => {
-          response.resume();
-          resolve(response.statusCode ?? 0);
-        },
-      );
-      request.on('error', reject);
-      request.end(JSON.stringify(body));
-    });
+  if (!LIVE_TICKET_PATTERN.test(body.deviceCode)) throw new Error('device authorization returned a malformed device code');
+  if (!/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(body.userCode)) throw new Error('device authorization returned a malformed user code');
+  if (typeof body.verificationUri !== 'string' || !body.verificationUri.startsWith(`${origin}/device?user-code=`)) {
+    throw new Error('device authorization returned a foreign verification URI');
   }
-
   return {
-    host,
-    address: typeof address === 'object' && address !== null ? address.address : null,
-    port,
-    url: `http://${host}:${port}/intake`,
-    challenge,
-    ticket: () => ticketPromise,
-    get listening() {
-      return server.listening;
-    },
-    /** Refusal arms against the real server; never consumes the real ticket. */
-    async selfTest() {
-      const dummy = randomBytes(32).toString('base64url');
-      return {
-        foreignOriginRejected: (await post({ origin: 'https://evil.example' }, { challenge, ticket: dummy })) === 403,
-        challengeRejected: (await post({ origin: normalized }, { challenge: 'wrong-challenge', ticket: dummy })) === 403,
-        malformedRejected: (await post({ origin: normalized }, { challenge, ticket: 'short' })) === 400,
-      };
-    },
-    /** A second ticket is refused once the real one was accepted. */
-    async replay() {
-      const dummy = randomBytes(32).toString('base64url');
-      return (await post({ origin: normalized }, { challenge, ticket: dummy })) === 409;
-    },
-    close,
+    deviceCode: body.deviceCode,
+    userCode: body.userCode,
+    verificationUri: body.verificationUri,
+    expiresIn: Number(body.expiresIn ?? 600),
+    intervalMs: Math.max(1_000, Number(body.interval ?? 5) * 1_000),
   };
 }
 
-/** The snippet the user pastes into their already-signed-in tab at the live origin. */
-function browserSnippet({ url, challenge }) {
-  return `(async () => {
-  // The shared-instance login writes the per-tab CSRF copy to sessionStorage
-  // under the app's key (src/shared/authToken.ts).
-  const csrf = sessionStorage.getItem(${JSON.stringify(CSRF_STORAGE_KEY)}) || '';
-  const granted = await fetch('/api/shared-instance/browser-session/grant', {
-    method: 'POST', credentials: 'include',
-    headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: '{}',
-  }).then((response) => response.json());
-  const handed = await fetch(${JSON.stringify(url)}, {
-    method: 'POST', mode: 'cors', credentials: 'omit',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ challenge: ${JSON.stringify(challenge)}, ticket: granted.ticket }),
-  });
-  console.log('shared-instance handoff:', handed.status);
-})()`;
+/**
+ * Polls the PUBLIC origin over HTTPS until exactly one approved ticket arrives.
+ * `now`/`sleep` are seams so the behavior criterion can advance a clock past two
+ * minutes without waiting; production uses the real clock. Pending never fails on a
+ * fixed two-minute budget — only the server's configured expiry ends the wait.
+ */
+export async function awaitDeviceTicket({ origin, deviceCode, intervalMs, expiresIn, now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
+  const deadline = now() + Math.min((Number(expiresIn) + 60) * 1_000, 15 * 60 * 1_000);
+  let interval = Math.max(1_000, Number(intervalMs) || 5_000);
+  let polls = 0;
+  let slowDowns = 0;
+  while (now() < deadline) {
+    const response = await fetch(`${origin}/api/shared-instance/device/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ deviceCode }),
+    });
+    const body = await response.json().catch(() => ({}));
+    polls += 1;
+    if (response.ok && typeof body.ticket === 'string') {
+      return { ticket: body.ticket, role: body.role, expiresAt: body.expiresAt, polls, slowDowns, intervalMs: interval };
+    }
+    const code = body?.error?.code;
+    if (code === 'authorization_pending') {
+      await sleep(interval);
+      continue;
+    }
+    if (code === 'slow_down') {
+      slowDowns += 1;
+      interval = Math.max(interval, Number(body.interval ?? 0) * 1_000);
+      await sleep(interval);
+      continue;
+    }
+    if (code === 'access_denied') throw new Error('device authorization denied');
+    if (code === 'expired_token') throw new Error('device authorization expired');
+    throw new Error(`device authorization poll answered ${response.status}${code ? ` (${code})` : ''}`);
+  }
+  throw new Error('device authorization did not complete before the configured expiry');
 }
 
 /**
@@ -1644,48 +1714,60 @@ async function nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, 
 }
 
 /**
- * Drives one live-origin handoff. The caller supplies the ticket through
- * `onIntakeReady` (a test/browser adapter) or by running the printed snippet in an
- * already-signed-in tab. The ticket is written to a 0600 file, exchanged by the
- * runner, and deleted; only the resulting cookie + CSRF copy reach the isolated
- * profile. Returns the redacted artifact and (optionally) writes it to `--out`.
+ * Drives one live-origin handoff through the server-mediated device flow. The runner
+ * starts a request against the selected public HTTPS origin, prints the verification
+ * URI and user code, and polls that SAME origin over HTTPS — no loopback intake and
+ * no SSH tunnel. On approval the one-time ticket is written to a 0600 file, exchanged
+ * by the runner, and deleted; only the short-lived HttpOnly cookie plus the tab's
+ * CSRF copy reach the throwaway profile. `onDeviceReady` receives only the public
+ * URI/codes so a criterion can approve as the already-signed-in role.
  */
 export async function runLiveSession(options = {}) {
   const origin = normalizeLiveOrigin(options.origin);
   const sessionPath = normalizeSessionPath(options.sessionPath);
-  const allowedRequests = Array.isArray(options.allowMutations) ? options.allowMutations : [];
-  const allowedFrames = Array.isArray(options.allowFrames) ? options.allowFrames : [];
-  const challenge = randomBytes(32).toString('base64url');
+  const allowMutations = Array.isArray(options.allowMutations) ? options.allowMutations : [];
+  const allowFrames = Array.isArray(options.allowFrames) ? options.allowFrames : [];
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-'));
   const profileDir = path.join(tempRoot, 'profile');
   await mkdir(profileDir, { recursive: true });
   const ticketDir = path.join(tempRoot, 'tickets');
   await mkdir(ticketDir, { recursive: true });
-  let intake = null;
   let mcp = null;
   let ticketMode = null;
   let ticketRemoved = false;
   try {
-    intake = await createLiveIntake({ origin, challenge, ttlMs: options.intakeTtlMs ?? 120_000 });
-    const selfTest = await intake.selfTest();
-    if (!options.quiet && typeof options.onIntakeReady !== 'function') {
-      say(`live intake (loopback-only) at ${intake.url}`);
-      say(`open ${origin} in your already-signed-in browser, then run this snippet in its console:`);
-      say(browserSnippet({ url: intake.url, challenge }));
-      say('waiting for exactly one ticket from that origin');
+    const started = await startDeviceRequest(origin, { sessionPath, allowMutations, allowFrames });
+    if (!options.quiet && typeof options.onDeviceReady !== 'function') {
+      say(`device authorization: HTTPS polling only (no loopback intake, no SSH tunnel) at ${origin}`);
+      say(`open ${started.verificationUri} in your already-signed-in browser and enter ${started.userCode}`);
+      say('waiting for approval; the runner polls the public origin itself');
     }
-    if (typeof options.onIntakeReady === 'function') {
-      await options.onIntakeReady({ url: intake.url, port: intake.port, challenge, origin });
+    if (typeof options.onDeviceReady === 'function') {
+      await options.onDeviceReady({
+        origin,
+        verificationUri: started.verificationUri,
+        userCode: started.userCode,
+        expiresIn: started.expiresIn,
+        intervalMs: started.intervalMs,
+        allowMutations,
+        allowFrames,
+      });
     }
-    const ticket = await intake.ticket();
+    const approved = await awaitDeviceTicket({
+      origin,
+      deviceCode: started.deviceCode,
+      intervalMs: started.intervalMs,
+      expiresIn: started.expiresIn,
+      now: options.now,
+      sleep: options.sleep,
+    });
     const ticketFile = path.join(ticketDir, 'live.ticket');
-    await writeFile(ticketFile, ticket, { mode: 0o600 });
+    await writeFile(ticketFile, approved.ticket, { mode: 0o600 });
     await chmod(ticketFile, 0o600);
     const exchanged = await exchangeTicketFile(origin, ticketFile);
     ticketMode = exchanged.mode;
     ticketRemoved = !existsSync(ticketFile);
     if (exchanged.status !== 200) throw new Error(`live exchange answered ${exchanged.status}`);
-    const replayRejected = await intake.replay();
     const storageState = path.join(profileDir, 'live.state.json');
     await writeStorageState(storageState, origin, exchanged);
     const csrfBridge = path.join(profileDir, 'csrf-bridge.js');
@@ -1701,7 +1783,7 @@ export async function runLiveSession(options = {}) {
 
     let reading;
     if (options.nodeProbes) {
-      reading = await nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, allowedFrames });
+      reading = await nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests: allowMutations, allowedFrames: allowFrames });
       reading.mcp = {
         transport: 'stdio',
         serverName: 'node-live-probe',
@@ -1731,7 +1813,7 @@ export async function runLiveSession(options = {}) {
       const navigate = await mcp.callTool('browser_navigate', { url: `${origin}${sessionPath}` });
       const navigateError = toolError(navigate);
       if (navigateError) throw new Error(`browser_navigate failed: ${navigateError}`);
-      const evaluate = await mcp.callTool('browser_evaluate', { function: liveProbeSource({ sessionPath, allowedRequests, allowedFrames }) });
+      const evaluate = await mcp.callTool('browser_evaluate', { function: liveProbeSource({ sessionPath, allowedRequests: allowMutations, allowedFrames: allowFrames }) });
       const evaluateError = toolError(evaluate);
       if (evaluateError) throw new Error(`browser_evaluate failed: ${evaluateError}`);
       const flags = mcp.args.filter((arg) => arg.startsWith('--'));
@@ -1757,8 +1839,8 @@ export async function runLiveSession(options = {}) {
     const ws = reading.ws;
     const artifact = {
       schemaVersion: 1,
-      task: LIVE_TASK_ID,
-      probe: LIVE_PROBE,
+      task: DEVICE_TASK_ID,
+      probe: DEVICE_PROBE,
       generatedAt: new Date().toISOString(),
       buildSha: gitHead() ?? '0000000',
       origin,
@@ -1767,6 +1849,20 @@ export async function runLiveSession(options = {}) {
       session: reading.session,
       identity: reading.identity,
       grant: { role: exchanged.role },
+      deviceFlow: {
+        transport: 'https-polling',
+        verificationUri: `${origin}/device`,
+        loopbackIntake: false,
+        sshTunnelRequired: false,
+        approvedOnce: true,
+        polls: approved.polls,
+        slowDownResponses: approved.slowDowns,
+        intervalMs: approved.intervalMs,
+        readOnlyDefault: true,
+        requestedMutations: allowMutations,
+        requestedFrames: allowFrames,
+        mutationsConfirmed: allowMutations.length > 0 || allowFrames.length > 0 ? 'explicit-user-approval' : 'none',
+      },
       readOnly: {
         default: true,
         safe: reading.safe,
@@ -1781,22 +1877,16 @@ export async function runLiveSession(options = {}) {
         allowedFrameSent: ws.allowedFrameSent,
         blockedFrames: ws.blockedFrames,
       },
-      intake: {
-        host: intake.address,
-        originAccepted: true,
-        foreignOriginRejected: selfTest.foreignOriginRejected,
-        challengeRejected: selfTest.challengeRejected,
-        malformedRejected: selfTest.malformedRejected,
-        replayRejected,
-        closed: false,
-      },
       credentialHygiene: {},
       privateFile: { mode: ticketMode, removed: ticketRemoved },
       cleanup: { profileRemoved: false, tempRootRemoved: false },
     };
 
-    const secretValues = [ticket, exchanged.cookie, exchanged.csrfToken].filter((value) => typeof value === 'string' && value.length > 0);
-    const probeSource = options.nodeProbes ? '' : liveProbeSource({ sessionPath, allowedRequests, allowedFrames });
+    // The short user code is deliberately PRINTED for the user to type, so it is
+    // not a hygiene secret. The device code, ticket and cookie/CSRF values are.
+    const secretValues = [started.deviceCode, approved.ticket, exchanged.cookie, exchanged.csrfToken]
+      .filter((value) => typeof value === 'string' && value.length > 0);
+    const probeSource = options.nodeProbes ? '' : liveProbeSource({ sessionPath, allowedRequests: allowMutations, allowedFrames: allowFrames });
     const logs = LOG_BUFFER.join('\n');
     artifact.credentialHygiene = {
       argv: !containsSecret(process.argv.join(' '), secretValues),
@@ -1808,11 +1898,8 @@ export async function runLiveSession(options = {}) {
       evidence: true,
     };
 
-    await intake.close();
-    artifact.intake.closed = intake.listening === false;
     await rm(tempRoot, { recursive: true, force: true });
     artifact.cleanup = { profileRemoved: !existsSync(profileDir), tempRootRemoved: !existsSync(tempRoot) };
-    intake = null;
 
     const errors = checkLiveEvidence(artifact);
     if (errors.length > 0) {
@@ -1825,11 +1912,10 @@ export async function runLiveSession(options = {}) {
       await writeFile(outPath, `${JSON.stringify(artifact, null, 2)}\n`);
       say(`wrote ${outPath}`);
     }
-    say(`live run: origin=${origin} role=${exchanged.role} session=${sessionPath} ws=${ws.status} blocked=${reading.blocked.map((entry) => entry.method).join('/')}`);
+    say(`live run (device flow): origin=${origin} role=${exchanged.role} session=${sessionPath} ws=${ws.status} polls=${approved.polls} blocked=${reading.blocked.map((entry) => entry.method).join('/')}`);
     return artifact;
   } finally {
     if (mcp !== null) await mcp.close().catch(() => {});
-    if (intake !== null) await intake.close().catch(() => {});
     await rm(tempRoot, { recursive: true, force: true });
   }
 }

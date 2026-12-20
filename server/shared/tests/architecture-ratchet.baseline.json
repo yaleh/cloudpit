@@ -194,7 +194,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312782,
+    "totalLines": 312780,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -522,7 +522,7 @@
       "shared/asr/list/sensevoice-local/sensevoice-local.asr-provider.ts": 340,
       "shared/asr/list/sensevoice-wasm/sensevoice-wasm.asr-provider.ts": 349,
       "shared/voice/voiceSettingsRegistry.ts": 344,
-      "src/App.tsx": 274,
+      "src/App.tsx": 272,
       "src/modules/architecture/dom/interaction/curationStore.ts": 421,
       "src/modules/architecture/dom/interaction/graphGestureController.ts": 318,
       "src/modules/architecture/dom/interaction/graphSelectionController.ts": 343,
