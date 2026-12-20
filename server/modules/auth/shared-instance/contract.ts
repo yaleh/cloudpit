@@ -18,7 +18,6 @@
 /** The three local roles. A service/timer principal carries writer or owner capability. */
 export const ROLES = ['reader', 'writer', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
-
 /** How the request proved identity. `anonymous` never satisfies a role check. */
 export const AUTH_METHODS = ['session', 'token', 'service', 'anonymous'] as const;
 export type AuthMethod = (typeof AUTH_METHODS)[number];
@@ -151,11 +150,8 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.suggest': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
-  // Per-user composer/view state the UI writes on the caller's own behalf: a saved
-  // draft and one batch of viewing episodes. Both consume `message.write` (the Writer
-  // capability), never a project or session mutation.
-  'drafts.write': { capability: 'message.write', surface: 'rest' },
-  'viewEvents.record': { capability: 'message.write', surface: 'rest' },
+  'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
+  'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {

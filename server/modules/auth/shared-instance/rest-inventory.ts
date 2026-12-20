@@ -128,12 +128,8 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/git', 'GET', '*', 'read', 'projects.detail'],
   ['/api/git', '*', '*', 'write', null],
 
-  // Worktrees, TaskMaster, notifications, plugins, browser bridges and connector
-  // surfaces: their writes have no shared-instance operation, so every mutation stays
-  // denied. The active Cloudpit UI reads a named metadata shape on some of these mounts
-  // (TaskMaster status, the plugin list, browser-use settings, voice config/health,
-  // scheduled-message listing); those reads are Reader-browsable and every unnamed
-  // method/path still falls through to the mount's default-deny row.
+  // Worktrees, TaskMaster, notifications, plugins, browser bridges and connector surfaces:
+  // writes stay denied; the named reads below are Reader metadata, every other shape denied.
   ['/api/worktrees', 'GET', '*', 'read', null],
   ['/api/worktrees', '*', '*', 'write', null],
   ['/api/taskmaster', 'GET', '/installation-status', 'read', 'metadata.read'],
@@ -226,9 +222,7 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/session-hosts', 'POST', '/:sessionId/close', 'write', 'sessions.update'],
   ['/api/session-hosts', '*', '*', 'write', null],
 
-  // Composition-table mounts: the view-event log is the one write the app-wide UI
-  // instrumentation performs (one batch of viewing episodes); the observation wall and
-  // the debug tools stay unclassified until their reads/writes are named.
+  // Composition-table mounts: the view-event log is the only named write; the debug tools stay denied.
   ['/api/observation', 'POST', '/view-events', 'write', 'viewEvents.record'],
   ['/api/observation', '*', '*', 'write', null],
   ['/api/debug-agent', '*', '*', 'write', null],
@@ -255,11 +249,8 @@ export function isMountInventoried(mount: string, rules: readonly RestRouteRule[
   return rules.some((rule) => mount === rule.mount || mount.startsWith(`${rule.mount}/`));
 }
 
-/**
- * @returns the mounts no row classifies. The bare `/api` middleware mount is not a
- * route and is excluded; everything else must be named, so a newly mounted router
- * makes this list non-empty (the criterion's negative control).
- */
+/** @returns the mounts no row classifies; `/api` is excluded, so a newly mounted router
+ * makes this non-empty — the criterion's negative control. */
 export function findUninventoriedMounts(
   mounts: readonly string[],
   rules: readonly RestRouteRule[] = REST_ROUTE_RULES,
