@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-source-failure-matrix
 title: 验证 transcript source 缺失、损坏、变更与恢复故障矩阵
-status: ready
+status: done
 labels:
   - gap
 parent: null
