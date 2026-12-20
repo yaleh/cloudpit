@@ -41,7 +41,7 @@ Drive both a known pre-send disconnection and a successful first send through a 
 
 ### The change
 
-`useChatComposerState.handleSubmit` now declares the `isConnected === false` branch BEFORE the attachment upload and the brand-new-session allocation (`createChatSession` → `POST /api/providers/sessions` → `onSessionEstablished` navigation). Previously the guard sat after `onSessionEstablished`, so a known pre-send disconnection still minted a server session row and navigated to it, leaving an unbound ghost conversation. Placing the guard earlier also means no attachment upload and no optimistic transcript row is performed for a frame that cannot leave.
+`useChatComposerState.handleSubmit` now declares the `isConnected === false` branch BEFORE the attachment upload and the brand-new-session allocation (`createChatSession` → `POST /api/providers/sessions` → `onSessionEstablished` navigation). Previously the guard sat after `onSessionEstablished`, so a known pre-send disconnection still minted a server session row and navigated to it, leaving an unbound ghost conversation. Placing the guard earlier also means no attachment upload and no optimistic transcript row is performed for a frame that cannot leave. Net lines in the hook are unchanged (the grandfathered line-budget pin is 1493 and stays 1493).
 
 ### Falsifiers (each run against the pre-fix placement, then restored)
 
@@ -50,13 +50,14 @@ Drive both a known pre-send disconnection and a successful first send through a 
 
 ### Readings
 
-- L_D phase-declare: docLines=0 codeLines=598 ratio=0.000 verdict=PASS
+- L_D phase-declare: docLines=0 codeLines=590 ratio=0.000 verdict=PASS
 - L_G server-import-cycle-budget: files=1017 staticEdges=4162 dynamicEdges=10 sccs=[] (directory-level cycles=0), 16/16 pass, unresolvedInternal=18/19
 - Focused component: `npx vitest run src/modules/chat/tests/sendDelivery.test.ts` → 15 passed (15), exit 0. New case: `a closed socket on the first message of a new conversation allocates no session and opens nothing` asserts no `POST /api/providers/sessions`, no `onSessionEstablished`, no `addMessage`, no `onSessionProcessing`, no `sendMessage`, `sendFailed === true`, and the exact draft retained.
 - Real browser: `npx playwright test e2e/chat-new-session-send-unavailable.spec.ts` → `2 passed (27.6s)` (boot + both servers + browser launch included), exit 0. Arm (a) `unavailable.allocations=0 unavailable.conversations=26 draftKept=true`; arm (b) `connected.allocations=1` with one correlated `chat.send.accepted`; arm (c) `ambiguous.allocations=1 ambiguous.sessionKept=true retry.rows=1`.
-- `npm run typecheck` → exit 0 (root + server + scripts tsconfigs).
+- `npm run typecheck` → exit 0 (root + server + scripts tsconfigs), re-run after the final comment trim.
 - `git diff --check` → exit 0.
-- anti-drift-touches-check → `ANTI-DRIFT OK: 4 actual file(s), all within declared Touches (5 glob(s))`, exit 0.
+- architecture-ratchet: `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts` → 10/10 pass; `useChatComposerState.ts` stays at its pinned 1493 lines.
+- anti-drift-touches-check → `ANTI-DRIFT OK: 4 actual file(s), all within declared Touches (5 glob(s))`, exit 0 (re-run after merging develop).
 - registry-bare-filename-scan `--check` → exit 1 with `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`. This is the scanner's own delta canary, not a bare-pin finding: this checkout has no `plugin/scripts/quay-deliver.ts` carrier, so the canary can never be found. The mechanical fan-in records `dead-set-check: not-applicable` for a non-quay-shaped tree; no carrier is fabricated.
 
 ### Notes
