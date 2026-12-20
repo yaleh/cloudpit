@@ -3,6 +3,7 @@ import type { NormalizedMessage } from '@/shared/types';
 
 import type { SessionMessagesRequestOptions } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
+import type { TranscriptSourceAvailabilityLike } from '@/modules/chat-session/store/core/sessionSourceAccess';
 
 /**
  * One page of a session's persisted history, as the client reads it.
@@ -25,6 +26,12 @@ export type SessionHistoryPage = {
   tokenUsage?: unknown;
   /** Present when the read computed it; absent on servers that predate it. */
   turnInterrupted?: TurnInterruptedReading | null;
+  /**
+   * Which source the page came from and whether it was actually available.
+   * Absent on servers that predate the contract; the pane then treats the page
+   * as legacy (never a successful empty).
+   */
+  sourceAvailability?: TranscriptSourceAvailabilityLike | null;
 };
 
 const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
@@ -178,6 +185,11 @@ export async function requestSessionHistoryPage(
     ),
     ...(data && typeof data === 'object' && 'turnInterrupted' in data
       ? { turnInterrupted: data.turnInterrupted ?? null }
+      : {}),
+    // The browser keeps the server's source reading on the page so the pane can
+    // tell a genuinely empty transcript from a missing/unreadable source.
+    ...(data && typeof data === 'object' && 'sourceAvailability' in data
+      ? { sourceAvailability: data.sourceAvailability ?? null }
       : {}),
   };
 }
