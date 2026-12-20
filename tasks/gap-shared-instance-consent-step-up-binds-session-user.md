@@ -2,7 +2,7 @@
 id: gap-shared-instance-consent-step-up-binds-session-user
 title: Shared-instance OAuth consent step-up must verify the session user's own
   credentials, not a body-selected username
-status: todo
+status: ready
 labels:
   - gap
   - defect
