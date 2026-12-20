@@ -57,7 +57,10 @@ In shared-instance mode Reader can browse the cockpit/architecture/worktrees/plu
 - server/modules/auth/shared-instance/rest-inventory.groups.ts
 - server/modules/auth/tests/shared-instance-contract.test.ts
 - server/modules/auth/tests/shared-instance-rest.test.ts
+- server/modules/auth/tests/shared-instance-writer.test.ts
+- server/modules/auth/tests/shared-instance-client-endpoint-coverage.test.ts
 - server/modules/auth/tests/shared-instance-app-ui-route-coverage.test.ts (new)
+- server/modules/browser-use/browser-use.routes.ts
 - scripts/suite-duration-baseline.tsv
 - server/shared/tests/quay-test-script.test.ts
 - e2e/shared-instance-ui-rest-residuals.spec.ts
