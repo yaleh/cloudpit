@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-github-account-auth
 title: Shared Instance 现有账户支持 GitHub 绑定与登录
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
