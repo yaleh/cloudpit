@@ -28,7 +28,9 @@ A real sanitized fixture is ingested through the production case index and queri
 
 ## Touches
 
-- server/modules/observation/engineering-cases (new)
+- server/modules/observation/engineering-cases.ts (new)
+- server/modules/observation/engineering-case-store.ts (new)
+- server/modules/observation/engineering-case-query.ts (new)
 - server/modules/observation/index.ts
 - server/modules/observation/tests/engineering-case-query.test.ts (new)
 - server/modules/observation/tests/fixtures/engineering-cases.json (new)
