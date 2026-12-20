@@ -17,10 +17,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { SHARED_INSTANCE_CSRF_STORAGE_KEY } from '@/shared/authToken';
-import {
-  classifySharedSessionProbe,
-  useSharedInstanceSession,
-} from '@/modules/auth/shared-instance/sharedInstanceSession';
+import { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import { classifySharedSessionProbe } from '@/modules/auth/shared-instance/sharedSessionProbe';
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal() as object),
