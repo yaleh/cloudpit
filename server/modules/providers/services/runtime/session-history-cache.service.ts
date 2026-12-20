@@ -5,25 +5,18 @@ import type { FetchHistoryResult } from '@/shared/types.js';
 /**
  * Full-transcript cache for session history reads.
  *
- * Every provider history reader materializes the complete normalized
- * transcript and then slices out the requested page, so serving a 20-row page
- * of a large session re-read and re-parsed the whole transcript file on every
- * request — opening a session, each older page while scrolling up, and every
- * post-turn refresh. For a multi-megabyte JSONL that is most of a second of
- * CPU per request.
+ * Every provider history reader materializes the whole normalized transcript
+ * and slices out the page, so serving a 20-row page re-parsed the whole file
+ * on every request. Entries are keyed by app session id and validated with one
+ * `stat` per request against the file's identity (path + mtime + size), so only
+ * the first read after the file changes pays the parse. A reader that can
+ * resume from a byte offset leaves a token (`resume`) that is handed back
+ * through a per-load context, so a plain append parses only the new tail;
+ * anything else makes the reader fall back and re-parse whole.
  *
- * Entries are keyed by app session id and validated with one `stat` per
- * request against the transcript file's identity (path + mtime + size), so
- * only the first read after the file changes pays the parse. A reader that can
- * resume from a byte offset leaves a token on its entry (`resume`) and is
- * handed it back through a per-load context on the next reload, so a plain
- * append re-parses only the new tail; anything else (truncation, rewrite,
- * mtime backwards) makes the reader fall back and it re-parses the file whole.
- *
- * Only history readers that read `jsonl_path` itself may use this cache —
- * callers pass `transcriptPath: null` for providers whose messages live
- * elsewhere (Cursor's store.db, OpenCode's shared SQLite), which bypasses
- * caching entirely.
+ * Only readers that parse `jsonl_path` itself may use this cache — callers
+ * pass `transcriptPath: null` for providers whose messages live elsewhere
+ * (Cursor's store.db, OpenCode's SQLite), which bypasses caching entirely.
  */
 
 type CacheEntry = {
@@ -205,6 +198,13 @@ export class SessionHistoryCache {
 
     const load = loadFull()
       .then((full) => {
+        // A non-empty file that produced no rows is a failed or unparseable
+        // read, not a history: caching it would replay the failure after the
+        // source recovered (an unreadable file still stats successfully, so
+        // its cache key would not change when read permission returns).
+        if (full.messages.length === 0 && stat.size > 0) {
+          return full;
+        }
         this.entries.delete(sessionId);
         this.entries.set(sessionId, {
           transcriptPath,
