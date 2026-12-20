@@ -1,6 +1,6 @@
 ---
 id: AC-547
-status: draft
+status: active
 kind: criterion
 goal: GOAL-071
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -12,4 +12,15 @@ expect: The contract test exits 0 and proves client correlation, command,
   not auto-replayable.
 origin: GOAL-071 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:01:44.831Z
+statusLog:
+  - at: 2026-12-20T16:01:44.831Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:01:44.831Z
 ---
