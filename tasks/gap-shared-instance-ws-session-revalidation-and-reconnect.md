@@ -66,3 +66,11 @@ Socket lifecycle head: two expected pre-interruption opens (login page + seeded-
 `registry-bare-filename-scan.js --check --root <worktree>` is RED with the pre-existing known-sample message (`supervisor-bus-identity.sh` not found; this repo carries no quay `plugin/scripts` universe). The same RED reproduces on develop before this change, so it is environmental/not-applicable for this repo and no carrier was fabricated.
 
 该轴仍暗,理由: 本变更的 L_G 由 frontend-import-cycle-budget 断言等于既有 pin（未新增环），该测试不打印计数，故无可用数字读数；L_D 无本变更对应读数。
+
+## Blocker
+
+**2026-12-20T10:20:34.719Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312980 measured=312783 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：1c631947-6339-46e0-8208-d3541476790f
