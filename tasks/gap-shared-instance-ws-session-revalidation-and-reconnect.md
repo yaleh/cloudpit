@@ -36,8 +36,12 @@ Operate a real cookie-authenticated shared-instance browser session through a tr
 - tasks/gap-shared-instance-ws-session-revalidation-and-reconnect.md
 - src/App.tsx
 - src/modules/auth/shared-instance/sharedInstanceSession.ts
+- src/modules/auth/shared-instance/sharedSessionProbe.ts (new)
 - src/modules/auth/context/AuthContext.tsx
 - src/shared/context/WebSocketContext.tsx
+- src/shared/context/webSocketConnection.ts (new)
+- src/shared/context/webSocketFreshness.ts (new)
+- src/shared/context/webSocketHello.ts (new)
 - src/shared/api/requests.ts
 - src/shared/tests/webSocketContext.test.tsx
 - src/modules/auth/tests/sharedInstanceSessionRecovery.test.tsx (new)
@@ -46,17 +50,19 @@ Operate a real cookie-authenticated shared-instance browser session through a tr
 
 ## Verification
 
-Focused client tests: `npx vitest run src/shared/tests/webSocketContext.test.tsx src/modules/auth/tests/sharedInstanceSessionRecovery.test.tsx` → 2 files, 16 tests passed. The new auth test names all four probe outcomes (200 valid / 401 lapsed / 403 denied / 5xx+network unavailable) and only 401 clears the per-tab identity/CSRF and asks the provider to leave the authenticated UI. The WebSocket tests prove repeated online/focus/visible signals open exactly one replacement socket and announce one `websocket_reconnected`, an elapsed announced heartbeat window replaces a half-open socket exactly once, a `lapsed` revalidation stops recovery, and a pending send is never replayed (`chat.send` frames stay at one).
+Focused client tests: `npx vitest run src/shared/tests/webSocketContext.test.tsx src/modules/auth/tests/sharedInstanceSessionRecovery.test.tsx src/shared/tests/sharedLayerIsolation.test.tsx` → 3 files, 17 tests passed. The auth test names all four probe outcomes (200 valid / 401 lapsed / 403 denied / 5xx+network unavailable) and only 401 clears the per-tab identity/CSRF and asks the provider to leave the authenticated UI. The WebSocket tests prove repeated online/focus/visible signals open exactly one replacement socket and announce one `websocket_reconnected`, an elapsed announced heartbeat window replaces a half-open socket exactly once (and no further socket once the replacement has announced nothing), a `lapsed` revalidation stops recovery, and a pending send is never replayed (`chat.send` frames stay at one).
 
 Adjacent regression: `npx vitest run src/modules/chat/tests/sendDelivery.test.ts src/modules/chat/tests/pendingDeliveriesSnapshot.test.tsx src/modules/auth/tests/clientClockCannotExpireSession.test.tsx src/modules/auth/tests/sessionLapsePolicy.test.tsx` → 47 passed (correlated-ack / one-row retry / lapse policy stay green).
 
 `npm run typecheck` (client + server + scripts) → exit 0. `git diff --check` → exit 0.
 
-Real isolated shared-instance browser run at implementation commit `60fce738c11b570ea4db8f26b6767e40e0cc51ff` (`npx playwright test e2e/shared-instance-ws-session-recovery.spec.ts --workers=1` → `1 passed (30.0s)`). The spec spawns the shipped server with `SHARED_INSTANCE=1` over a throwaway SQLite DB and the shipped Vite client, signs in through the real login form (cookie present, `localStorage['auth-token']` null), opens the seeded session (real `chat.subscribe`), then reads only browser/server facts via Playwright WebSocket framesSent:
+Architecture ratchets: `server/shared/tests/architecture-ratchet.test.ts` all green (lineBudget total 312980→312783, falls; every new file ≤260; godPackages, duplicates, oversize/hook/entity dimensions unchanged). `server/shared/tests/frontend-import-cycle-budget.test.ts` → 15/15 pass (directory/module/file/entity graphs equal their pins; the extraction adds no cycle).
+
+Real isolated shared-instance browser run at implementation commit `6ed63a30d2808266d230d03aa92bcdd3ad6229fd` (`npx playwright test e2e/shared-instance-ws-session-recovery.spec.ts --workers=1` → `1 passed (29.5s)`). The spec spawns the shipped server with `SHARED_INSTANCE=1` over a throwaway SQLite DB and the shipped Vite client, signs in through the real login form (cookie present, `localStorage['auth-token']` null), opens the seeded session (real `chat.subscribe`), then reads only browser/server facts via Playwright WebSocket framesSent:
 - leg 1 (transport loss): `probeBefore=200 probeAfterRecovery=200 openedSockets=3 subscriptions=2 chatSendFrames=0 reloaded=false` — exactly one replacement socket and one re-subscription, no send replay, same document (no reload).
 - leg 2 (server-side revocation): `probeAfterRevoke=401 openedSockets=3 chatSendFrames=0 loginFormVisible=true reloaded=false` — the cookie is refused, the page returns to the sign-in form without a manual reload, and no further socket is opened.
 Socket lifecycle head: two expected pre-interruption opens (login page + seeded-session page), one recovery open, then none after revocation; every `chat.send` count is 0.
 
 `registry-bare-filename-scan.js --check --root <worktree>` is RED with the pre-existing known-sample message (`supervisor-bus-identity.sh` not found; this repo carries no quay `plugin/scripts` universe). The same RED reproduces on develop before this change, so it is environmental/not-applicable for this repo and no carrier was fabricated.
 
-该轴仍暗,理由: 本任务只改 React 客户端恢复路径（session 判定、socket 恢复、e2e），未改动 import 图/包边界/SCC，ADR-007 的 L_D/L_G 无本变更可读机制。
+该轴仍暗,理由: 本变更的 L_G 由 frontend-import-cycle-budget 断言等于既有 pin（未新增环），该测试不打印计数，故无可用数字读数；L_D 无本变更对应读数。
