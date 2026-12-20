@@ -1,15 +1,13 @@
 /**
  * The agy wire-to-stream seam: the ACP client/connection for a host, the
- * `session/update` router that turns frames into transcript blocks, turn
- * dispatch and the interrupt seam.
+ * `session/update` router that turns frames into transcript blocks, turn dispatch and the interrupt seam.
  *
- * WHY THIS IS ITS OWN FILE. A turn's identity is two-level (turn, then segment
- * at every tool frame), and every input — chunks, tool frames, mode
- * announcements, commands, cancels — arrives on the same channel. The router and
- * dispatch bodies moved here so the facade keeps only the hooks.
+ * WHY THIS IS ITS OWN FILE. A turn's identity is two-level (turn, then segment at every tool
+ * frame), and every input — chunks, tool frames, mode announcements, commands, cancels — arrives
+ * on the same channel. The router and dispatch bodies moved here so the facade keeps only the hooks.
  *
- * WHAT STAYS BEHIND. Model/mode application is `agy-host-model-mode.ts`;
- * process lifetime, the session maps and the lifecycle hooks are the driver's.
+ * WHAT STAYS BEHIND. Model/mode application is `agy-host-model-mode.ts`; process lifetime, the
+ * session maps and the lifecycle hooks are the driver's.
  */
 import { AgyAcpClient, type AgyAcpSessionResult } from '@/modules/providers/list/agy/acp/agy-acp-client.js';
 import {
@@ -25,9 +23,10 @@ import {
 import type { AgyPermissionBroker } from '@/modules/providers/list/agy/acp/agy-acp-permissions.js';
 import type { AgyResidentSession } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
 import {
-  beginAgyTurn, drainAgyOpenToolCalls, findAgyResidentSession, setAgyAvailableCommands,
-  setAgyCancelling, setAgyLiveMode, settleAgyTurn, trackAgyToolFrame, waitForAgyCancellation,
+  beginAgyTurn, drainAgyOpenToolCalls, setAgyAvailableCommands, setAgyCancelling, setAgyLiveMode,
+  settleAgyTurn, trackAgyToolFrame, waitForAgyCancellation,
 } from '@/modules/providers/list/agy/host/resident/agy-resident-state.js';
+import { resolveAgyUpdateSession } from '@/modules/providers/list/agy/host/resident/agy-update-attribution.js';
 import { createAgyTurnKeyMinter } from '@/modules/providers/list/agy/acp/agy-turn-step-anchor.js';
 import { agyResidentModel } from '@/modules/providers/list/agy/host/resident/agy-resident-launch.js';
 import { emitAgyPermissionModeFrame } from '@/modules/providers/list/agy/host/turn/agy-turn-settings.js';
@@ -93,9 +92,10 @@ export class AgyHostUpdateRouter {
     if (existing) return existing;
     const client = new AgyAcpClient(this.connectionFor(hostId), this.deps.clientOptions);
     client.onUpdate(({ sessionId, update }) => {
-      const session = findAgyResidentSession(sessions.values(), sessionId);
-      if (!session || !update) return;
+      if (!update) return;
       const updateKind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
+      const session = resolveAgyUpdateSession(sessions.values(), sessionId, hostId, updateKind);
+      if (!session) return;
       // Commands arrive right after `session/new`, before any turn: keep them.
       if (updateKind === 'available_commands_update') {
         const advertised = readAgyAcpAvailableCommands(update);

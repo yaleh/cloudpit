@@ -188,6 +188,25 @@ const writeLine = (value) => {
 };
 
 /**
+ * Whether `session/new`'s reply and the `available_commands_update` that follows
+ * it leave the child in ONE stdout write.
+ *
+ * The real 1.5.25 server writes both back-to-back. Whether the parent's readline
+ * sees one chunk or two is a transport accident, and the commands frame is
+ * dispatched before the `session/new` reply's continuation adopts the ACP
+ * session id. Making the single-chunk case deterministic turns that accident
+ * into a criterion: with the switch on, the pre-adopt frame path is exercised
+ * on EVERY run instead of ~1 run in 10 under load
+ * (gap-ac483-available-commands-session-new-chunk-race).
+ */
+const COALESCE_SESSION_NEW_COMMANDS = process.env.FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS === '1';
+
+/** Writes several JSON-RPC lines in one `stdout.write`, i.e. one parent chunk. */
+const writeLines = (values) => {
+  process.stdout.write(values.map((value) => JSON.stringify(value) + '\n').join(''));
+};
+
+/**
  * The five frames one turn's thought arrives in, as `agent_thought_chunk`s.
  *
  * The real CLI emits a thought as a run of frames; this fixture used to emit a
@@ -1024,9 +1043,25 @@ const runAcp = () => {
       log({ event: 'request', method: 'session/new' });
       activeSessionId = sessionId;
       sessionCwd = typeof message.params?.cwd === 'string' ? message.params.cwd : '';
-      respond(message.id, sessionResult(sessionId, currentModels(), currentModeId));
       // Measured order: the commands frame follows the session reply and
-      // arrives with no turn in flight.
+      // arrives with no turn in flight. With the coalescing switch on, both
+      // lines are one write — the parent's readline then dispatches the frame
+      // before `session/new`'s reply continuation can adopt the id.
+      if (COALESCE_SESSION_NEW_COMMANDS) {
+        writeLines([
+          { jsonrpc: '2.0', id: message.id, result: sessionResult(sessionId, currentModels(), currentModeId) },
+          {
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId,
+              update: { sessionUpdate: 'available_commands_update', availableCommands: AVAILABLE_COMMANDS },
+            },
+          },
+        ]);
+        return;
+      }
+      respond(message.id, sessionResult(sessionId, currentModels(), currentModeId));
       emitUpdateFor(sessionId, {
         sessionUpdate: 'available_commands_update',
         availableCommands: AVAILABLE_COMMANDS,

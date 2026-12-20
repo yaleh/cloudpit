@@ -467,6 +467,17 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * guards/assertions for THIS provider surface, not a copied provider file and
  * not shared-helper duplication; the only-shrinks rule still binds the corpus
  * going forward.
+ * RECORDED CHANGE (2026-12-17, gap-ac483-available-commands-session-new-chunk-race):
+ * re-pinned 107,745 → 107,843 (+98), measured on the merged tree (develop
+ * `f8dcb17d1` merged in). The added lines are `agy-resident-acp.test.ts`'s
+ * deterministic pre-adopt control-frame arms: the single-chunk transport arm
+ * that coalesces `session/new`'s reply with the `available_commands_update`
+ * into one `process.stdout.write`, and the host-scoped unambiguous-fallback arm
+ * (own host only, ambiguous candidates dropped, adopted sessions still matched
+ * exactly). They are new real-behaviour asserts for this provider surface — the
+ * router's adopt-race regression guard — not a copy of another provider file
+ * and not shared-helper duplication; the only-shrinks rule still binds the
+ * corpus going forward.
  * RECORDED CHANGE (2026-12-17, merged corpus at the goal-branch landing):
  * re-pinned 107,745 → 107,850 (+105), measured on the merged tree.
  * `goal/GOAL-057` carried the discussion-lane acceptance additions (+105) and
@@ -482,8 +493,16 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * the fixture). These are real-behaviour guards for THIS provider surface, not
  * a copied provider file and not shared-helper duplication; the only-shrinks
  * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-20, merged union of the two re-pins above):
+ * re-pinned 107,854 → 107,952 (+98), measured on the merged tree after
+ * `git merge develop` (develop `6909697e0`). develop's reading was the
+ * discussion-lane + goal-merge isolation guards (107,854); this branch's
+ * addition is `agy-resident-acp.test.ts`'s deterministic single-chunk
+ * pre-adopt control-frame arms (+98). The touched files are disjoint, so the
+ * merged corpus is develop's reading plus this branch's delta. No provider
+ * behaviour is copied and the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_854;
+const PROVIDER_TEST_LOC_BUDGET = 107_952;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',
