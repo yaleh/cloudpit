@@ -709,6 +709,16 @@ export function useChatComposerState({
         }
       }
 
+      // The socket is not open: the frame cannot leave this client, so the send
+      // has already failed. Declared HERE — before the attachment upload and the
+      // brand-new-session allocation — because a row minted for a frame that can
+      // never be sent is a conversation the user never started. The deadline
+      // below is for a socket that looks open and then says nothing back.
+      if (isConnected === false) {
+        setSendFailed(true);
+        return;
+      }
+
       const messageContent = currentInput;
 
       let uploadedAttachments = previouslyUploadedAttachments;
@@ -830,16 +840,6 @@ export function useChatComposerState({
         // taking the message the user just sent with them.
         ...(editingAnchorId ? { replacesAnchorId: editingAnchorId } : {}),
       };
-
-      // The socket is not open: the frame cannot leave this client, so the send
-      // has already failed and there is nothing to wait for. Declared now — no
-      // local turn mark, no optimistic row, and the draft stays exactly where
-      // the user typed it. The deadline below is for the other case: a socket
-      // that looks open and then says nothing back.
-      if (isConnected === false) {
-        setSendFailed(true);
-        return;
-      }
 
       // The optimistic row this send stands for, when the transcript store owns
       // ids. A send that is never delivered takes it back; a retry of the same

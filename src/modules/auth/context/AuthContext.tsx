@@ -11,7 +11,7 @@ import { hydrateUserPreferences, resetUserPreferences } from '@/shared/settings/
 import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/shared-instance/authResponse';
 import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/shared-instance/authResponse';
 import { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedInstanceSession';
-import type { SharedInstanceRole } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import type { SharedInstanceRole, SharedSessionProbeVerdict } from '@/modules/auth/shared-instance/sharedInstanceSession';
 import type { PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
@@ -80,6 +80,13 @@ type AuthContextValue = {
   sharedInstanceRole: SharedInstanceRole | null;
   /** The CSRF token the server issued at login; unsafe requests must carry it. */
   sharedInstanceCsrfToken: string | null;
+  /**
+   * Re-reads the shared-instance cookie session. The websocket provider calls
+   * this before it reopens a closed socket so a revoked/expired session ends on
+   * the login screen instead of reconnecting forever. Resolves to `valid`,
+   * `lapsed`, `denied` or `unavailable`; only `lapsed` clears the session.
+   */
+  revalidateSharedInstanceSession: () => Promise<SharedSessionProbeVerdict>;
 };
 
 type AuthProviderProps = {
@@ -157,12 +164,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   // Shared-instance mode, role and CSRF live in the hook; adopting a session only
-  // needs to put the public account into this provider's `user` state.
+  // needs to put the public account into this provider's `user` state. The reverse
+  // direction — the hook proving the cookie is gone — must clear this provider's
+  // session, but `notifySessionLapsed` is declared below the hook call, so the hook
+  // receives a stable trampoline that always reads the latest implementation.
+  const sessionLapsedRef = useRef<() => void>(() => {});
   const shared = useSharedInstanceSession({
     onUserAdopted: (nextUser) => {
       hadSessionRef.current = true;
       setUser(nextUser);
     },
+    onSessionLapsed: () => sessionLapsedRef.current(),
   });
 
   const setSession = useCallback((nextUser: AuthUser, nextToken: string) => {
@@ -211,6 +223,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setError(t(AUTH_ERROR_MESSAGES.sessionExpired));
     }
   }, [clearSession, t]);
+
+  // Keep the trampoline the shared-instance hook holds pointing at the current
+  // lapse handler (it depends on `t`, so it is not referentially stable).
+  useEffect(() => {
+    sessionLapsedRef.current = notifySessionLapsed;
+  }, [notifySessionLapsed]);
 
   // Preferences live in auth.db, so they can only be fetched once there is a
   // user to fetch them for. Until this resolves, every reader falls back to the
@@ -569,6 +587,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       sharedInstance: shared.mode === true,
       sharedInstanceRole: shared.role,
       sharedInstanceCsrfToken: shared.csrfToken,
+      revalidateSharedInstanceSession: shared.revalidate,
     }),
     [
       changePassword,

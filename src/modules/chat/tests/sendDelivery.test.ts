@@ -187,6 +187,56 @@ describe('the composer send path', () => {
     );
   });
 
+  test('a closed socket on the first message of a new conversation allocates no session and opens nothing', async () => {
+    const onSessionProcessing = vi.fn();
+    const onSessionEstablished = vi.fn();
+    const addMessage = vi.fn(() => 'local_1');
+    const sendMessage = vi.fn();
+    const view = renderHook(() => useChatComposerState({
+      ...baseProps(),
+      // A brand-new conversation: no row exists yet, so the first send is the
+      // one that would allocate it through POST /api/providers/sessions.
+      selectedSession: null,
+      currentSessionId: null,
+      isConnected: false,
+      onSessionProcessing,
+      onSessionEstablished,
+      sendMessage,
+      addMessage,
+    }));
+
+    act(() => {
+      view.result.current.setInput('a draft that cannot leave this browser');
+    });
+    await act(async () => {
+      await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
+    });
+
+    const sessionWrites = vi.mocked(fetch).mock.calls.filter(([input]) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return new URL(url, 'http://localhost').pathname === '/api/providers/sessions';
+    });
+    assert.deepEqual(
+      sessionWrites,
+      [],
+      'a send that cannot leave the browser must not allocate a conversation row on the server',
+    );
+    assert.equal(
+      onSessionEstablished.mock.calls.length,
+      0,
+      'no session id may be established, so the client never navigates to a conversation it did not start',
+    );
+    assert.equal(addMessage.mock.calls.length, 0, 'no optimistic row is added to a transcript that does not exist');
+    assert.equal(onSessionProcessing.mock.calls.length, 0, 'no local turn is claimed for a send that cannot leave');
+    assert.equal(sendMessage.mock.calls.length, 0, 'nothing is handed to a socket that is not open');
+    assert.equal(view.result.current.sendFailed, true, 'a closed socket means the send failed');
+    assert.equal(
+      view.result.current.input,
+      'a draft that cannot leave this browser',
+      'the draft is exactly what the user typed, not cleared and not rewritten',
+    );
+  });
+
   test('an open socket that never answers fails at the deadline and keeps the draft', async () => {
     vi.useFakeTimers();
     vi.stubEnv('VITE_SEND_DELIVERY_TIMEOUT_MS', String(THE_DEADLINE_MS));
