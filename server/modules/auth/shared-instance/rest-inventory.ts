@@ -32,13 +32,8 @@ export type RestRouteRule = {
 };
 
 type Row = [
-  mount: string,
-  method: string,
-  pattern: string,
-  operationClass: OperationClass,
-  operation: string | null,
-  guard?: RestRouteGuard,
-  surface?: Surface,
+  mount: string, method: string, pattern: string, operationClass: OperationClass,
+  operation: string | null, guard?: RestRouteGuard, surface?: Surface,
 ];
 
 /** `:param` is one segment, `*` is every path, everything else is a literal. */
@@ -53,15 +48,8 @@ function toRegExp(pattern: string): RegExp {
 
 /** Compiles the rows; the longest mount is tried first so a nested mount overrides its parent. */
 function compile(rows: readonly Row[]): readonly RestRouteRule[] {
-  const rules = rows.map(([mount, method, pattern, operationClass, operation, guard = 'authorize', surface = 'rest']) => ({
-    mount,
-    method,
-    pattern: toRegExp(pattern),
-    operationClass,
-    operation,
-    guard,
-    surface,
-  }));
+  const rules = rows.map(([mount, method, pattern, operationClass, operation, guard = 'authorize', surface = 'rest']) =>
+    ({ mount, method, pattern: toRegExp(pattern), operationClass, operation, guard, surface }));
   return Object.freeze(rules.sort((left, right) => right.mount.length - left.mount.length));
 }
 
