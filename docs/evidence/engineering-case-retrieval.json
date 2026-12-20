@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "task": "gap-engineering-case-query-benchmark",
+  "fixture": {
+    "path": "server/modules/observation/tests/fixtures/engineering-cases.json",
+    "sha256": "sha256:78c1cbc57803e1e2bb2bdb88b4cb577ca8be026463c1464d08c5914877d1b1d1",
+    "sources": 12,
+    "scenarios": 3,
+    "queries": 11
+  },
+  "recallDefinition": "mean over queries of |expected sources in the top-k| / |expected sources|; k is per query",
+  "ingest": {
+    "considered": 12,
+    "ingested": 11,
+    "duplicates": 0,
+    "skipped": 0,
+    "readErrors": 1,
+    "caseCount": 12
+  },
+  "scenarios": [
+    {
+      "scenario": "historical_verified_solution",
+      "queries": 3,
+      "recallAtK": 1,
+      "sourceCorrectness": 1,
+      "staleResultRate": 0,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-historical-substring",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-durable-command-receipt"
+          ],
+          "found": [
+            "quay-task:gap-durable-command-receipt"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-historical-prefix",
+          "k": 3,
+          "expected": [
+            "observation:cloudpit://session/transcript-fixture"
+          ],
+          "found": [
+            "observation:cloudpit://session/transcript-fixture"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-historical-exact",
+          "k": 2,
+          "expected": [
+            "quay-task:gap-transcript-source-access"
+          ],
+          "found": [
+            "quay-task:gap-transcript-source-access"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "historical_verified_solution",
+        "changedSource": "quay-task:gap-durable-command-receipt",
+        "mode": "incremental",
+        "considered": 12,
+        "skipped": 10,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 12,
+        "skippedFraction": 0.8333333333333334
+      }
+    },
+    {
+      "scenario": "goal_evidence_trace",
+      "queries": 5,
+      "recallAtK": 1,
+      "sourceCorrectness": 1,
+      "staleResultRate": 0.125,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-goal-id",
+          "k": 5,
+          "expected": [
+            "goal:GOAL-073",
+            "knowledge-fact:sessions.db#ask#1"
+          ],
+          "found": [
+            "knowledge-fact:sessions.db#ask#1",
+            "goal:GOAL-073"
+          ],
+          "recall": 1,
+          "hits": 2,
+          "sourceCorrect": 2,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-goal-ac",
+          "k": 5,
+          "expected": [
+            "quay-task:gap-embedding-case-index",
+            "quay-task:gap-case-query-large-ui"
+          ],
+          "found": [
+            "quay-task:gap-case-query-large-ui",
+            "quay-task:gap-embedding-case-index"
+          ],
+          "recall": 1,
+          "hits": 2,
+          "sourceCorrect": 2,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-commit",
+          "k": 5,
+          "expected": [
+            "commit:bd89496fa",
+            "knowledge-fact:sessions.db#ask#1"
+          ],
+          "found": [
+            "commit:bd89496fa",
+            "knowledge-fact:sessions.db#ask#1"
+          ],
+          "recall": 1,
+          "hits": 2,
+          "sourceCorrect": 2,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-session-source",
+          "k": 3,
+          "expected": [
+            "observation:cloudpit://session/transcript-fixture"
+          ],
+          "found": [
+            "observation:cloudpit://session/transcript-fixture"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-unreadable-source",
+          "k": 5,
+          "expected": [
+            "observation:cloudpit://session/unreadable"
+          ],
+          "found": [
+            "observation:cloudpit://session/unreadable"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 1,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "goal_evidence_trace",
+        "changedSource": "knowledge-fact:sessions.db#ask#1",
+        "mode": "incremental",
+        "considered": 12,
+        "skipped": 10,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 12,
+        "skippedFraction": 0.8333333333333334
+      }
+    },
+    {
+      "scenario": "failed_experiment_dedup",
+      "queries": 3,
+      "recallAtK": 1,
+      "sourceCorrectness": 1,
+      "staleResultRate": 0,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-dedup-embedding",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-embedding-case-index"
+          ],
+          "found": [
+            "quay-task:gap-embedding-case-index"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-dedup-all-failed",
+          "k": 5,
+          "expected": [
+            "quay-task:gap-embedding-case-index",
+            "quay-task:gap-case-query-large-ui"
+          ],
+          "found": [
+            "quay-task:gap-voice-validation-scoring",
+            "quay-task:gap-case-query-large-ui",
+            "quay-task:gap-embedding-case-index"
+          ],
+          "recall": 1,
+          "hits": 3,
+          "sourceCorrect": 3,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-dedup-parked-task",
+          "k": 2,
+          "expected": [
+            "quay-task:gap-embedding-case-index"
+          ],
+          "found": [
+            "quay-task:gap-embedding-case-index"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "failed_experiment_dedup",
+        "changedSource": "quay-task:gap-embedding-case-index",
+        "mode": "incremental",
+        "considered": 12,
+        "skipped": 10,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 12,
+        "skippedFraction": 0.8333333333333334
+      }
+    }
+  ],
+  "metrics": {
+    "recallAtK": 1,
+    "sourceCorrectness": 1,
+    "staleResultRate": 0.0625,
+    "duplicateRate": 0,
+    "verifiedFromUnavailableSources": 0,
+    "stableOrdering": true,
+    "incrementalReingested": 6,
+    "incrementalSkipped": 30
+  },
+  "provenance": {
+    "fixtureSha256": "sha256:78c1cbc57803e1e2bb2bdb88b4cb577ca8be026463c1464d08c5914877d1b1d1",
+    "sourceFingerprints": {
+      "quay-task:gap-durable-command-receipt": "sha256:97830c3256452960b36b5afdee66b386bf18d643d4a7e8646107be86651a37d0",
+      "goal:GOAL-061": "sha256:e2edff2d8f1c2d78e2bd1c9ea749f9872a5cec60af3538337e5cab5a35c1ba02",
+      "commit:bd89496fa": "sha256:247adb75eb23d989083a1296dd176734311f3a4f19d6a3fa6069ef9989097a25",
+      "knowledge-fact:sessions.db#ask#1": "sha256:1de2fc1cc5022845d6a184c6beab8ce96d1b1886d7790816e22effcfe6dd0a11",
+      "quay-task:gap-voice-validation-scoring": "sha256:4acd5a01b96e0c1f5459487a403985e10765b67643cdf7aded5a877d1449e373",
+      "observation:cloudpit://session/unreadable": "sha256:0457c63f0e056d9db0bbfc2c67399f5509a0f5244afb9ccf91f45463f8c5b8dd",
+      "observation:cloudpit://session/transcript-fixture": "sha256:069843295bd52236c6e4e90692c36c654f69a0c6dc47c68bf33cb5dac45b9612",
+      "quay-task:gap-transcript-source-access": "sha256:0fa29bad31505d6ec4b3f5384186f9e7e215665dd85a8e2f09ade08fe8501cb4",
+      "quay-task:gap-suite-home-isolation": "sha256:e9938001984ec84c195eb8c0e6f158b79d827025f34d96cd150ede22327cd5c6",
+      "quay-task:gap-case-query-large-ui": "sha256:adf77956665492a8ff1d8c94f934ac857ee1b0d92f5b207541229f4e21939687",
+      "goal:GOAL-073": "sha256:8cbd0e461e05f72aad46f48d5c6264b2ea2b8167f98b1c341810634170b17e87",
+      "quay-task:gap-embedding-case-index": "sha256:1e83e2a0bc7ce9ca9dd9f88f8830914a7dbe5a8201dfb8e00bfb95067d614e52"
+    }
+  }
+}

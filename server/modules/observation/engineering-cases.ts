@@ -35,6 +35,11 @@ import {
   type DurableEngineeringCaseStore,
   type EngineeringCaseCursor,
 } from './engineering-case-store.js';
+import {
+  queryEngineeringCases,
+  type EngineeringCaseQuery,
+  type EngineeringCaseQueryHit,
+} from './engineering-case-query.js';
 import type { EngineeringCase, EngineeringCaseDraft, EngineeringCaseState } from './core/index.js';
 
 /** What one source ingest reports back. */
@@ -70,6 +75,8 @@ export type EngineeringCaseIndex = {
   rebuild(snapshots: EngineeringCaseSourceSnapshot[], mode: 'full' | 'incremental'): EngineeringCaseIngestSummary;
   /** Marks cases whose source is absent from `availableSources` stale/unknown. */
   reconcile(availableSources: string[]): { staled: string[] };
+  /** Read-only structured query; availability comes from the index's own read-success cursors. */
+  query(query?: EngineeringCaseQuery): EngineeringCaseQueryHit[];
   get(caseKey: string): EngineeringCase | null;
   list(): EngineeringCase[];
   readCursor(source: string): EngineeringCaseCursor | null;
@@ -199,6 +206,11 @@ export function createEngineeringCaseIndex(deps: EngineeringCaseIndexDeps = {}):
         store.clearCursor(cursor.source);
       }
       return { staled };
+    },
+    query(query = {}) {
+      return queryEngineeringCases(store.list(), query, {
+        availableSources: store.listCursors().map((cursor) => cursor.source),
+      });
     },
     get(caseKey) {
       return store.get(caseKey);
