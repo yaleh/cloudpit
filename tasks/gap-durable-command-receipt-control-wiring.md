@@ -37,6 +37,11 @@ A real isolated gateway composition exercises both send transports, a durable re
 - server/modules/auth/shared-instance/contract.ts
 - server/modules/auth/shared-instance/rest-inventory.ts
 - server/modules/command-receipts/durable-command-receipt-repository.ts
+- server/modules/command-receipts/durable-command-receipt-control.ts (new)
+- server/modules/command-receipts/index.ts
+- server/mcp-control-deps.ts
+- server/cockpit-liaison-wiring.ts
 - server/modules/command-receipts/tests/durable-command-receipt-control-wiring.test.ts (new)
 - scripts/verify-command-receipt-auth-wiring.mjs (new)
+- scripts/suite-duration-baseline.tsv
 - tasks/gap-durable-command-receipt-control-wiring.md
