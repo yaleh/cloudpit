@@ -133,6 +133,11 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/worktrees', 'GET', '*', 'read', null],
   ['/api/worktrees', '*', '*', 'write', null],
   ['/api/taskmaster', 'GET', '/installation-status', 'read', 'metadata.read'],
+  // The active TaskMaster panel also probes the Claude MCP configuration and loads a
+  // project's `.taskmaster` task list. The probe is server metadata; the task list is
+  // project-scoped data, so it authorizes as project detail rather than a wider read.
+  ['/api/taskmaster', 'GET', '/mcp-status', 'read', 'metadata.read'],
+  ['/api/taskmaster', 'GET', '/tasks/:projectId', 'read', 'projects.detail'],
   ['/api/taskmaster', 'GET', '*', 'read', null],
   ['/api/taskmaster', '*', '*', 'write', null],
   ['/api/notifications', '*', '*', 'read', null],
@@ -158,10 +163,16 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/system', '*', '*', 'write', null],
   ['/api/user', 'GET', '*', 'read', 'metadata.read'],
   ['/api/user', 'PUT', '/drafts', 'write', 'drafts.write'],
+  // Deleting one scope is the same capability as overwriting it: the caller's own draft.
+  ['/api/user', 'DELETE', '/drafts', 'write', 'drafts.write'],
   ['/api/user', '*', '*', 'write', null],
   ['/api/notices', 'GET', '*', 'read', 'metadata.read'],
   ['/api/notices', '*', '*', 'write', null],
   ['/api/settings', 'GET', '/features', 'read', 'metadata.read'],
+  // Settings → Notifications reads and writes only the caller's own per-user preferences
+  // (the handler is scoped by the authenticated principal, never a client-supplied id).
+  ['/api/settings', 'GET', '/notification-preferences', 'read', 'metadata.read'],
+  ['/api/settings', 'PUT', '/notification-preferences', 'write', 'notificationPreferences.write'],
   ['/api/settings', '*', '*', 'write', null],
   ['/api/cockpit/cards', 'GET', '*', 'read', 'metadata.read'],
   ['/api/cockpit/cards', '*', '*', 'write', null],

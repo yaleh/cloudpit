@@ -151,6 +151,10 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
   'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
+  // Settings → Notifications saves the caller's OWN channel/event switches. Like a
+  // draft, it is per-user state carrying no project/session/admin capability — but it
+  // is a mutation, so it stays outside the Reader browse whitelist.
+  'notificationPreferences.write': { capability: 'message.write', surface: 'rest' },
   'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */

@@ -91,6 +91,13 @@ mount('get', '/api/scheduled-messages', 'scheduled-messages.list');
 mount('get', '/api/user/drafts', 'drafts.list');
 mount('put', '/api/user/drafts', 'drafts.save');
 mount('post', '/api/observation/view-events', 'observation.view-events');
+// The residual routes gap-shared-instance-ui-rest-routes-observed-denials classifies:
+// two browse reads and the caller's own notification-preference save / draft delete.
+mount('get', '/api/taskmaster/mcp-status', 'taskmaster.mcp-status');
+mount('get', '/api/taskmaster/tasks/probe', 'taskmaster.tasks');
+mount('get', '/api/settings/notification-preferences', 'notification-preferences.read');
+mount('put', '/api/settings/notification-preferences', 'notification-preferences.write');
+mount('delete', '/api/user/drafts', 'drafts.delete');
 app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
   if (error instanceof AppError) {
     response.status(error.statusCode).json({ success: false, error: { code: error.code, message: error.message } });
@@ -297,6 +304,56 @@ test('writer-retains-existing-ops: active UI reads are browsable by every role a
   for (const [method, route, name] of [
     ['PUT', '/api/user/drafts', 'drafts.save'],
     ['POST', '/api/observation/view-events', 'observation.view-events'],
+  ] as const) {
+    for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
+      const before = handlers[name] ?? 0;
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headersOf(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${label} ${method} ${route} must not be refused by the role gate`);
+      assert.equal(handlers[name], before + 1, `${label} ${method} ${route} must reach its handler`);
+    }
+
+    const before = handlers[name] ?? 0;
+    const refused = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headersOf(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(refused.status, 403, `Reader ${method} ${route} must be refused`);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_FORBIDDEN',
+      `Reader ${method} ${route} must be a role denial, not an unclassified route`,
+    );
+    assert.equal(handlers[name], before, `Reader ${method} ${route} must not reach its handler`);
+  }
+});
+
+test('writer-retains-existing-ops: residual UI reads are browsable and the per-user writes stay Writer/Owner', async () => {
+  const writer = await login('writer');
+  const owner = await login('owner');
+  const reader = await login('reader');
+
+  for (const [route, name] of [
+    ['/api/taskmaster/mcp-status', 'taskmaster.mcp-status'],
+    ['/api/taskmaster/tasks/probe', 'taskmaster.tasks'],
+    ['/api/settings/notification-preferences', 'notification-preferences.read'],
+  ] as const) {
+    for (const [label, session] of [['Writer', writer], ['Owner', owner], ['Reader', reader]] as const) {
+      const before = handlers[name] ?? 0;
+      const response = await fetch(`${base}${route}`, { headers: headersOf(session, false) });
+      assert.equal(response.status, 200, `${label} GET ${route} must be allowed`);
+      assert.equal(((await response.json()) as { handler: string }).handler, name);
+      assert.equal(handlers[name], before + 1, `${route} must reach its handler for a ${label}`);
+    }
+  }
+
+  for (const [method, route, name] of [
+    ['PUT', '/api/settings/notification-preferences', 'notification-preferences.write'],
+    ['DELETE', '/api/user/drafts', 'drafts.delete'],
   ] as const) {
     for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
       const before = handlers[name] ?? 0;
