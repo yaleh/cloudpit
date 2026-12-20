@@ -16,7 +16,7 @@ extra:
 ## Proposal
 Shared-instance authentication is based on the HttpOnly `cp_shared_session` cookie, with the tab's public identity and CSRF copy in sessionStorage. A headless MCP browser in an isolated profile does not inherit the user's live browser session; a legacy JWT minted through `/api/auth/refresh` is not accepted as the shared-instance principal for REST or cookie-authenticated browser WebSockets. The project needs a repeatable way for a user to authorize MCP inspection/interaction as their own current account and role, without copying their long-lived cookie/JWT into the MCP profile, adding a persistent dedicated test account, or elevating Reader/Writer to Owner.
 
-<!-- dedup-ref --> Kept separate from ready task `gap-shared-instance-ui-rest-routes-observed-denials`: that task classifies remaining UI REST request shapes; this task provides the auth/session handoff and isolated headless MCP flow. They share the REST inventory and contract surfaces, so Quay's Touches scheduler will serialize those edits.
+<!-- dedup-ref --> Kept separate from ready task `gap-shared-instance-ui-rest-routes-observed-denials`: that task classifies remaining REST request shapes; this task provides the auth/session handoff and isolated headless MCP flow. They share the REST inventory and contract surfaces, so Quay's Touches scheduler will serialize those edits.
 
 ## Plan
 1. Add a shared-instance browser-session grant issued only from the caller's authenticated session. The target account and role are derived server-side from that principal; the request cannot choose a user or role. A grant is random, hash-only at rest, single-use, expires within 15 minutes, and supports explicit revocation. Exchange must re-read account status and session version/role, then create a short-lived ordinary shared-instance session cookie and return only the public identity and CSRF value needed by that browser tab. The resulting session must use the same live account/role checks as normal shared cookies for REST and WebSocket; it must not become a bypass around the existing gate.
@@ -44,7 +44,9 @@ Gates after merging develop: `node scripts/shared-instance/entry-audit.mjs --che
 
 `registry-bare-filename-scan.js --check --root <worktree>` is RED with the known-sample message (`supervisor-bus-identity.sh` not found by scan). This repo carries no quay `plugin/scripts` universe; the canary is absent from the tree by construction, so the same red reproduces on develop independently of this change. Recorded not-applicable; no carrier was fabricated.
 
-- L_G architecture-ratchet: lineBudget_total=312782 pinned=312783 grandfathered=573
+Merge-repair round (2026-12-20, after merging develop `62bdb5d97` into the task branch): the develop baseline A/B named three task-introduced reds and all are now fixed with committed evidence. `static/lint` — the only `: error ` row was this task's own `scripts/shared-instance/mcp-browser-session.mjs:40` unused `node:fs` `statSync` import; removed, `npm run lint` exit 0 (warnings only). `server/shared/tests/architecture-ratchet-pin-freshness.test.ts` — the merged tree measures `lineBudget.totalLines` 312782 against a stale 312783 pin; the census entry `server/modules/database/schema.ts` falls 767 → 766 because the grants table schema replaces the retired api_keys comment, so that pin and the grandfathered total are re-pinned to their measured values (pin-lowering only, no threshold raised) and both `architecture-ratchet.test.ts` 10/10 and the freshness criterion 4/4 pass. `server/modules/auth/tests/shared-instance-contract.test.ts` — a coupled fixture of this task's catalog addition: the self-service table listed `session.handoff` twice in the Reader role matrix (deduped to one via a `Set` in `contract.ts`) and the declared-operation enumeration now includes `browserSession.handoff-issue|handoff-revoke` (41 → 43) with the documented write-class/Reader-reachable carve-out; 7/7 pass. Re-verified on the merged tree: the focused AC command → 34 tests / 34 pass / 0 fail; the real isolated Playwright MCP acceptance re-ran end to end (`roles=reader:200/101,writer:200/101,owner:200/101 grants=replay401/revoked401/expirytrue ws=101 session=/session/hbs-seeded-test-session`) and the regenerated artifact passes `--check-evidence` (exit 0); script tests 6/6; entry-audit 117 entries / permission-ratchet unclassified=0 / security-audit static 8/8 controls 26/26; `npm run typecheck` and `git diff --check` exit 0.
+
+- L_G architecture-ratchet: lineBudget_total=312782 pinned=312782 grandfathered=573
 
 ## Touches
 - tasks/gap-shared-instance-headless-browser-session.md
@@ -60,10 +62,12 @@ Gates after merging develop: `node scripts/shared-instance/entry-audit.mjs --che
 - server/modules/database/schema.ts
 - server/modules/database/shared-instance-grants.schema.ts (new)
 - server/modules/auth/tests/shared-instance-browser-session.test.ts (new)
+- server/modules/auth/tests/shared-instance-contract.test.ts
 - server/modules/websocket/tests/shared-instance-wiring.test.ts
 - scripts/shared-instance/mcp-browser-session.mjs (new)
 - scripts/shared-instance/tests/mcp-browser-session.test.mjs (new)
 - scripts/suite-duration-baseline.tsv
+- server/shared/tests/architecture-ratchet.baseline.json
 - docs/security/shared-instance.md
 - docs/evidence/shared-instance-headless-browser-session/latest.json (new)
 
