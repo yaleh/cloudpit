@@ -3,7 +3,7 @@ id: gap-shared-instance-oauth-consent-and-app-surfaces-inventory
 title: "Shared-instance OAuth consent and connected-app REST inventory: classify
   consent/grant/client surfaces, split row modules, and make the audit read the
   composed table"
-status: ready
+status: done
 labels:
   - gap
   - defect

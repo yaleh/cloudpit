@@ -89,18 +89,20 @@ test('the Reader whitelist is an explicit browse table with no write capability'
 
 test('reader capabilities are derived from the whitelist; writer/owner extend it explicitly', () => {
   const derived = [...new Set(Object.values(READER_WHITELIST).map((entry) => entry.capability))].sort();
-  // The own-account handoff writes (gap-shared-instance-headless-browser-session) are NOT
-  // part of the browse whitelist: they are the one self-service write table every role
-  // holds, so `session.handoff` extends the derived set exactly once.
-  assert.deepEqual([...ROLE_CAPABILITIES.reader].sort(), [...derived, 'session.handoff'].sort());
+  // The own-account operations (gap-shared-instance-headless-browser-session and
+  // gap-shared-instance-oauth-consent-and-app-surfaces-inventory) are NOT part of the
+  // browse whitelist: they are the ONE self-service table every role holds, so
+  // `session.handoff` and `mcp.authorize` extend the derived set exactly once each.
+  assert.deepEqual([...ROLE_CAPABILITIES.reader].sort(), [...derived, 'session.handoff', 'mcp.authorize'].sort());
   assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'session.handoff').length, 1);
+  assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'mcp.authorize').length, 1);
   assert.deepEqual(
     [...ROLE_CAPABILITIES.writer].sort(),
-    [...derived, 'session.handoff', 'message.write', 'project.write', 'session.write'].sort(),
+    [...derived, 'session.handoff', 'mcp.authorize', 'message.write', 'project.write', 'session.write'].sort(),
   );
   assert.deepEqual(
     [...ROLE_CAPABILITIES.owner].sort(),
-    [...derived, 'session.handoff', 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
+    [...derived, 'session.handoff', 'mcp.authorize', 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
   );
   assert.equal(ROLE_CAPABILITIES.reader.includes('account.manage'), false);
   assert.equal(ROLE_CAPABILITIES.writer.includes('account.manage'), false);
@@ -134,9 +136,11 @@ test('every catalogued operation is classified with declared values', () => {
   // also `message.write` — a per-user mutation, not an admin settings change), plus
   // gap-shared-instance-headless-browser-session's two own-account handoff writes
   // (`browserSession.handoff-issue|revoke`, `session.handoff`): they are write-class but
-  // the ONE explicit Reader-reachable write table, whose subject is the caller's own
-  // account — see `self-service-operations.ts`; never part of the browse whitelist.
-  assert.equal(names.length, 43);
+  // the ONE explicit Reader-reachable self-service table, whose subject is the caller's own
+  // account — see `self-service-operations.ts`; never part of the browse whitelist. Plus
+  // gap-shared-instance-oauth-consent-and-app-surfaces-inventory's four own-account OAuth
+  // operations (`mcp.consent.read|decide`, `mcp.grants.read|revoke`) behind `mcp.authorize`.
+  assert.equal(names.length, 47);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

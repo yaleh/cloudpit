@@ -57,7 +57,7 @@ const wires = mountSharedInstanceRestGate(app);
 assert.ok(wires !== null, 'shared-instance mode must install the REST surface');
 
 /** Mounts a handler AFTER the gate, so reaching it proves the decision allowed. */
-function mountRoute(method: 'get' | 'post' | 'put' | 'delete', route: string, name: string): void {
+function mountRoute(method: 'get' | 'post' | 'put' | 'delete' | 'patch', route: string, name: string): void {
   const register = app[method] as unknown as (
     path: string,
     handler: (request: ExpressRequest, response: ExpressResponse) => void,
@@ -141,6 +141,21 @@ mountRoute('put', '/api/settings/notification-preferences', 'notification-prefer
 
 mountRoute('post', '/api/fixture-unclassified', 'fixture-unclassified');
 mountRoute('get', '/api/oauth/token-info', 'pat-self-check');
+
+// OAuth consent and connected-app shapes (gap-shared-instance-oauth-consent-and-
+// app-surfaces-inventory): mounted as stubs at the exact paths the shipped routers
+// serve, so the gate's classification is proven at the request boundary.
+const OAUTH_SELF_SERVICE_READS: readonly [string, string][] = [
+  ['/api/oauth/authorize/context', 'oauth-consent-context'],
+  ['/api/settings/oauth-tokens', 'oauth-tokens-read'],
+  ['/api/settings/oauth-grants', 'oauth-grants-read'],
+];
+for (const [route, name] of OAUTH_SELF_SERVICE_READS) mountRoute('get', route, name);
+mountRoute('post', '/api/oauth/authorize/decision', 'oauth-consent-decide');
+mountRoute('delete', '/api/settings/oauth-grants/g1', 'oauth-grant-revoke');
+mountRoute('get', '/api/settings/oauth-clients', 'oauth-clients-read');
+mountRoute('patch', '/api/settings/oauth-clients/c1/disable', 'oauth-client-disable');
+mountRoute('post', '/api/oauth/clients', 'oauth-client-create');
 
 // The MU-12 tracer bullet: the REAL provider/reply-suggestions route shapes (mounted
 // as stubs at the exact paths the routers serve), so the gate's classification is
@@ -349,16 +364,171 @@ test('account management is Owner-only', async () => {
   assert.equal(ownerAttempt.status, 201, 'Owner may create accounts');
 });
 
-test('the PAT self-check stays public; the OAuth consent API does not', async () => {
+test('AC1 negative control: the composed OAuth row module is what classifies the consent shapes', () => {
+  // Every named shape resolves through the row module.
+  for (const [method, route, operation] of [
+    ['GET', '/api/oauth/authorize/context', 'mcp.consent.read'],
+    ['POST', '/api/oauth/authorize/decision', 'mcp.consent.decide'],
+    ['GET', '/api/settings/oauth-tokens', 'mcp.grants.read'],
+    ['GET', '/api/settings/oauth-grants', 'mcp.grants.read'],
+    ['DELETE', '/api/settings/oauth-grants/g1', 'mcp.grants.revoke'],
+    ['GET', '/api/settings/oauth-clients', 'settings.manage'],
+    ['PATCH', '/api/settings/oauth-clients/c1/disable', 'settings.manage'],
+    ['POST', '/api/oauth/clients', 'settings.manage'],
+  ] as const) {
+    assert.equal(matchRestRoute(method, route)?.operation, operation, `${method} ${route} comes from the row module`);
+  }
+  // Dropping the rows leaves each shape UNCLASSIFIED at the operation level: the
+  // mount fallback matches but names no operation, which the gate denies.
+  const withoutOauthRows = REST_ROUTE_RULES.filter((rule) => rule.mount !== '/api/oauth/authorize');
+  assert.equal(
+    matchRestRoute('GET', '/api/oauth/authorize/context', withoutOauthRows)?.operation ?? null,
+    null,
+    'without the row module the consent context has no classified operation',
+  );
+  const withoutSettingsRows = REST_ROUTE_RULES.filter(
+    (rule) => rule.mount !== '/api/settings' || rule.operation !== 'mcp.grants.read',
+  );
+  assert.equal(
+    matchRestRoute('GET', '/api/settings/oauth-grants', withoutSettingsRows)?.operation ?? null,
+    null,
+    'without the grant rows an own-account grant read is unclassified',
+  );
+});
+
+test('the PAT self-check stays public; OAuth consent is authenticated self-service, not public', async () => {
   const selfCheck = await fetch(`${base}/api/oauth/token-info`);
   assert.equal(selfCheck.status, 200, 'the token self-check verifies its own bearer credential');
 
+  const query = '?client_id=c1&redirect_uri=https%3A%2F%2Fexample.test%2Fcb&response_type=code';
+  // Classified ⇒ an unauthenticated request asks for identity instead of being
+  // refused as an unclassified mount.
+  const anonymous = await fetch(`${base}/api/oauth/authorize/context${query}`);
+  assert.equal(anonymous.status, 401, 'the consent context is not a public surface');
+  assert.equal(
+    ((await anonymous.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_UNAUTHENTICATED',
+  );
+
   const owner = await login('owner');
-  const consent = await fetch(`${base}/api/oauth/authorize/context`, {
+  const unlisted = await fetch(`${base}/api/oauth/authorize/context`, {
     method: 'POST',
     headers: headers(owner, true),
   });
-  assert.equal(consent.status, 403, 'the OAuth consent API is not a public shared-instance surface');
+  assert.equal(unlisted.status, 403, 'an unlisted method on a classified path is still refused');
+  assert.equal(
+    ((await unlisted.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+    'the mount is not widened wholesale',
+  );
+});
+
+test('OAuth consent/grant shapes are least-privilege: self-service for every role, clients Owner-only', async () => {
+  const query = '?client_id=c1&redirect_uri=https%3A%2F%2Fexample.test%2Fcb&response_type=code';
+  // Each row names a catalogued operation whose class and surface agree with the
+  // contract: no row relabels an administrative write as a read.
+  for (const [method, route, operation] of [
+    ['GET', '/api/oauth/authorize/context', 'mcp.consent.read'],
+    ['POST', '/api/oauth/authorize/decision', 'mcp.consent.decide'],
+    ['GET', '/api/settings/oauth-tokens', 'mcp.grants.read'],
+    ['GET', '/api/settings/oauth-grants', 'mcp.grants.read'],
+    ['DELETE', '/api/settings/oauth-grants/g1', 'mcp.grants.revoke'],
+    ['GET', '/api/settings/oauth-clients', 'settings.manage'],
+    ['PATCH', '/api/settings/oauth-clients/c1/disable', 'settings.manage'],
+    ['POST', '/api/oauth/clients', 'settings.manage'],
+  ] as const) {
+    const rule = matchRestRoute(method, route);
+    assert.ok(rule !== null, `${method} ${route} must have an inventory row`);
+    assert.equal(rule.operation, operation, `${method} ${route} must name ${operation}`);
+    const definition = resolveOperation(operation);
+    assert.ok(definition !== null, `${operation} must be catalogued`);
+    assert.equal(rule.operationClass, definition.operationClass, `${method} ${route} class must agree`);
+    assert.equal(rule.surface, definition.surface, `${method} ${route} surface must agree`);
+  }
+  assert.equal(resolveOperation('mcp.consent.decide')?.capability, 'mcp.authorize');
+  assert.equal(resolveOperation('mcp.grants.revoke')?.capability, 'mcp.authorize');
+  assert.equal(resolveOperation('settings.manage')?.capability, 'account.manage');
+
+  const owner = await login('owner');
+  const writer = await login('writer');
+  const reader = await login('reader');
+
+  // Self-service: every role reaches the consent context/decision and its OWN grants.
+  for (const session of [owner, writer, reader]) {
+    for (const [route, name, withQuery] of [
+      ['/api/oauth/authorize/context', 'oauth-consent-context', true],
+      ['/api/settings/oauth-tokens', 'oauth-tokens-read', false],
+      ['/api/settings/oauth-grants', 'oauth-grants-read', false],
+    ] as const) {
+      const response = await fetch(`${base}${route}${withQuery ? query : ''}`, { headers: { cookie: session.cookie } });
+      assert.equal(response.status, 200, `${session.role} GET ${route} must reach its handler`);
+      assert.equal(((await response.json()) as { handler: string }).handler, name);
+    }
+    for (const [method, route, name] of [
+      ['POST', '/api/oauth/authorize/decision', 'oauth-consent-decide'],
+      ['DELETE', '/api/settings/oauth-grants/g1', 'oauth-grant-revoke'],
+    ] as const) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headers(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${session.role} ${method} ${route} must be self-service`);
+      assert.equal(counter(name), before + 1, `${method} ${route} must reach its handler for a ${session.role}`);
+    }
+  }
+
+  // Client administration stays Owner-only: Writer and Reader are 403 FORBIDDEN,
+  // not UNCLASSIFIED, and never reach the handler.
+  for (const [method, route, name] of [
+    ['GET', '/api/settings/oauth-clients', 'oauth-clients-read'],
+    ['PATCH', '/api/settings/oauth-clients/c1/disable', 'oauth-client-disable'],
+    ['POST', '/api/oauth/clients', 'oauth-client-create'],
+  ] as const) {
+    for (const session of [writer, reader]) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: headers(session, method !== 'GET'),
+        body: method === 'GET' ? undefined : '{}',
+      });
+      assert.equal(response.status, 403, `${session.role} ${method} ${route} must be refused`);
+      assert.equal(
+        ((await response.json()) as { error: { code: string } }).error.code,
+        'SHARED_INSTANCE_FORBIDDEN',
+        `${method} ${route} must be a capability denial`,
+      );
+      assert.equal(counter(name), before, `${method} ${route} must not reach its handler for a ${session.role}`);
+    }
+    const allowed = await fetch(`${base}${route}`, {
+      method,
+      headers: headers(owner, method !== 'GET'),
+      body: method === 'GET' ? undefined : '{}',
+    });
+    assert.equal(allowed.status, 200, `Owner ${method} ${route} must be allowed`);
+    assert.equal(((await allowed.json()) as { handler: string }).handler, name);
+  }
+
+  // Adjacent method/path shapes stay UNCLASSIFIED — the rows classify the named
+  // shapes only, never the whole mount.
+  for (const [method, route] of [
+    ['PUT', '/api/settings/oauth-grants'],
+    ['DELETE', '/api/settings/oauth-clients'],
+    ['GET', '/api/oauth/clients'],
+  ] as const) {
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(owner, true), 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
+    assert.equal(response.status, 403, `${method} ${route} must stay refused even for the Owner`);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+      `${method} ${route} must reach its mount's default-deny row`,
+    );
+  }
 });
 
 test('an unclassified route is refused for every role and leaks no path', async () => {

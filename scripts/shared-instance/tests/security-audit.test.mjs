@@ -253,6 +253,46 @@ test('--write-doc emits a complete, secret-free report from the readings', (t) =
   assert.doesNotMatch(text, /\bBearer [A-Za-z0-9._-]{24,}\b/);
 });
 
+test('the audit reads the composed row modules; dropping one loses its rows', (t) => {
+  const root = tempDir(t);
+  const dir = join(root, 'server/modules/auth/shared-instance');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'rest-inventory.ts'),
+    "export const REST_ROUTE_RULES = compile([\n  ['/api/oauth', '*', '*', 'write', null],\n]);\n",
+  );
+  writeFileSync(
+    join(dir, 'rest-inventory.groups.ts'),
+    "import { OAUTH_CONSENT_ROWS } from './rest-inventory-oauth.js';\n"
+      + 'export const REST_ROUTE_ROW_GROUPS = [...OAUTH_CONSENT_ROWS];\n',
+  );
+  writeFileSync(
+    join(dir, 'rest-inventory-oauth.ts'),
+    'export const OAUTH_CONSENT_ROWS = [\n'
+      + "  ['/api/oauth/authorize', 'GET', '/context', 'read', 'mcp.consent.read'],\n"
+      + '];\n',
+  );
+
+  // The composed reading follows the groups file's own import list.
+  assert.ok(auditModule.restInventorySources(root).includes('server/modules/auth/shared-instance/rest-inventory-oauth.ts'));
+  const composed = auditModule.readRestRows(root);
+  assert.ok(
+    composed.some((/** @type {{ mount: string, operation: string | null }} */ row) => row.mount === '/api/oauth/authorize' && row.operation === 'mcp.consent.read'),
+    'the audit must see the row module the groups file imports',
+  );
+
+  // Drop the module import: its rows disappear from the audit's reading instead of
+  // being assumed present, which is what makes a dropped module a missing-row failure.
+  writeFileSync(join(dir, 'rest-inventory.groups.ts'), 'export const REST_ROUTE_ROW_GROUPS = [];\n');
+  const dropped = auditModule.readRestRows(root);
+  assert.equal(
+    dropped.some((/** @type {{ mount: string }} */ row) => row.mount === '/api/oauth/authorize'),
+    false,
+    'a dropped module must remove its rows from the audit reading',
+  );
+  assert.ok(dropped.some((/** @type {{ mount: string }} */ row) => row.mount === '/api/oauth'));
+});
+
 test('the static gate ordering check is load-bearing', () => {
   const tasks = mkdtempSync(join(tmpdir(), 'security-audit-tasks-'));
   try {

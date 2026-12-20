@@ -29,6 +29,7 @@
 
 import { spawn, execFileSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -37,6 +38,7 @@ import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import Database from 'better-sqlite3';
 
 const REPO_ROOT = process.cwd();
 const TSX_CLI = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
@@ -44,6 +46,8 @@ const VITE_BIN = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const PROVISION_SCRIPT = path.join(REPO_ROOT, 'scripts', 'shared-instance', 'provision-accounts.mjs');
 
 const PASSWORD = 'ui-rest-residuals-password';
+/** The state-changing scope this run ticks for the write-consent leg; the 3.0 wire spelling. */
+const WRITE_SCOPE = 'cloudpit:navigate';
 const CHILD_READY_TIMEOUT_MS = 120_000;
 /** The shipped user router's draft scope (a session id or `project:<id>`). */
 const RESIDUAL_DRAFT_SCOPE = 'ui-rest-residuals-scope';
@@ -266,6 +270,7 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
   const logs = { provision: '', server: '', vite: '' };
   let server: ChildProcess | undefined;
   let vite: ChildProcess | undefined;
+  let callbackServer: http.Server | undefined;
   const readings: Record<string, unknown> = {
     mode: 'shared-instance',
     runner: 'playwright chromium, four real browser contexts (owner, writer-a, writer-b, reader)',
@@ -313,6 +318,13 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
         SERVER_PORT: String(serverPort),
         JWT_SECRET: 'ui-rest-residuals-jwt-secret',
         SHARED_INSTANCE_SESSION_SECRET: 'ui-rest-residuals-session-secret',
+        // The OAuth consent flow this spec drives end to end (registered client,
+        // consent context/decision, code exchange, `/mcp` read tool). Same switches
+        // playwright.config.ts injects for the connected-apps criterion.
+        MCP_ENABLED: 'true',
+        MCP_OAUTH_ENABLED: 'true',
+        MCP_DCR: 'open',
+        PUBLIC_BASE_URL: serverUrl,
       }),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
@@ -422,6 +434,214 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
       "writer-b must not see writer-a's draft",
     ).toBe(false);
 
+    // 7. OAuth consent and connected apps (gap-shared-instance-oauth-consent-and-app-
+    //    surfaces-inventory). A Google-like client is registered through the real DCR
+    //    endpoint; the Writer drives the consent screen through the shipped shared-instance
+    //    login, a read-only allow mints a code, the code exchanges at /oauth/token, and the
+    //    token authenticates a read tool at /mcp. Nothing about authorization is stubbed.
+    const withDb = <T>(run: (db: Database.Database) => T): T => {
+      const database = new Database(dbPath);
+      database.pragma('busy_timeout = 10000');
+      try {
+        return run(database);
+      } finally {
+        database.close();
+      }
+    };
+    const writerUserId = Number(
+      (withDb((db) => db.prepare("SELECT id FROM users WHERE username = 'writer-a'").get()) as { id: number }).id,
+    );
+    const countAuthorizationCodes = (): number =>
+      (withDb((db) => db.prepare('SELECT COUNT(*) AS n FROM oauth_authorization_codes').get()) as { n: number }).n;
+    const base64url = (value: crypto.BinaryLike): string =>
+      Buffer.from(value as string).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+    type Arrival = { url: string; params: Record<string, string> };
+    let arrival: { promise: Promise<Arrival>; settle: (value: Arrival) => void };
+    const armArrival = (): void => {
+      let settle: (value: Arrival) => void = () => undefined;
+      const promise = new Promise<Arrival>((resolve) => { settle = resolve; });
+      arrival = { promise, settle };
+    };
+    const waitForArrival = (label: string): Promise<Arrival> => {
+      const timeout = new Promise<never>((_resolve, reject) => {
+        setTimeout(() => reject(new Error(`${label}: the browser never reached the callback`)), 20_000);
+      });
+      return Promise.race([arrival.promise, timeout]);
+    };
+
+    armArrival();
+    let callbackPort = 0;
+    callbackServer = http.createServer((request, response) => {
+      const url = new URL(request.url ?? '/', `http://127.0.0.1:${callbackPort}`);
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>callback</title>received');
+      arrival.settle({ url: url.toString(), params: Object.fromEntries(url.searchParams.entries()) });
+    });
+    await new Promise<void>((resolve) => callbackServer!.listen(0, '127.0.0.1', resolve));
+    const boundAddress = callbackServer.address();
+    if (boundAddress === null || typeof boundAddress === 'string') throw new Error('the callback listener did not bind');
+    callbackPort = boundAddress.port;
+    const redirectUri = `http://127.0.0.1:${callbackPort}/callback`;
+
+    const registration = await fetch(`${serverUrl}/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Shared Instance Consent App',
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    const registrationBody = (await registration.json()) as { client_id?: string };
+    expect(registration.status, `DCR registration (${JSON.stringify(registrationBody)})`).toBe(201);
+    const clientId = String(registrationBody.client_id);
+    expect(clientId.length, 'DCR returned a client id').toBeGreaterThan(0);
+
+    const codeVerifier = base64url(crypto.randomBytes(32));
+    const state = 'shared-instance-consent-state';
+    const authorizeQuery = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      state,
+      code_challenge: base64url(crypto.createHash('sha256').update(codeVerifier).digest()),
+      code_challenge_method: 'S256',
+    }).toString();
+
+    // (AC4) The server's authorization endpoint validates and 302s to the SPA consent route.
+    const authorizeHop = await fetch(`${serverUrl}/oauth/authorize?${authorizeQuery}`, { redirect: 'manual' });
+    const authorizeLocation = authorizeHop.headers.get('location') ?? '';
+    expect(authorizeHop.status, 'GET /oauth/authorize').toBe(302);
+    expect(authorizeLocation.startsWith('/oauth/consent?'), 'the hop lands on the consent route').toBe(true);
+
+    const writerPage = sessions['writer-a']!.page;
+    await writerPage.goto(`${clientUrl}/oauth/consent?${authorizeQuery}`, { waitUntil: 'domcontentloaded' });
+    await expect(writerPage.getByTestId('consent-client-name')).toBeVisible({ timeout: CHILD_READY_TIMEOUT_MS });
+    expect(new URL(writerPage.url()).pathname, 'the Writer lands on the consent page, not an error page').toBe('/oauth/consent');
+
+    // (AC4) The Writer's cookie session resolves a 200 consent context, not UNCLASSIFIED/403.
+    const contextReading = await writerPage.evaluate(async (search) => {
+      const response = await fetch(`/api/oauth/authorize/context${search}`, { credentials: 'include' });
+      return { status: response.status, body: await response.json() as Record<string, unknown> };
+    }, `?${authorizeQuery}`);
+    expect(contextReading.status, 'GET /api/oauth/authorize/context').toBe(200);
+
+    // (AC4) Read-only allow: no password, mints a code the callback receives with state.
+    armArrival();
+    await expect(writerPage.getByTestId('consent-allow')).toBeEnabled({ timeout: 20_000 });
+    await writerPage.getByTestId('consent-allow').click();
+    const allowedArrival = await waitForArrival('(AC4) read-only allow');
+    expect(allowedArrival.params.state).toBe(state);
+    expect(allowedArrival.params.code).toBeTruthy();
+    const readCode = String(allowedArrival.params.code);
+
+    const exchange = await fetch(`${serverUrl}/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: readCode,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+      }),
+    });
+    const tokens = (await exchange.json()) as { access_token?: string; token_type?: string };
+    expect(exchange.status, 'POST /oauth/token').toBe(200);
+    const accessToken = String(tokens.access_token);
+    expect(accessToken.length, 'the token endpoint returned an access token').toBeGreaterThan(0);
+
+    // (AC4) The minted token authenticates a READ tool at /mcp (tools/list).
+    const mcpResponse = await fetch(`${serverUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    const mcpText = await mcpResponse.text();
+    expect(mcpResponse.status, `POST /mcp tools/list (${mcpText.slice(0, 160)})`).toBe(200);
+    expect(mcpText).toContain('"result"');
+
+    // (AC4) The grant belongs to the signed-in Writer.
+    const grant = withDb((db) =>
+      db.prepare('SELECT user_id, client_id, scopes FROM oauth_grants WHERE client_id = ? ORDER BY id DESC LIMIT 1')
+        .get(clientId),
+    ) as { user_id: number; client_id: string; scopes: string } | undefined;
+    expect(grant, 'a grant row exists for the registered client').toBeTruthy();
+    expect(Number(grant!.user_id), 'the grant belongs to the signed-in Writer').toBe(writerUserId);
+
+    // (AC5) Write-scope consent: the Writer's OWN password mints a code.
+    await writerPage.waitForLoadState('load', { timeout: 15_000 }).catch(() => undefined);
+    await writerPage.goto(`${clientUrl}/oauth/consent?${authorizeQuery}`, { waitUntil: 'domcontentloaded' });
+    await expect(writerPage.getByTestId('consent-client-name')).toBeVisible({ timeout: CHILD_READY_TIMEOUT_MS });
+    // Capture the Writer's own cookie + tab CSRF once: the empty-password control below is
+    // a plain HTTP request, so it never depends on the page surviving a consent redirect.
+    const writerSession = sessions['writer-a']!;
+    const writerCookie = (await writerSession.context.cookies())
+      .filter((cookie) => cookie.name === 'cp_shared_session')
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join('; ');
+    const writerCsrf = await writerPage.evaluate(() => sessionStorage.getItem('shared-instance-csrf'));
+    expect(writerCookie.length, 'the Writer session cookie').toBeGreaterThan(0);
+    expect(writerCsrf, 'the Writer tab CSRF token').toBeTruthy();
+    await writerPage.locator(`[data-testid="consent-scope"][data-scope="${WRITE_SCOPE}"] input[type=checkbox]`).check();
+    await writerPage.getByTestId('consent-password').fill(PASSWORD);
+    armArrival();
+    await expect(writerPage.getByTestId('consent-allow')).toBeEnabled({ timeout: 20_000 });
+    await writerPage.getByTestId('consent-allow').click();
+    const writeArrival = await waitForArrival('(AC5) password-confirmed write allow');
+    expect(writeArrival.params.code).toBeTruthy();
+    expect(writeArrival.params.state).toBe(state);
+
+    // (AC5) An empty password is 401 and mints no authorization code.
+    const codesBefore = countAuthorizationCodes();
+    const emptyPassword = await fetch(`${serverUrl}/api/oauth/authorize/decision`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: writerCookie,
+        ...(writerCsrf === null ? {} : { 'x-csrf-token': writerCsrf }),
+      },
+      body: JSON.stringify({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        state,
+        action: 'allow',
+        scopes: [WRITE_SCOPE],
+        password: '',
+      }),
+    });
+    const emptyPasswordBody = await emptyPassword.text();
+    expect(emptyPassword.status, 'an empty password is refused 401').toBe(401);
+    expect(emptyPasswordBody).toContain('invalid_credentials');
+    expect(countAuthorizationCodes(), 'a refused confirmation mints no code').toBe(codesBefore);
+
+    // (AC4) None of these paths was ever refused as UNCLASSIFIED in the server log.
+    const unclassified = logs.server
+      .split('\n')
+      .filter((line) => line.includes('route-unclassified') && /oauth\/authorize|settings\/oauth/.test(line));
+    expect(unclassified, 'the consent/connected-app paths must never be UNCLASSIFIED').toEqual([]);
+
+    readings.oauthConsent = {
+      authorizeHopStatus: authorizeHop.status,
+      authorizeLocation,
+      contextStatus: contextReading.status,
+      callbackCodeLength: readCode.length,
+      callbackState: allowedArrival.params.state,
+      tokenExchangeStatus: exchange.status,
+      mcpToolsListStatus: mcpResponse.status,
+      grantUserId: grant === undefined ? null : Number(grant.user_id),
+      writerUserId,
+      writeScopeCodePresent: Boolean(writeArrival.params.code),
+      emptyPasswordStatus: emptyPassword.status,
+      authorizationCodesDelta: countAuthorizationCodes() - codesBefore,
+      unclassifiedLines: unclassified,
+    };
+
     readings.perRole = perRole;
     readings.isolation = {
       ownPreferences: ownPrefs,
@@ -443,6 +663,9 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
   } finally {
     for (const session of Object.values(sessions)) {
       await session?.context.close().catch(() => undefined);
+    }
+    if (callbackServer !== undefined) {
+      await new Promise<void>((resolve) => callbackServer!.close(() => resolve()));
     }
     killGroup(vite);
     killGroup(server);

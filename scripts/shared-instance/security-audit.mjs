@@ -46,6 +46,8 @@ const DEFAULT_ROOT = resolve(HERE, '..', '..');
 const INVENTORY_REL = 'docs/security/shared-instance-entry-inventory.json';
 const CONFIG_REL = '.quay/config.yml';
 const REST_INVENTORY_REL = 'server/modules/auth/shared-instance/rest-inventory.ts';
+const REST_GROUPS_REL = 'server/modules/auth/shared-instance/rest-inventory.groups.ts';
+const SHARED_INSTANCE_DIR = 'server/modules/auth/shared-instance';
 const HTTP_WIRING_REL = 'server/http-routes-wiring.ts';
 const WEBSOCKET_WIRING_REL = 'server/websocket-wiring.ts';
 const MCP_WIRING_REL = 'server/mcp-gateway-oauth-wiring.ts';
@@ -387,27 +389,47 @@ function readInventory(path) {
 }
 
 /**
+ * The files that together hold the runtime REST rows: the main inventory plus
+ * every row module it composes. The module list is read from the groups file, so
+ * the audit follows the SAME composition `rest-inventory.ts` spreads into
+ * `compile()`. Dropping a module import therefore makes the audit see fewer rows
+ * (and report the affected mount as unmapped) instead of silently default-denying.
+ * @param {string} root @returns {string[]}
+ */
+export function restInventorySources(root) {
+  const groupsPath = join(root, REST_GROUPS_REL);
+  if (!existsSync(groupsPath)) throw new Error(`REST row groups missing: ${REST_GROUPS_REL}`);
+  const files = [REST_INVENTORY_REL];
+  for (const match of readFileSync(groupsPath, 'utf8').matchAll(/from\s+'\.\/(rest-inventory[^']*)\.js'/g)) {
+    files.push(`${SHARED_INSTANCE_DIR}/${match[1]}.ts`);
+  }
+  return [...new Set(files)];
+}
+
+/**
  * Parses the REST inventory rows from source so the audit reads the runtime table
- * itself instead of keeping a second copy.
+ * itself instead of keeping a second copy. It walks the composed row modules (the
+ * main file plus the groups file's imports), matching the runtime composition.
  * @param {string} root @returns {RestRow[]}
  */
-function readRestRows(root) {
-  const path = join(root, REST_INVENTORY_REL);
-  if (!existsSync(path)) throw new Error(`REST inventory missing: ${REST_INVENTORY_REL}`);
-  const source = readFileSync(path, 'utf8');
+export function readRestRows(root) {
   const rows = [];
   const pattern =
     /\[\s*'([^']+)',\s*'([^']+)',\s*'([^']+)',\s*'(read|write|middleware|mixed|static)',\s*(null|'[^']+')(?:,\s*'([^']+)')?(?:,\s*'([^']+)')?\s*\]/g;
-  for (const match of source.matchAll(pattern)) {
-    rows.push({
-      mount: match[1],
-      method: match[2],
-      pattern: match[3],
-      operationClass: match[4],
-      operation: match[5] === 'null' ? null : match[5].slice(1, -1),
-      guard: match[6] ?? 'authorize',
-      surface: match[7] ?? 'rest',
-    });
+  for (const rel of restInventorySources(root)) {
+    const path = join(root, rel);
+    if (!existsSync(path)) throw new Error(`REST inventory module missing: ${rel}`);
+    for (const match of readFileSync(path, 'utf8').matchAll(pattern)) {
+      rows.push({
+        mount: match[1],
+        method: match[2],
+        pattern: match[3],
+        operationClass: match[4],
+        operation: match[5] === 'null' ? null : match[5].slice(1, -1),
+        guard: match[6] ?? 'authorize',
+        surface: match[7] ?? 'rest',
+      });
+    }
   }
   if (rows.length === 0) throw new Error('REST inventory rows not parsed: the source shape changed');
   return rows;
