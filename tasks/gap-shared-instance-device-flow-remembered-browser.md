@@ -64,3 +64,11 @@ Worktree `gap-shared-instance-device-flow-remembered-browser`, committed impleme
 - src/modules/auth/tests/browserSessionDeviceAuthorization.test.tsx
 - server/modules/auth/tests/shared-instance-browser-session.test.ts
 - docs/security/shared-instance.md
+
+## Blocker
+
+**2026-12-20T23:50:17.674Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget server/modules/auth/shared-instance/browser-session-device-flow.ts 基线外→263 — 新文件不得超过 260 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：a4afee34-1090-4316-905c-db7d1a1f1f3e
