@@ -48,6 +48,12 @@ const REQUIRED_EXPORTS = [
 ];
 const PROBE_DIRECTORY = 'modules/__engineering_case_placement_probe__';
 
+/**
+ * @param {string} root
+ * @param {string} relative
+ * @param {string[]} notEvaluated
+ * @returns {any}
+ */
 function readJson(root, relative, notEvaluated) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, relative), 'utf8'));
@@ -57,6 +63,11 @@ function readJson(root, relative, notEvaluated) {
   }
 }
 
+/**
+ * @param {string} root
+ * @param {string} relative
+ * @returns {string | null}
+ */
 function readText(root, relative) {
   try {
     return fs.readFileSync(path.join(root, relative), 'utf8');
@@ -65,15 +76,25 @@ function readText(root, relative) {
   }
 }
 
-/** Matches the architecture ratchet's own counter, so the printed reading is the gated one. */
+/**
+ * Matches the architecture ratchet's own counter, so the printed reading is the gated one.
+ * @param {string} text
+ * @returns {number}
+ */
 function lineCount(text) {
   return text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 }
 
-/** Every directory under `server/modules` that directly holds a scanned (non-test) source file. */
+/**
+ * Every directory under `server/modules` that directly holds a scanned (non-test) source file.
+ * @param {string} root
+ * @returns {string[]}
+ */
 function moduleDirectories(root) {
   const base = path.join(root, 'server', 'modules');
+  /** @type {string[]} */
   const found = [];
+  /** @param {string} absolute @returns {void} */
   const walk = (absolute) => {
     let entries;
     try {
@@ -97,16 +118,27 @@ function moduleDirectories(root) {
   return found.sort();
 }
 
-/** The pure rule: measured module directories minus the registered set. */
+/**
+ * The pure rule: measured module directories minus the registered set.
+ * @param {string[]} measured
+ * @param {string[]} registered
+ * @returns {string[]}
+ */
 function unregisteredModuleDirectories(measured, registered) {
   const known = new Set(registered);
   return measured.filter((directory) => !known.has(directory));
 }
 
-/** @returns {{ violations: string[], notEvaluated: string[], readings: Record<string,string> }} */
+/**
+ * @param {string} root
+ * @returns {{ violations: string[], notEvaluated: string[], readings: Record<string, string> }}
+ */
 function check(root) {
+  /** @type {string[]} */
   const violations = [];
+  /** @type {string[]} */
   const notEvaluated = [];
+  /** @type {Record<string, string>} */
   const readings = {};
 
   // ── owner module + contract file ───────────────────────────────────────────────
