@@ -2,7 +2,7 @@
 id: gap-shared-instance-live-mcp-browser-session
 title: Drive an isolated headless MCP browser against a user-authorized live
   shared-instance origin
-status: ready
+status: done
 labels:
   - gap
   - defect
