@@ -1,7 +1,7 @@
 ---
 id: gap-durable-command-receipt-restart-persistence
 title: 持久化 command receipt 并实现旧 boot unknown adjudication
-status: todo
+status: ready
 labels:
   - gap
 parent: null
