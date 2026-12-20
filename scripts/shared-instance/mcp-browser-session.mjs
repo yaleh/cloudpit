@@ -1479,7 +1479,7 @@ function browserSnippet({ url, challenge }) {
   return `(async () => {
   // The shared-instance login writes the per-tab CSRF copy to sessionStorage
   // under the app's key (src/shared/authToken.ts).
-  const csrf = sessionStorage.getItem('shared-instance-csrf') || '';
+  const csrf = sessionStorage.getItem(${JSON.stringify(CSRF_STORAGE_KEY)}) || '';
   const granted = await fetch('/api/shared-instance/browser-session/grant', {
     method: 'POST', credentials: 'include',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: '{}',
