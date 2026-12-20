@@ -45,6 +45,14 @@ export const KNOWLEDGE_NO_DELIVERY_RECORD_REASON =
 export const KNOWLEDGE_DELIVERY_NOT_IN_LEDGER_REASON =
   'the resident delivery ledger does not hold this delivery, so the send it names cannot be confirmed';
 
+/** Why a chain is unknown when the durable command receipt does not hold the delivery (AC-549). */
+export const KNOWLEDGE_DURABLE_RECEIPT_MISSING_REASON =
+  'the durable command receipt does not hold this delivery, so the accepted correlation cannot be proven from the durable store';
+
+/** Why a chain is unknown when the receipt never left the pre-dispatch `accepted` state. */
+export const KNOWLEDGE_DURABLE_RECEIPT_NOT_DISPATCHED_REASON =
+  'the durable command receipt never dispatched this delivery, so the accepted correlation is inconsistent';
+
 /** The action-permission sentence every delivery reading carries. */
 export const KNOWLEDGE_ACTION_PERMISSION_REASON =
   'a peer reply proves the peer answered; it is not an authorization for any further action — the authorization scope remains the fleet human authorization reference';
@@ -66,6 +74,15 @@ export type SessionControlPeerDeliveryDeps = {
   ledger: Pick<ISessionControlLedger, 'readDeliveryCorrelation'>;
   /** The resident ledger's by-id reading; a null is a delivery this process cannot confirm. */
   deliveries: { lookupById(deliveryId: string): SessionControlDeliveryEntry | null };
+  /**
+   * The durable command receipt's by-delivery reading (AC-549), when the mount carries
+   * one. The chain is confirmed only when the durable receipt holds the SAME delivery id
+   * the accepted-send record names and it really dispatched: one store, never a second
+   * ledger. Deliberately a READ-ONLY projection — this reader cannot write a receipt.
+   */
+  receipts?: {
+    findByDeliveryId(deliveryId: string): { state: string } | null;
+  };
   sessions: {
     getSessionById(sessionId: string): { session_id: string } | null;
     fetchHistory(
@@ -154,8 +171,19 @@ export async function readPeerDeliveryCorrelation(
     );
   }
 
-  if (deps.sessions.getSessionById(record.sourceSessionId) === null) {
-    readErrors.push({
+  // AC-549: the SAME accepted correlation must exist in the durable command store. This is
+  // a read against the store the control service wrote at accept time; it never writes one.
+  if (deps.receipts !== undefined) {
+    const receipt = deps.receipts.findByDeliveryId(record.deliveryId);
+    if (receipt === null) {
+      return unknownChain(KNOWLEDGE_DURABLE_RECEIPT_MISSING_REASON, unknown, readErrors);
+    }
+    if (receipt.state === 'accepted') {
+      return unknownChain(KNOWLEDGE_DURABLE_RECEIPT_NOT_DISPATCHED_REASON, unknown, readErrors);
+    }
+  }
+
+  if (deps.sessions.getSessionById(record.sourceSessionId) === null) {    readErrors.push({
       source: 'sessions.db',
       message: `the saved source session "${record.sourceSessionId}" is not in the session store`,
     });

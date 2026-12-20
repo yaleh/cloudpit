@@ -126,6 +126,7 @@
 5726	server/modules/websocket/tests/chat-run-by-id.test.ts
 5708	server/modules/mcp-gateway/tests/mcp-session-host-control.test.ts
 5698	server/modules/providers/tests/claude-resident-peer-name-refresh.test.ts
+5600	server/modules/command-receipts/tests/durable-command-receipt-control-wiring.test.ts
 5535	server/modules/providers/tests/claude-session-title-mirror.test.ts
 5504	server/modules/providers/tests/codex-session-provider-binding.test.ts
 5456	server/modules/mcp-gateway/tests/mcp-pending-interaction.test.ts

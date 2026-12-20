@@ -19,6 +19,10 @@ import { quayService } from './modules/quay/index.js';
 import { sessionHostManager } from './modules/session-hosts/index.js';
 import { createSessionControlLedger, createSessionControlPeerDelivery } from './modules/context-events/index.js';
 import {
+    createCommandReceiptReadPort,
+    createDurableCommandReceiptRepository,
+} from './modules/command-receipts/index.js';
+import {
     buildRunGet,
     createUiOpenSessionRateLimiter,
     resolveClientName,
@@ -53,17 +57,14 @@ export function createMcpControlDeps(input: {
         buildInfo: BUILD_INFO,
         runningVersion: RUNNING_VERSION,
     } = input;
-// gap-mcp-ui-open-session: the ONE navigation service for this process, built
-// HERE rather than taken from the websocket module's default instance — because
-// its `recordApplied` seam is the last-opened writer and that writer lives in
-// this composition root. The pointer moves only when a BROWSER reports it
-// APPLIED the navigation (the user pressed 跳转, or the device's policy
-// auto-navigates); a declined, ignored or unanswered navigation never records
-// one. The same instance is handed to the WebSocket gateway (which routes the
-// `ui.navigate_ack` / `ui.navigate_result` frames into it), to the MCP
-// `ui_open_session` tool (which writes through it) and to `ui_visible_context`
-// (which reads its log back), so one instruction and its later verdict are
-// looked up in the same table.
+// gap-mcp-ui-open-session: the ONE navigation service for this process, built HERE rather than
+// taken from the websocket module's default instance — because its `recordApplied` seam is the
+// last-opened writer and that writer lives in this composition root. The pointer moves only when a
+// BROWSER reports it APPLIED (the user pressed 跳转, or the device's policy auto-navigates); a
+// declined, ignored or unanswered navigation never records one. The same instance is handed to the
+// WebSocket gateway (which routes the `ui.navigate_ack` / `ui.navigate_result` frames into it), to
+// the MCP `ui_open_session` tool (which writes through it) and to `ui_visible_context` (which reads
+// its log back), so one instruction and its later verdict are looked up in the same table.
 const uiNavigations = createUiNavigationService({
     listTargets: (deviceId) => uiClientRegistry.listUiClientTargets(deviceId),
     recordApplied: (sessionId, at) => uiLastOpenedSessionService.recordOpenedSession(sessionId, at),
@@ -74,15 +75,13 @@ const uiNavigations = createUiNavigationService({
 // by that construction would start empty on every call and throttle nothing.
 const uiOpenSessionRateLimiter = createUiOpenSessionRateLimiter();
 
-// gap-mcp-ui-open-session / gap-mcp-ui-focus-turn-show-diff-open-task: the deps
-// bag every `ui_*` navigation tool answers from. ONE object, spread into all four
-// tools below, so `ui_open_session`, `ui_focus_turn`, `ui_show_diff` and
-// `ui_open_task` cannot drift into different device rosters, throttles or
-// requester names. `listUiClients` is the same roster `ui_clients_list` publishes;
-// `uiNavigations.navigate` is the same table the ack/result frames are routed
-// into; `resolveClientName` is the gateway's ONE principal-name resolution (the
-// one the write notifications name their caller with), so the confirmation bar
-// tells the user WHO asked instead of blanking on a personal access token.
+// gap-mcp-ui-open-session / gap-mcp-ui-focus-turn-show-diff-open-task: the deps bag every `ui_*`
+// navigation tool answers from. ONE object, spread into all four tools below, so `ui_open_session`,
+// `ui_focus_turn`, `ui_show_diff` and `ui_open_task` cannot drift into different device rosters,
+// throttles or requester names. `listUiClients` is the same roster `ui_clients_list` publishes;
+// `uiNavigations.navigate` is the same table the ack/result frames are routed into; `resolveClientName`
+// is the gateway's ONE principal-name resolution (the one the write notifications name their caller
+// with), so the confirmation bar tells the user WHO asked instead of blanking on a personal access token.
 const uiNavigationToolDeps: UiNavigationToolDeps = {
     listUiClients,
     navigate: (request) => uiNavigations.navigate(request),
@@ -90,21 +89,23 @@ const uiNavigationToolDeps: UiNavigationToolDeps = {
     resolveClientName,
 };
 
-// The services `run_get` (AC-248) and the bounded-wait half of `session_send`
-// (AC-249) answer from: the process run registry, the activity store, the
-// providers' sessions history reader, and the wall clock plus a real sleeper.
-// Bound to one object because both tools read the identical services, and a
-// second copy would be two things to keep in step.
+// AC-549: the durable command facts for this process. `run_get` and the peer-delivery arm read the SAME table the decorated control service writes at accept time (one store).
+const durableCommandReceipts = createDurableCommandReceiptRepository({ bootId: BOOT_ID });
+const commandReceiptReads = createCommandReceiptReadPort(durableCommandReceipts);
+
+// The services `run_get` (AC-248) and the bounded-wait half of `session_send` (AC-249)
+// answer from: the process run registry, the activity store, the providers' sessions
+// history reader, and the wall clock plus a real sleeper. Bound to one object because both
+// tools read the identical services, and a second copy would be two things to keep in step.
 //
-// It carries the run registry explicitly because the VOICE control plane
-// (AC-312) reaches this object through `createVoiceRealtimeLiveExecutor`, which
-// takes the FULL deps — not `createMcpGatewayModule`'s input, which fills
-// `runs` from the websocket barrel. The gateway is handed the same object and
-// overlays the identical `chatRunRegistry`, so both callers read one registry.
+// It carries the run registry explicitly because the VOICE control plane (AC-312) reaches
+// this object through `createVoiceRealtimeLiveExecutor`, which takes the FULL deps — not
+// `createMcpGatewayModule`'s input, which fills `runs` from the websocket barrel. The
+// gateway is handed the same object and overlays the identical `chatRunRegistry`, so both
+// callers read one registry.
 //
-// Defined HERE, above the WebSocket server rather than beside the gateway mount
-// below, because the voice handler is constructed before the gateway mount. One
-// object, two callers.
+// Defined HERE, above the WebSocket server rather than beside the gateway mount below,
+// because the voice handler is constructed before the gateway mount. One object, two callers.
 const mcpRunGetDeps: McpRunGetDeps = {
     runs: chatRunRegistry,
     activity: activityStore,
@@ -113,22 +114,21 @@ const mcpRunGetDeps: McpRunGetDeps = {
     // by a `deliveryId` as well as a `runId` (SPEC §8.2). Reached through the
     // providers barrel because the driver cannot import the registry back.
     deliveries: { lookupById: lookupResidentDeliveryById },
+    receipts: commandReceiptReads,
     now: () => Date.now(),
     sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     bootId: () => BOOT_ID,
 };
 
-// The MCP deps bags the VOICE control plane (GOAL-031 / AC-312) and the MCP
-// gateway both need. They live here, above the WebSocket server, because the
-// `/voice-realtime` handler below is constructed before the gateway mount, and
-// because the whole point of AC-312 is that voice reaches the SAME services a
-// direct MCP call does: one control plane, one registry, one approval table.
-// Each bag is a named const rather than an inline literal so the two call sites
-// cannot drift into two rosters of the same process-wide services.
+// The MCP deps bags the VOICE control plane (GOAL-031 / AC-312) and the MCP gateway both need.
+// They live here, above the WebSocket server, because the `/voice-realtime` handler below is
+// constructed before the gateway mount, and because the whole point of AC-312 is that voice
+// reaches the SAME services a direct MCP call does: one control plane, one registry, one approval
+// table. Each bag is a named const rather than an inline literal so the two call sites cannot
+// drift into two rosters of the same process-wide services.
 
-// gap-mcp-ui-visible-context / gap-mcp-ui-open-session: the connected browsers,
-// the round trip that asks them what they are showing, and the navigation table
-// the ack/result frames are routed into.
+// gap-mcp-ui-visible-context / gap-mcp-ui-open-session: the connected browsers, the round trip
+// that asks them what they are showing, and the navigation table the ack/result frames route into.
 const mcpUiVisibleContextDeps: McpUiVisibleContextDeps = {
     listUiClients,
     requestUiState: (options) => uiStateRequestService.requestUiState(options),
@@ -140,18 +140,18 @@ const sessionControlLedger = createSessionControlLedger({ bootId: BOOT_ID });
 const sessionControlPeerDelivery = createSessionControlPeerDelivery({
     ledger: sessionControlLedger,
     deliveries: { lookupById: lookupResidentDeliveryById },
+    receipts: commandReceiptReads,
     sessions: {
         getSessionById: (sessionId: string) => sessionsDb.getSessionById(sessionId),
         fetchHistory: (sessionId, options) => sessionsService.fetchHistory(sessionId, options),
     },
 });
 
-// The read tools' deps (AC-248 and siblings): every reader `registerMcpReadTools`
-// installs is rebuilt from these. The voice executor exposes the same six tools
-// to the model, so it is handed the same bag rather than a second one — which is
-// why `projects` and `runs` are stated here rather than left to
-// `createMcpGatewayModule`'s fill: the executor takes the full deps, and the
-// gateway overlays these two with the identical values.
+// The read tools' deps (AC-248 and siblings): every reader `registerMcpReadTools` installs is
+// rebuilt from these. The voice executor exposes the same six tools to the model, so it is handed
+// the same bag rather than a second one — which is why `projects` and `runs` are stated here rather
+// than left to `createMcpGatewayModule`'s fill: the executor takes the full deps, and the gateway
+// overlays these two with the identical values.
 const mcpReadToolDeps: McpReadToolDeps = {
     // gap-mcp-session-get-past-recents-page-and-small-envelope-defects: the
     // gateway projects a session read by id through `toSessionRow`; it needs the
