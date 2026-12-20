@@ -64,6 +64,7 @@ depends_on:
 - `src/shared/tests/settingsTabs.test.ts`
 - `src/modules/settings/tests/settingsSidebarOrder.test.tsx` (new)
 - `src/modules/settings/tests/settingsSidebarLocales.test.tsx` (new)
+- `src/modules/command-palette/tests/settingsTabCommands.test.tsx` (the palette label test; zh-CN now translates every mainTabs entry, so its untranslated-default assertion must follow)
 - `e2e/settings-sidebar-reachability.spec.ts` (new)
 - `playwright.config.ts`
 - `README.md`
@@ -106,3 +107,12 @@ depends_on:
 - 附加读数：`registry-bare-filename-scan --check` exit 1，其 canary carrier 固定为 quay 源码树的 `plugin/scripts/quay-deliver.ts`（本工作区无此树）⇒ 按共享教训记 not-applicable，不伪造 carrier。
 - ADR-007 记录：
 该轴仍暗,理由:本任务只重排 leaf 注册表条目并改设置侧栏渲染，未新增模块导入边，本会话未运行 archguard 图分析，故无 L_D/L_G 读数。
+- 2026-12-20（续做轮）：上一轮 suite 红 `src/modules/command-palette/tests/settingsTabCommands.test.tsx` 是本任务引入的真红——该测试断言 zh-CN 的 `mainTabs.thisDevice` 未翻译、回退英文默认 `This device`，而本任务 AC2 要求 12 locale 全部翻译（zh-CN = `本设备` / `远程访问`）。按新意图更新该测试的两条断言并保留「不出现裸 key」不变量；`npx vitest run src/modules/command-palette/tests/settingsTabCommands.test.tsx` → 3 tests passed。
+
+## Blocker
+
+**2026-12-20T03:05:17.562Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - src/modules/command-palette/tests/settingsTabCommands.test.tsx: AssertionError: expected 'Settings: 本设备' to contain 'This device' [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/command-palette/tests/settingsTabCommands.test.tsx changed=-]
+- run_id：wk-prod-anchor
+- session_id：c476ff5c-7cd4-477f-83a8-ff9a85f05d87
