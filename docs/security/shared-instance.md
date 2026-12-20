@@ -1,10 +1,15 @@
-# Shared Instance: opt-in multi-user mode
+# Shared Instance: multi-user mode
 
-Cloudpit ships as a **single-user** install: the first registration creates one account and every
-request is scoped to it. Shared Instance is an **opt-in** mode on the same SQLite file that adds
-three local roles — Reader, Writer and Owner — behind one server-side authorization gate. Nothing
-in this page is enabled by default, and no project ACL, workspace, tenant partition or Pitlane is
-part of the mode.
+Cloudpit is moving to a **shared multi-user workspace** as its default (ADR-008): one SQLite file,
+three local roles — Reader, Writer and Owner — behind one server-side authorization gate. Projects,
+sessions, historical transcripts and live output are **shared**; there is no per-user project or
+session visibility ACL, and no project ACL, workspace, tenant partition or Pitlane is part of the
+mode. Only personal state (tokens, credentials, drafts, preferences, notifications) is isolated per
+account.
+
+> **Decision vs running code.** This page states the decision recorded in ADR-008. Until the
+> default-flip task in GOAL-070 lands, the running code still resolves an unset `SHARED_INSTANCE`
+> to single-user; the table below keeps both readings separate on purpose.
 
 - Enablement and operating steps: [Shared Instance operations](../operations/shared-instance.md)
 - The independent entry audit and its negative controls:
@@ -14,24 +19,48 @@ part of the mode.
 
 ## Enablement
 
-| `SHARED_INSTANCE` | Mode |
-| --- | --- |
-| unset, empty, `0`, `false`, anything else | single-user (the shipped default) |
-| `1` or `true` (trimmed, case-insensitive) | shared instance |
+| `SHARED_INSTANCE` | Mode (ADR-008 decision) | Running code today |
+| --- | --- | --- |
+| unset, empty, anything else | **multi-user (default)** | single-user |
+| `1` or `true` (trimmed, case-insensitive) | multi-user | shared instance |
+| `0` or `false` (trimmed, case-insensitive) | single-user escape hatch, at least one release | single-user |
 
 The switch is read by `isSharedInstanceEnabled()` in
 `server/modules/auth/shared-instance/mode.ts` on every call, so it must be set on the **server
 process**. It is not a UI toggle and it cannot be turned on per request.
 
+**Session secret.** Multi-user cookies and browser-session tickets are signed with an HMAC key
+that must come from an explicit `SHARED_INSTANCE_SESSION_SECRET`. The decision removes the legacy
+`JWT_SECRET` fallback: an unset secret is a startup error in multi-user mode, not a silent reuse of
+the JWT key. (The running code still falls back today; the flip task changes it.)
+
 When the mode is off, `mountSharedInstanceRestGate` mounts nothing
 (`server/modules/auth/shared-instance-rest-wiring.ts`) and the existing JWT middleware, login flow,
-writes and absence of CSRF are byte-for-byte what they were.
+writes and absence of CSRF are byte-for-byte what they were. That is the escape-hatch path, not the
+default.
 
-## First Owner and account provisioning
+## Shared workspace, personal state
+
+The workspace is one shared object graph. Who may see a project, session or transcript is the role
+matrix, not a per-user filter:
+
+- Reader: browse shared projects/sessions/history/live output and necessary metadata.
+- Writer: everything a Reader may do, plus the project/session/message/file/terminal operations the
+  app already allows.
+- Owner: everything a Writer may do, plus account/role/revocation management.
+
+Personal state is the exception and is scoped to the signed-in account: CLI/MCP tokens, OAuth
+grants, API keys and credentials, drafts, notification and user preferences, and device state. A
+Reader manages their own personal state but cannot read or change another account's. There is no
+per-project role, tenant, workspace partition or cross-instance sharing.
+
+## First Owner, startup preflight and account provisioning
 
 A fresh database has no shared-instance account, and there is **no public "first account is
-Owner" route** — on an exposed host that would let anyone claim the role. Provision out of band
-with the shipped account service:
+Owner" route** — on an exposed host that would let anyone claim the role. In multi-user mode the
+server must fail closed at startup unless `DATABASE_PATH` is readable (with the additive migration
+applied) and at least one `role = 'owner'`, `status = 'active'` account exists. The failure message
+must name the provision command. Provision out of band with the shipped account service:
 
 ```bash
 node scripts/shared-instance/provision-accounts.mjs \
@@ -241,17 +270,21 @@ supported decision surfaces are the WebSocket and MCP entries above. The approva
 denied the same way until a row is declared for it — the inventory is the single place that
 decides re-exposure.
 
-## Single-user compatibility and migration
+## Single-user escape hatch and migration
 
-- Mode off: the shared-instance REST router and gate are not mounted, the WebSocket composition
-  injects no gate, no cookie is set and no CSRF header is required. The legacy JWT login, token
-  refresh and every existing write behave as before.
+- Mode off (`SHARED_INSTANCE=0`/`false`, the escape hatch): the shared-instance REST router and gate
+  are not mounted, the WebSocket composition injects no gate, no cookie is set and no CSRF header is
+  required. The legacy JWT login, token refresh and every existing write behave as before. This path
+  is kept for at least one release after the default flips; it is not a supported long-term second
+  mode.
 - The database migration only **adds columns** to the existing `users` table:
   `role TEXT NOT NULL DEFAULT 'owner'`, `status TEXT NOT NULL DEFAULT 'active'`,
   `session_version INTEGER NOT NULL DEFAULT 0`. It is idempotent; an existing single-user database
   keeps its one account and gains an `owner`/`active` row that the mode never reads while off.
 - There is no data rewrite and no second database. Disabling the mode leaves those columns in
   place, ignored.
+- **Back up `auth.db` with its `-wal` and `-shm` siblings** before a flip or rollback: a copy of the
+  main file alone can miss writes still in the WAL.
 - A pre-existing single-user row is **accepted as a shared-instance login**: both login paths
   verify through one composite password verifier (`server/modules/auth/password/`) that accepts the
   legacy bcrypt (`$2a$`/`$2b$`/`$2y$`) format and the `scrypt$...` format written by
@@ -259,14 +292,17 @@ decides re-exposure.
   is read-only and does **not** automatically rehash a bcrypt row — whether and when to upgrade is
   an explicit decision left to a later step. Switching a live bcrypt database to
   `SHARED_INSTANCE=1` therefore no longer locks the original Owner out.
-- A legacy JWT is not a shared-instance credential: in shared mode the protected `/api` surfaces
-  resolve only the `cp_shared_session` cookie or a CLI/MCP bearer token. `/api/auth/*` keeps its
-  existing public routes (status/register/login) so a rollback to single-user is unchanged.
+- **Legacy JWT disposition.** A legacy JWT is not a multi-user credential: in multi-user mode the
+  protected `/api` surfaces resolve only the `cp_shared_session` cookie or a CLI/MCP bearer token.
+  `/api/auth/*` keeps its public status/register/login routes only for the `SHARED_INSTANCE=0`
+  escape hatch. The flip either keeps them escape-hatch-only or retires them after the escape
+  window; either way they must never mint a credential the multi-user gate accepts.
 
 ## Explicit non-goals
 
-No project ACL, no workspace or tenant partition, no per-project roles, no cross-instance sharing,
-no Pitlane. The three roles are instance-wide, and the gate is deliberately coarse.
+No per-user project or session visibility, no project ACL, no workspace or tenant partition, no
+per-project roles, no cross-instance sharing, no Pitlane. The workspace is shared and the three
+roles are instance-wide, so the gate is deliberately coarse.
 
 ## Reproducible checks
 
@@ -277,13 +313,17 @@ node scripts/shared-instance/final-acceptance.mjs
 # The three-browser Shared Instance acceptance on its own.
 npx playwright test e2e/shared-instance-multi-browser.spec.ts
 
-# Single-user default-mode regression.
+# The single-user escape-hatch regression (SHARED_INSTANCE=0 / unset until the flip lands).
 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts
 
 # The entry audit and its negative controls.
 node scripts/shared-instance/security-audit.mjs --check --write-doc docs/security/shared-instance-audit.md
 node --test scripts/shared-instance/tests/security-audit.test.mjs
 ```
+
+The rollback rehearsal and its real readings are in
+`docs/evidence/shared-instance-default-migration/rollback-exercise.json` (and summarized in the
+[operations runbook](../operations/shared-instance.md#roll-out-the-default-flip)).
 
 The browser criterion proves server-side denial, not hidden controls: each refusal is an HTTP
 status with a stable error code (or a WebSocket `AUTHORIZATION_DENIED` frame) and each allowed
