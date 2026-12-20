@@ -7,7 +7,7 @@ import type {
   ArchitectureRendererGraph,
   ArchitectureRendererNode,
 } from '@/modules/architecture/dom/rendererContract';
-import { api, readApiJson } from '@/shared/api';
+import { ApiRequestError, api, readApiJson } from '@/shared/api';
 
 /**
  * The neighbourhood's domain names for the renderer contract's graph shapes.
@@ -234,13 +234,31 @@ export type ArchitectureGraphResult = {
 };
 
 /**
+ * The machine-readable reason a graph read failed.
+ *
+ * `cacheMissing` is the ordinary first-run state (no `.archguard` analysis yet);
+ * `cacheUnreadable` is a present-but-unusable analysis the tab must label as an
+ * analysis-data problem and offer to re-run. Both come from the server's error
+ * envelope, so the UI never has to parse a prose message to tell them apart.
+ */
+export type ArchitectureGraphErrorCause = 'cacheMissing' | 'cacheUnreadable' | 'other';
+
+/**
  * The four states `ArchitecturePanel` renders. A discriminated union, so the
  * panel can never show a graph beside an error or a stale result.
  */
 export type ArchitectureView =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | {
+      status: 'error';
+      message: string;
+      cause: ArchitectureGraphErrorCause;
+      /** The server's error code, when the response carried one. */
+      code?: string;
+      /** The recovery the server named (`analyze` / `reanalyze`), when it did. */
+      recovery?: string;
+    }
   | { status: 'loaded'; result: ArchitectureGraphResult };
 
 type UseArchitectureGraphResult = {
@@ -305,7 +323,10 @@ export function useArchitectureGraph(
   }, [queryKey]);
 
   useEffect(() => {
-    if (!projectId || !sessionId) {
+    // A project id is the only thing a read needs: passing no session asks for
+    // the project-level reading (every indexed file is a root), which is what
+    // the always-visible tab draws before a conversation is selected.
+    if (!projectId) {
       setView({ status: 'idle' });
       setRefreshing(false);
       previousRef.current = null;
@@ -313,7 +334,7 @@ export function useArchitectureGraph(
     }
 
     const requestId = (requestIdRef.current += 1);
-    const identity = `${projectId}\u0000${sessionId}`;
+    const identity = `${projectId}\u0000${sessionId ?? ''}`;
     const previous = previousRef.current;
     if (previous !== null && previous.identity === identity) {
       // Keep the drawing on screen while the new reading is computed.
@@ -335,11 +356,23 @@ export function useArchitectureGraph(
       } catch (error) {
         if (requestIdRef.current !== requestId) return;
         setRefreshing(false);
+        const requestError = error instanceof ApiRequestError ? error : null;
+        const details = (requestError?.details ?? null) as
+          | { hasArchguardCache?: boolean; recovery?: string }
+          | null;
+        const cause: ArchitectureGraphErrorCause = requestError?.code === 'ARCHGUARD_CACHE_NOT_FOUND'
+          ? 'cacheMissing'
+          : requestError?.code === 'ARCHGUARD_CACHE_UNREADABLE'
+            ? 'cacheUnreadable'
+            : 'other';
         setView({
           status: 'error',
           message: error instanceof Error
             ? error.message
             : 'The architecture graph could not be read.',
+          cause,
+          ...(requestError?.code === undefined ? {} : { code: requestError.code }),
+          ...(details?.recovery === undefined ? {} : { recovery: details.recovery }),
         });
       }
     })();

@@ -11,6 +11,7 @@ import { initReactI18next } from 'react-i18next';
 import { beforeAll, beforeEach, test, vi } from 'vitest';
 
 import type { AppTab, Project } from '@/shared/types';
+import { ApiRequestError } from '@/shared/api';
 import type * as SharedApiModule from '@/shared/api';
 import enCommon from '@/modules/i18n/locales/en/common.json';
 import deCommon from '@/modules/i18n/locales/de/common.json';
@@ -62,9 +63,12 @@ import { placeHoverHint } from '@/modules/architecture/dom/readout/hoverHintPlac
 
 /**
  * The architecture tab's wiring, end to end at the component seam:
- *  · the Tier-1 gate turns `hasArchguardCache` into the presence of
- *    `data-workspace-tab="architecture"`, placed right of Quay;
- *  · a project that loses the gate snaps an active architecture tab back to chat;
+ *  · the tab is visible for every project (no `hasArchguardCache` gate), which
+ *    is what lets a never-analysed project reach the first-run screen;
+ *  · no cache renders the labelled first-run screen (project-level analysis),
+ *    not a valid empty graph, and an unreadable cache offers recovery;
+ *  · without a session the panel requests the PROJECT-level graph (sessionId
+ *    omitted) and says why manual curation is disabled;
  *  · activating the panel POSTs the neighbourhood once and draws the returned
  *    JSON with the lazily loaded PlantUML/ELK renderer;
  *  · the file/entity toggle picks between subgraphs already in hand — it must
@@ -92,6 +96,10 @@ const apiMock = vi.hoisted(() => ({
   // the same reason as the graph hop: the curation UI must be exercised without
   // a network.
   architectureSearch: vi.fn(),
+  // The project-level first analysis: the first-run screen starts it and reads
+  // its running/failed readings through the same controller the footer uses.
+  architectureRefresh: vi.fn(),
+  architectureRefreshStatus: vi.fn(),
 }));
 
 vi.mock('@/shared/api', async (importOriginal) => {
@@ -102,6 +110,8 @@ vi.mock('@/shared/api', async (importOriginal) => {
       ...actual.api,
       architectureGraph: apiMock.architectureGraph,
       architectureSearch: apiMock.architectureSearch,
+      architectureRefresh: apiMock.architectureRefresh,
+      architectureRefreshStatus: apiMock.architectureRefreshStatus,
     },
   };
 });
@@ -1011,6 +1021,19 @@ function drillNode(host: HTMLElement, id: string): void {
   fireEvent.doubleClick(node);
 }
 
+/** The shared refresh reading the tab reads on activation: no job yet. */
+const IDLE_REFRESH_STATUS = {
+  state: 'idle' as const,
+  jobId: null,
+  startedAt: null,
+  finishedAt: null,
+  stage: 'idle' as const,
+  elapsedMs: 0,
+  exitCode: null,
+  stderrTail: [] as string[],
+  error: null,
+};
+
 beforeEach(() => {
   apiMock.architectureGraph.mockReset();
   apiMock.architectureGraph.mockResolvedValue(jsonResponse(RESULT));
@@ -1018,6 +1041,16 @@ beforeEach(() => {
   // A curation item is re-anchored when saved pins/removals exist; the default
   // answer ("nothing resolves") is never reached by a test with no saved items.
   apiMock.architectureSearch.mockResolvedValue(jsonResponse({ resolved: [] }));
+  // The activation read of the shared refresh status; a case that wants a
+  // running/failed job overrides it.
+  apiMock.architectureRefreshStatus.mockReset();
+  apiMock.architectureRefreshStatus.mockResolvedValue(IDLE_REFRESH_STATUS);
+  apiMock.architectureRefresh.mockReset();
+  apiMock.architectureRefresh.mockResolvedValue({
+    jobId: 'job-1',
+    coalesced: false,
+    status: { ...IDLE_REFRESH_STATUS, state: 'running', stage: 'preparing', startedAt: new Date().toISOString() },
+  });
   // The three display knobs are remembered per project in localStorage; a case
   // that moves them must not decide the next case's starting value.
   for (const projectId of ['project-1', 'project-2']) {
@@ -1123,14 +1156,24 @@ test('hasArchguardCache=true renders the architecture tab right of Quay', () => 
   );
 });
 
-test('hasArchguardCache=false hides the architecture tab', () => {
+test('the architecture tab is visible without an ArchGuard cache (first-run bootstrap)', () => {
   renderHeader(projectWithArchguard(false));
 
-  assert.equal(
-    document.querySelector('[data-workspace-tab="architecture"]'),
-    null,
-    'a project without .archguard/query/manifest.json must not offer the tab',
+  const tabIds = screen.getAllByRole('tab').map((tab) => tab.getAttribute('data-workspace-tab'));
+  assert.ok(
+    tabIds.includes('architecture'),
+    `a project that has never been analysed must still reach the tab that offers the first analysis; tab ids were ${JSON.stringify(tabIds)}`,
   );
+});
+
+test('the architecture tab is visible for a project with an ArchGuard cache', () => {
+  renderHeader(projectWithArchguard(true));
+
+  assert.ok(document.querySelector('[data-workspace-tab="architecture"]'));
+});
+
+test('no project means no architecture tab', () => {
+  assert.equal(isArchitectureTabVisible(null), false);
 });
 
 test('a hidden architecture tab snaps the active view back to chat', () => {
@@ -6142,8 +6185,20 @@ test('已失效项显示徽标与「清除」，清除后从列表消失', async
   );
 });
 
-test('没有会话时功能禁用并说明原因', async () => {
+test('没有会话时仍然请求项目级图，并说明手动调整需要会话', async () => {
+  apiMock.architectureGraph.mockResolvedValue(jsonResponse(CLASS_DIAGRAM_RESULT));
+
   render(<ArchitecturePanel projectId="project-1" sessionId={null} />);
+
+  // No session is not "no reading": the request is the project-level one
+  // (sessionId omitted), which is what lets the tab draw before a conversation
+  // is selected and what a first analysis reloads into.
+  await waitFor(() => assert.ok(apiMock.architectureGraph.mock.calls.length > 0));
+  const [projectIdArg, sessionIdArg] = apiMock.architectureGraph.mock.calls[0] as unknown as [string, string | null];
+  assert.equal(projectIdArg, 'project-1');
+  assert.equal(sessionIdArg, null, 'a project-level read must not invent a session id');
+
+  await waitForDiagram();
 
   const disabled = await waitFor(() => {
     const note = document.querySelector('[data-architecture-curation-disabled="true"]');
@@ -6151,7 +6206,95 @@ test('没有会话时功能禁用并说明原因', async () => {
     return note;
   });
   assert.match(disabled.textContent ?? '', /need a session/);
-  assert.equal(apiMock.architectureGraph.mock.calls.length, 0, 'no session, no graph request');
+});
+
+/** The server's two cache failures, as the client receives them. */
+const cacheMissingError = (): ApiRequestError => new ApiRequestError(
+  'Project "project-1" has no .archguard/query/manifest.json — the architecture tab is unavailable.',
+  {
+    code: 'ARCHGUARD_CACHE_NOT_FOUND',
+    details: { hasArchguardCache: false, recovery: 'analyze' },
+    status: 404,
+  },
+);
+const cacheUnreadableError = (): ApiRequestError => new ApiRequestError(
+  'Project "project-1" has ArchGuard analysis data that could not be read: manifest is not valid JSON',
+  {
+    code: 'ARCHGUARD_CACHE_UNREADABLE',
+    details: { hasArchguardCache: true, recovery: 'reanalyze', reason: 'manifest is not valid JSON' },
+    status: 500,
+  },
+);
+
+test('a missing cache is a first-run screen, never an empty analysis', async () => {
+  apiMock.architectureGraph.mockRejectedValue(cacheMissingError());
+
+  render(<ArchitecturePanel projectId="project-1" sessionId={null} />);
+
+  const screen_ = await waitFor(() => {
+    const node = document.querySelector('[data-architecture-first-run="true"]');
+    assert.ok(node, 'a project with no analysis must reach the first-run screen');
+    return node;
+  });
+  assert.equal(screen_.getAttribute('data-architecture-first-run-cause'), 'missing');
+  assert.equal(
+    document.querySelector('[data-architecture-panel="true"]'),
+    null,
+    'the missing-cache state must not render the ready panel as if the graph were a valid empty analysis',
+  );
+  assert.doesNotMatch(document.body.textContent ?? '', /showing 0 of 0/i);
+
+  // The first analysis is PROJECT-scoped: no session is selected, and the
+  // request names only the project.
+  const start = document.querySelector<HTMLButtonElement>('[data-architecture-first-run-start]');
+  assert.ok(start !== null, 'the first-run screen offers the project-level analysis');
+  fireEvent.click(start);
+  await waitFor(() => assert.equal(apiMock.architectureRefresh.mock.calls.length, 1));
+  assert.equal(apiMock.architectureRefresh.mock.calls[0][0], 'project-1');
+  await waitFor(() => assert.ok(document.querySelector('[data-architecture-first-run-running]')));
+});
+
+test('a running first analysis is visible and offers no second start', async () => {
+  apiMock.architectureGraph.mockRejectedValue(cacheMissingError());
+  apiMock.architectureRefreshStatus.mockResolvedValue({
+    ...IDLE_REFRESH_STATUS,
+    state: 'running',
+    stage: 'analyzing',
+    jobId: 'job-running',
+    startedAt: new Date().toISOString(),
+  });
+
+  render(<ArchitecturePanel projectId="project-1" sessionId={null} />);
+
+  await waitFor(() => assert.ok(document.querySelector('[data-architecture-first-run-running]')));
+  const start = document.querySelector<HTMLButtonElement>('[data-architecture-first-run-start]');
+  assert.ok(start !== null);
+  assert.equal(start.disabled, true, 'a running analysis offers no second start');
+  assert.equal(apiMock.architectureRefresh.mock.calls.length, 0);
+});
+
+test('an unreadable cache is labelled as an analysis-data problem with a recovery action', async () => {
+  apiMock.architectureGraph.mockRejectedValue(cacheUnreadableError());
+
+  render(<ArchitecturePanel projectId="project-1" sessionId={null} />);
+
+  const screen_ = await waitFor(() => {
+    const node = document.querySelector('[data-architecture-first-run="true"]');
+    assert.ok(node, 'an unreadable cache must render the labelled first-run/recovery screen');
+    return node;
+  });
+  assert.equal(screen_.getAttribute('data-architecture-first-run-cause'), 'unreadable');
+  assert.match(
+    document.querySelector('[data-architecture-first-run-reason]')?.textContent ?? '',
+    /could not be read|not valid JSON/,
+    'the broken analysis must be named, not reported as "no analysis"',
+  );
+
+  const start = document.querySelector<HTMLButtonElement>('[data-architecture-first-run-start]');
+  assert.ok(start !== null);
+  assert.match(start.textContent ?? '', /Re-run analysis/);
+  fireEvent.click(start);
+  await waitFor(() => assert.equal(apiMock.architectureRefresh.mock.calls.length, 1));
 });
 
 test('换会话后调整集不串', async () => {

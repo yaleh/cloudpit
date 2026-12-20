@@ -244,6 +244,9 @@
       "showAll": "すべてのメッセージを表示",
       "olderPageError": "過去のメッセージを読み込めませんでした",
       "olderPageErrorNoProgress": "過去のメッセージを読み込めませんでした — 履歴がまだ更新されています",
+      "olderPageErrorAll": "すべてのメッセージを読み込めませんでした",
+      "showingHeld": "読み込み済み{{total}}件中{{shown}}件を表示",
+      "allShown": "すべてのメッセージを表示しました",
       "retry": "再試行"
     }
   },

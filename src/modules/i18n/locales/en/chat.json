@@ -312,6 +312,9 @@
       "showAll": "Show all messages",
       "olderPageError": "Couldn't load older messages",
       "olderPageErrorNoProgress": "Couldn't load older messages — the history is still changing",
+      "olderPageErrorAll": "Couldn't load all messages",
+      "showingHeld": "Showing {{shown}} of {{total}} messages already loaded",
+      "allShown": "All messages shown",
       "retry": "Retry"
     }
   },
@@ -464,6 +467,8 @@
     "filterCommands": "Filter commands...",
     "closeModal": "Close command result modal",
     "noDescription": "No description available.",
+    "noOutput": "No output.",
+    "waitingForOutput": "Waiting for output — it will appear here when the command finishes.",
     "modelChangeFailed": "Unable to change the model right now.",
     "choiceSavedHint": "Your choice is saved for this session and becomes the default for new chats.",
     "docsSearchSubtitle": "Search built-ins, syntax patterns, and command usage without leaving the chat.",

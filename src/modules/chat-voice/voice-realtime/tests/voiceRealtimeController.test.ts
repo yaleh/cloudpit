@@ -39,7 +39,7 @@ vi.mock('@/shared/api', () => ({
   voiceRealtimeSocketUrl: (_token: string, sessionId: string) => `ws://voice.test/${sessionId}`,
 }));
 
-vi.mock('@/modules/chat-voice/voice-realtime/soundCue', () => ({
+vi.mock('@/modules/chat-voice/voice-realtime/audio/soundCue', () => ({
   playVoiceAttentionCue: () => undefined,
   playVoiceEnterCue: () => undefined,
   playVoiceExitCue: () => undefined,
@@ -50,7 +50,7 @@ const audioSource = () => ({
   stop: () => undefined,
 });
 
-vi.mock('@/modules/chat-voice/voice-realtime/audioSource', () => ({
+vi.mock('@/modules/chat-voice/voice-realtime/audio/audioSource', () => ({
   microphoneAudioSource: audioSource,
   fileAudioSource: audioSource,
   pacedFileAudioSource: audioSource,
@@ -59,7 +59,7 @@ vi.mock('@/modules/chat-voice/voice-realtime/audioSource', () => ({
 }));
 
 const { createVoiceRealtimeController } = await import(
-  '@/modules/chat-voice/voice-realtime/voiceRealtimeController'
+  '@/modules/chat-voice/voice-realtime/controllers/voiceRealtimeController'
 );
 
 beforeEach(() => {

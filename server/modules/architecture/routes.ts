@@ -147,7 +147,11 @@ function readGraphInput(body: unknown): ArchitectureGraphInput {
   const excludeIds = optionalIdListField(record, 'excludeIds', MAX_EXCLUDE_IDS);
   return {
     projectId: requireStringField(record, 'projectId'),
-    sessionId: requireStringField(record, 'sessionId'),
+    // A graph request may name NO session: that is the project-level reading the
+    // tab draws (and offers a first analysis for) before a conversation exists.
+    // A field that IS present must still be a real id, so a client typo cannot
+    // silently become a project-wide request.
+    ...(record.sessionId === undefined ? {} : { sessionId: requireStringField(record, 'sessionId') }),
     hops: optionalCountField(record, 'hops'),
     maxNodes: optionalCountField(record, 'maxNodes'),
     ...(kinds === undefined ? {} : { kinds }),

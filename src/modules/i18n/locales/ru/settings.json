@@ -15,7 +15,60 @@
     "username": "Имя пользователя",
     "email": "Email",
     "profile": "Профиль",
-    "changePassword": "Изменить пароль"
+    "changePassword": "Изменить пароль",
+    "passwordTitle": "Сменить пароль",
+    "passwordDescription": "Введите текущий пароль и выберите новый. Другие устройства будут отключены; этот браузер останется в системе.",
+    "currentPassword": "Текущий пароль",
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтвердите новый пароль",
+    "saving": "Сохранение...",
+    "success": "Пароль обновлён.",
+    "signedInAs": "Вы вошли как {{username}}",
+    "roleLabel": "Роль: {{role}}",
+    "errors": {
+      "currentRequired": "Введите текущий пароль.",
+      "tooShort": "Новый пароль должен содержать не менее 6 символов.",
+      "mismatch": "Новые пароли не совпадают.",
+      "unchanged": "Новый пароль должен отличаться от текущего.",
+      "invalidCurrent": "Текущий пароль неверен.",
+      "policy": "Новый пароль не соответствует требованиям.",
+      "sessionExpired": "Сеанс истёк. Войдите снова.",
+      "network": "Не удалось изменить пароль. Повторите попытку.",
+      "unknown": "Не удалось изменить пароль."
+    },
+    "githubTitle": "Учётная запись GitHub",
+    "githubDescription": "Привяжите свою учётную запись GitHub к этой локальной учётной записи.",
+    "githubLoading": "Загрузка статуса привязки...",
+    "githubLinkedAs": "Привязано как {{username}}",
+    "githubUnlink": "Отвязать",
+    "githubConnect": "Привязать GitHub",
+    "githubError": "Действие GitHub не удалось. Попробуйте снова.",
+    "githubConnected": "GitHub подключён.",
+    "githubNotConfigured": "Вход через GitHub на этом экземпляре ещё не настроен.",
+    "githubNeedConfigurationOwner": "Настройте приложение GitHub OAuth ниже, чтобы включить привязку.",
+    "githubNeedConfiguration": "Вход через GitHub на этом экземпляре не настроен. Попросите Owner настроить его.",
+    "githubOriginMismatch": "Эта страница открыта с другого origin. Откройте приложение на {{origin}}, чтобы привязать GitHub.",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "Настройте приложение GitHub OAuth для входа и привязки аккаунтов. Изменения применяются сразу.",
+    "githubConfigLoading": "Загрузка конфигурации...",
+    "githubConfigLoadError": "Не удалось загрузить конфигурацию GitHub OAuth.",
+    "githubConfigClientId": "ID клиента",
+    "githubConfigClientSecret": "Секрет клиента",
+    "githubConfigClientSecretHint": "Оставьте пустым, чтобы сохранить сохранённый секрет",
+    "githubConfigPublicOrigin": "Публичный origin",
+    "githubConfigPublicOriginHint": "Точный origin, с которого пользователи открывают приложение; callback выводится из него.",
+    "githubConfigCallbackUrl": "URL callback авторизации",
+    "githubConfigCopy": "Копировать",
+    "githubConfigCopied": "Скопировано",
+    "githubConfigSource": "Источник",
+    "githubConfigVersion": "Версия",
+    "githubConfigSecret": "Секрет",
+    "githubConfigSave": "Сохранить",
+    "githubConfigSaving": "Сохранение...",
+    "githubConfigClearSecret": "Очистить поле секрета",
+    "githubConfigConflict": "Конфигурация изменилась после загрузки. Перезагрузите и сохраните снова.",
+    "githubConfigForbidden": "Только Owner может изменять конфигурацию GitHub OAuth.",
+    "githubConfigSaveError": "Не удалось сохранить конфигурацию GitHub OAuth."
   },
   "mcp": {
     "title": "MCP серверы",
@@ -93,7 +146,17 @@
     "plugins": "Плагины",
     "about": "О программе",
     "cockpit": "Кокпит",
-    "diagnostics": "Диагностика"
+    "diagnostics": "Диагностика",
+    "account": "Account",
+    "thisDevice": "Это устройство",
+    "remoteAccess": "Удалённый доступ"
+  },
+  "settingsGroups": {
+    "models": "Агенты и модели",
+    "personal": "Персональные",
+    "access": "Идентификация и доступ",
+    "tools": "Инструменты и расширения",
+    "system": "Система"
   },
   "notifications": {
     "title": "Уведомления",
@@ -787,5 +850,20 @@
     "probeFailed": "Проверка конечной точки не удалась",
     "probeModel": "модель={{model}}",
     "probeResponse": "ответ={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтвердите новый пароль",
+    "resetPassword": "Сбросить пароль",
+    "resetPasswordTitle": "Сбросить пароль для {{username}}",
+    "resetPasswordDescription": "Задайте новый пароль для этой учётной записи. Её устройства будут немедленно отключены.",
+    "resetPasswordSubmit": "Сбросить пароль",
+    "resetPasswordCancel": "Отмена",
+    "resetPasswordSuccess": "Пароль {{username}} сброшен.",
+    "errors": {
+      "resetPassword": "Не удалось сбросить пароль.",
+      "resetPasswordTooShort": "Новый пароль должен содержать не менее 6 символов.",
+      "resetPasswordMismatch": "Новые пароли не совпадают."
+    }
   }
 }

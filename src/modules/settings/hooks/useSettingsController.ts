@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
 import { toResponseJson } from '@/shared/apiResponse';
+import { isSettingsMainTab } from '@/shared/settingsTabRegistry';
 import { useAutoClear } from '@/shared/hooks/useAutoClear';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {
@@ -56,15 +57,19 @@ type NotificationPreferencesResponse = {
 
 type ActiveLoginProvider = AgentProvider | '';
 
-const KNOWN_MAIN_TABS: SettingsMainTab[] = ['agents', 'appearance', 'thisDevice', 'git', 'api', 'remoteAccess', 'tasks', 'cockpit', 'inference', 'browser', 'notifications', 'plugins', 'about'];
-
-const normalizeMainTab = (tab: string): SettingsMainTab => {
+/**
+ * Maps a deep-link / persisted tab value onto the registry. The registry is the
+ * whitelist (previously a second hand-maintained list that omitted account, voice,
+ * diagnostics and sharedInstanceUsers, silently sending those deep links to Agents).
+ * Exported so the criterion can read the mapping directly.
+ */
+export const normalizeMainTab = (tab: string): SettingsMainTab => {
   // Keep backwards compatibility with older callers that still pass "tools".
   if (tab === 'tools') {
     return 'agents';
   }
 
-  return KNOWN_MAIN_TABS.includes(tab as SettingsMainTab) ? (tab as SettingsMainTab) : 'agents';
+  return isSettingsMainTab(tab) ? tab : 'agents';
 };
 
 const toCodexPermissionMode = (value: unknown): CodexPermissionMode => {

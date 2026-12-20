@@ -5,8 +5,7 @@ import { ArrowDownIcon, PencilIcon } from 'lucide-react';
 import { NextTaskBanner, useTasksSettings } from '@/modules/task-master';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { invalidateProjectFileIndex, resolveFileIndexProjectId } from '@/modules/file-tree';
-import { PermissionContext } from '@/modules/chat-session';
-import { MarkdownWorkspaceContext } from '@/modules/chat-session';
+import { MarkdownWorkspaceContext, PermissionContext } from '@/modules/chat-session';
 import { api } from '@/shared/api';
 import { PROVIDER_DESCRIPTORS } from '@/shared/constants';
 import { readModelOptionProviderId } from '@/shared/utils';
@@ -52,6 +51,8 @@ import {
   subscribeToLocateRequests,
 } from '@/shared/chatMessageLocator';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
+import ReaderReadOnlyNotice from '@/modules/chat/ReaderReadOnlyNotice';
+import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import { ChatComposer } from '@/modules/chat-composer';
 import { useModelFallbackNotice, usePermissionModeNotice } from '@/modules/chat/hooks/useComposerControlNotices';
 import { readRecoveryPermissionModeNotice } from '@/modules/chat/utils/recoveryPermissionModeNotice';
@@ -137,6 +138,9 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
+  // Reader: transcript stays, no write controls. Single-user keeps the default access.
+  const access = useSharedInstanceAccess();
+  const readOnly = access.readOnly;
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -1446,7 +1450,8 @@ function ChatInterface({
             activity={sessionActivity}
             sendFailed={sendFailed}
             // The running turn's Stop belongs to the row, not the composer: it stays reachable in Live Voice.
-            canStopTurn={canAbortSession}
+            // A Reader cannot stop a turn; the server gate refuses `messages.stop` anyway.
+            canStopTurn={!readOnly && canAbortSession}
             onStopTurn={handleAbortSession}
             chatMessages={chatMessages}
             selectedSession={selectedSession}
@@ -1484,11 +1489,12 @@ function ChatInterface({
             isLoadingAllMessages={isLoadingAllMessages}
             loadAllJustFinished={loadAllJustFinished}
             olderPageError={olderPageError}
+            olderPageFailureSource={sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') ?? 'older'}
             onRetryOlderPage={retryOlderPage}
             createDiff={createDiff}
             onFileOpen={onFileOpen}
             onShowSettings={onShowSettings}
-            onGrantToolPermission={handleGrantToolPermission}
+            onGrantToolPermission={readOnly ? () => ({ success: false }) : handleGrantToolPermission}
             showRawParameters={showRawParameters}
             showThinking={showThinking}
             selectedProject={selectedProject}
@@ -1496,33 +1502,34 @@ function ChatInterface({
             // offered when the session is idle — a half-truncated transcript with
             // a live stream writing into it is not recoverable.
             onWithdrawResidentCommand={handleWithdrawResidentCommand}
-            onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
+            onEditMessage={!readOnly && supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
             // The fallback belongs to providers the matrix says cannot rewind at
             // all. On an editable provider an unanchored row is an unreconciled
             // row (an aborted run's optimistic `local_…` row, say): drawing the
             // as-new pencil there put "append a second turn" behind the same
             // pencil as the real "replace this turn". Both arms wait for the matrix.
             onEditAsNewMessage={
-              providerCapabilitiesLoaded && !isProcessing && !supportsMessageEditing
+              !readOnly && providerCapabilitiesLoaded && !isProcessing && !supportsMessageEditing
                 ? beginEditAsNewMessage
                 : undefined
             }
-            onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
-            onRetryMessage={handleRetryFailedSend}
+            onForkFromMessage={!readOnly && supportsSessionForking ? handleForkFromMessage : undefined}
+            onRetryMessage={readOnly ? undefined : handleRetryFailedSend}
             highlightedReplyOrdinals={highlightedReplyOrdinals}
-            onAcceptQuotedSelection={acceptQuotedSelection}
+            onAcceptQuotedSelection={readOnly ? undefined : acceptQuotedSelection}
           />
         </MarkdownWorkspaceContext.Provider>
 
         {isActive && <InputOutlineDrawer outline={inputOutline} isMobile={isMobile} onJump={jumpToMessage} onLocalJump={jumpToLoadedMessage} />}
 
-        {/* data-chat-composer lets the outline handle measure where the input starts.
-            Live Voice and the ordinary text composer are mutually exclusive
-            (GOAL-033 / AC-316): exactly one of them renders here, sharing the
-            same transcript/session below. `onSent` re-reads the transcript
-            because an MCP-source run writes into history rather than into
-            this page's live connection. */}
-        <div className="relative flex-shrink-0" data-chat-composer>
+        {/* data-chat-composer marks the input area; Live Voice and the text composer never co-render. */}
+        <div className="relative flex-shrink-0" data-chat-composer={readOnly ? undefined : ''}>
+          {readOnly ? (
+            // No composer rather than a disabled one. The server gate refuses the write.
+            <ReaderReadOnlyNotice role={access.role} projectName={selectedProject?.displayName}
+              sessionTitle={selectedSession?.title ?? selectedSession?.summary} sessionId={selectedSession?.id} />
+          ) : (
+            <>
           {isUserScrolledUp && chatMessages.length > 0 && (
             <div className="pointer-events-none absolute -top-11 left-0 right-0 z-20 flex justify-center">
               <button
@@ -1793,6 +1800,8 @@ function ChatInterface({
           replyReference={replyReference}
           replyItems={latestReplyItems?.items}
         />
+            </>
+          )}
             </>
           )}
         </div>

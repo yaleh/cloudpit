@@ -51,7 +51,60 @@
     "username": "用户名",
     "email": "邮箱",
     "profile": "个人资料",
-    "changePassword": "修改密码"
+    "changePassword": "修改密码",
+    "passwordTitle": "修改密码",
+    "passwordDescription": "输入当前密码并设置新密码。其他设备将被登出；此浏览器保持登录。",
+    "currentPassword": "当前密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "saving": "保存中...",
+    "success": "密码已更新。",
+    "signedInAs": "已登录为 {{username}}",
+    "roleLabel": "角色：{{role}}",
+    "errors": {
+      "currentRequired": "请输入当前密码。",
+      "tooShort": "新密码至少需要 6 个字符。",
+      "mismatch": "两次输入的新密码不一致。",
+      "unchanged": "新密码必须与当前密码不同。",
+      "invalidCurrent": "当前密码不正确。",
+      "policy": "新密码不符合密码策略。",
+      "sessionExpired": "会话已过期，请重新登录。",
+      "network": "无法修改密码，请重试。",
+      "unknown": "无法修改密码。"
+    },
+    "githubTitle": "GitHub 账户",
+    "githubDescription": "将您的 GitHub 账户绑定到此本地账户。",
+    "githubLoading": "正在加载绑定状态...",
+    "githubLinkedAs": "已绑定为 {{username}}",
+    "githubUnlink": "解除绑定",
+    "githubConnect": "绑定 GitHub",
+    "githubError": "GitHub 操作失败，请重试。",
+    "githubConnected": "GitHub 已连接。",
+    "githubNotConfigured": "此实例尚未配置 GitHub 登录。",
+    "githubNeedConfigurationOwner": "在下方配置你的 GitHub OAuth 应用以启用绑定。",
+    "githubNeedConfiguration": "此实例尚未配置 GitHub 登录。请联系 Owner 配置。",
+    "githubOriginMismatch": "此页面来自不同的源。请在 {{origin}} 打开应用以绑定 GitHub。",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "配置用于登录和账户绑定的 GitHub OAuth 应用。更改会立即生效。",
+    "githubConfigLoading": "正在加载配置...",
+    "githubConfigLoadError": "无法加载 GitHub OAuth 配置。",
+    "githubConfigClientId": "Client ID",
+    "githubConfigClientSecret": "Client Secret",
+    "githubConfigClientSecretHint": "留空以保留已保存的 Secret",
+    "githubConfigPublicOrigin": "公开源",
+    "githubConfigPublicOriginHint": "用户打开应用的精确源；回调地址由此生成。",
+    "githubConfigCallbackUrl": "授权回调 URL",
+    "githubConfigCopy": "复制",
+    "githubConfigCopied": "已复制",
+    "githubConfigSource": "来源",
+    "githubConfigVersion": "版本",
+    "githubConfigSecret": "Secret",
+    "githubConfigSave": "保存",
+    "githubConfigSaving": "保存中...",
+    "githubConfigClearSecret": "清除 Secret 字段",
+    "githubConfigConflict": "加载后配置已更改。请重新加载并再次保存。",
+    "githubConfigForbidden": "只有 Owner 可以更改 GitHub OAuth 配置。",
+    "githubConfigSaveError": "无法保存 GitHub OAuth 配置。"
   },
   "mcp": {
     "title": "MCP 服务器",
@@ -199,7 +252,18 @@
     "about": "关于",
     "cockpit": "驾驶舱",
     "inference": "推理配置",
-    "diagnostics": "诊断与日志"
+    "diagnostics": "诊断与日志",
+    "sharedInstanceUsers": "用户与角色",
+    "account": "Account",
+    "thisDevice": "本设备",
+    "remoteAccess": "远程访问"
+  },
+  "settingsGroups": {
+    "models": "智能体与模型",
+    "personal": "个人",
+    "access": "身份与访问",
+    "tools": "工具与扩展",
+    "system": "系统"
   },
   "notifications": {
     "title": "通知",
@@ -999,5 +1063,79 @@
       "batchSizeLabel": "批大小",
       "maxSectionCharsLabel": "章节最大字符数"
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "只读访问：仅可使用外观、本设备、Account 与关于设置。",
+    "tabs": {
+      "appearance": "外观",
+      "thisDevice": "本设备",
+      "about": "关于"
+    }
+  },
+  "remoteAccess": {
+    "hub": {
+      "label": "Pitlane 控制平面",
+      "description": "此实例连接的 Pitlane 控制平面。可填写源地址或完整的 /api/connector URL。",
+      "source": {
+        "default": "默认",
+        "environment": "环境变量",
+        "saved": "已保存"
+      },
+      "test": "测试",
+      "save": "保存",
+      "reachable": "Hub 可达",
+      "unreachable": "Hub 不可达",
+      "saved": "Hub 地址已保存。连接后将在此 Hub 上注册。",
+      "locked": "此部署由 PITLANE_BASE_URL 管理。移除该环境变量覆盖后才能在此编辑。",
+      "disconnectFirst": "请先断开连接再切换 Hub。"
+    }
+  },
+  "sharedInstanceUsers": {
+    "title": "用户与角色",
+    "description": "管理此共享实例的本地账号：Reader 只读浏览，Writer 保留项目操作，Owner 管理账号。",
+    "username": "用户名",
+    "password": "密码",
+    "role": "角色",
+    "roleFor": "{{username}} 的角色",
+    "create": "创建用户",
+    "creating": "创建中...",
+    "loading": "正在加载用户...",
+    "empty": "还没有账号。",
+    "roles": {
+      "reader": "Reader",
+      "writer": "Writer",
+      "owner": "Owner"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "已禁用"
+    },
+    "disable": "禁用",
+    "enable": "启用",
+    "revokeTokens": "吊销令牌",
+    "revoked": "已吊销 {{count}} 个令牌。",
+    "created": "已创建 {{username}}。",
+    "roleUpdated": "已更新 {{username}} 的角色。",
+    "statusUpdated": "已更新 {{username}} 的状态。",
+    "notOwner": "只有 Owner 可以管理账号。",
+    "errors": {
+      "load": "无法加载账号。",
+      "create": "无法创建账号。",
+      "update": "无法更新账号。",
+      "revoke": "无法吊销令牌。",
+      "forbidden": "你没有管理账号的权限。",
+      "credentials": "用户名至少 3 个字符，密码至少 6 个字符。",
+      "resetPassword": "无法重置密码。",
+      "resetPasswordTooShort": "新密码至少需要 6 个字符。",
+      "resetPasswordMismatch": "两次输入的新密码不一致。"
+    },
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "resetPassword": "重置密码",
+    "resetPasswordTitle": "重置 {{username}} 的密码",
+    "resetPasswordDescription": "为此账户设置新密码。其设备将立即被登出。",
+    "resetPasswordSubmit": "重置密码",
+    "resetPasswordCancel": "取消",
+    "resetPasswordSuccess": "已重置 {{username}} 的密码。"
   }
 }

@@ -34,6 +34,8 @@ import {
   UI_LAST_OPENED_TABLE_SCHEMA_SQL,
   VOICE_USER_IDENTIFIERS_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
+import { SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL } from '@/modules/database/shared-instance-approval-ledger.schema.js';
+import { SHARED_INSTANCE_GITHUB_TABLES_SCHEMA_SQL } from '@/modules/database/repositories/auth/github-identities.js';
 const SQLITE_UUID_SQL = `
 lower(hex(randomblob(4))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
@@ -41,12 +43,10 @@ lower(hex(randomblob(2))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
 lower(hex(randomblob(6)))
 `;
-
 type TableInfoRow = {
   name: string;
   pk: number;
 };
-
 const tableExists = (db: Database, tableName: string): boolean =>
   Boolean(
     db
@@ -1238,18 +1238,12 @@ const LEGACY_API_KEYS_INDEX_STATEMENTS = [
 ];
 
 /**
- * Drops the plaintext `api_keys` table its indexes, left behind by the
- * retired API-key feature (superseded by hashed `access_tokens`, AC-224).
- *
- * A database created while the feature existed keeps the table forever unless
- * it is dropped here, and an upgraded install has to end up with the structure
- * a freshly created one has — `schema.ts` no longer declares either. The old
- * keys are deliberately NOT migrated into fresh tokens: they are plaintext
- * credentials with no hash on disk, and inventing tokens for them would hand
- * out access nobody asked for. Only the count of discarded rows is reported.
- *
- * Idempotent and fresh-database safe: when the table is absent nothing is
- * logged and nothing throws, so a second startup is a no-op.
+ * Drops the plaintext `api_keys` table its indexes, left behind by the retired
+ * API-key feature (superseded by hashed `access_tokens`, AC-224). A database created
+ * while the feature existed keeps the table forever unless it is dropped here; the old
+ * plaintext keys are deliberately NOT migrated (inventing tokens would hand out access
+ * nobody asked for) and only the discarded row count is reported. Idempotent and
+ * fresh-database safe: when the table is absent nothing logs and nothing throws.
  */
 const dropLegacyApiKeysStructures = (db: Database): void => {
   if (tableExists(db, 'api_keys')) {
@@ -1271,9 +1265,14 @@ export const runMigrations = (db: Database) => {
       ['git_name', 'TEXT'],
       ['git_email', 'TEXT'],
       ['has_completed_onboarding', 'BOOLEAN DEFAULT 0'],
+      ['role', "TEXT NOT NULL DEFAULT 'owner'"],
+      ['status', "TEXT NOT NULL DEFAULT 'active'"],
+      ['session_version', 'INTEGER NOT NULL DEFAULT 0'],
     ]);
 
     db.exec(APP_CONFIG_TABLE_SCHEMA_SQL);
+    db.exec(SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL);
+    db.exec(SHARED_INSTANCE_GITHUB_TABLES_SCHEMA_SQL);
     db.exec(USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL);
     db.exec(VAPID_KEYS_TABLE_SCHEMA_SQL);
     db.exec(PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL);

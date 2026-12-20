@@ -460,6 +460,15 @@
       "failedTitle": "The analysis could not be refreshed",
       "failedUnknown": "The analysis failed.",
       "retry": "Retry"
+    },
+    "firstRun": {
+      "title": "This project has no ArchGuard analysis yet.",
+      "body": "Analyse the whole project to build the first graph. A selected conversation is not required.",
+      "unreadableTitle": "This project’s ArchGuard analysis could not be read.",
+      "unreadableBody": "The analysis files exist but are malformed or unreadable. Running a fresh analysis rebuilds them.",
+      "running": "Analysis running…",
+      "retry": "Re-run analysis",
+      "start": "Analyze project"
     }
   },
   "status": {

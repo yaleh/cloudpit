@@ -452,6 +452,15 @@
       "failedTitle": "Analisis tidak dapat disegarkan",
       "failedUnknown": "Analisis gagal.",
       "retry": "Coba lagi"
+    },
+    "firstRun": {
+      "title": "Proyek ini belum memiliki analisis ArchGuard.",
+      "body": "Analisis seluruh proyek untuk membuat grafik pertama. Percakapan yang dipilih tidak diperlukan.",
+      "unreadableTitle": "Analisis ArchGuard proyek ini tidak dapat dibaca.",
+      "unreadableBody": "Berkas analisis ada tetapi rusak atau tidak dapat dibaca. Analisis baru akan membangunnya ulang.",
+      "running": "Analisis berjalan…",
+      "retry": "Jalankan ulang analisis",
+      "start": "Analisis proyek"
     }
   },
   "status": {

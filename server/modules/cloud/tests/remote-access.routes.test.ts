@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 
-import type { StoredConnectorCredentials } from '../cloud-credentials.store.js';
+import type { StoredConnectorCredentials } from '../contract/cloud-credentials.store.js';
 const TEST_JWT_SECRET = 'remote-access-routes-test-secret';
 process.env.JWT_SECRET = TEST_JWT_SECRET;
 delete process.env.VITE_IS_PLATFORM;
@@ -29,7 +29,7 @@ process.env.DATABASE_PATH = path.join(tempDbDir, 'auth.db');
 
 const { closeConnection, getConnection, initializeDatabase } = await import('@/modules/database/index.js');
 const { authenticateToken } = await import('@/modules/auth/index.js');
-const { createCloudCredentialsStore } = await import('../cloud-credentials.store.js');
+const { createCloudCredentialsStore } = await import('../contract/cloud-credentials.store.js');
 const { createRemoteAccessRouter } = await import('../remote-access.routes.js');
 const { createRemoteAccessService } = await import('../remote-access.service.js');
 await initializeDatabase();
@@ -244,11 +244,12 @@ test('AC2: disconnect clears the credential file and returns disconnected', asyn
   await assert.rejects(stat(harness.credentialsPath), 'the credential file is removed');
 });
 
-test('AC3: the documented start entry is the Settings UI + HTTP API, and no external command name is assumed', () => {
+test('AC3: the documented start entries are the Settings UI + HTTP API and the connector CLI, and no external command name is assumed', () => {
   const doc = execFileSync('cat', [path.join(REPO_ROOT, 'docs/operations/remote-access-connector.md')], { encoding: 'utf8' });
   assert.match(doc, /Settings → Remote Access/);
-  assert.match(doc, /HTTP API are the\s+official start entry/);
-  assert.match(doc, /no separate CLI subcommand/);
+  assert.match(doc, /HTTP API/);
+  assert.match(doc, /cloudpit connector --config <path> --hub <origin>/);
+  assert.match(doc, /~\/\.local\/share\/cloudpit\/connector\/connector\.mjs/);
   const name = ['CLOUDPIT', 'CONNECTOR', 'CMD'].join('_');
   let hit = '';
   try {

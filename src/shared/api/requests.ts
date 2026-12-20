@@ -22,9 +22,11 @@
 import {
   acceptRefreshedAuthToken,
   expireAuthSession,
+  getSharedInstanceCsrfToken,
   getStoredAuthToken,
   recordAuthLapse,
 } from '@/shared/authToken';
+import { hasSharedInstanceCookieSession } from '@/shared/websocketCredential';
 import type {
   ActivitySnapshotFrame,
   SessionMessagesQuery,
@@ -47,6 +49,9 @@ export type ApiRequestOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
 };
 
+/** The methods the server's CSRF rule exempts. Unsafe ones must echo the token. */
+const CSRF_SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 // Utility function for authenticated API calls
 export const authenticatedFetch = (
   url: string,
@@ -63,6 +68,19 @@ export const authenticatedFetch = (
 
   if (!IS_PLATFORM && token) {
     defaultHeaders['Authorization'] = `Bearer ${token}`;
+  }
+
+  // A shared-instance browser authenticates by an HttpOnly cookie, and the server
+  // requires the per-tab CSRF token on every unsafe method (`requireCsrf`); without
+  // it the request is refused 403 before any handler — which is why the app's own
+  // `POST /api/providers/sessions` could never create a session. The token belongs
+  // here, on the ONE request path, rather than on each endpoint. Safe methods never
+  // carry it, and a tab holding none (single-user install) sends no header at all:
+  // the server's refusal is the honest answer, never a forged token.
+  const csrfToken =
+    CSRF_SAFE_METHODS.has((options.method ?? 'GET').toUpperCase()) ? null : getSharedInstanceCsrfToken();
+  if (csrfToken !== null) {
+    defaultHeaders['x-csrf-token'] = csrfToken;
   }
 
   // A request is about to leave holding no credential. That is itself the fact
@@ -232,16 +250,14 @@ export const sessionMessagesUrl = (
 
 /**
  * The `/voice-realtime` socket URL for the open session (GOAL-031 / AC-312).
- *
- * A browser WebSocket handshake cannot carry an `Authorization` header, so the
- * JWT rides in the query — the same shape the chat socket uses. `session` names
- * the ONE session a voice `session_send` may reach; the server holds a model
- * that tries to name another to it (`createVoiceRealtimeLiveExecutor`), so the
- * "currently open session" binding is decided here and enforced there.
+ * Single-user puts the JWT in the query; a shared-instance tab omits it and the
+ * same-origin upgrade rides the session cookie. `session` binds the one session
+ * a voice `session_send` may reach, so a caller cannot name another one.
  */
-export const voiceRealtimeSocketUrl = (token: string, sessionId: string): string => {
+export const voiceRealtimeSocketUrl = (token: string | null, sessionId: string): string => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/voice-realtime${query({ token, session: sessionId })}`;
+  const credential = hasSharedInstanceCookieSession() ? null : token;
+  return `${protocol}//${window.location.host}/voice-realtime${query({ token: credential, session: sessionId })}`;
 };
 
 export const fileContentPath = (projectId: string, filePath: string) =>

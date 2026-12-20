@@ -34,6 +34,8 @@ type WorkspaceHeaderProps = {
   isResidentSession?: boolean;
   isMobile: boolean;
   onMenuClick: () => void;
+  /** A shared-instance Reader cannot open the views that run or install anything. */
+  readOnly?: boolean;
 };
 
 /**
@@ -54,6 +56,7 @@ export default function WorkspaceHeader({
   isResidentSession,
   isMobile,
   onMenuClick,
+  readOnly = false,
 }: WorkspaceHeaderProps) {
   // Read here rather than taken as a prop beside `isMobile`, which arrives threaded through
   // ProjectWorkspaceShell, ProjectMainRegion and WorkspaceMain: this header is the only consumer on
@@ -184,6 +187,7 @@ export default function WorkspaceHeader({
             shouldShowArchitectureTab={shouldShowArchitectureTab}
             shouldShowBrowserTab={shouldShowBrowserTab}
             isResidentSession={isResidentSession}
+            readOnly={readOnly}
           />
           <WorkspaceMenu />
           <CockpitHeaderButton variant="page" sessionTitle={selectedSessionTitle} />
@@ -215,6 +219,7 @@ export default function WorkspaceHeader({
                 shouldShowArchitectureTab={shouldShowArchitectureTab}
                 shouldShowBrowserTab={shouldShowBrowserTab}
                 isResidentSession={isResidentSession}
+                readOnly={readOnly}
               />
             </div>
           </div>

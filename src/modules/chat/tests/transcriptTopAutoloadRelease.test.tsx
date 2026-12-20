@@ -1,14 +1,15 @@
 /**
  * The top older-page release, read at the dispatcher rather than through a browser.
  *
- * The transcript's upward prefetch arms `topLoadLockRef` at the offset the page
- * was asked from and used to release it only when the anchor restore carried the
- * viewport below that offset. A reader who stays at the loaded window's top has
- * nowhere below to move to, so that release never fired and every later gesture
- * up was read as the same arrival. These cases pin the two releases that make
- * the top reachable — a newer trusted input (a new gesture) and a landing whose
- * viewport did not move below the request offset — while keeping the
- * same-gesture hold, the in-flight guard and the one-page-per-gesture rule.
+ * The transcript's auto-load arms `topLoadLockRef` at the offset the page was
+ * asked from (only once an upward gesture reaches the loaded window's top) and
+ * used to release it only when the anchor restore carried the viewport below
+ * that offset. A reader who stays at the top has nowhere below to move to, so
+ * that release never fired and every later gesture up was read as the same
+ * arrival. These cases pin the two releases that make the top reachable — a
+ * newer trusted input (a new gesture) and a landing whose viewport did not move
+ * below the request offset — while keeping the same-gesture hold, the in-flight
+ * guard and the one-page-per-gesture rule.
  *
  * No React and no DOM: the session owner runs on the shared hook runtime and the
  * pane is the few geometry fields the dispatcher reads.
@@ -126,59 +127,65 @@ function harness(options: { scrollTop: number; restoreDelta: number }): Harness 
 
 test('the same gesture is held: a repeat report before the restore never asks twice', async () => {
   // The restore lands the viewport 1,000px below where the page was requested,
-  // which is the mid-transcript shape the armed position was built for.
-  const h = harness({ scrollTop: 500, restoreDelta: 1_000 });
+  // which is the mid-transcript shape the armed position was built for. The page
+  // is asked for at the loaded window's top edge.
+  const h = harness({ scrollTop: 100, restoreDelta: 1_000 });
   h.setSequence(3);
 
-  await h.reportProximity();
-  assert.equal(h.loadCalls(), 1, 'the first entry into the band asks for one page');
-  assert.equal(h.inputs.topLoadLockRef.current?.at, 500, 'the hold is armed at the request offset');
+  await h.requestIntent();
+  assert.equal(h.loadCalls(), 1, 'the first arrival at the edge asks for one page');
+  assert.equal(h.inputs.topLoadLockRef.current?.at, 100, 'the hold is armed at the request offset');
 
   // The same gesture still moving the pane, before the restore is reported back.
-  h.container.scrollTop = 400;
+  h.container.scrollTop = 50;
   await h.requestIntent();
   await h.reportProximity();
   assert.equal(h.loadCalls(), 1, 'the gesture that already asked is not a second page');
-  assert.equal(h.inputs.topLoadLockRef.current?.at, 500, 'the hold survives the same gesture');
+  assert.equal(h.inputs.topLoadLockRef.current?.at, 100, 'the hold survives the same gesture');
   h.idle();
 });
 
 test('a new trusted input releases the hold even at or above the armed offset', async () => {
-  const h = harness({ scrollTop: 500, restoreDelta: 1_000 });
+  const h = harness({ scrollTop: 100, restoreDelta: 1_000 });
   h.setSequence(3);
-  await h.reportProximity();
+  await h.requestIntent();
   assert.equal(h.loadCalls(), 1);
 
-  // A new gesture: the input that opens it is newer than the arming sequence.
-  // The pane is still inside the band, so without the release this would be the
-  // same arrival and would wait for a down-scroll that never comes.
+  // A new gesture at the top: the input that opens it is newer than the arming
+  // sequence. The pane is still inside the trigger edge, so without the release
+  // this would be the same arrival and would wait for a down-scroll that never comes.
+  h.container.scrollTop = 50;
   h.setSequence(4);
   await h.requestIntent();
   assert.equal(h.loadCalls(), 2, 'a new gesture asks for the next page');
-  assert.equal(h.inputs.topLoadLockRef.current?.at, 1_500, 'the new arrival arms its own hold');
+  assert.equal(h.inputs.topLoadLockRef.current?.at, 50, 'the new arrival arms its own hold');
   assert.equal(h.inputs.topLoadLockRef.current?.sequence, 4, 'the hold is stamped with the new gesture');
   h.idle();
 });
 
-test('proximity release re-arms: leaving the armed band lets the next entry trigger', async () => {
+test('a report releases the armed hold, and the next intent at the edge asks again', async () => {
   const h = harness({ scrollTop: 100, restoreDelta: 500 });
   h.setSequence(7);
-  await h.reportProximity();
+  await h.requestIntent();
   assert.equal(h.loadCalls(), 1);
   assert.equal(h.inputs.topLoadLockRef.current?.at, 100);
 
   // The same gesture's restore carries the viewport below the armed offset
-  // (scrollTop 300 > 100) while still inside the band: the report releases the
-  // hold without asking for a page.
+  // (scrollTop 300 > 100): the report releases the hold without asking for a page.
   h.container.scrollTop = 300;
   await h.reportProximity(true);
   assert.equal(h.loadCalls(), 1, 'the release itself never starts a read');
   assert.equal(h.inputs.topLoadLockRef.current, null, 'the release clears the armed position');
 
-  // Still the same gesture, still inside the band: the next entry triggers.
+  // A plain report mid-window is not a reach for older rows any more.
   h.container.scrollTop = 150;
   await h.reportProximity();
-  assert.equal(h.loadCalls(), 2, 'once released, the band triggers again');
+  assert.equal(h.loadCalls(), 1, 'a report above the edge asks for nothing');
+
+  // Once released, an upward intent that arrives at the edge asks again.
+  h.container.scrollTop = 50;
+  await h.requestIntent();
+  assert.equal(h.loadCalls(), 2, 'the next intent at the loaded top loads the next page');
   h.idle();
 });
 
@@ -211,13 +218,12 @@ test('the top fallback releases a landing that did not move down, without a requ
   const h = harness({ scrollTop: 0, restoreDelta: 0 });
   h.setSequence(1);
 
-  await h.reportProximity();
+  await h.requestIntent();
   assert.equal(h.loadCalls(), 1, 'the first older page is asked for at the top');
   assert.equal(h.inputs.topLoadLockRef.current, null, 'a landing that did not move down leaves no hold');
 
-  // The same gesture's remaining reports keep asking for nothing: the session
-  // layer marks them with the gesture's own request, and the app's placements
-  // never start a read either.
+  // The same gesture's remaining reports keep asking for nothing: the app's own
+  // placements never start a read either.
   h.container.scrollTop = 0;
   for (let report = 0; report < 5; report += 1) {
     await h.reportProximity(true);

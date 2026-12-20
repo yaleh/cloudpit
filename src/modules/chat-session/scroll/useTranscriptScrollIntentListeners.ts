@@ -7,7 +7,7 @@ import {
 } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import {
   TRANSCRIPT_SCROLL_KEYS,
-  planOlderPagePrefetch,
+  planOlderPageTopEdge,
   resolveTranscriptScrollDirection,
 } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 
@@ -190,18 +190,18 @@ export function transcriptScrollIntentListenersBody(
     };
     /**
      * Asks the session layer for one older page, at most once per gesture, and
-     * only from inside the prefetch band. Outside the band a scrollable pane is
-     * left to the proximity prefetch, which arms as the viewport approaches the
-     * top; a pane too short to scroll is always inside the band (its offset is
-     * 0), which is exactly the case the input itself has to answer for. The
-     * shared dispatcher still owns the in-flight and armed guards.
+     * only once the gesture has arrived at the loaded window's top edge. Mid-window
+     * a scrollable pane is left alone: the auto-load no longer arms two screens
+     * early, so a wheel up deep in a transcript is not a request. A pane too short
+     * to scroll is always at the edge (its offset is 0), which is exactly the case
+     * the input itself has to answer for. The shared dispatcher still owns the
+     * in-flight and armed guards.
      */
     const requestOlderPageOnce = () => {
       const container = containerRef.current;
       if (!container || !argsRef.current.hasOlderPage) return;
-      if (planOlderPagePrefetch({
+      if (planOlderPageTopEdge({
         scrollTop: container.scrollTop,
-        clientHeight: container.clientHeight,
         armedAtScrollTop: null,
       }) !== 'trigger') return;
       const gesture = gestureRef.current;

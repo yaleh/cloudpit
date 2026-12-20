@@ -36,6 +36,12 @@ type WorkspaceTabsProps = {
    * session's mode can close the tab, so the default has to be the open tab.
    */
   isResidentSession?: boolean;
+  /**
+   * A shared-instance Reader keeps the browse views but not the ones that can run a
+   * process or install code (Shell, Browser, Tasks, plugins). Server-side the same
+   * operations are refused by the gate; this only keeps the tab strip honest.
+   */
+  readOnly?: boolean;
 };
 
 /**
@@ -165,11 +171,12 @@ const ARCHITECTURE_TAB: BuiltInTabSource = {
  * carrying its already-translated label. Both the desktop pill bar and the mobile
  * selector read it, so neither can drift into a second copy of the list.
  */
-function useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab }: {
+function useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab, readOnly }: {
   shouldShowTasksTab: boolean;
   shouldShowQuayTab: boolean;
   shouldShowArchitectureTab: boolean;
   shouldShowBrowserTab: boolean;
+  readOnly: boolean;
 }): { tabs: WorkspaceTabDefinition[]; builtInCount: number } {
   const { t } = useTranslation();
   const { plugins } = usePlugins();
@@ -186,9 +193,9 @@ function useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, sho
     // session's own files, so it sits after the project-level Quay dashboard.
     ...(shouldShowArchitectureTab ? [ARCHITECTURE_TAB] : []),
     ...BASE_TABS,
-    ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
-    ...(shouldShowTasksTab ? [TASKS_TAB] : []),
-    SHELL_TAB,
+    ...(shouldShowBrowserTab && !readOnly ? [BROWSER_TAB] : []),
+    ...(shouldShowTasksTab && !readOnly ? [TASKS_TAB] : []),
+    ...(readOnly ? [] : [SHELL_TAB]),
   ];
 
   const builtInTabs: BuiltInTab[] = builtInSources.map((tab) => ({
@@ -200,7 +207,7 @@ function useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, sho
     icon: tab.icon,
   }));
 
-  const pluginTabs: PluginTab[] = plugins
+  const pluginTabs: PluginTab[] = (readOnly ? [] : plugins)
     .filter((p) => p.enabled)
     .map((p) => ({
       kind: 'plugin',
@@ -232,9 +239,10 @@ export default function WorkspaceTabs({
   shouldShowArchitectureTab = false,
   shouldShowBrowserTab,
   isResidentSession = false,
+  readOnly = false,
 }: WorkspaceTabsProps) {
   const { t } = useTranslation();
-  const { tabs, builtInCount } = useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab });
+  const { tabs, builtInCount } = useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab, readOnly });
   // The sentence the disabled Shell tab points at. Read here so the `title` and the
   // notice element WorkspaceMain renders cannot disagree: both are this key.
   const residentShellNotice = t('tabs.shellResidentDisabled');
@@ -399,9 +407,10 @@ export function CollapsedWorkspaceSelector({
   shouldShowArchitectureTab = false,
   shouldShowBrowserTab,
   isResidentSession = false,
+  readOnly = false,
 }: WorkspaceTabsProps) {
   const { t } = useTranslation();
-  const { tabs } = useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab });
+  const { tabs } = useWorkspaceTabDefinitions({ shouldShowTasksTab, shouldShowQuayTab, shouldShowArchitectureTab, shouldShowBrowserTab, readOnly });
   // The same sentence the desktop pill carries: the dialog is the only way to reach
   // the Shell view on a narrow screen, so it has to close the view for the same
   // reason and say the same thing.

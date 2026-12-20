@@ -1,0 +1,2154 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/shared-instance/entry-audit.mjs --json",
+  "note": "Entry inventory for the shared-instance Reader/Writer/Owner audit; source of truth for docs/security/shared-instance-entry-audit.md.",
+  "counts": {
+    "restMounts": 51,
+    "wsPaths": 5,
+    "wsTypes": 18,
+    "mcpTools": 38,
+    "processEntries": 5,
+    "total": 117,
+    "byCategory": {
+      "auth": 10,
+      "file": 9,
+      "implicit-launch": 20,
+      "mcp": 39,
+      "middleware": 6,
+      "port-forward": 3,
+      "proxy": 12,
+      "rest": 51,
+      "static": 2,
+      "terminal": 1,
+      "write": 26,
+      "ws": 23
+    }
+  },
+  "entries": [
+    {
+      "id": "implicit:chat-send",
+      "kind": "process",
+      "transport": "process",
+      "categories": [
+        "implicit-launch"
+      ],
+      "surface": "chat.send -> provider run",
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "a chat.send with no live run starts/resumes the provider host for that session",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 465,
+      "anchor": "async function handleChatSend("
+    },
+    {
+      "id": "implicit:scheduled-dispatch",
+      "kind": "process",
+      "transport": "process",
+      "categories": [
+        "implicit-launch"
+      ],
+      "surface": "scheduled dispatcher",
+      "authToday": "service-timer",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "a timer sends due messages and drains per-session queues without a live caller",
+      "file": "server/modules/scheduled-messages/services/scheduled-message-dispatcher.service.ts",
+      "line": 187,
+      "anchor": "export function initializeScheduledMessageDispatcher("
+    },
+    {
+      "id": "implicit:unattended-run",
+      "kind": "process",
+      "transport": "process",
+      "categories": [
+        "implicit-launch"
+      ],
+      "surface": "resident unattended turn",
+      "authToday": "service",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "a resident process opens a turn (and a run) on its own when a background task finishes",
+      "file": "server/main.ts",
+      "line": 354,
+      "anchor": "sessionHostManager.setUnattendedRunOpener("
+    },
+    {
+      "id": "mcp:approval_answer",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "answers a pending approval (allows tool execution)",
+      "file": "server/modules/mcp-gateway/tools/approvals/mcp-approvals.ts",
+      "line": 480,
+      "anchor": "name: 'approval_answer'",
+      "surface": "approval_answer"
+    },
+    {
+      "id": "mcp:approvals_list",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "pending approval listing",
+      "file": "server/modules/mcp-gateway/tools/approvals/mcp-approvals.ts",
+      "line": 443,
+      "anchor": "name: 'approvals_list'",
+      "surface": "approvals_list"
+    },
+    {
+      "id": "mcp:changes",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "incremental change stream",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 208,
+      "anchor": "name: 'changes'",
+      "surface": "changes"
+    },
+    {
+      "id": "mcp:cockpit_card",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "one cockpit card read",
+      "file": "server/modules/mcp-gateway/tools/cockpit/mcp-cockpit-tools.ts",
+      "line": 250,
+      "anchor": "name: 'cockpit_card'",
+      "surface": "cockpit_card"
+    },
+    {
+      "id": "mcp:cockpit_card_brief",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "cockpit card brief read",
+      "file": "server/modules/mcp-gateway/tools/cockpit/mcp-cockpit-tools.ts",
+      "line": 257,
+      "anchor": "name: 'cockpit_card_brief'",
+      "surface": "cockpit_card_brief"
+    },
+    {
+      "id": "mcp:cockpit_card_confirm",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "confirmed cockpit send/action",
+      "file": "server/modules/mcp-gateway/tools/cockpit/mcp-cockpit-tools.ts",
+      "line": 265,
+      "anchor": "name: 'cockpit_card_confirm'",
+      "surface": "cockpit_card_confirm"
+    },
+    {
+      "id": "mcp:cockpit_cards",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "cockpit card listing",
+      "file": "server/modules/mcp-gateway/tools/cockpit/mcp-cockpit-tools.ts",
+      "line": 242,
+      "anchor": "name: 'cockpit_cards'",
+      "surface": "cockpit_cards"
+    },
+    {
+      "id": "mcp:draft_get",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "unsent composer text read",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-draft.ts",
+      "line": 67,
+      "anchor": "_TOOL_NAME = 'draft_get'",
+      "surface": "draft_get"
+    },
+    {
+      "id": "mcp:draft_set",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "writes the caller unsent composer text",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-draft.ts",
+      "line": 68,
+      "anchor": "_TOOL_NAME = 'draft_set'",
+      "surface": "draft_set"
+    },
+    {
+      "id": "mcp:draft_submit",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "submits composer text as a turn",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-draft.ts",
+      "line": 69,
+      "anchor": "_TOOL_NAME = 'draft_submit'",
+      "surface": "draft_submit"
+    },
+    {
+      "id": "mcp:knowledge_facts",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "knowledge fact source read",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-knowledge-facts.ts",
+      "line": 44,
+      "anchor": "_TOOL_NAME = 'knowledge_facts'",
+      "surface": "knowledge_facts"
+    },
+    {
+      "id": "mcp:mcp_usage_stats",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "MCP audit aggregation",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-usage-stats.ts",
+      "line": 68,
+      "anchor": "_TOOL_NAME = 'mcp_usage_stats'",
+      "surface": "mcp_usage_stats"
+    },
+    {
+      "id": "mcp:overview",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "project overview reading",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 120,
+      "anchor": "name: 'overview'",
+      "surface": "overview"
+    },
+    {
+      "id": "mcp:project_create",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "creates a project",
+      "file": "server/modules/mcp-gateway/mcp-project-create.ts",
+      "line": 72,
+      "anchor": "_TOOL_NAME = 'project_create'",
+      "surface": "project_create"
+    },
+    {
+      "id": "mcp:projects_list",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "project listing",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 125,
+      "anchor": "name: 'projects_list'",
+      "surface": "projects_list"
+    },
+    {
+      "id": "mcp:quay_snapshot",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "quay snapshot refresh (may spawn quay CLI read-only)",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 152,
+      "anchor": "name: 'quay_snapshot'",
+      "surface": "quay_snapshot"
+    },
+    {
+      "id": "mcp:run_get",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "run read",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 146,
+      "anchor": "name: 'run_get'",
+      "surface": "run_get"
+    },
+    {
+      "id": "mcp:session_background",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "moves a turn to a background task",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-session-background.ts",
+      "line": 351,
+      "anchor": "name: 'session_background'",
+      "surface": "session_background"
+    },
+    {
+      "id": "mcp:session_cancel_queued",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "withdraws a queued send",
+      "file": "server/modules/mcp-gateway/mcp-gateway.resident-tools.ts",
+      "line": 72,
+      "anchor": "name: 'session_cancel_queued'",
+      "surface": "session_cancel_queued"
+    },
+    {
+      "id": "mcp:session_close",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "closes a session",
+      "file": "server/modules/mcp-gateway/mcp-gateway.write-tools.ts",
+      "line": 176,
+      "anchor": "name: 'session_close'",
+      "surface": "session_close"
+    },
+    {
+      "id": "mcp:session_create",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write",
+        "implicit-launch"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "creates a session (implicit launch)",
+      "file": "server/modules/mcp-gateway/mcp-gateway.write-tools.ts",
+      "line": 161,
+      "anchor": "name: 'session_create'",
+      "surface": "session_create"
+    },
+    {
+      "id": "mcp:session_get",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "one session metadata/host/run",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 136,
+      "anchor": "name: 'session_get'",
+      "surface": "session_get"
+    },
+    {
+      "id": "mcp:session_interrupt",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "interrupts a run",
+      "file": "server/modules/mcp-gateway/mcp-gateway.write-tools.ts",
+      "line": 166,
+      "anchor": "name: 'session_interrupt'",
+      "surface": "session_interrupt"
+    },
+    {
+      "id": "mcp:session_read",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "transcript read",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 141,
+      "anchor": "name: 'session_read'",
+      "surface": "session_read"
+    },
+    {
+      "id": "mcp:session_reconfigure",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "changes model/effort for a session",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-session-reconfigure.ts",
+      "line": 318,
+      "anchor": "name: 'session_reconfigure'",
+      "surface": "session_reconfigure"
+    },
+    {
+      "id": "mcp:session_search",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "full-text transcript search",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 175,
+      "anchor": "name: 'session_search'",
+      "surface": "session_search"
+    },
+    {
+      "id": "mcp:session_send",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write",
+        "implicit-launch"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "sends a turn to a session (implicit launch)",
+      "file": "server/modules/mcp-gateway/mcp-gateway.write-tools.ts",
+      "line": 156,
+      "anchor": "name: 'session_send'",
+      "surface": "session_send"
+    },
+    {
+      "id": "mcp:session_start",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write",
+        "implicit-launch"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "starts a session (implicit launch)",
+      "file": "server/modules/mcp-gateway/mcp-gateway.write-tools.ts",
+      "line": 171,
+      "anchor": "name: 'session_start'",
+      "surface": "session_start"
+    },
+    {
+      "id": "mcp:session_steer",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "steers a running turn",
+      "file": "server/modules/mcp-gateway/tools/sessions/mcp-session-steer.ts",
+      "line": 58,
+      "anchor": "_TOOL_NAME = 'session_steer'",
+      "surface": "session_steer"
+    },
+    {
+      "id": "mcp:sessions_list",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "session listing",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 130,
+      "anchor": "name: 'sessions_list'",
+      "surface": "sessions_list"
+    },
+    {
+      "id": "mcp:ui_clients_list",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "connected-device listing",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 169,
+      "anchor": "name: 'ui_clients_list'",
+      "surface": "ui_clients_list"
+    },
+    {
+      "id": "mcp:ui_focus_turn",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "drives a browser focus",
+      "file": "server/modules/mcp-gateway/tools/ui/mcp-ui-focus-turn.ts",
+      "line": 130,
+      "anchor": "name: 'ui_focus_turn'",
+      "surface": "ui_focus_turn"
+    },
+    {
+      "id": "mcp:ui_last_opened_session",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "browser last-opened read",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 157,
+      "anchor": "name: 'ui_last_opened_session'",
+      "surface": "ui_last_opened_session"
+    },
+    {
+      "id": "mcp:ui_open_session",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "drives a browser to open a session",
+      "file": "server/modules/mcp-gateway/tools/ui/mcp-ui-navigation-tools.ts",
+      "line": 58,
+      "anchor": "_TOOL_NAME = 'ui_open_session'",
+      "surface": "ui_open_session"
+    },
+    {
+      "id": "mcp:ui_open_task",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "drives a browser to open a task",
+      "file": "server/modules/mcp-gateway/tools/ui/mcp-ui-navigation-tools.ts",
+      "line": 77,
+      "anchor": "_TOOL_NAME = 'ui_open_task'",
+      "surface": "ui_open_task"
+    },
+    {
+      "id": "mcp:ui_selected_text",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "user selected text (extra scope)",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 181,
+      "anchor": "name: 'ui_selected_text'",
+      "surface": "ui_selected_text"
+    },
+    {
+      "id": "mcp:ui_show_diff",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp",
+        "write"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "drives a browser diff view",
+      "file": "server/modules/mcp-gateway/tools/ui/mcp-ui-navigation-tools.ts",
+      "line": 71,
+      "anchor": "_TOOL_NAME = 'ui_show_diff'",
+      "surface": "ui_show_diff"
+    },
+    {
+      "id": "mcp:ui_visible_context",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "browser visible-context read",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts",
+      "line": 163,
+      "anchor": "name: 'ui_visible_context'",
+      "surface": "ui_visible_context"
+    },
+    {
+      "id": "port-forward:plugin-http",
+      "kind": "process",
+      "transport": "process",
+      "categories": [
+        "port-forward",
+        "proxy"
+      ],
+      "surface": "plugin HTTP port-forward",
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "proxies HTTP requests to a plugin localhost port",
+      "file": "server/modules/plugins/plugins.routes.ts",
+      "line": 49,
+      "anchor": "http.request({"
+    },
+    {
+      "id": "port-forward:plugin-ws",
+      "kind": "process",
+      "transport": "process",
+      "categories": [
+        "port-forward",
+        "proxy"
+      ],
+      "surface": "plugin websocket port-forward",
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "forwards a raw socket to a plugin server port read from the plugin registry",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 127,
+      "anchor": "pathname.startsWith('/plugin-ws/')"
+    },
+    {
+      "id": "rest:/api",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "none",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "apiNoStoreMiddleware: no-store/cache headers on every /api response",
+      "file": "server/http-routes-wiring.ts",
+      "line": 136,
+      "anchor": "app.use('/api'",
+      "surface": "/api",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api#139",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "apikey-optional",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "optional API-key validation when configured",
+      "file": "server/http-routes-wiring.ts",
+      "line": 139,
+      "anchor": "app.use('/api'",
+      "surface": "/api",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api#shared-instance-gate",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "shared-instance session cookie or CLI/MCP bearer token",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "mounts the shared-instance identity router and the REST authorization middleware; a denied request reaches no handler, so it has no side effect",
+      "file": "server/modules/auth/shared-instance-rest-wiring.ts",
+      "line": 55,
+      "anchor": "app.use(",
+      "surface": "/api",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/architecture",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "read session architecture graph; refresh recomputes the graph from transcripts",
+      "file": "server/http-routes-wiring.ts",
+      "line": 246,
+      "anchor": "app.use(\n    '/api/architecture'",
+      "surface": "/api/architecture",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/assets",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "upload/serve chat images and files in the global ~/.cloudcli/assets store",
+      "file": "server/http-routes-wiring.ts",
+      "line": 159,
+      "anchor": "app.use('/api/assets'",
+      "surface": "/api/assets",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/auth",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware",
+        "auth"
+      ],
+      "authToday": "none",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "secret-free auth request log line per request",
+      "file": "server/http-routes-wiring.ts",
+      "line": 144,
+      "anchor": "app.use('/api/auth'",
+      "surface": "/api/auth",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/auth#147",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "mixed",
+      "operationClass": "write",
+      "readerDecision": "n/a",
+      "writerOwner": "owner",
+      "sideEffects": "status/register/login public; user/refresh/logout authenticated; account creation and credential exchange",
+      "file": "server/http-routes-wiring.ts",
+      "line": 147,
+      "anchor": "app.use('/api/auth'",
+      "surface": "/api/auth",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/browser-use",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "browser sessions/settings, runtime install, navigate/click/type",
+      "file": "server/http-routes-wiring.ts",
+      "line": 239,
+      "anchor": "app.use('/api/browser-use'",
+      "surface": "/api/browser-use",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/browser-use-mcp",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy"
+      ],
+      "authToday": "local-token",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "browser automation tool bridge; per-process bearer token, not a user principal",
+      "file": "server/http-routes-wiring.ts",
+      "line": 236,
+      "anchor": "app.use('/api/browser-use-mcp'",
+      "surface": "/api/browser-use-mcp",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/cockpit/cards",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "owner",
+      "sideEffects": "open-card projection; the one confirmation write drives an action",
+      "file": "server/http-routes-wiring.ts",
+      "line": 176,
+      "anchor": "app.use('/api/cockpit/cards'",
+      "surface": "/api/cockpit/cards",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/commands",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "reads slash-command definitions from project directories",
+      "file": "server/http-routes-wiring.ts",
+      "line": 171,
+      "anchor": "app.use('/api/commands'",
+      "surface": "/api/commands",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/debug-agent",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "arms debug scenarios, fakes the clock/queue, opens unattended turns; only mounted when DEBUG_AGENT is on",
+      "file": "server/modules/debug-agent/debug-agent.gate.ts",
+      "anchor": "app.use(DEBUG_AGENT_CONTROL_PLANE_PATH",
+      "line": 155,
+      "discovery": "manual",
+      "surface": "/api/debug-agent"
+    },
+    {
+      "id": "rest:/api/diagnostics",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "diagnostics bundle and log-ring reads; content can include transcript text and local paths",
+      "file": "server/http-routes-wiring.ts",
+      "line": 325,
+      "anchor": "app.use(\n    '/api/diagnostics'",
+      "surface": "/api/diagnostics",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/discussions",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "read-only discussion listing and by-session read; creating one forks a provider session; end/continue/open/return write the discussion record",
+      "file": "server/http-routes-wiring.ts",
+      "line": 248,
+      "anchor": "app.use('/api/discussions'",
+      "surface": "/api/discussions",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/file-tree",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "browse project files and filesystem; create folder; write file; rename; delete",
+      "file": "server/http-routes-wiring.ts",
+      "line": 150,
+      "anchor": "app.use('/api/file-tree'",
+      "surface": "/api/file-tree",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/git",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "read git status/log/diff; commit, branch, checkout (spawns git in project dirs)",
+      "file": "server/http-routes-wiring.ts",
+      "line": 162,
+      "anchor": "app.use('/api/git'",
+      "surface": "/api/git",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/liaison",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "sends a message to a peer session through the fleet registry",
+      "file": "server/http-routes-wiring.ts",
+      "line": 347,
+      "anchor": "app.use('/api/liaison'",
+      "surface": "/api/liaison",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/maintenance/projects",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "cleanup census; preview; hide/delete project jobs (destructive)",
+      "file": "server/http-routes-wiring.ts",
+      "line": 156,
+      "anchor": "app.use('/api/maintenance/projects'",
+      "surface": "/api/maintenance/projects",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/notices",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "list \"need to know\" notices; revision-bound dismissal write",
+      "file": "server/http-routes-wiring.ts",
+      "line": 225,
+      "anchor": "app.use('/api/notices'",
+      "surface": "/api/notices",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/notifications",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "owner",
+      "sideEffects": "push endpoint list/create/patch/delete; test push",
+      "file": "server/http-routes-wiring.ts",
+      "line": 227,
+      "anchor": "app.use('/api/notifications'",
+      "surface": "/api/notifications",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/oauth",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "bearer-pat",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "owner",
+      "sideEffects": "personal-access-token self-check; answers the token own validity only",
+      "file": "server/http-routes-wiring.ts",
+      "line": 189,
+      "anchor": "app.use('/api/oauth'",
+      "surface": "/api/oauth",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/oauth/authorize",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "consent JSON API: grants scopes to an OAuth client for the caller",
+      "file": "server/modules/oauth/oauth-server.mount.ts",
+      "line": 207,
+      "anchor": "app.use(\n    '/api/oauth/authorize'",
+      "surface": "/api/oauth/authorize",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/oauth/clients",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "mints a confidential OAuth client; plaintext secret shown once",
+      "file": "server/http-routes-wiring.ts",
+      "line": 200,
+      "anchor": "app.use('/api/oauth/clients'",
+      "surface": "/api/oauth/clients",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/observation",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "service",
+      "sideEffects": "observation event stream read; publish seam is internal",
+      "file": "server/modules/observation/index.ts",
+      "line": 212,
+      "anchor": "app.use(\n        '/api/observation'",
+      "surface": "/api/observation",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/plugins",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "install/enable/start/stop plugin servers; HTTP proxy to a plugin localhost port (spawns processes)",
+      "file": "server/http-routes-wiring.ts",
+      "line": 233,
+      "anchor": "app.use('/api/plugins'",
+      "surface": "/api/plugins",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/projects",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "project list/create/rename/delete, clone from git, session listing and deletion",
+      "file": "server/http-routes-wiring.ts",
+      "line": 153,
+      "anchor": "app.use('/api/projects'",
+      "surface": "/api/projects",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/providers",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "session list/detail/history reads; create/start/interrupt/delete launch provider processes",
+      "file": "server/modules/providers/index.ts",
+      "line": 457,
+      "anchor": "app.use('/api/providers'",
+      "surface": "/api/providers",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/quay",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "quay snapshot/tasks/goals; spawns the quay CLI read-only and loads status indexes",
+      "file": "server/modules/quay/index.ts",
+      "line": 189,
+      "anchor": "app.use('/api/quay'",
+      "surface": "/api/quay",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/remote-access",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "cloud connector connect/poll/disconnect and config/token writes (outbound tunnel)",
+      "file": "server/http-routes-wiring.ts",
+      "line": 350,
+      "anchor": "app.use('/api/remote-access'",
+      "surface": "/api/remote-access",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/reply-suggestions",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "reads the last assistant turn for rewrite chips; settings/diagnostics writes",
+      "file": "server/http-routes-wiring.ts",
+      "line": 279,
+      "anchor": "app.use(\n    '/api/reply-suggestions'",
+      "surface": "/api/reply-suggestions",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/scheduled-messages",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "schedule/list/delete future sends; the dispatcher later sends without a live caller",
+      "file": "server/http-routes-wiring.ts",
+      "line": 348,
+      "anchor": "app.use('/api/scheduled-messages'",
+      "surface": "/api/scheduled-messages",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/session-hosts",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "host listing/read; start/close a resident host (spawns a provider process)",
+      "file": "server/modules/session-hosts/index.ts",
+      "line": 182,
+      "anchor": "app.use(\n        '/api/session-hosts'",
+      "surface": "/api/session-hosts",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/sessions",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "activity snapshot per session (identifiers/state, no transcript text)",
+      "file": "server/http-routes-wiring.ts",
+      "line": 355,
+      "anchor": "app.use('/api/sessions'",
+      "surface": "/api/sessions",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/settings",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "OAuth grants list/revoke; OAuth clients list/disable",
+      "file": "server/http-routes-wiring.ts",
+      "line": 208,
+      "anchor": "app.use(\n    '/api/settings'",
+      "surface": "/api/settings",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/settings#118",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "credentials, access tokens, provider endpoints, MCP audit, cockpit session-start settings",
+      "file": "server/modules/settings/index.ts",
+      "line": 118,
+      "anchor": "app.use('/api/settings'",
+      "surface": "/api/settings",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/settings/features",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "feature flag reading",
+      "file": "server/modules/settings/index.ts",
+      "line": 113,
+      "anchor": "app.use(\n        '/api/settings/features'",
+      "surface": "/api/settings/features",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/system",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "system/version metadata",
+      "file": "server/http-routes-wiring.ts",
+      "line": 220,
+      "anchor": "app.use('/api/system'",
+      "surface": "/api/system",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/taskmaster",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "spawns the task-master CLI; reads/writes task files in the project",
+      "file": "server/http-routes-wiring.ts",
+      "line": 168,
+      "anchor": "app.use('/api/taskmaster'",
+      "surface": "/api/taskmaster",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/user",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "preferences, drafts, git-config and onboarding writes scoped to the caller",
+      "file": "server/http-routes-wiring.ts",
+      "line": 230,
+      "anchor": "app.use('/api/user'",
+      "surface": "/api/user",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/voice",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "voice listing; text-to-speech generation against an upstream model",
+      "file": "server/http-routes-wiring.ts",
+      "line": 357,
+      "anchor": "app.use('/api/voice'",
+      "surface": "/api/voice",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/voice-realtime",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "proxy",
+        "file",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "audio-in diagnosis and live round trips to the upstream model; journal/capture clears; speaker-model download",
+      "file": "server/http-routes-wiring.ts",
+      "line": 373,
+      "anchor": "app.use(\n    '/api/voice-realtime'",
+      "surface": "/api/voice-realtime",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/api/worktrees",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "file",
+        "implicit-launch"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "create/remove git worktrees on the filesystem",
+      "file": "server/http-routes-wiring.ts",
+      "line": 165,
+      "anchor": "app.use('/api/worktrees'",
+      "surface": "/api/worktrees",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/health",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest"
+      ],
+      "authToday": "none",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "public health/version/buildSha",
+      "file": "server/http-routes-wiring.ts",
+      "line": 117,
+      "anchor": "app.get('/health'",
+      "surface": "/health",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/mcp",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "mcp",
+        "proxy"
+      ],
+      "authToday": "loopback+bearer-pat",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "the MCP gateway: 38 tools including session writes; loopback guard + bearer PAT + per-tool scopes",
+      "file": "server/modules/mcp-gateway/mcp-gateway.transport.ts",
+      "anchor": "app.post(MCP_GATEWAY_PATH",
+      "line": 346,
+      "discovery": "manual",
+      "surface": "/mcp"
+    },
+    {
+      "id": "rest:/oauth",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "client-credentials",
+      "operationClass": "mixed",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "OAuth authorization-server endpoints: authorize document, token, revoke, jwks",
+      "file": "server/modules/oauth/oauth-server.mount.ts",
+      "line": 202,
+      "anchor": "app.use('/oauth'",
+      "surface": "/oauth",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/oauth, /api/oauth/authorize, /mcp, /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware",
+        "auth"
+      ],
+      "authToday": "none",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "secret-free request log for OAuth/MCP surfaces; redacts state/code/challenge",
+      "file": "server/mcp-gateway-oauth-wiring.ts",
+      "line": 258,
+      "anchor": "app.use(\n    [\n        '/oauth',\n        '/api/oauth/authorize',\n        '/mcp',\n        '/.well-known/oauth-authorization-server',\n        '/.well-known/oauth-protected-resource',\n    ]",
+      "surface": "/oauth, /api/oauth/authorize, /mcp, /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/oauth/register",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "none",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "service",
+      "sideEffects": "public dynamic client registration under an allowlist + scheme policy",
+      "file": "server/modules/oauth/oauth-clients.routes.ts",
+      "line": 54,
+      "anchor": "app.use(\n    '/oauth/register'",
+      "surface": "/oauth/register",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:/voice-client",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "static",
+        "file"
+      ],
+      "authToday": "none",
+      "operationClass": "static",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "public recogniser runtime/model assets; name whitelist",
+      "file": "server/http-routes-wiring.ts",
+      "line": 406,
+      "anchor": "app.use('/voice-client'",
+      "surface": "/voice-client",
+      "discovery": "scanned"
+    },
+    {
+      "id": "rest:error-middleware",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "middleware"
+      ],
+      "authToday": "none",
+      "operationClass": "middleware",
+      "readerDecision": "n/a",
+      "writerOwner": "service",
+      "sideEffects": "translates thrown errors to responses (4-argument error handler)",
+      "file": "server/mcp-gateway-oauth-wiring.ts",
+      "anchor": "app.use((err",
+      "line": 565,
+      "discovery": "manual",
+      "surface": "error-middleware"
+    },
+    {
+      "id": "rest:oauth-metadata",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "auth"
+      ],
+      "authToday": "none",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "serves the .well-known OAuth authorization-server/resource metadata",
+      "file": "server/modules/mcp-gateway/oauth-metadata.mount.ts",
+      "anchor": "app.use(router)",
+      "line": 57,
+      "discovery": "manual",
+      "surface": "/.well-known/oauth-*"
+    },
+    {
+      "id": "rest:static-assets",
+      "kind": "mount",
+      "transport": "rest",
+      "categories": [
+        "rest",
+        "static",
+        "file"
+      ],
+      "authToday": "none",
+      "operationClass": "static",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "serves dist/public and the SPA catch-all for non-API paths",
+      "file": "server/mcp-gateway-oauth-wiring.ts",
+      "anchor": "app.use(createStaticAssetsMiddleware",
+      "line": 554,
+      "discovery": "manual",
+      "surface": "static-assets"
+    },
+    {
+      "id": "ws-message:activity.subscribe",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "subscribes to activity frames",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1428,
+      "anchor": "case 'activity.subscribe':",
+      "surface": "activity.subscribe"
+    },
+    {
+      "id": "ws-message:chat.abort",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "aborts the current run",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1413,
+      "anchor": "case 'chat.abort':",
+      "surface": "chat.abort"
+    },
+    {
+      "id": "ws-message:chat.background-task",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "hands a turn to a background task",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1422,
+      "anchor": "case 'chat.background-task':",
+      "surface": "chat.background-task"
+    },
+    {
+      "id": "ws-message:chat.cancel-queued",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "withdraws a queued message",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1416,
+      "anchor": "case 'chat.cancel-queued':",
+      "surface": "chat.cancel-queued"
+    },
+    {
+      "id": "ws-message:chat.edit-send",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "edits the previous user turn and starts a provider run",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1407,
+      "anchor": "case 'chat.edit-send':",
+      "surface": "chat.edit-send"
+    },
+    {
+      "id": "ws-message:chat.permission-response",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "answers a pending approval (allows tool execution)",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1449,
+      "anchor": "case 'chat.permission-response':",
+      "surface": "chat.permission-response"
+    },
+    {
+      "id": "ws-message:chat.send",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "implicit-launch",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "sends a user turn; starts/resumes a provider session (implicit launch)",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1410,
+      "anchor": "case 'chat.send':",
+      "surface": "chat.send"
+    },
+    {
+      "id": "ws-message:chat.stop-task",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "stops a background task",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1419,
+      "anchor": "case 'chat.stop-task':",
+      "surface": "chat.stop-task"
+    },
+    {
+      "id": "ws-message:chat.subscribe",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "write"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "subscribes to a session output stream",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1425,
+      "anchor": "case 'chat.subscribe':",
+      "surface": "chat.subscribe"
+    },
+    {
+      "id": "ws-message:cockpit.event",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "drives cockpit card state, including confirmed sends",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1446,
+      "anchor": "case 'cockpit.event':",
+      "surface": "cockpit.event"
+    },
+    {
+      "id": "ws-message:cockpit.hello",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "registers a cockpit participant",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1443,
+      "anchor": "case 'cockpit.hello':",
+      "surface": "cockpit.hello"
+    },
+    {
+      "id": "ws-message:init",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "opens the pty and starts a shell",
+      "file": "server/modules/websocket/services/ui/shell-websocket.service.ts",
+      "line": 304,
+      "anchor": "data.type === 'init'",
+      "surface": "init"
+    },
+    {
+      "id": "ws-message:input",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "writes arbitrary input to the pty",
+      "file": "server/modules/websocket/services/ui/shell-websocket.service.ts",
+      "line": 551,
+      "anchor": "data.type === 'input'",
+      "surface": "input"
+    },
+    {
+      "id": "ws-message:resize",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "controls the pty geometry",
+      "file": "server/modules/websocket/services/ui/shell-websocket.service.ts",
+      "line": 558,
+      "anchor": "data.type === 'resize'",
+      "surface": "resize"
+    },
+    {
+      "id": "ws-message:ui.hello",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "registers this browser tab identity",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1431,
+      "anchor": "case 'ui.hello':",
+      "surface": "ui.hello"
+    },
+    {
+      "id": "ws-message:ui.navigate_ack",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "acknowledges a navigation instruction",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1437,
+      "anchor": "case 'ui.navigate_ack':",
+      "surface": "ui.navigate_ack"
+    },
+    {
+      "id": "ws-message:ui.navigate_result",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "reports a navigation outcome",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1440,
+      "anchor": "case 'ui.navigate_result':",
+      "surface": "ui.navigate_result"
+    },
+    {
+      "id": "ws-message:ui.state_response",
+      "kind": "ws-message",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "answers a visible-context request",
+      "file": "server/modules/websocket/services/dispatch/chat-websocket.service.ts",
+      "line": 1434,
+      "anchor": "case 'ui.state_response':",
+      "surface": "ui.state_response"
+    },
+    {
+      "id": "ws:/desktop-notifications",
+      "kind": "ws-path",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "service",
+      "sideEffects": "server-to-client push notifications; no inbound project writes",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 122,
+      "anchor": "pathname === '/desktop-notifications'",
+      "surface": "/desktop-notifications"
+    },
+    {
+      "id": "ws:/plugin-ws/",
+      "kind": "ws-path",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "proxy",
+        "port-forward"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "raw WebSocket proxy to a plugin localhost port",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 127,
+      "anchor": "pathname.startsWith('/plugin-ws/')",
+      "surface": "/plugin-ws/"
+    },
+    {
+      "id": "ws:/shell",
+      "kind": "ws-path",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "terminal"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "owner",
+      "sideEffects": "interactive pty terminal; arbitrary commands in the server environment",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 112,
+      "anchor": "pathname === '/shell'",
+      "surface": "/shell"
+    },
+    {
+      "id": "ws:/voice-realtime",
+      "kind": "ws-path",
+      "transport": "ws",
+      "categories": [
+        "ws",
+        "proxy"
+      ],
+      "authToday": "jwt",
+      "operationClass": "write",
+      "readerDecision": "deny",
+      "writerOwner": "writer",
+      "sideEffects": "live voice audio to the upstream model; spend",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 132,
+      "anchor": "pathname === '/voice-realtime'",
+      "surface": "/voice-realtime"
+    },
+    {
+      "id": "ws:/ws",
+      "kind": "ws-path",
+      "transport": "ws",
+      "categories": [
+        "ws"
+      ],
+      "authToday": "jwt",
+      "operationClass": "mixed",
+      "readerDecision": "allow-read-only",
+      "writerOwner": "writer",
+      "sideEffects": "chat gateway: streaming provider output, 15 inbound message types",
+      "file": "server/modules/websocket/services/transport/websocket-server.service.ts",
+      "line": 117,
+      "anchor": "pathname === '/ws'",
+      "surface": "/ws"
+    }
+  ]
+}

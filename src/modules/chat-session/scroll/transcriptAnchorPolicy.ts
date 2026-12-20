@@ -120,3 +120,28 @@ export function isAppOwnedMaintenanceKind(kind: TranscriptViewportOperation['kin
 export function isTransientOperationKind(kind: TranscriptViewportOperation['kind']): boolean {
   return (TRANSIENT_OPERATION_KINDS as readonly TranscriptViewportOperation['kind'][]).includes(kind);
 }
+
+/** The pane dataset key the bounded unresolved-anchor residual is published under. */
+export const ANCHOR_RESIDUAL_ATTRIBUTE = 'transcriptAnchorResidual';
+
+/**
+ * Record a bounded restore outcome on the pane.
+ *
+ * A row that never rendered leaves no reading position to hold; publishing the
+ * identity and the wait duration keeps that unresolved outcome observable (unit
+ * tests and a real browser read the same attribute) instead of letting the
+ * restore look like it succeeded.
+ */
+export function recordUnresolvedAnchorResidual(
+  pane: HTMLElement | null,
+  residual: { kind: string; identity: string; framesWaited: number },
+): void {
+  if (!pane) return;
+  pane.dataset[ANCHOR_RESIDUAL_ATTRIBUTE] = JSON.stringify(residual);
+}
+
+/** Clear a previous unresolved residual when a new restore attempt takes over. */
+export function clearUnresolvedAnchorResidual(pane: HTMLElement | null): void {
+  if (!pane) return;
+  delete pane.dataset[ANCHOR_RESIDUAL_ATTRIBUTE];
+}

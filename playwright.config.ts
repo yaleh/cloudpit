@@ -440,6 +440,44 @@ const RUN_SERVERS = [
 const SINGLE_SPEC_CEILING_MS = 55_000;
 /** Per-spec budgets that differ from `SINGLE_SPEC_CEILING_MS`. Keyed by basename so the rule holds from any cwd. */
 const SPEC_BUDGET_MS: Record<string, number> = {
+  // The Shared Instance three-browser acceptance (GOAL-067 / MU-12 / AC-540): ONE case drives
+  // three real Chromium contexts (Reader/Writer/Owner), a spawned server, a spawned Vite client
+  // and its cold dependency pre-bundle, six REST write refusals, the WebSocket gate, an Owner
+  // token mint/revoke and a committed-SQLite audit read. MEASURED 2026-12-19 on the MU-12
+  // worktree with the config's own two webServers live: `1 passed (24.1s)` for the whole
+  // invocation, the case body closing at 22.2s. 300_000 keeps ~12x over that reading and clears
+  // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
+  // fan-in host, which is the same headroom the sibling resident/voice entries declare.
+  'shared-instance-multi-browser.spec.ts': 300_000,
+  // The REST route-inventory residuals criterion (gap-shared-instance-ui-rest-routes-
+  // observed-denials): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`) and
+  // Vite client, provisions four accounts, signs FOUR real Chromium contexts (Owner, two
+  // Writers, Reader) in through the shipped login form, then reads the five previously
+  // denied UI shapes, two default-deny controls and a two-Writer per-user isolation probe.
+  // Same self-spawned-pair shape as the MU-12 entry above: the config's own webServers are
+  // unused, so the boot + cold pre-bundle belong to this budget. MEASURED 2026-12-20 on this
+  // worktree: `1 passed (24.3s)` for the whole invocation (22.3s case). 300_000 keeps ~12x
+  // over that reading for a load-slowed fan-in host, matching the sibling entries.
+  'shared-instance-ui-rest-residuals.spec.ts': 300_000,
+  // The WebSocket session revalidation/recovery criterion (gap-shared-instance-ws-session-
+  // revalidation-and-reconnect): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`,
+  // provisioned Owner, a short activity heartbeat) and Vite client, signs in through the real
+  // login form, opens a seeded session, interrupts the transport (offline/online) and then has
+  // the server revoke the cookie session. Same self-spawned shape as the MU-12 entry above, so
+  // the config's own webServers are unused and this inherits the same boot + pre-bundle cost.
+  // 300_000 keeps the sibling value; the spec's own `test.setTimeout(240_000)` is the tighter
+  // case bound inside it.
+  'shared-instance-ws-session-recovery.spec.ts': 300_000,
+  // The settings-sidebar reachability criterion (gap-settings-tab-reorder-layout): ONE case spawns its
+  // own shipped server (`SHARED_INSTANCE=1`, provisioned Owner) and Vite client, signs in through the
+  // real login form, then reads two desktop viewports (17 tabs, 5 group headings, 17 trial clicks plus
+  // Diagnostics / Users & Roles state), the 390×844 trigger + dialog (two taps, Escape, backdrop, focus
+  // return), and the zh-CN switch. The same shape as the MU-12 entry above — a self-spawned pair, so
+  // the config's own webServers are unused — and its boot + pre-bundle costs get the same budget.
+  // MEASURED 2026-12-20 on this worktree: `1 passed (21.7s)` for the whole invocation. 300_000 keeps
+  // ~6x over that reading for a load-slowed fan-in host; the criterion's own gate has no separate
+  // deadline, so this is the run's ceiling.
+  'settings-sidebar-reachability.spec.ts': 300_000,
   // The architecture tab's geometry criterion: cases in one worker, each
   // driving a real page (two viewports of the main arm, the semantic-zoom
   // readings, and control arms that inject a defect style and re-read).
@@ -622,6 +660,15 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the full-file reading ~4.5x, leaving room for a load-slowed fan-in run
   // without changing what is measured.
   'architecture-refresh.spec.ts': 240_000,
+  // The first-run criterion: one real page walks the whole first-run workflow
+  // (project selected with no session, the project-level analysis, running,
+  // success + graph load), then the ready panel's failure/Retry, then a corrupt
+  // cache's recovery, the absent-cache control and a CLI-resolution failure.
+  // The fake CLI runs several times (one run is deliberately slowed to expose
+  // the running state), and each arm re-enters the tab through a fresh
+  // navigation. 360_000 matches the sibling architecture entries that drive
+  // multi-arm real-browser workflows and leaves the fake-CLI waits room.
+  'architecture-first-run.spec.ts': 360_000,
   // The overlay-layout criterion: the 55-entity L fixture on THREE viewports
   // (PC 1440×765, phone portrait 390×844, landscape 844×390), each zoomed in
   // until the minimap is drawn, then read after a selection and a hover; plus
@@ -952,6 +999,17 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // (~8.5x the healthy invocation and ~11x the cold round's pre-case cost), while AC-109's gate deadline
   // (`timeoutMs: 260000`) still outlasts it by 20 s so a crossing is written down before the gate kills it.
   'transcript-follow.spec.ts': 240_000,
+  // The transcript-browsing acceptance criterion (GOAL-069 / AC-546): four serial cases
+  // against the shared long fixture — top-edge paging with a held response and a takeover
+  // gesture, a persistent-5xx latch and an explicit Retry, a reload plus a workspace-tab
+  // reactivation, and two outline jumps with held window reads. Each case walks a real
+  // wheel to the loaded top and reads a ledger of requests/writes/inputs/frames, so the
+  // invocation is a cross-scenario walk rather than one arm. MEASURED on this worktree
+  // 2026-12-19: the first three cases reached the fourth at the default 55s ceiling, and
+  // the fourth needs its own two held window reads (2 × 1.5s) plus placement. 240_000 is
+  // the sibling transcript entry's value and clears the whole invocation ~4x while
+  // leaving the boot window (115s) and the browser launch inside it.
+  'transcript-browsing-acceptance.spec.ts': 240_000,
   // The MCP-settings criterion (GOAL-020 / AC-254): ONE shared Vite client warmed against a fresh
   // `VITE_CACHE_DIR`, a disabled-state server booted alongside that warm-up, and two serial cases driving a
   // real Chromium against a real backend with a throwaway data directory. The file has no entry here, so the
@@ -1015,6 +1073,18 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // launch, three real turns, two edits and three reloads). 240_000 is the sibling heavy-spec value
   // and clears the slower reading ~4x.
   'codebuddy-edit-resend.spec.ts': 240_000,
+  // The composer's UNAVAILABLE-SEND criterion (`gap-composer-unavailable-send-ghost-session`): TWO
+  // real-browser cases in one serial file. The first refuses the app's `/ws` for the page's whole
+  // life (onboarding, the project sidebar, the New Session composer, a submit that must allocate
+  // nothing). The second drives a connected first send to its correlated `chat.send.accepted`, then
+  // withholds one `chat.send` frame so the shipped 5 s acceptance deadline expires before the user's
+  // retry. Each case pays the client's cold load; the deadline alone is 6.5 s of waiting. The 55 s
+  // single-file default would not fit two sign-ins plus that wait, so the budget is declared here
+  // rather than shortening the shipped deadline (which is the production value this criterion reads).
+  // MEASURED 2026-12-20 on this worktree: `2 passed (27.6s)` for the whole invocation (boot, both
+  // servers and the browser launch included). 240_000 matches the sibling heavy-spec entries and
+  // clears that reading ~8.7x.
+  'chat-new-session-send-unavailable.spec.ts': 240_000,
 };
 
 /**
@@ -3754,6 +3824,12 @@ const DEBUG_AGENT_SPEC_FILES: readonly string[] = [
   // counter/control files and the server settings file are wired below, for
   // this selection only.
   'architecture-refresh.spec.ts',
+  // The first-run criterion: the same fixture home (it arms a session so the
+  // project exists in the listing) and the same injected fake CLI, driven
+  // through the project-level first analysis rather than the footer's manual
+  // re-analysis. The workspace starts with NO `.archguard` tree; the spec
+  // corrupts and deletes it itself between arms.
+  'architecture-first-run.spec.ts',
   // The status bar's own criterion.
   'resident-status-bar.spec.ts',
   // The busy-send criterion: same provider, same control plane, same fixture home — a second
@@ -3902,7 +3978,10 @@ const debugAgentFixtureHome = selectedSpecFiles().some((file) => DEBUG_AGENT_SPE
  * `SERVER_SETTINGS_PATH` for this selection only. The spec rewrites `defect` in it to arm
  * the control arm; the reader re-reads on mtime, so no server restart is involved.
  */
-const architectureRefreshSelection = selectedSpecFiles().includes('architecture-refresh.spec.ts');
+// Both architecture criteria drive the SAME injected fake ArchGuard CLI, control
+// file and server settings file; either selection wires them.
+const architectureRefreshSelection = selectedSpecFiles().some((file) =>
+  file === 'architecture-refresh.spec.ts' || file === 'architecture-first-run.spec.ts');
 
 /**
  * The specs that exercise the cockpit, which now ships OFF.

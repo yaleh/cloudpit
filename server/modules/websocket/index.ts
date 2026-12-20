@@ -71,6 +71,7 @@ export type {
 // (`server/modules/debug-agent/tests/debug-agent-control-queue.test.ts`), which
 // drives a resident busy send and its withdrawal through it with no socket.
 export { createChatControlService } from './services/dispatch/chat-control.service.js';
+export { DISCUSSION_TOOL_DENIED } from './services/dispatch/chat-discussion-send.service.js';
 // Consumed by the providers module's sessions watcher, which announces the
 // sessions it (re)indexed from disk through the same builder the chat gateway
 // uses, so both paths put the identical delta on the wire.
@@ -156,21 +157,32 @@ export { handleShellConnection } from './services/ui/shell-websocket.service.js'
 import type { Server as HttpServer } from 'http';
 import { createWebSocketServer as createWebSocketServerForComposition } from './services/transport/websocket-server.service.js';
 
+/** The dependency bag the socket server takes; a thunk may supply it later. */
+export type MountWebsocketModuleDependencies = Parameters<typeof createWebSocketServerForComposition>[1];
+
 /**
  * The websocket module's composition entry.
  *
  * The root owns the HTTP server and the chat/navigation/cockpit collaborators
  * (they reach across modules), so it hands the whole dependency bag in; the
  * module owns the one socket server every transport path shares.
+ *
+ * `dependencies` may be a THUNK so a collaborator that only exists after an
+ * earlier boot step — the shared-instance wiring the HTTP mount returns — is
+ * resolved when this module's boot contribution actually runs, not when the
+ * ordered table is built.
  */
 export function mountWebsocketModule(input: {
   server: HttpServer;
-  dependencies: Parameters<typeof createWebSocketServerForComposition>[1];
+  dependencies: MountWebsocketModuleDependencies | (() => MountWebsocketModuleDependencies);
 }): { readonly name: 'websocket'; compose(): void } {
   return {
     name: 'websocket',
     compose(): void {
-      createWebSocketServerForComposition(input.server, input.dependencies);
+      const dependencies = typeof input.dependencies === 'function'
+        ? input.dependencies()
+        : input.dependencies;
+      createWebSocketServerForComposition(input.server, dependencies);
     },
   };
 }

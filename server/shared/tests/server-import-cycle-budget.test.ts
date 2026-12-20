@@ -287,8 +287,47 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // RECORDED CHANGE (2026-12-18, MU-03 local-account-authentication): the
+  // shared-instance account/session/token services now have a production consumer —
+  // `modules/auth/auth.middleware.ts` and `auth.routes.ts` import the subdirectory's
+  // barrel one-way, so the child gains a single inbound edge from its parent. The
+  // subdirectory imports only `server/shared/**` and itself, no file in it imports
+  // `modules/auth` back, so the edge is one-way, `sccs=[]` and every cycle group are
+  // untouched. `directoryManifest`/`nodeCount` rise 138 -> 139.
+  // RECORDED CHANGE (2026-12-19, PW-01 unified-password-verifier): the neutral
+  // password leaf (`contract.ts` / `scrypt.ts` / `verifier.ts` / `index.ts`) is
+  // registered under AC-394 (c)'s escape hatch. It is a leaf — it imports only
+  // `node:*` builtins and its own files, never a sibling `server/modules/**`
+  // directory — and its mandated inbound edges from `modules/auth` (the
+  // single-user composition root) and `modules/auth/shared-instance` (the
+  // re-export shim) are one-way: nothing in the leaf points back, so no SCC
+  // member is added, `sccs=[]` and every cycle group are untouched.
+  // `directoryManifest`/`nodeCount` rise 139 -> 140.
+  'modules/auth/password',
+  'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',
+  // THIRTY-FIRST RECORDED CHANGE (2026-12-17, gap-remote-access-connector-cli):
+  // `modules/cloud` already existed as the M2 connector library directory, but its
+  // only consumer was `server/cloud-wiring.ts` at the server root, so it had never
+  // needed a manifest entry. `cloudpit connector` (in `modules/cli`) now imports
+  // the cloud barrel — the mandated one-way cross-module edge (`modules/cli ->
+  // modules/cloud`; cloud imports only `server/shared/**` and itself and sits in no
+  // SCC). Registering the directory under AC-394 (c)'s leaf escape hatch keeps the
+  // new-directory inbound rule from reading that sanctioned edge as a stray.
+  // `directoryManifest`/`nodeCount` rise 135 -> 136.
+  'modules/cloud',
+  // THIRTY-SECOND RECORDED CHANGE (2026-12-18,
+  // gap-routine-architecture-analysis-god-package-server-modules-cloud-all-four-thresh):
+  // the cloud god-package split created two subpackage leaves. `modules/cloud/cloudflared`
+  // holds the cloudflared binary/installer/disconnect/manager services and the
+  // suspended/revoked lifecycle; `modules/cloud/contract` holds the connector contract
+  // types and the 0600 credential store. Edges are one-way only (root -> both children,
+  // cloudflared -> contract, contract imports nothing inside the package), no child
+  // imports the root back, so the directory graph stays acyclic (`sccs=[]`) and every
+  // cycle group is untouched. `directoryManifest`/`nodeCount` rise 136 -> 138.
+  'modules/cloud/cloudflared',
+  'modules/cloud/contract',
   'modules/cockpit',
   // SEVENTEENTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the god-package

@@ -15,7 +15,60 @@
     "username": "使用者名稱",
     "email": "電子郵件",
     "profile": "個人檔案",
-    "changePassword": "變更密碼"
+    "changePassword": "變更密碼",
+    "passwordTitle": "修改密碼",
+    "passwordDescription": "輸入目前密碼並設定新密碼。其他裝置將被登出；此瀏覽器會保持登入。",
+    "currentPassword": "目前密碼",
+    "newPassword": "新密碼",
+    "confirmPassword": "確認新密碼",
+    "saving": "儲存中...",
+    "success": "密碼已更新。",
+    "signedInAs": "已登入為 {{username}}",
+    "roleLabel": "角色：{{role}}",
+    "errors": {
+      "currentRequired": "請輸入目前密碼。",
+      "tooShort": "新密碼至少需要 6 個字元。",
+      "mismatch": "兩次輸入的新密碼不一致。",
+      "unchanged": "新密碼必須與目前密碼不同。",
+      "invalidCurrent": "目前密碼不正確。",
+      "policy": "新密碼不符合密碼原則。",
+      "sessionExpired": "工作階段已過期，請重新登入。",
+      "network": "無法修改密碼，請重試。",
+      "unknown": "無法修改密碼。"
+    },
+    "githubTitle": "GitHub 帳戶",
+    "githubDescription": "將您的 GitHub 帳戶綁定到此本機帳戶。",
+    "githubLoading": "正在載入綁定狀態...",
+    "githubLinkedAs": "已綁定為 {{username}}",
+    "githubUnlink": "解除綁定",
+    "githubConnect": "綁定 GitHub",
+    "githubError": "GitHub 操作失敗，請重試。",
+    "githubConnected": "GitHub 已連結。",
+    "githubNotConfigured": "此執行個體尚未設定 GitHub 登入。",
+    "githubNeedConfigurationOwner": "在下方設定你的 GitHub OAuth 應用程式以啟用綁定。",
+    "githubNeedConfiguration": "此執行個體尚未設定 GitHub 登入。請聯絡 Owner 設定。",
+    "githubOriginMismatch": "此頁面來自不同的來源。請在 {{origin}} 開啟應用程式以連結 GitHub。",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "設定用於登入與帳戶綁定的 GitHub OAuth 應用程式。變更會立即生效。",
+    "githubConfigLoading": "正在載入設定...",
+    "githubConfigLoadError": "無法載入 GitHub OAuth 設定。",
+    "githubConfigClientId": "用戶端 ID",
+    "githubConfigClientSecret": "用戶端密鑰",
+    "githubConfigClientSecretHint": "留空以保留已儲存的密鑰",
+    "githubConfigPublicOrigin": "公開來源",
+    "githubConfigPublicOriginHint": "使用者開啟應用程式的精確來源；回呼網址由此產生。",
+    "githubConfigCallbackUrl": "授權回呼 URL",
+    "githubConfigCopy": "複製",
+    "githubConfigCopied": "已複製",
+    "githubConfigSource": "來源",
+    "githubConfigVersion": "版本",
+    "githubConfigSecret": "密鑰",
+    "githubConfigSave": "儲存",
+    "githubConfigSaving": "儲存中...",
+    "githubConfigClearSecret": "清除密鑰欄位",
+    "githubConfigConflict": "載入後設定已變更。請重新載入並再次儲存。",
+    "githubConfigForbidden": "只有 Owner 可以變更 GitHub OAuth 設定。",
+    "githubConfigSaveError": "無法儲存 GitHub OAuth 設定。"
   },
   "mcp": {
     "title": "MCP 伺服器",
@@ -94,7 +147,17 @@
     "plugins": "外掛",
     "about": "關於",
     "cockpit": "駕駛艙",
-    "diagnostics": "診斷與日誌"
+    "diagnostics": "診斷與日誌",
+    "account": "Account",
+    "thisDevice": "本裝置",
+    "remoteAccess": "遠端存取"
+  },
+  "settingsGroups": {
+    "models": "代理與模型",
+    "personal": "個人",
+    "access": "身分與存取",
+    "tools": "工具與擴充",
+    "system": "系統"
   },
   "notifications": {
     "title": "通知",
@@ -788,5 +851,20 @@
     "probeFailed": "端點測試失敗",
     "probeModel": "模型={{model}}",
     "probeResponse": "回應={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "新密碼",
+    "confirmPassword": "確認新密碼",
+    "resetPassword": "重設密碼",
+    "resetPasswordTitle": "重設 {{username}} 的密碼",
+    "resetPasswordDescription": "為此帳戶設定新密碼。其裝置將立即被登出。",
+    "resetPasswordSubmit": "重設密碼",
+    "resetPasswordCancel": "取消",
+    "resetPasswordSuccess": "已重設 {{username}} 的密碼。",
+    "errors": {
+      "resetPassword": "無法重設密碼。",
+      "resetPasswordTooShort": "新密碼至少需要 6 個字元。",
+      "resetPasswordMismatch": "兩次輸入的新密碼不一致。"
+    }
   }
 }

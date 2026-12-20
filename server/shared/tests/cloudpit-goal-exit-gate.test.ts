@@ -85,6 +85,25 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/assets',
   'modules/assets/services',
   'modules/auth',
+  // THIRTY-FIFTH RECORDED CHANGE (2026-12-19, PW-01 unified-password-verifier):
+  // the bcrypt+scrypt composite password verifier lands in the neutral leaf
+  // package `modules/auth/password`. It imports only `node:crypto` and its own
+  // files (the legacy bcrypt port is injected by the composition root), so no
+  // other `server/modules/**` directory is imported and the directory graph
+  // stays acyclic (sccs=[], cycleGroups untouched) with `utilsLineCount`
+  // unchanged at 116. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires.
+  'modules/auth/password',
+  // THIRTY-FOURTH RECORDED CHANGE (2026-12-18,
+  // gap-shared-instance-single-user-default-mode): GOAL-067 AC-538's opt-in
+  // switch lands in the new leaf package `modules/auth/shared-instance` (a pure
+  // env resolver plus the thin `process.env` convenience wrapper). The directory
+  // imports no other `server/modules/**` directory — its only imports are node
+  // builtins — so the directory graph stays acyclic (sccs=[], cycleGroups
+  // untouched) and `utilsLineCount` is unchanged at 116. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the
+  // recorded-change contract requires.
+  'modules/auth/shared-instance',
   'modules/browser-use',
   'modules/cli',
   // RECORDED CHANGE (2026-12-17, gap-m2-2-cloudflared-manager): the M2
@@ -111,6 +130,18 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   // cloudpit-goal-exit-gate.baseline.json together, as the contract requires;
   // the directory graph stays acyclic and `utilsLineCount` is unchanged.
   'modules/cloud',
+  // RECORDED CHANGE (2026-12-18,
+  // gap-routine-architecture-analysis-god-package-server-modules-cloud-all-four-thresh):
+  // the cloud god-package split created `modules/cloud/cloudflared` (cloudflared
+  // binary/installer/disconnect/manager + the suspended/revoked lifecycle) and
+  // `modules/cloud/contract` (connector contract types + the 0600 credential
+  // store). The edges are one-way only (root -> both children, cloudflared ->
+  // contract; contract imports nothing inside the package), so the directory graph
+  // stays acyclic (sccs=[], cycleGroups untouched) and `utilsLineCount` is
+  // unchanged at 116. Added here and to cloudpit-goal-exit-gate.baseline.json
+  // together, exactly as the recorded-change contract requires.
+  'modules/cloud/cloudflared',
+  'modules/cloud/contract',
   'modules/cockpit',
   // SIXTH RECORDED CHANGE (2026-11-08,
   // gap-routine-architecture-analysis-server-cockpit-god-package): the cockpit
@@ -140,6 +171,18 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/database/repositories/sessions',
   'modules/debug-agent',
   'modules/diagnostics',
+  // 2026-11-29 RECORDED CHANGE (gap-discussion-lane-sidebar-containment, and independently
+  // registered by gap-discussion-lane-read-only-anchor): `modules/discussions` is the
+  // discussion-lane server module. It is a leaf — the sidebar query layer imports nothing but
+  // itself, and the read-only anchor's policy/service files import only node builtins,
+  // `server/shared/**` and their own sibling files (the provider fork and the source-session
+  // lookup are injected at the composition root) — so there are no out-edges and no inbound
+  // edges from another `modules/**` directory. The directory graph stays acyclic (sccs=[]),
+  // AC-394's cycle groups and its committed directoryManifest are untouched, and AC-394's
+  // new-directory leaf rule is satisfied without a MANIFEST_PIN entry. Added here and to
+  // cloudpit-goal-exit-gate.baseline.json together, exactly as the recorded-change contract
+  // requires.
+  'modules/discussions',
   'modules/file-tree',
   'modules/git',
   'modules/liaison',

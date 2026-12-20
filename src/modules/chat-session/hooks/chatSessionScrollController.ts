@@ -194,7 +194,7 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
    */
   const handleSessionScroll = hooks.useCallback(async (
     container: HTMLDivElement,
-    gestureRequestedOlderPage = false,
+    _gestureRequestedOlderPage = false,
     programmatic = false,
   ) => {
     // Detached from the tail, reaching the window's own bottom offers the newer
@@ -213,7 +213,9 @@ export function createChatSessionScroll(args: ChatSessionScrollArgs): ChatSessio
     }
 
     if (!allMessagesLoadedRef.current) {
-      await dispatchOlderPage(container, 'proximity', gestureRequestedOlderPage, programmatic);
+      // A report only releases an armed arrival. The automatic read starts from the
+      // intent listener, which asks once an upward gesture reaches the top edge.
+      await dispatchOlderPage(container, 'proximity');
     }
   }, [loadNewerMessages, dispatchOlderPage, sessionStore]);
 

@@ -1,0 +1,72 @@
+{
+  "task": "gap-session-hosts-rest-inventory-unclassified",
+  "generatedAt": "2026-12-19T11:38:00Z",
+  "worktree": "gap-session-hosts-rest-inventory-unclassified",
+  "head": "f4d7450b007020e9b51c257c0619a47a3fa7c5bc",
+  "baseDevelop": "1e9533c26177da40aaa5ab652a34294d9f04d7f1",
+  "build": {
+    "client": { "gitSha": "f4d7450b007020e9b51c257c0619a47a3fa7c5bc", "builtAt": "2026-12-19T11:32:35.670Z" },
+    "server": { "gitSha": "f4d7450b007020e9b51c257c0619a47a3fa7c5bc", "builtAt": "2026-12-19T11:32:56.830Z" }
+  },
+  "isolatedInstance": {
+    "port": 3137,
+    "url": "http://127.0.0.1:3137",
+    "sharedInstance": true,
+    "database": "copy of ~/.cloudpit/auth.db taken 2026-12-19T11:33Z (sqlite backup API)",
+    "serverSettings": "residentRestore.enabled=false",
+    "note": "real shared-instance server built from this worktree (dist-server gitSha above); the resident host below is a real provider process"
+  },
+  "ac1_unauthenticated": [
+    { "request": "GET /api/session-hosts?scope=active", "status": 401, "code": "SHARED_INSTANCE_UNAUTHENTICATED" },
+    { "request": "GET /api/session-hosts/probe", "status": 401, "code": "SHARED_INSTANCE_UNAUTHENTICATED" },
+    { "request": "POST /api/session-hosts/probe/start", "status": 401, "code": "SHARED_INSTANCE_UNAUTHENTICATED" },
+    { "request": "POST /api/session-hosts/probe/close", "status": 401, "code": "SHARED_INSTANCE_UNAUTHENTICATED" }
+  ],
+  "ac2_roleMatrix": [
+    { "actor": "reader", "request": "GET /api/session-hosts?scope=active", "status": 200, "code": null },
+    { "actor": "reader", "request": "GET /api/session-hosts/ac5bead0-0000-4000-8000-000000000001", "status": 200, "code": null },
+    { "actor": "reader", "request": "POST /api/session-hosts/ac5bead0-0000-4000-8000-000000000001/start", "status": 403, "code": "SHARED_INSTANCE_FORBIDDEN" },
+    { "actor": "reader", "request": "POST /api/session-hosts/ac5bead0-0000-4000-8000-000000000001/close", "status": 403, "code": "SHARED_INSTANCE_FORBIDDEN" },
+    { "actor": "writer", "request": "POST /api/session-hosts/ac5bead0-0000-4000-8000-000000000001/start", "status": 200, "code": null, "body": { "hostId": "host-ce26dd4b-675c-4537-8c1b-9782f331553c", "mode": "resident" } },
+    { "actor": "owner", "request": "POST /api/session-hosts/nonexistent-ac5/start", "status": 404, "code": "SESSION_NOT_FOUND", "note": "application-level refusal, not a 403 role denial" }
+  ],
+  "ac3_negativeControl": [
+    { "actor": "owner", "request": "DELETE /api/session-hosts/probe", "status": 403, "code": "SHARED_INSTANCE_ROUTE_UNCLASSIFIED" },
+    { "actor": "unauthenticated", "request": "PATCH /api/session-hosts/probe", "status": 403, "code": "SHARED_INSTANCE_ROUTE_UNCLASSIFIED" }
+  ],
+  "ac4_criteria": {
+    "authTests": "npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts -> 22 tests, 22 pass, 0 fail, exit 0",
+    "entryAudit": "node scripts/shared-instance/entry-audit.mjs --check -> 117 entries, exit 0",
+    "permissionRatchet": "node --test scripts/shared-instance/tests/permission-ratchet.test.mjs -> 11 tests, 11 pass, 0 fail, exit 0",
+    "typecheck": "npm run typecheck -> exit 0 (root + server + scripts projects)"
+  },
+  "ac5_realUi": {
+    "session": { "appSessionId": "f5d7cf02-d048-4f29-af17-ea836cc3151d", "providerSessionId": "98d9a0e1-4d2d-4043-b7c9-78d120e08cc0", "name": "Cloudpit 浏览器架构师", "lifecycleMode": "resident", "running": true },
+    "badge": { "selector": "[data-resident-badge]", "value": "running" },
+    "mark": { "selector": "[data-resident-mark]", "shape": "solid", "state": "idle", "row": "Cloudpit 浏览器架构师 | 19hr" },
+    "menu": {
+      "text": "Cloudpit 浏览器架构师 / Claude session / Rename session / Copy address / Close resident mode / Fork session / Hide similar / Archive or delete session",
+      "hasCopyAddress": true,
+      "hasConvertToResident": false,
+      "hasCloseResidentMode": true
+    },
+    "copyAddress": { "clipboard": "Cloudpit 浏览器架构师", "nonEmpty": true },
+    "address": { "status": 200, "value": "Cloudpit 浏览器架构师", "available": true, "kind": "process-peer-name", "lifetime": "process" },
+    "network": [
+      { "method": "GET", "status": 200, "path": "/api/session-hosts?scope=active" },
+      { "method": "GET", "status": 200, "path": "/api/session-hosts/f5d7cf02-d048-4f29-af17-ea836cc3151d" }
+    ],
+    "pageErrors": [],
+    "screenshots": [
+      "docs/evidence/gap-session-hosts-rest-inventory/session-page-resident-1440x900.png",
+      "docs/evidence/gap-session-hosts-rest-inventory/session-menu-resident-1440x900.png",
+      "docs/evidence/gap-session-hosts-rest-inventory/resident-mark-sidebar.png",
+      "docs/evidence/gap-session-hosts-rest-inventory/resident-badge.png"
+    ]
+  },
+  "ac6_landing": {
+    "antiDrift": "node --no-warnings .../anti-drift-touches-check.js --task gap-session-hosts-rest-inventory-unclassified --worktree <worktree> --merge-target develop -> OK (all changed files within Touches)",
+    "registryBareFilenameScan": "node --no-warnings .../registry-bare-filename-scan.js --check --root <worktree> -> exit 0 (RED known-sample line is the known non-quay-workspace not-applicable case; not this task's bare pin)",
+    "productionRebuildRestart": "deferred to the operator/landing step: this worker owns only its worktree and may not write the main checkout's dist-server or restart :3001 (待外部)"
+  }
+}

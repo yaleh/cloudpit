@@ -11,6 +11,6 @@
  * (`SessionSlot`, `SessionStatus`, `ScrubWindowPage`, `applyCommandLifecycleToRows`,
  * `residentPendingRow`); star-exporting them again would declare those names twice.
  */
-export * from '@/modules/chat-session/store/sessionHistoryPage';
-export * from '@/modules/chat-session/store/sessionOutline';
-export * from '@/modules/chat-session/store/sessionStore';
+export * from '@/modules/chat-session/store/core/sessionHistoryPage';
+export * from '@/modules/chat-session/store/core/sessionOutline';
+export * from '@/modules/chat-session/store/session/sessionStore';

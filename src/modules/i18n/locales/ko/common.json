@@ -452,6 +452,15 @@
       "failedTitle": "분석을 새로 고칠 수 없습니다",
       "failedUnknown": "분석에 실패했습니다.",
       "retry": "다시 시도"
+    },
+    "firstRun": {
+      "title": "이 프로젝트에는 아직 ArchGuard 분석이 없습니다.",
+      "body": "전체 프로젝트를 분석하여 첫 번째 그래프를 만듭니다. 대화를 선택할 필요가 없습니다.",
+      "unreadableTitle": "이 프로젝트의 ArchGuard 분석을 읽을 수 없습니다.",
+      "unreadableBody": "분석 파일이 있지만 형식이 잘못되었거나 읽을 수 없습니다. 새 분석이 이를 다시 만듭니다.",
+      "running": "분석 실행 중…",
+      "retry": "분석 다시 실행",
+      "start": "프로젝트 분석"
     }
   },
   "status": {

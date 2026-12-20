@@ -31,7 +31,7 @@ import { writeSearchIndex } from '@/modules/providers/list/agy/sessions/history-
 import { verifyCommitted } from '@/modules/providers/list/agy/sessions/history-edit/agy-session-history-edit.verify.js';
 
 /** The ONLY writer of agy's private conversation storage (layout measured on 1.5.30 and
- * re-measured on 1.5.31). The read-only reader and summaries-db modules never mutate; every
+ * re-measured on 1.5.31, 1.6.0 and 1.6.1). The read-only reader and summaries-db modules never mutate; every
  * history edit lands here, shared by edit and fork. */
 
 export type AgyHistoryEditRequest = {

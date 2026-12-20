@@ -746,6 +746,7 @@ export type { McpCockpitToolDeps } from './tools/cockpit/mcp-cockpit-tools.js';
 // criterion, which mounts the gateway and compares `tools/list` against the table.
 export { MCP_TOOL_ANNOTATIONS, readMcpToolAnnotations } from './mcp-tool-annotations.js';
 export type { McpGatewayToolName } from './mcp-tool-annotations.js';
+export { assertSharedInstanceToolCall } from './mcp-gateway.gate.js';
 
 // The per-tool error-code declaration (AC-285). `MCP_TOOL_ERROR_CODES` maps every
 // gateway tool name to the subset of `MCP_ERROR_CODES` that tool can leave on the

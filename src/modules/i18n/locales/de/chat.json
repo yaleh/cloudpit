@@ -251,6 +251,9 @@
       "showAll": "Alle Nachrichten anzeigen",
       "olderPageError": "Ältere Nachrichten konnten nicht geladen werden",
       "olderPageErrorNoProgress": "Ältere Nachrichten konnten nicht geladen werden — der Verlauf ändert sich noch",
+      "olderPageErrorAll": "Alle Nachrichten konnten nicht geladen werden",
+      "showingHeld": "{{shown}} von {{total}} bereits geladenen Nachrichten werden angezeigt",
+      "allShown": "Alle Nachrichten werden angezeigt",
       "retry": "Erneut versuchen"
     }
   },

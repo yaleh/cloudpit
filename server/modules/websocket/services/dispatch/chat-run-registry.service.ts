@@ -784,7 +784,13 @@ export function createChatRunRegistry(options?: {
       completedAt: null,
       bootId: bootId(),
       kind: input.kind ?? (source === 'unattended' ? 'unattended' : 'delivered'),
-      deliveryIds: input.deliveryIds ? [...input.deliveryIds] : [],
+      // Deduplicated at admission (GOAL-067 / MU-10): two concurrent sends can
+      // name the same client delivery id — a retried frame, or a fold and an
+      // `init` naming one command — and binding it twice would make the run's
+      // delivery set claim a command it executed once. The set is what
+      // per-delivery attribution and withdraw read, so it must not grow
+      // duplicates.
+      deliveryIds: input.deliveryIds ? [...new Set(input.deliveryIds)] : [],
       // No label at creation: the only writers are the MCP write tools, and they
       // stamp it through {@link setRunCorrelationId} once the send that opened
       // the run has answered. A run opened any other way (a UI send, a scheduled

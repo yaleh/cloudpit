@@ -47,6 +47,11 @@ export const apiCore = {
     }),
     refresh: () => post('/api/auth/refresh'),
     user: () => get('/api/auth/user'),
+    // Single-user self-service password change. The route proves the current
+    // password (a wrong one is 400, never 401) and answers a replacement JWT; the
+    // shared-instance mode mounts its own cookie-based route instead.
+    changePassword: (currentPassword: string, newPassword: string) =>
+      post('/api/auth/password', { currentPassword, newPassword }),
   },
 
   // The OAuth consent hand-off: the SPA served at `/oauth/consent` reads the request's
@@ -268,7 +273,13 @@ export const apiCore = {
    */
   architectureGraph: (
     projectId: string,
-    sessionId: string,
+    /**
+     * The session whose transcript supplies the seeds, or `null` for the
+     * PROJECT-LEVEL reading (every indexed file is a root). The project-level
+     * request is what lets the tab draw — and offer a first analysis for — a
+     * project with no selected conversation.
+     */
+    sessionId: string | null,
     hops?: number,
     filter?: {
       readonly kinds?: readonly string[];
@@ -287,7 +298,7 @@ export const apiCore = {
   ) =>
     post('/api/architecture/graph', {
       projectId,
-      sessionId,
+      ...(sessionId === null ? {} : { sessionId }),
       ...(hops === undefined ? {} : { hops }),
       ...(filter?.kinds === undefined ? {} : { kinds: filter.kinds }),
       ...(filter?.keepMentionedKinds === undefined ? {} : { keepMentionedKinds: filter.keepMentionedKinds }),

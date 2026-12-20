@@ -20,7 +20,7 @@ import {
   createCloudflaredManager,
   type CloudflaredManager,
   type CloudflaredManagerOptions,
-} from '../cloudflared-manager.service.js';
+} from '../cloudflared/cloudflared-manager.service.js';
 
 const TOKEN = 'tunnel-token-do-not-leak-123456';
 const SECRET = 'instance-secret-do-not-leak-abcdef';

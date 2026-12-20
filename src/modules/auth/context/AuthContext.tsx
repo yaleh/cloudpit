@@ -8,14 +8,30 @@ import { AUTH_SESSION_EXPIRED_EVENT, AUTH_TOKEN_REFRESHED_EVENT, clearAuthLapse,
 import type { AuthLapseReason } from '@/shared/authToken';
 import { hydrateChatDrafts, resetChatDrafts } from '@/shared/api/chatDrafts';
 import { hydrateUserPreferences, resetUserPreferences } from '@/shared/settings/userSettings';
-/** The signed-in account held by AuthContext - a required `username` plus an optional id and any additional fields the auth API returns - and should be read through `useAuth()` rather than re-derived from raw auth responses. */
-type AuthUser = {
-  id?: number | string;
-  username: string;
-  [key: string]: unknown;
-};
+import { parseJsonSafely, resolveApiErrorMessage } from '@/modules/auth/shared-instance/authResponse';
+import type { AuthActionResult, AuthSessionPayload, AuthStatusPayload, AuthUser, AuthUserPayload, OnboardingStatusPayload } from '@/modules/auth/shared-instance/authResponse';
+import { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import type { SharedInstanceRole, SharedSessionProbeVerdict } from '@/modules/auth/shared-instance/sharedInstanceSession';
+import type { PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
 
 const AUTH_TOKEN_STORAGE_KEY = 'auth-token';
+
+/** The single-user password-change answer: a replacement JWT or the shared error envelope. */
+type PasswordChangePayload = {
+  success?: boolean;
+  token?: string;
+  message?: string;
+  error?: string | { code?: unknown; message?: unknown };
+};
+
+/** @returns the server's structured error code, when the body carried one. */
+function readPasswordErrorCode(payload: PasswordChangePayload | null): string | null {
+  const error = payload?.error;
+  if (typeof error === 'object' && error !== null && typeof error.code === 'string') {
+    return error.code;
+  }
+  return null;
+}
 
 // How the startup self-check backs off after a failure that is NOT a server-side
 // rejection. A gateway 5xx while the server restarts, a reverse proxy's HTML body
@@ -40,32 +56,6 @@ const AUTH_ERROR_MESSAGES = {
   sessionExpired: 'errors.sessionExpired',
 } as const;
 
-type AuthActionResult = { success: true } | { success: false; error: string };
-
-type AuthSessionPayload = {
-  token?: string;
-  user?: AuthUser;
-  error?: string;
-  message?: string;
-};
-
-type AuthStatusPayload = {
-  needsSetup?: boolean;
-};
-
-type AuthUserPayload = {
-  user?: AuthUser;
-};
-
-type OnboardingStatusPayload = {
-  hasCompletedOnboarding?: boolean;
-};
-
-type ApiErrorPayload = {
-  error?: string | { message?: unknown };
-  message?: string;
-};
-
 type AuthContextValue = {
   user: AuthUser | null;
   token: string | null;
@@ -75,28 +65,33 @@ type AuthContextValue = {
   error: string | null;
   login: (username: string, password: string) => Promise<AuthActionResult>;
   register: (username: string, password: string) => Promise<AuthActionResult>;
+  /**
+   * Self-service password change for the signed-in principal. Runs against the
+   * mode's own route: a shared-instance cookie session re-signs this browser, a
+   * single-user session replaces the stored JWT. A wrong current password is a
+   * validation failure, never an expiry — only a 401 lapses the session.
+   */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<PasswordChangeResult>;
   logout: () => void;
   refreshOnboardingStatus: () => Promise<void>;
+  /** True when the server answers the shared-instance session probe (GOAL-067 / MU-07). */
+  sharedInstance: boolean;
+  /** The signed-in shared-instance role; null in single-user mode or before login. */
+  sharedInstanceRole: SharedInstanceRole | null;
+  /** The CSRF token the server issued at login; unsafe requests must carry it. */
+  sharedInstanceCsrfToken: string | null;
+  /**
+   * Re-reads the shared-instance cookie session. The websocket provider calls
+   * this before it reopens a closed socket so a revoked/expired session ends on
+   * the login screen instead of reconnecting forever. Resolves to `valid`,
+   * `lapsed`, `denied` or `unavailable`; only `lapsed` clears the session.
+   */
+  revalidateSharedInstanceSession: () => Promise<SharedSessionProbeVerdict>;
 };
 
 type AuthProviderProps = {
   children: ReactNode;
 };
-
-async function parseJsonSafely<T>(response: Response): Promise<T | null> {
-  try {
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-/** Reads a string out of either envelope — `error: string` or `error: { code, message }`; an object here blanks the app. */
-function resolveApiErrorMessage(payload: ApiErrorPayload | null, fallback: string): string {
-  const structured = payload?.error;
-  const message = typeof structured === 'string' ? structured : structured?.message;
-  return (typeof message === 'string' && message) || payload?.message || fallback;
-}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -168,6 +163,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [],
   );
 
+  // Shared-instance mode, role and CSRF live in the hook; adopting a session only
+  // needs to put the public account into this provider's `user` state. The reverse
+  // direction — the hook proving the cookie is gone — must clear this provider's
+  // session, but `notifySessionLapsed` is declared below the hook call, so the hook
+  // receives a stable trampoline that always reads the latest implementation.
+  const sessionLapsedRef = useRef<() => void>(() => {});
+  const shared = useSharedInstanceSession({
+    onUserAdopted: (nextUser) => {
+      hadSessionRef.current = true;
+      setUser(nextUser);
+    },
+    onSessionLapsed: () => sessionLapsedRef.current(),
+  });
+
   const setSession = useCallback((nextUser: AuthUser, nextToken: string) => {
     hadSessionRef.current = true;
     setUser(nextUser);
@@ -214,6 +223,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setError(t(AUTH_ERROR_MESSAGES.sessionExpired));
     }
   }, [clearSession, t]);
+
+  // Keep the trampoline the shared-instance hook holds pointing at the current
+  // lapse handler (it depends on `t`, so it is not referentially stable).
+  useEffect(() => {
+    sessionLapsedRef.current = notifySessionLapsed;
+  }, [notifySessionLapsed]);
 
   // Preferences live in auth.db, so they can only be fetched once there is a
   // user to fetch them for. Until this resolves, every reader falls back to the
@@ -398,8 +413,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
       return;
     }
 
+    // Wait for the shared-instance probe before choosing a self-check. A shared
+    // instance keeps its session in its own cookie and must not run the classic
+    // JWT read; the login screen is ready as soon as the probe answers.
+    if (shared.mode === null) return;
+    if (shared.mode) {
+      setNeedsSetup(false);
+      setIsLoading(false);
+      return;
+    }
     void checkAuthStatus();
-  }, [checkAuthStatus, checkOnboardingStatus]);
+  }, [checkAuthStatus, checkOnboardingStatus, shared.mode]);
 
   useEffect(() => {
     if (IS_PLATFORM || !token || !user) {
@@ -441,6 +465,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // An explicit auth attempt is the one thing that retires the latch.
         sessionExpiredNotifiedRef.current = false;
         setError(null);
+
+        if (shared.mode) {
+          const sharedResult = await shared.login(username, password);
+          if (!sharedResult.success) setError(sharedResult.error);
+          return sharedResult;
+        }
+
         const response = await api.auth.login(username, password);
         const payload = await parseJsonSafely<AuthSessionPayload>(response);
 
@@ -460,7 +491,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return { success: false, error: t(AUTH_ERROR_MESSAGES.networkError) };
       }
     },
-    [checkOnboardingStatus, setSession, t],
+    [checkOnboardingStatus, setSession, shared, t],
   );
 
   const register = useCallback<AuthContextValue['register']>(
@@ -490,11 +521,55 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [checkOnboardingStatus, setSession, t],
   );
 
+  const changePassword = useCallback<AuthContextValue['changePassword']>(
+    async (currentPassword, newPassword) => {
+      if (shared.mode) {
+        const result = await shared.changePassword(currentPassword, newPassword);
+        // A 401 is the one answer that means the session itself is gone; the hook
+        // has already dropped the per-tab copies, so record the lapse here.
+        if (!result.success && result.code === 'sessionExpired') {
+          notifySessionLapsed();
+        }
+        return result;
+      }
+
+      try {
+        const response = await api.auth.changePassword(currentPassword, newPassword);
+        const payload = await parseJsonSafely<PasswordChangePayload>(response);
+        if (response.status === 401) {
+          // A missing/refused identity. A WRONG current password is 400 and must
+          // never reach this branch, or typing it wrong would sign the user out.
+          notifySessionLapsed();
+          return { success: false, code: 'sessionExpired', error: t(AUTH_ERROR_MESSAGES.sessionExpired) };
+        }
+        if (!response.ok || !payload?.token) {
+          const code = readPasswordErrorCode(payload);
+          return {
+            success: false,
+            code: code === 'AUTH_PASSWORD_CURRENT_INVALID' ? 'invalidCurrent' : 'policy',
+            error: resolveApiErrorMessage(payload, t(AUTH_ERROR_MESSAGES.networkError)),
+          };
+        }
+        // The replacement JWT becomes the stored credential; the account is unchanged.
+        setToken(payload.token);
+        persistToken(payload.token);
+        return { success: true };
+      } catch {
+        return { success: false, code: 'network', error: t(AUTH_ERROR_MESSAGES.networkError) };
+      }
+    },
+    [notifySessionLapsed, shared, t],
+  );
+
   const logout = useCallback(() => {
+    // The hook fires the server-side invalidation with the token this session was
+    // issued and drops the per-tab copies; a refusal (403) must not strand the user
+    // in a half-signed-in UI, so the local state is cleared either way.
+    if (shared.mode) shared.logout();
     // JWT logout is client-side: the server endpoint does not maintain a
     // revocation list, so clearing the session is the complete operation.
     clearSession();
-  }, [clearSession]);
+  }, [clearSession, shared]);
 
   const contextValue = useMemo<AuthContextValue>(
     () => ({
@@ -506,10 +581,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       error,
       login,
       register,
+      changePassword,
       logout,
       refreshOnboardingStatus,
+      sharedInstance: shared.mode === true,
+      sharedInstanceRole: shared.role,
+      sharedInstanceCsrfToken: shared.csrfToken,
+      revalidateSharedInstanceSession: shared.revalidate,
     }),
     [
+      changePassword,
       error,
       hasCompletedOnboarding,
       isLoading,
@@ -518,6 +599,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       needsSetup,
       refreshOnboardingStatus,
       register,
+      shared,
       token,
       user,
     ],

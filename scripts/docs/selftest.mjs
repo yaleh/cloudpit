@@ -69,6 +69,26 @@ function writeFactsTree(dir, { diagnosticsVersion = '1.2.3' } = {}) {
     path.join(dir, 'docs/admin/diagnostics.md'),
     `# Diagnostics\n\n\`\`\`json\n{\n  "status": "ok",\n  "version": "${diagnosticsVersion}"\n}\n\`\`\`\n`,
   );
+  // The settings pin's two restatements plus the registry they must agree with. Small on
+  // purpose: two entries in declared order, so a swap or a dropped row is unambiguous.
+  write(
+    path.join(dir, 'src/shared/settingsTabRegistry.ts'),
+    [
+      "export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [",
+      "  { id: 'agents', labelKey: 'mainTabs.agents', defaultLabel: 'Agents', keywords: 'agents', icon: Bot, group: 'models', readerAllowed: false, ownerOnly: false },",
+      "  { id: 'appearance', labelKey: 'mainTabs.appearance', defaultLabel: 'Appearance', keywords: 'appearance theme', icon: Palette, group: 'personal', readerAllowed: true, ownerOnly: false },",
+      "];",
+      '',
+    ].join('\n'),
+  );
+  fs.appendFileSync(
+    path.join(dir, 'README.md'),
+    '\nSettings has 2 sections: Agents and Appearance.\nSee [settings](./docs/user/settings-and-diagnostics.md).\n',
+  );
+  write(
+    path.join(dir, 'docs/user/settings-and-diagnostics.md'),
+    '# Settings\n\nThe dialog has **two** sections.\n\n| Section | What it holds |\n| --- | --- |\n| **Agents** | Agent connections |\n| **Appearance** | Display and language |\n',
+  );
   write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
 }
 
@@ -131,7 +151,11 @@ export function runSelfTest(cliPath) {
   /** @type {Array<{ name: string, args: string[], want: number, stderr: string }>} */
   const arms = [];
   try {
-    for (const fixture of ['good', 'bad-link', 'bad-image', 'facts-good', 'facts-bad', 'i18n-good', 'i18n-heading', 'i18n-image']) {
+    for (const fixture of [
+      'good', 'bad-link', 'bad-image', 'facts-good', 'facts-bad',
+      'facts-settings-row', 'facts-settings-order', 'facts-settings-label',
+      'i18n-good', 'i18n-heading', 'i18n-image',
+    ]) {
       fs.mkdirSync(path.join(root, fixture, 'docs'), { recursive: true });
     }
     write(path.join(root, 'good', 'docs', 'readme.md'), '# Readme\n');
@@ -141,6 +165,29 @@ export function runSelfTest(cliPath) {
     write(path.join(root, 'bad-image', 'docs', 'guide.md'), '# Guide\n\n![gone](./missing.png)\n');
     writeFactsTree(path.join(root, 'facts-good'));
     writeFactsTree(path.join(root, 'facts-bad'), { diagnosticsVersion: '9.9.9' });
+
+    // The three settings-pin negative controls: a dropped row, a swapped README order and
+    // an old label standing in for a section the registry declares.
+    const settingsRow = path.join(root, 'facts-settings-row');
+    writeFactsTree(settingsRow);
+    write(
+      path.join(settingsRow, 'docs/user/settings-and-diagnostics.md'),
+      '# Settings\n\n| Section | What it holds |\n| --- | --- |\n| **Agents** | Agent connections |\n',
+    );
+    const settingsOrder = path.join(root, 'facts-settings-order');
+    writeFactsTree(settingsOrder);
+    fs.writeFileSync(
+      path.join(settingsOrder, 'README.md'),
+      fs.readFileSync(path.join(settingsOrder, 'README.md'), 'utf8')
+        .replace('Agents and Appearance', 'Appearance and Agents'),
+    );
+    const settingsLabel = path.join(root, 'facts-settings-label');
+    writeFactsTree(settingsLabel);
+    write(
+      path.join(settingsLabel, 'docs/user/settings-and-diagnostics.md'),
+      '# Settings\n\n| Section | What it holds |\n| --- | --- |\n| **Agents** | Agent connections |\n| **Old label** | Display and language |\n',
+    );
+
     writeI18nTree(path.join(root, 'i18n-good'));
     writeI18nTree(path.join(root, 'i18n-heading'), { dropHeading: true });
     writeI18nTree(path.join(root, 'i18n-image'), { dropImage: true });
@@ -152,6 +199,9 @@ export function runSelfTest(cliPath) {
       { name: 'images-bad', args: ['--scope', 'images', '--root', path.join(root, 'bad-image')], want: 1, stderr: 'docs/guide.md' },
       { name: 'facts-good', args: ['--scope', 'facts', '--root', path.join(root, 'facts-good')], want: 0, stderr: '' },
       { name: 'facts-bad', args: ['--scope', 'facts', '--root', path.join(root, 'facts-bad')], want: 1, stderr: 'docs/admin/diagnostics.md' },
+      { name: 'facts-settings-row', args: ['--scope', 'facts', '--root', path.join(root, 'facts-settings-row')], want: 1, stderr: 'docs/user/settings-and-diagnostics.md' },
+      { name: 'facts-settings-order', args: ['--scope', 'facts', '--root', path.join(root, 'facts-settings-order')], want: 1, stderr: 'README.md' },
+      { name: 'facts-settings-label', args: ['--scope', 'facts', '--root', path.join(root, 'facts-settings-label')], want: 1, stderr: 'docs/user/settings-and-diagnostics.md' },
       { name: 'i18n-good', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-good')], want: 0, stderr: '' },
       { name: 'i18n-heading-bad', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-heading')], want: 1, stderr: 'docs/README.de.md' },
       { name: 'i18n-image-bad', args: ['--scope', 'i18n', '--root', path.join(root, 'i18n-image')], want: 1, stderr: 'docs/README.de.md' },
@@ -177,7 +227,8 @@ export function runSelfTest(cliPath) {
     fs.rmSync(root, { recursive: true, force: true });
   }
   process.stdout.write(
-    'self-test: ok (good links/images/facts/i18n accepted; bad-link and bad-image rejected; fact-drift rejected; i18n missing-heading and missing-image rejected)\n',
+    'self-test: ok (good links/images/facts/i18n accepted; bad-link and bad-image rejected; fact-drift, '
+    + 'settings doc row/order/label drift rejected; i18n missing-heading and missing-image rejected)\n',
   );
   return 0;
 }

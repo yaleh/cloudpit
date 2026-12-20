@@ -1,6 +1,7 @@
 import express from 'express';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
+import { classifyFileTreeRequest, createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 import type {
   FileTreeLogger,
   FileTreeServices,
@@ -102,11 +103,7 @@ function createRouteHandler(
   };
 }
 
-/**
- * Builds the File Tree HTTP router for the server composition root and route tests.
- * Paths are relative to the module's `/api/file-tree` mount point so the
- * complete HTTP surface has one feature-owned namespace.
- */
+/** Builds the File Tree HTTP router; paths are relative to the `/api/file-tree` mount point. */
 export function createFileTreeRouter(
   services: FileTreeServices,
   uploadFilesMiddleware: RequestHandler,
@@ -114,6 +111,7 @@ export function createFileTreeRouter(
   logger: FileTreeLogger,
 ): express.Router {
   const router = express.Router();
+  router.use(createSharedInstanceSurfaceGate(classifyFileTreeRequest));
 
   router.get('/browse-filesystem', createRouteHandler(async (request, response) => {
     response.json(await services.browseWorkspace(readOptionalString(request.query.path)));

@@ -251,6 +251,9 @@
       "showAll": "Tüm mesajları göster",
       "olderPageError": "Önceki mesajlar yüklenemedi",
       "olderPageErrorNoProgress": "Önceki mesajlar yüklenemedi — geçmiş hâlâ değişiyor",
+      "olderPageErrorAll": "Tüm mesajlar yüklenemedi",
+      "showingHeld": "Zaten yüklenmiş {{total}} mesajdan {{shown}} tanesi gösteriliyor",
+      "allShown": "Tüm mesajlar gösterildi",
       "retry": "Yeniden dene"
     }
   },

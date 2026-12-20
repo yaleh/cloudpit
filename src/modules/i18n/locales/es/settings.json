@@ -16,7 +16,60 @@
     "username": "Usuario",
     "email": "Correo electrónico",
     "profile": "Perfil",
-    "changePassword": "Cambiar contraseña"
+    "changePassword": "Cambiar contraseña",
+    "passwordTitle": "Cambiar contraseña",
+    "passwordDescription": "Introduce tu contraseña actual y elige una nueva. Los demás dispositivos se cerrarán; este navegador seguirá conectado.",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "saving": "Guardando...",
+    "success": "Contraseña actualizada.",
+    "signedInAs": "Sesión iniciada como {{username}}",
+    "roleLabel": "Rol: {{role}}",
+    "errors": {
+      "currentRequired": "Introduce tu contraseña actual.",
+      "tooShort": "La nueva contraseña debe tener al menos 6 caracteres.",
+      "mismatch": "Las nuevas contraseñas no coinciden.",
+      "unchanged": "La nueva contraseña debe ser distinta de la actual.",
+      "invalidCurrent": "La contraseña actual es incorrecta.",
+      "policy": "La nueva contraseña no cumple la política de contraseñas.",
+      "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+      "network": "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+      "unknown": "No se pudo cambiar la contraseña."
+    },
+    "githubTitle": "Cuenta de GitHub",
+    "githubDescription": "Vincula tu cuenta de GitHub a esta cuenta local.",
+    "githubLoading": "Cargando estado de vinculacion...",
+    "githubLinkedAs": "Vinculada como {{username}}",
+    "githubUnlink": "Desvincular",
+    "githubConnect": "Vincular GitHub",
+    "githubError": "La accion de GitHub fallo. Intentalo de nuevo.",
+    "githubConnected": "GitHub conectado.",
+    "githubNotConfigured": "El inicio de sesión con GitHub aún no está configurado en esta instancia.",
+    "githubNeedConfigurationOwner": "Configura tu aplicación OAuth de GitHub abajo para activar la vinculación.",
+    "githubNeedConfiguration": "El inicio de sesión con GitHub no está configurado en esta instancia. Pide al Owner que lo configure.",
+    "githubOriginMismatch": "Esta página se sirve desde un origen diferente. Abre la aplicación en {{origin}} para vincular GitHub.",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "Configura la aplicación OAuth de GitHub para iniciar sesión y vincular cuentas. Los cambios se aplican de inmediato.",
+    "githubConfigLoading": "Cargando configuración...",
+    "githubConfigLoadError": "No se pudo cargar la configuración de GitHub OAuth.",
+    "githubConfigClientId": "ID de cliente",
+    "githubConfigClientSecret": "Secreto de cliente",
+    "githubConfigClientSecretHint": "Déjalo en blanco para conservar el secreto guardado",
+    "githubConfigPublicOrigin": "Origen público",
+    "githubConfigPublicOriginHint": "El origen exacto desde el que los usuarios abren la aplicación; el callback se deriva de él.",
+    "githubConfigCallbackUrl": "URL de callback de autorización",
+    "githubConfigCopy": "Copiar",
+    "githubConfigCopied": "Copiado",
+    "githubConfigSource": "Origen",
+    "githubConfigVersion": "Versión",
+    "githubConfigSecret": "Secreto",
+    "githubConfigSave": "Guardar",
+    "githubConfigSaving": "Guardando...",
+    "githubConfigClearSecret": "Borrar campo de secreto",
+    "githubConfigConflict": "La configuración cambió desde que se cargó. Vuelve a cargar y guarda de nuevo.",
+    "githubConfigForbidden": "Solo el Owner puede cambiar la configuración de GitHub OAuth.",
+    "githubConfigSaveError": "No se pudo guardar la configuración de GitHub OAuth."
   },
   "mcp": {
     "title": "Servidores MCP",
@@ -130,7 +183,17 @@
     "plugins": "Plugins",
     "about": "Acerca de",
     "cockpit": "Cockpit",
-    "diagnostics": "Diagnóstico"
+    "diagnostics": "Diagnóstico",
+    "account": "Account",
+    "thisDevice": "Este dispositivo",
+    "remoteAccess": "Acceso remoto"
+  },
+  "settingsGroups": {
+    "models": "Agentes y modelos",
+    "personal": "Personal",
+    "access": "Identidad y acceso",
+    "tools": "Herramientas y extensiones",
+    "system": "Sistema"
   },
   "notifications": {
     "title": "Notificaciones",
@@ -880,5 +943,20 @@
     "probeFailed": "La prueba del endpoint falló",
     "probeModel": "modelo={{model}}",
     "probeResponse": "respuesta={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirmar nueva contraseña",
+    "resetPassword": "Restablecer contraseña",
+    "resetPasswordTitle": "Restablecer la contraseña de {{username}}",
+    "resetPasswordDescription": "Establece una nueva contraseña para esta cuenta. Sus dispositivos se cerrarán de inmediato.",
+    "resetPasswordSubmit": "Restablecer contraseña",
+    "resetPasswordCancel": "Cancelar",
+    "resetPasswordSuccess": "Contraseña de {{username}} restablecida.",
+    "errors": {
+      "resetPassword": "No se pudo restablecer la contraseña.",
+      "resetPasswordTooShort": "La nueva contraseña debe tener al menos 6 caracteres.",
+      "resetPasswordMismatch": "Las nuevas contraseñas no coinciden."
+    }
   }
 }

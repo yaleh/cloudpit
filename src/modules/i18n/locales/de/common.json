@@ -452,6 +452,15 @@
       "failedTitle": "Die Analyse konnte nicht aktualisiert werden",
       "failedUnknown": "Die Analyse ist fehlgeschlagen.",
       "retry": "Erneut versuchen"
+    },
+    "firstRun": {
+      "title": "Für dieses Projekt gibt es noch keine ArchGuard-Analyse.",
+      "body": "Analysiere das gesamte Projekt, um das erste Diagramm zu erstellen. Eine ausgewählte Unterhaltung ist nicht erforderlich.",
+      "unreadableTitle": "Die ArchGuard-Analyse dieses Projekts konnte nicht gelesen werden.",
+      "unreadableBody": "Die Analysedateien sind vorhanden, aber fehlerhaft oder unlesbar. Eine neue Analyse baut sie neu auf.",
+      "running": "Analyse läuft…",
+      "retry": "Analyse erneut ausführen",
+      "start": "Projekt analysieren"
     }
   },
   "status": {

@@ -4,14 +4,20 @@ import { useEnsureTabVisible } from '@/shared/hooks/useEnsureTabVisible';
 import type { AppTab, Project } from '@/shared/types';
 
 /**
- * The architecture tab's Tier-1 gate (ADR-005 decision 1): only a project the
- * listing marked `hasArchguardCache` — i.e. one carrying
- * `.archguard/query/manifest.json` — offers the view. Kept as a pure function so
- * `WorkspaceMain` and its test read the same rule instead of restating
- * `Boolean(project?.hasArchguardCache)`.
+ * The architecture tab is visible for every selected project.
+ *
+ * It used to be gated on the listing's `hasArchguardCache` Tier-1 reading, which
+ * made a project that had never been analysed unable to reach the very tab that
+ * offers the first analysis — a bootstrap deadlock. The tab now opens
+ * unconditionally; the panel itself distinguishes an ABSENT cache (a normal
+ * first-run state that offers a project-level analysis) from an unreadable one
+ * (an analysis-data problem with a recovery path).
+ *
+ * Kept as a pure function so `WorkspaceMain` and its test read the same rule
+ * instead of restating `Boolean(project)`.
  */
 export const isArchitectureTabVisible = (project: Project | null): boolean =>
-  Boolean(project?.hasArchguardCache);
+  project !== null;
 
 /**
  * Closes the architecture tab when the selected project no longer offers it.

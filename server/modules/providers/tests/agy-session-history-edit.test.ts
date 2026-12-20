@@ -245,7 +245,7 @@ test('(AC1/AC6) an unsupported agy version refuses before changing a byte', asyn
     (error: { code?: string }) => error.code === 'AGY_HISTORY_EDIT_UNSUPPORTED_VERSION',
   );
   // A synthetic build outside the measured layout set is refused the same way;
-  // only the explicit measured versions (1.5.30, 1.5.31) are admitted.
+  // only the explicit measured versions (1.5.30, 1.5.31, 1.6.0, 1.6.1) are admitted.
   const synthetic = createAgySessionHistoryEditService({ roots: fixture.roots, version: () => '9.9.9' });
   assert.throws(
     () => synthetic.applyEdit({ conversationId: fixture.conversationId, anchorStepIndex: fixture.anchorStepIndex, replacementText: fixture.replacementText }),

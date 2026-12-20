@@ -267,6 +267,9 @@
       "showAll": "显示所有消息",
       "olderPageError": "无法加载更早的消息",
       "olderPageErrorNoProgress": "无法加载更早的消息 — 历史仍在变化",
+      "olderPageErrorAll": "无法加载全部消息",
+      "showingHeld": "显示已加载的 {{shown}} / {{total}} 条消息",
+      "allShown": "已显示全部消息",
       "retry": "重试"
     }
   },
@@ -537,6 +540,10 @@
     "settingsHint": "后两项会修改本设备设置",
     "alwaysAccept": "总是接受",
     "alwaysReject": "总是拒绝"
+  },
+  "misc": {
+    "noOutput": "无输出。",
+    "waitingForOutput": "正在等待输出——命令结束后会显示在这里。"
   },
   "messageNotFound": "没有找到这条消息。",
   "modelLibrary": {

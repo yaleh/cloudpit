@@ -195,8 +195,19 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 
 ## Blocker
 
-**2026-12-17T12:12:13.835Z — worker 未落地（exited-not-landed）**
+**2026-12-17T12:28:45.740Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T12:12:13.815Z reason="another runner is already in flight (state=red, pid=3746765); re-run after it finishes" — no test was executed by this round
+- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T12:28:45.722Z reason="another runner is already in flight (state=running, pid=2037958); re-run after it finishes" — no test was executed by this round
 - run_id：wk-prod-anchor
-- session_id：8aecc8db-6d1e-457f-a5fb-785b89e311f3
+- session_id：c0c7590f-d187-48c8-a6f3-b7682e54c253
+
+## Needs-Human
+
+**执行 2026-12-17T12:28:47.168Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed：本轮失败已被独立证据确认为**基建事件**（subtype=refused），同一代内的基建重试预算已用尽（第二次已确认基建失败）⇒ 停止重派，⛔ 不再拿新会话撞同一堵墙。⛔ 未计入实现重试预算；人的 resolve（needs-human→ready）会开启新一代并恢复整份额度：infra budget: generation=genesis (this task has no needs-human→ready resolve event on the carrier); included=3 attempt(s); verdicts: own-defect-counted=1, infra-refused-exempt=2; confirmed-infra=2/1 [refused=2]; excluded-pre-reset=0; duplicate-records=0; remaining=0 — a second confirmed infrastructure failure inside the same generation parks this task instead of spending another worker session; the ordinary implementation retry budget was NOT consumed (confirmed infra failures never do), and a human resolve (needs-human→ready, kind=resolve) starts a new generation with a full budget
+- 失败步/判词：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T12:28:45.722Z reason="another runner is already in flight (state=running, pid=2037958); re-run after it finishes" — no test was executed by this round
+- run_id：wk-prod-anchor
+- session_id：c0c7590f-d187-48c8-a6f3-b7682e54c253
+- suite 日志：/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-ac483-available-commands-session-new-chunk-race~wk-prod-anchor~1797510505436-84f82d.log
+- fan-in 日志：/home/yale/work/claudecodeui/.quay/fan-in-gap-ac483-available-commands-session-new-chunk-race-wk-prod-anchor.log

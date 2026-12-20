@@ -15,7 +15,60 @@
     "username": "Kullanıcı Adı",
     "email": "E-posta",
     "profile": "Profil",
-    "changePassword": "Şifreyi Değiştir"
+    "changePassword": "Şifreyi Değiştir",
+    "passwordTitle": "Parolayı değiştir",
+    "passwordDescription": "Mevcut parolanızı girin ve yeni bir tane seçin. Diğer cihazların oturumu kapatılır; bu tarayıcı oturum açmış kalır.",
+    "currentPassword": "Mevcut parola",
+    "newPassword": "Yeni parola",
+    "confirmPassword": "Yeni parolayı onayla",
+    "saving": "Kaydediliyor...",
+    "success": "Parola güncellendi.",
+    "signedInAs": "{{username}} olarak oturum açıldı",
+    "roleLabel": "Rol: {{role}}",
+    "errors": {
+      "currentRequired": "Mevcut parolanızı girin.",
+      "tooShort": "Yeni parola en az 6 karakter olmalıdır.",
+      "mismatch": "Yeni parolalar eşleşmiyor.",
+      "unchanged": "Yeni parola mevcut paroladan farklı olmalıdır.",
+      "invalidCurrent": "Mevcut parola yanlış.",
+      "policy": "Yeni parola parola ilkesini karşılamıyor.",
+      "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+      "network": "Parola değiştirilemedi. Tekrar deneyin.",
+      "unknown": "Parola değiştirilemedi."
+    },
+    "githubTitle": "GitHub hesabi",
+    "githubDescription": "GitHub hesabinizi bu yerel hesaba baglayin.",
+    "githubLoading": "Baglanti durumu yukleniyor...",
+    "githubLinkedAs": "{{username}} olarak bagli",
+    "githubUnlink": "Baglantiyi kaldir",
+    "githubConnect": "GitHub i bagla",
+    "githubError": "GitHub islemi basarisiz. Tekrar deneyin.",
+    "githubConnected": "GitHub bağlandı.",
+    "githubNotConfigured": "GitHub ile giriş bu örnekte henüz yapılandırılmadı.",
+    "githubNeedConfigurationOwner": "Bağlamayı etkinleştirmek için aşağıda GitHub OAuth uygulamanızı yapılandırın.",
+    "githubNeedConfiguration": "GitHub ile giriş bu örnekte yapılandırılmadı. Owner'dan yapılandırmasını isteyin.",
+    "githubOriginMismatch": "Bu sayfa farklı bir origin'den sunuluyor. GitHub'ı bağlamak için uygulamayı {{origin}} üzerinden açın.",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "Giriş ve hesap bağlama için kullanılan GitHub OAuth uygulamasını yapılandırın. Değişiklikler hemen uygulanır.",
+    "githubConfigLoading": "Yapılandırma yükleniyor...",
+    "githubConfigLoadError": "GitHub OAuth yapılandırması yüklenemedi.",
+    "githubConfigClientId": "İstemci kimliği",
+    "githubConfigClientSecret": "İstemci sırrı",
+    "githubConfigClientSecretHint": "Kayıtlı sırrı korumak için boş bırakın",
+    "githubConfigPublicOrigin": "Genel origin",
+    "githubConfigPublicOriginHint": "Kullanıcıların uygulamayı açtığı tam origin; callback bundan türetilir.",
+    "githubConfigCallbackUrl": "Yetkilendirme callback URL'si",
+    "githubConfigCopy": "Kopyala",
+    "githubConfigCopied": "Kopyalandı",
+    "githubConfigSource": "Kaynak",
+    "githubConfigVersion": "Sürüm",
+    "githubConfigSecret": "Sır",
+    "githubConfigSave": "Kaydet",
+    "githubConfigSaving": "Kaydediliyor...",
+    "githubConfigClearSecret": "Sır alanını temizle",
+    "githubConfigConflict": "Yapılandırma yüklendikten sonra değişti. Yeniden yükleyip tekrar kaydedin.",
+    "githubConfigForbidden": "GitHub OAuth yapılandırmasını yalnızca Owner değiştirebilir.",
+    "githubConfigSaveError": "GitHub OAuth yapılandırması kaydedilemedi."
   },
   "mcp": {
     "title": "MCP Sunucuları",
@@ -94,7 +147,17 @@
     "plugins": "Eklentiler",
     "about": "Hakkında",
     "cockpit": "Kokpit",
-    "diagnostics": "Tanılama"
+    "diagnostics": "Tanılama",
+    "account": "Account",
+    "thisDevice": "Bu cihaz",
+    "remoteAccess": "Uzak erişim"
+  },
+  "settingsGroups": {
+    "models": "Ajanlar ve modeller",
+    "personal": "Kişisel",
+    "access": "Kimlik ve erişim",
+    "tools": "Araçlar ve uzantılar",
+    "system": "Sistem"
   },
   "notifications": {
     "title": "Bildirimler",
@@ -794,5 +857,20 @@
     "probeFailed": "Uç nokta testi başarısız",
     "probeModel": "model={{model}}",
     "probeResponse": "yanıt={{text}}"
+  },
+  "sharedInstanceUsers": {
+    "newPassword": "Yeni parola",
+    "confirmPassword": "Yeni parolayı onayla",
+    "resetPassword": "Parolayı sıfırla",
+    "resetPasswordTitle": "{{username}} için parolayı sıfırla",
+    "resetPasswordDescription": "Bu hesap için yeni bir parola belirleyin. Cihazlarının oturumu hemen kapatılır.",
+    "resetPasswordSubmit": "Parolayı sıfırla",
+    "resetPasswordCancel": "İptal",
+    "resetPasswordSuccess": "{{username}} parolası sıfırlandı.",
+    "errors": {
+      "resetPassword": "Parola sıfırlanamadı.",
+      "resetPasswordTooShort": "Yeni parola en az 6 karakter olmalıdır.",
+      "resetPasswordMismatch": "Yeni parolalar eşleşmiyor."
+    }
   }
 }

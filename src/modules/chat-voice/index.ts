@@ -2,9 +2,9 @@
  * Public barrel for the chat-voice leaf of the chat split. Every cross-module import of this
  * module goes through this file; internal code keeps deep specifiers.
  */
-export * as SoundCueModule from '@/modules/chat-voice/voice-realtime/soundCue';
+export * as SoundCueModule from '@/modules/chat-voice/voice-realtime/audio/soundCue';
 export type { LiveSegment } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
-export type { PacedAudioSourceOptions } from '@/modules/chat-voice/voice-realtime/audioSource';
+export type { PacedAudioSourceOptions } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 export type { SegmentJob } from '@/modules/chat-voice/utils/voice/voiceSegments';
 export type { SegmentTranscribe } from '@/modules/chat-voice/utils/voice/voiceSegments';
 export type { VoiceCaptureEngine } from '@/modules/chat-voice/hooks/useVoiceInput';
@@ -13,14 +13,14 @@ export type { VoiceContextPack } from '@/modules/chat-voice/utils/voice/voiceCon
 export type { VoiceDraftSnapshot } from '@/modules/chat-voice/hooks/useVoiceInput';
 export type { VoiceInsertion } from '@/modules/chat-voice/utils/voice/voiceInsertion';
 export type { VoiceLiveMetrics } from '@/modules/chat-voice/utils/voice/voiceLiveReading';
-export type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audioSource';
-export type { VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
-export type { VoiceRealtimeCaption } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
-export type { VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
-export type { VoiceRealtimeMicSuspension } from '@/modules/chat-voice/voice-realtime/audioSource';
-export type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
-export type { VoiceRealtimeSegmentAck } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
-export type { VoiceRealtimeSession } from '@/modules/chat-voice/voice-realtime/useVoiceRealtimeSession';
+export type { VoiceRealtimeAudioFrame } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+export type { VoiceRealtimeAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+export type { VoiceRealtimeCaption } from '@/modules/chat-voice/voice-realtime/components/useVoiceRealtimeSession';
+export type { VoiceRealtimeDelivery } from '@/modules/chat-voice/voice-realtime/components/useVoiceRealtimeSession';
+export type { VoiceRealtimeMicSuspension } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+export type { VoiceRealtimePhase } from '@/modules/chat-voice/voice-realtime/components/useVoiceRealtimeSession';
+export type { VoiceRealtimeSegmentAck } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
+export type { VoiceRealtimeSession } from '@/modules/chat-voice/voice-realtime/components/useVoiceRealtimeSession';
 export type { VoiceReferenceMatch } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 export type { VoiceReferencePack } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 export type { VoiceSource } from '@/modules/chat-voice/hooks/useVoiceInput';
@@ -37,7 +37,7 @@ export { RELAY_MAX_SEGMENT_SEC } from '@/modules/chat-voice/utils/voice/voiceLiv
 export { RELAY_MERGE_GAP_SEC } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 export { RELAY_MIN_SEGMENT_SEC } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 export { RELAY_PRE_ROLL_SEC } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
-export { SEGMENTED_RELAY_PROTOCOL } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
+export { SEGMENTED_RELAY_PROTOCOL } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
 export { VOICE_CONTEXT_BUDGET_CHARS } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 export { VOICE_CONTEXT_MAX_ROWS } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 export { VOICE_CONTEXT_PACK_CEILING } from '@/modules/chat-voice/utils/voice/voiceContextPack';
@@ -56,16 +56,16 @@ export { buildVoiceInputContextPack } from '@/modules/chat-voice/utils/voice/voi
 export { buildVoiceLiveReading } from '@/modules/chat-voice/utils/voice/voiceLiveReading';
 export { buildVoiceReferencePack } from '@/modules/chat-voice/utils/voice/voiceContextPack';
 export { collectUndeliveredUtterances } from '@/modules/chat-voice/voice-realtime';
-export { contextFrame } from '@/modules/chat-voice/voice-realtime/voiceRealtimeProtocol';
+export { contextFrame } from '@/modules/chat-voice/voice-realtime/contracts/voiceRealtimeProtocol';
 export { countUnshownUtterances } from '@/modules/chat-voice/voice-realtime';
 export { createLiveSegmenter } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 export { deliveryIsShown } from '@/modules/chat-voice/voice-realtime';
-export { fileAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
+export { fileAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
 export { isVoiceContextRow } from '@/modules/chat-voice/utils/voice/voiceContextPack';
-export { markDeliveredVoiceMessages } from '@/modules/chat-voice/voice-realtime/placeCaptions';
-export { microphoneAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
-export { pacedFileAudioSource } from '@/modules/chat-voice/voice-realtime/audioSource';
-export { placeCaptionsChronologically } from '@/modules/chat-voice/voice-realtime/placeCaptions';
+export { markDeliveredVoiceMessages } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
+export { microphoneAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+export { pacedFileAudioSource } from '@/modules/chat-voice/voice-realtime/audio/audioSource';
+export { placeCaptionsChronologically } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
 export { planSegments } from '@/modules/chat-voice/utils/voice/voiceSegments';
 export { primeVoiceCues } from '@/modules/chat-voice/voice-realtime';
 export { readVoiceInputPackBuildCount } from '@/modules/chat-voice/utils/voice/voiceContextPack';
@@ -77,7 +77,7 @@ export { runSegmentPipeline } from '@/modules/chat-voice/utils/voice/voiceSegmen
 export { segmentCapped } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 export { segmentLive } from '@/modules/chat-voice/utils/voice/voiceLiveSegmenter';
 export { segmentPlaceholder } from '@/modules/chat-voice/utils/voice/voiceSegments';
-export { undeliveredUtteranceRows } from '@/modules/chat-voice/voice-realtime/placeCaptions';
+export { undeliveredUtteranceRows } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
 export { useFollowSentRun } from '@/modules/chat-voice/voice-realtime';
 export { useVoiceInput } from '@/modules/chat-voice/hooks/useVoiceInput';
 export { useVoiceRealtimeSession } from '@/modules/chat-voice/voice-realtime';
@@ -87,5 +87,5 @@ export { voiceErrorMessage } from '@/modules/chat-voice/utils/voice/voiceErrorMe
 export { voiceErrorTechnicalDetail } from '@/modules/chat-voice/utils/voice/voiceErrorMessages';
 export { voiceId } from '@/modules/chat-voice/utils/voice/voicePlayer';
 export { voicePlayer } from '@/modules/chat-voice/utils/voice/voicePlayer';
-export { voiceTranscriptRows } from '@/modules/chat-voice/voice-realtime/placeCaptions';
+export { voiceTranscriptRows } from '@/modules/chat-voice/voice-realtime/captions/placeCaptions';
 export { warmMicrophoneSource } from '@/modules/chat-voice/voice-realtime';

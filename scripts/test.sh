@@ -39,6 +39,11 @@
 #                                  the server and client phases (the structural C1 check's seam).
 #      QUAY_TEST_STOP_AFTER=e2e       the complementary seam: run ONLY the e2e lane below, then
 #                                  report normally (skips the static stages and both heavy phases).
+#      QUAY_TEST_STOP_AFTER=server    run ONLY the server phase with the full collection (find +
+#                                  longest-first dispatch + the pool-red isolated re-run), skipping
+#                                  the static, client and e2e phases. This is the parallel seam
+#                                  scripts/server-suite.sh uses for `npm run test:server`; it keeps
+#                                  the npm entrypoint's historical server-only scope.
 #      QUAY_TEST_E2E_CMD=<cmd>        test seam: replace the e2e lane's command (default: the
 #                                  Scenario Runner browser spec through node_modules/.bin/playwright).
 #                                  It exists so the lane's pass/red plumbing can be exercised with a
@@ -70,6 +75,14 @@
 # Only failures get the line, and a token that normalises to the empty string is NOT emitted:
 # absent is distinguishable from empty (hard rule). As with `__PERFILE_KIND__`, this is an
 # ADDITIONAL line, never a trailing field on `__PERFILE__` — see the anchored-regex note above.
+#
+# A failing STATIC STAGE (typecheck/lint) names itself `not ok - static/<stage>: …` instead of
+# `not ok - <stage>: …`. WHY: quay's per-file parser resolves the `not ok -` head to a FILE; a
+# pathless head leaves the round `failing-lines-unattributable-to-files`, the develop baseline
+# A/B never runs, and `.quay/develop-red-set.json` can never become `clean` however green the
+# tree is. `static/<stage>` is repo-relative so the A/B runs, and it names the stage (not the
+# offending source file) so scripts/quay-rerun-failed.sh reruns the STAGE: a non-test source
+# file handed to the vitest lane executes 0 tests and reads green.
 set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -958,7 +971,7 @@ suite_cleanup() {
 trap 'suite_abort' TERM INT
 trap 'suite_cleanup' EXIT
 
-# record <label> <duration_ms> <passed> <end_ms> [first_error] [kind]
+# record <label> <duration_ms> <passed> <end_ms> [first_error] [kind] [attribution]
 #
 # A failing file must carry a classification: without one a downstream reader cannot tell a
 # worker-fixable defect from an infrastructure artifact, and quay's policy (ci-red-attribute)
@@ -966,13 +979,24 @@ trap 'suite_cleanup' EXIT
 # kind=unclassified AND makes the run exit non-zero — the field is never silently optional.
 # A failing file also carries the structured failure text (`__PERFILE_FAILURE__ <label>
 # failure=<token>`, see the header and failure_token()); a green file carries neither.
+#
+# `attribution` (default: <label>) is the unit named by the `not ok -` line. The two static
+# stages pass `static/<stage>`: quay resolves a `not ok -` head to a FILE, so the pathless
+# `typecheck`/`lint` head made every static-stage-only red round
+# `task-side-signatures-unevaluable: failing-lines-unattributable-to-files` — the baseline A/B
+# never ran and `.quay/develop-red-set.json` could never become `clean` (measured: three
+# consecutive MU-10 rounds at 2026-12-18T14:33/14:43/14:50Z, every red a `typecheck` error).
+# `static/<stage>` resolves as a repo-relative path so the A/B can run, and it names the STAGE
+# rather than the offending source file on purpose: scripts/quay-rerun-failed.sh must rerun the
+# stage, while a non-test source file fed to the vitest lane runs 0 tests and reads green.
 record() {
-  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}" failure
+  local label="$1" dur="$2" ok="$3" end="$4" err="${5:-}" kind="${6:-}" attr="${7:-}" failure
+  [ -n "$attr" ] || attr="$label"
   [ "$dur" -lt 1 ] && dur=1
   echo "__PERFILE__ duration_ms=$dur $label passed=$ok end_ms=$end"
   TOTAL=$((TOTAL + 1))
   if [ "$ok" = "true" ]; then PASS=$((PASS + 1)); else
-    FAIL=$((FAIL + 1)); FAILED_LINES+=("not ok - $label: ${err:-failed}")
+    FAIL=$((FAIL + 1)); FAILED_LINES+=("not ok - $attr: ${err:-failed}")
     case "$kind" in
       infra|assert) ;;
       *) kind="unclassified"; UNCLASSIFIED=$((UNCLASSIFIED + 1)) ;;
@@ -1070,7 +1094,7 @@ run_stage() {
   local out="$TMP/stage-$label.out" s e rc
   s=$(now_ms); "$@" >"$out" 2>&1; rc=$?; e=$(now_ms)
   if [ $rc -eq 0 ]; then record "$label" $((e - s)) true "$e"
-  else record "$label" $((e - s)) false "$e" "$(first_error "$out")" "$(classify_failure_kind stage "$rc" "$out")"; fi
+  else record "$label" $((e - s)) false "$e" "$(first_error "$out")" "$(classify_failure_kind stage "$rc" "$out")" "static/$label"; fi
   progress
 }
 
@@ -1128,13 +1152,13 @@ run_static_stages_parallel() {
     if [ -s "$res" ]; then
       read -r rc dur end <"$res"
       if [ "$rc" = "0" ]; then record "$label" "$dur" true "$end"
-      else record "$label" "$dur" false "$end" "$(first_error "$out")" "$(classify_failure_kind stage "$rc" "$out")"; fi
+      else record "$label" "$dur" false "$end" "$(first_error "$out")" "$(classify_failure_kind stage "$rc" "$out")" "static/$label"; fi
     else
       # A stage that produced no carrier died without reporting. That is this script's own
       # bookkeeping failing, not a test defect, but there is no framework tally to read for a
       # stage lane either way — record it as a failure with the assert kind so it is never
       # silently dropped (an unclassified/absent row would be worse than a loud red).
-      record "$label" 1 false "$(now_ms)" "no result file was written for this stage — its process died without reporting" assert
+      record "$label" 1 false "$(now_ms)" "no result file was written for this stage — its process died without reporting" assert "static/$label"
     fi
   done
   progress
@@ -1297,11 +1321,20 @@ fi
 # two static stages and skips the heavy phases — the structural parallel check's seam (AC5/AC6),
 # which never changes a verdict, only how much runs. `e2e` is its complement: it runs ONLY the e2e
 # lane, so the lane's pass/red plumbing can be exercised without paying for the whole suite.
-RUN_STATIC=1; RUN_HEAVY=1; RUN_E2E=1
+# `server` is the npm entrypoint's seam: the full server collection (longest-first dispatch and the
+# pool-red isolated re-run), with the static/client/e2e phases skipped so `npm test:server` keeps
+# its historical scope while gaining the parallel runner. See scripts/server-suite.sh.
+RUN_STATIC=1; RUN_HEAVY=1; RUN_E2E=1; RUN_CLIENT=1
 case "${QUAY_TEST_STOP_AFTER:-}" in
   stages) RUN_HEAVY=0 ;;
   e2e)    RUN_STATIC=0; RUN_HEAVY=0 ;;
+  server) RUN_STATIC=0; RUN_E2E=0; RUN_CLIENT=0 ;;
 esac
+# The seam is CONSUMED here: unset it before any stage spawns a child. The server phase runs each
+# test file as a child process, and `quay-test-script.test.ts` itself spawns nested `test.sh`
+# invocations; inheriting `server` would turn a nested full-run criterion into a recursive server
+# suite (measured 2026-12-19: `npm run test:server` stalled >2 min before the first per-file row).
+unset QUAY_TEST_STOP_AFTER
 
 # Static stages run only when the WHOLE tree is the target (the scoped path is the task's own
 # subset and skips them, as before). They are independent, so they run concurrently — C1.
@@ -1493,7 +1526,7 @@ if [ "$RUN_E2E" = "1" ] && [ ${#FILES[@]} -eq 0 ]; then
 fi
 
 # client: single vitest run, JSON report parsed per file
-if [ "$RUN_HEAVY" = "1" ] && [ ${#CLIENT_FILES[@]} -gt 0 ]; then
+if [ "$RUN_HEAVY" = "1" ] && [ "$RUN_CLIENT" = "1" ] && [ ${#CLIENT_FILES[@]} -gt 0 ]; then
   # This phase is ONE process whose whole span is a single silence: `--reporter=json`
   # writes the per-file report at the end, so neither stdout nor the report grows while
   # it runs. The heartbeat goes in here, at the phase's own start, so the silence the

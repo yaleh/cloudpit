@@ -681,6 +681,19 @@
 # (gap-architecture-ratchet-instrument-repair, added 2026-12-13: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/shared/tests/architecture-ratchet-instrument-repair.test.ts
+# APPENDED AFTER ROUND 1924: the four discussion-lane server test files
+# (gap-discussion-lane-session-route-readonly-contract, added 2026-12-13: new criterion files measured
+# in this worktree's fan-in suite run via __PERFILE__; no green ledger round contains them yet).
+# Keeps the AC7 coverage reading at >=90% (551/611 instead of 547/611).
+1217	server/modules/discussions/tests/discussions-readonly-anchor.test.ts
+514	server/modules/discussions/tests/discussions-routes.test.ts
+309	server/modules/discussions/tests/discussions-records-lifecycle.test.ts
+240	server/modules/discussions/tests/discussions-sidebar.test.ts
+# APPENDED AFTER ROUND 1924: discussion lane send-path criterion files
+# (gap-discussion-lane-send-path-wiring, added 2026-12-13: new criterion files; no green ledger round
+# contains them yet). 1 ms keeps them out of the top-8 slowest probe.
+1	server/modules/discussions/tests/discussions-send-path.test.ts
+1	server/modules/websocket/tests/chat-discussion-send.test.ts
 
 # APPENDED AFTER ROUND 1924: cleanup center criteria (gap-temporary-projects-cleanup-center, added 2026-12-13).
 # New criterion files; no green ledger round contains them yet. 1 ms keeps them out of the top-8 slowest probe.
@@ -737,7 +750,10 @@
 # Re-measured 2026-12-15 by gap-agy-1-5-31-measured-layout-fork-acceptance after the
 # measured-set gate change: default (cheap) runs measured 4628 ms and 4527 ms, above the
 # old 3907 ms reading, so the line is re-pinned 3907 -> 4628 ms.
-4628	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
+# Re-measured 2026-12-19 by gap-agy-1-6-1-measured-layout-fork-acceptance: the file's own
+# isolated default (gate off) runs measured 2793 / 2422 / 2414 ms, all below the 4628 ms
+# pin, so the line is re-pinned 4628 -> 2793 ms (the highest of the three readings).
+2793	server/modules/providers/tests/agy-fork-real-app-acceptance.test.ts
 # APPENDED AFTER ROUND 1924: server/modules/quay-history/tests/task-history-report.refresh.test.ts
 # (THSR-005, added 2026-12-14): the file's own isolated run measured 1046 ms (3/3 pass),
 # so the probe keeps a real reading rather than a placeholder. Re-keyed from
@@ -871,3 +887,190 @@
 # no green ledger round contains it yet). One isolated bare run measured 1299 ms, so the row keeps a
 # real reading below the top-8 slowest probe.
 1299	server/modules/cloud/tests/remote-access-lifecycle.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cli/tests/connector-cli.test.ts
+# (gap-remote-access-connector-cli, added 2026-12-17: the connector CLI/shim/release-surface
+# criterion; no green ledger round contains it yet). One isolated bare run measured 2877 ms
+# (tsx startup included), so the row keeps a real reading below the top-8 slowest probe.
+2877	server/modules/cli/tests/connector-cli.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/cloudflared-installer.test.ts
+# (gap-cloudflared-installer, added 2026-12-17: the pinned-binary installer criterion; no green
+# ledger round contains it yet). One isolated bare run measured 928 ms (tsx startup included),
+# so the row keeps a real reading below the top-8 slowest probe.
+928	server/modules/cloud/tests/cloudflared-installer.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cli/tests/connector-install.test.ts
+# (gap-cloudflared-installer, added 2026-12-17: the install-cloudflared CLI criterion; no green
+# ledger round contains it yet). One isolated bare run measured 1247 ms (tsx startup included),
+# so the row keeps a real reading below the top-8 slowest probe.
+1247	server/modules/cli/tests/connector-install.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/hub-url.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the shared hub-address model criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1460 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1460	server/modules/cloud/tests/hub-url.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-settings.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the saved instance hub setting criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1505 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1505	server/modules/cloud/tests/remote-access-settings.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cloud/tests/remote-access-config.test.ts
+# (gap-remote-access-hub-url-config, added 2026-12-18: the hub-config HTTP surface criterion;
+# no green ledger round contains it yet). One isolated bare run measured 1800 ms, so the row
+# keeps a real reading below the top-8 slowest probe.
+1800	server/modules/cloud/tests/remote-access-config.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-contract.test.ts
+# (MU-02, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-contract.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-default-deny.test.ts
+# (MU-02, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-default-deny.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-accounts.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-accounts.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-login.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-login.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-token-binding.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-token-binding.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-revocation.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-revocation.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-roles.test.ts
+# (MU-03, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-roles.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/websocket/tests/shared-instance-ws.test.ts
+# (MU-05, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/websocket/tests/shared-instance-ws.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-rest.test.ts
+# (MU-04, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-rest.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-writer.test.ts
+# (AC-534, added 2026-12-18: a new criterion file for the Writer capability matrix;
+# no green ledger round contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-writer.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-reader.test.ts
+# (gap-ac-533-reader-criterion-test-path, added 2026-12-18: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-reader.test.ts
+# APPENDED AFTER MU-09 MERGE: files collected after the approval-ledger landing;
+# no green ledger round contains them yet, 1 ms keeps them out of the slowest probe.
+1	server/modules/auth/tests/shared-instance-approval-ledger.test.ts
+1	server/modules/auth/tests/shared-instance-audit.test.ts
+1	server/modules/auth/tests/shared-instance-mcp.test.ts
+1	server/modules/auth/tests/shared-instance-proxy-file-terminal.test.ts
+1	server/modules/auth/tests/shared-instance-single-user.test.ts
+1	server/modules/diagnostics/tests/diagnostics-bundle.test.ts
+1	server/modules/diagnostics/tests/diagnostics-log-redaction.test.ts
+1	server/modules/diagnostics/tests/diagnostics-logs.test.ts
+1	server/modules/diagnostics/tests/diagnostics-routes.test.ts
+1	server/modules/diagnostics/tests/diagnostics-service.test.ts
+1	server/modules/mcp-gateway/tests/mcp-project-create.test.ts
+1	server/modules/providers/tests/agy-acp-ceiling-progress.test.ts
+1	server/modules/providers/tests/agy-acp-prompt-watchdog.test.ts
+1	server/modules/providers/tests/agy-acp-thinking-block.test.ts
+1	server/modules/providers/tests/agy-capability-and-login.test.ts
+1	server/modules/providers/tests/agy-contract.test.ts
+1	server/modules/providers/tests/agy-cross-profile-restore-evidence.test.ts
+1	server/modules/providers/tests/agy-custom-endpoint.test.ts
+1	server/modules/providers/tests/agy-fork-retired-acp-session-fork.test.ts
+1	server/modules/providers/tests/agy-gateway-auth-contract.test.ts
+1	server/modules/providers/tests/agy-model-catalog-refresh.test.ts
+1	server/modules/providers/tests/agy-model-repair.test.ts
+1	server/modules/providers/tests/agy-permission-bridge.test.ts
+1	server/modules/providers/tests/agy-profile-launch-restore.test.ts
+1	server/modules/providers/tests/agy-profile-load-fail-closed.test.ts
+1	server/modules/providers/tests/agy-profile-model-catalog.test.ts
+1	server/modules/providers/tests/agy-profile-session-rebind.test.ts
+1	server/modules/providers/tests/agy-read-facets.test.ts
+1	server/modules/providers/tests/agy-resident-acp.test.ts
+1	server/modules/providers/tests/agy-resident-default-lifecycle.test.ts
+1	server/modules/providers/tests/agy-resident-only-frontend.test.ts
+1	server/modules/providers/tests/agy-resident-only.test.ts
+1	server/modules/providers/tests/agy-session-profile-binding.test.ts
+1	server/modules/providers/tests/agy-settings.test.ts
+1	server/modules/providers/tests/agy-transcript-origin.test.ts
+1	server/modules/providers/tests/agy-transcript-thinking.test.ts
+1	server/modules/providers/tests/agy-turn-model-advertisement.test.ts
+1	server/modules/providers/tests/agy-turn-segments.test.ts
+1	server/modules/providers/tests/codebuddy-contract.test.ts
+1	server/modules/providers/tests/codebuddy-frontend.test.ts
+1	server/modules/providers/tests/codebuddy-permission-bridge.test.ts
+1	server/modules/providers/tests/codebuddy-read-facets.test.ts
+1	server/modules/providers/tests/codebuddy-real-app-acceptance.test.ts
+1	server/modules/providers/tests/codebuddy-resident-acp.test.ts
+1	server/modules/providers/tests/codebuddy-resident-features.test.ts
+1	server/modules/providers/tests/codex-resident-addressable.test.ts
+1	server/modules/providers/tests/dsh-contract.test.ts
+1	server/modules/providers/tests/dsh-frontend.test.ts
+1	server/modules/providers/tests/dsh-permission-bridge.test.ts
+1	server/modules/providers/tests/dsh-read-facets.test.ts
+1	server/modules/providers/tests/dsh-resident-acp.test.ts
+1	server/modules/providers/tests/dsh-settings.test.ts
+1	server/modules/providers/tests/dsh-transcript-history.test.ts
+1	server/modules/providers/tests/provider-auth-cli-installed.test.ts
+1	server/modules/providers/tests/provider-descriptor-consistency.test.ts
+1	server/modules/providers/tests/session-conversations-search-rg-enoent.test.ts
+1	server/modules/providers/tests/sessions-watcher-failure-guard.test.ts
+1	server/modules/quay-history/tests/task-history-report.test.ts
+1	server/modules/quay/tests/architecture-review-config.test.ts
+1	server/modules/quay/tests/quay-lanes-window.test.ts
+1	server/modules/reply-suggestions/tests/reply-suggestions-debug-log.test.ts
+1	server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite-routes.test.ts
+1	server/modules/reply-suggestions/tests/reply-suggestions-draft-rewrite.test.ts
+1	server/modules/reply-suggestions/tests/reply-suggestions-failure-reading.test.ts
+1	server/modules/session-hosts/tests/residentSendAddress.test.ts
+1	server/modules/voice-realtime/tests/voice-realtime-frame-codec.test.ts
+1	server/modules/websocket/tests/pre-turn-error-frame.test.ts
+1	server/shared/tests/cli-installed.test.ts
+1	server/shared/tests/log-ring.test.ts
+
+# APPENDED AFTER ROUND 1924: server/modules/websocket/tests/shared-instance-wiring.test.ts
+# (gap-shared-instance-ws-gate-production-wiring, added 2026-12-18: the production
+# composition criterion; no green ledger round contains it yet). One isolated bare
+# run measured 2020 ms, so the row keeps a real reading below the top-8 slowest probe.
+2020	server/modules/websocket/tests/shared-instance-wiring.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/password-verifier.test.ts
+# (PW-01, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/password-verifier.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-password.test.ts
+# (PW-02, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-password.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/auth-password-change.test.ts
+# (PW-02, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/auth-password-change.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/cli/tests/password.command.test.ts
+# (PW-04, added 2026-12-19: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/cli/tests/password.command.test.ts
+# APPENDED AFTER MU-12 (gap-shared-instance-route-definition-registry): a new criterion file;
+# no green ledger round contains it yet. 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-route-coverage.test.ts
+# APPENDED AFTER ROUND 1924 (gap-shared-instance-github-account-auth, added 2026-12-20): new criterion
+# files; no green ledger round contains them yet. 1 ms keeps them out of the top-8 slowest probe.
+# Each file's own isolated run measured ~1500 ms for the identity criterion and ~1744 ms for the
+# GitHub auth criterion (tsx startup included).
+1	server/modules/database/tests/shared-instance-github-identities.test.ts
+1	server/modules/auth/tests/shared-instance-github-auth.test.ts
+# APPENDED AFTER ROUND 1924 (gap-shared-instance-headless-browser-session, added 2026-12-20): a new
+# server criterion file; no green ledger round contains it yet. 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-browser-session.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/github-oauth-config-store.test.ts
+# (gap-shared-instance-github-oauth-owner-config, added 2026-12-20: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/github-oauth-config-store.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-github-bind-proof.test.ts
+# (gap-shared-instance-github-oauth-owner-config, added 2026-12-20: a new criterion file; no green ledger round
+# contains it yet). 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-github-bind-proof.test.ts

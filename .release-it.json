@@ -17,7 +17,8 @@
     "releaseName": "Cloudpit v${version}"
   },
   "hooks": {
-    "before:init": ["npm run build"]
+    "before:init": ["npm run build"],
+    "after:version:bump": ["node scripts/docs/sync-version.mjs"]
   },
   "plugins": {
     "@release-it/conventional-changelog": {

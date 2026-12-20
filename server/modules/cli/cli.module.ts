@@ -10,9 +10,13 @@ import { findApplicationRoot, getModuleDirectory } from '@/shared/utils.js';
 import { resolveDataRoots } from '@/shared/data-root.js';
 
 import { createCliService } from './cli.service.js';
+import { createConnectorCommand } from './connector.command.js';
+import { createConnectorInstallCommand } from './connector-install.command.js';
 import { createNodeAssetMigrationFileSystem } from './asset-migration-files.js';
 import { createAssetMigrationService } from './asset-migration.service.js';
 import { createAppAssetPathStore } from './asset-migration-store.js';
+import { createPasswordCommand } from './password.command.js';
+import { createSecretReader, createStdinSecretReader } from './password-prompt.js';
 import { createSandboxCommandService } from './sandbox.service.js';
 
 /**
@@ -64,6 +68,66 @@ export function createCliApplication(): CliApplication {
     },
     wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   });
+  // Protocol lines (DEVICE_AUTHORIZATION:, --version identity JSON, installer
+  // result JSON) are machine-read, so write them raw: the root timestamped
+  // console wrapper must not prefix them.
+  const protocolOutput = {
+    log: (message = '') => process.stdout.write(`${message}\n`),
+    error: (message = '') => process.stderr.write(`${message}\n`),
+  };
+
+  // The password command opens the database only when it actually runs, so
+  // `cloudpit help`/`status` never create one. The stores and credential use
+  // cases are the shipped shared-instance ones (PW-02) — no second hasher,
+  // verifier or session-version write lives in the CLI.
+  const passwordService = createPasswordCommand({
+    output,
+    createServices: async (databasePath) => {
+      const {
+        closeConnection,
+        createDatabaseModule,
+        getDatabasePath,
+        userDb,
+      } = await import('../database/index.js');
+      if (databasePath) {
+        // The CLI composition graph evaluates the auth module (and with it the
+        // configured database) before argv is dispatched. An explicit
+        // `--database-path` drops that connection and installs the operator's file
+        // through the database module's own composition entry — never by writing
+        // the environment, which load-env owns.
+        closeConnection();
+      }
+      await createDatabaseModule({
+        databasePath: databasePath ?? getDatabasePath(),
+      }).initialize();
+      const {
+        createAccountService,
+        createAccountCredentials,
+        createPasswordChangeService,
+        createSessionService,
+      } = await import('../auth/index.js');
+      const accounts = createAccountService({ accounts: userDb });
+      const credentials = createAccountCredentials({ accounts, store: userDb });
+      const sessions = createSessionService({
+        accounts,
+        // The reset use case never issues a cookie for the CLI, but it takes the
+        // same session service shape as the Web/API composition.
+        secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? 'cloudpit-cli-password-change',
+      });
+      const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
+      return {
+        credentials,
+        passwordChange,
+        findUserIdByUsername: (username: string) => userDb.findAccountByUsername(username)?.id ?? null,
+        listActiveUsernames: () => userDb
+          .listAccounts()
+          .filter((account) => account.status === 'active')
+          .map((account) => account.username),
+      };
+    },
+    readSecret: createSecretReader({ input: process.stdin, output: process.stdout }),
+    readSecretFromStdin: createStdinSecretReader(process.stdin),
+  });
 
   return createCliService({
     applicationRoot,
@@ -90,6 +154,17 @@ export function createCliApplication(): CliApplication {
       }),
       output,
     }),
+    connectorService: createConnectorCommand({
+      output: protocolOutput,
+      environment: process.env,
+      version: packageMetadata.version,
+      applicationRoot,
+    }),
+    cloudflaredInstallerService: createConnectorInstallCommand({
+      output: protocolOutput,
+      environment: process.env,
+    }),
+    passwordService,
     getLatestPackageVersion: async () => {
       // Yield first so the default `start` command can begin loading the server
       // before this best-effort npm registry check runs.

@@ -478,8 +478,31 @@ const TESTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
  * router's adopt-race regression guard — not a copy of another provider file
  * and not shared-helper duplication; the only-shrinks rule still binds the
  * corpus going forward.
+ * RECORDED CHANGE (2026-12-17, merged corpus at the goal-branch landing):
+ * re-pinned 107,745 → 107,850 (+105), measured on the merged tree.
+ * `goal/GOAL-057` carried the discussion-lane acceptance additions (+105) and
+ * was pinned at 103,702 on its own base; `develop` had reached 107,745. The two
+ * additions are disjoint, so the merged corpus is develop's reading plus those
+ * 105 lines. No provider behaviour is copied and the only-shrinks rule still
+ * binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-18, gap-goal-merge-tmp-checkout-isolation):
+ * re-pinned 107,850 → 107,854 (+4), measured on the merged tree after
+ * `develop` landed the stable non-ephemeral fixture-root/HOME guards in
+ * `session-synchronizer-exclusions.test.ts` (the goal-merge worktree lives
+ * under /tmp, so pinning HOME to the checkout made the ephemeral filter drop
+ * the fixture). These are real-behaviour guards for THIS provider surface, not
+ * a copied provider file and not shared-helper duplication; the only-shrinks
+ * rule still binds the corpus going forward.
+ * RECORDED CHANGE (2026-12-20, merged union of the two re-pins above):
+ * re-pinned 107,854 → 107,952 (+98), measured on the merged tree after
+ * `git merge develop` (develop `6909697e0`). develop's reading was the
+ * discussion-lane + goal-merge isolation guards (107,854); this branch's
+ * addition is `agy-resident-acp.test.ts`'s deterministic single-chunk
+ * pre-adopt control-frame arms (+98). The touched files are disjoint, so the
+ * merged corpus is develop's reading plus this branch's delta. No provider
+ * behaviour is copied and the only-shrinks rule still binds.
  */
-const PROVIDER_TEST_LOC_BUDGET = 107_843;
+const PROVIDER_TEST_LOC_BUDGET = 107_952;
 
 const agyFixture: ProviderRuntimeContractFixture = {
   id: 'agy',

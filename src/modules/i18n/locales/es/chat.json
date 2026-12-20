@@ -288,6 +288,9 @@
       "showAll": "Mostrar todos los mensajes",
       "olderPageError": "No se pudieron cargar los mensajes anteriores",
       "olderPageErrorNoProgress": "No se pudieron cargar los mensajes anteriores — el historial sigue cambiando",
+      "olderPageErrorAll": "No se pudieron cargar todos los mensajes",
+      "showingHeld": "Mostrando {{shown}} de {{total}} mensajes ya cargados",
+      "allShown": "Todos los mensajes mostrados",
       "retry": "Reintentar"
     }
   },

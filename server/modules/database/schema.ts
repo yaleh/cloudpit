@@ -1,4 +1,5 @@
 import { APP_CONFIG_TABLE_SCHEMA_SQL } from '@/modules/database/core/index.js';
+import { SHARED_INSTANCE_BROWSER_SESSION_GRANTS_TABLE_SCHEMA_SQL } from '@/modules/database/shared-instance-grants.schema.js';
 
 const USER_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -10,7 +11,10 @@ CREATE TABLE IF NOT EXISTS users (
     is_active BOOLEAN DEFAULT 1,
     git_name TEXT,
     git_email TEXT,
-    has_completed_onboarding BOOLEAN DEFAULT 0
+    has_completed_onboarding BOOLEAN DEFAULT 0,
+    role TEXT NOT NULL DEFAULT 'owner',
+    status TEXT NOT NULL DEFAULT 'active',
+    session_version INTEGER NOT NULL DEFAULT 0
 );
 `;
 
@@ -693,11 +697,9 @@ ${USER_TABLE_SCHEMA_SQL}
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
 
--- The legacy plaintext api_keys table and its idx_api_keys_* indexes are
--- deliberately NOT declared here: the feature was retired in favour of hashed
--- access_tokens, and a fresh database must not carry the dead structure. A
--- database that still has them is cleaned up by dropLegacyApiKeysStructures
--- in migrations.ts.
+${SHARED_INSTANCE_BROWSER_SESSION_GRANTS_TABLE_SCHEMA_SQL}
+
+-- The legacy plaintext api_keys table is deliberately NOT declared (retired for hashed access_tokens; migrations drop it).
 
 ${USER_CREDENTIALS_TABLE_SCHEMA_SQL}
 CREATE INDEX IF NOT EXISTS idx_user_credentials_user_id ON user_credentials(user_id);

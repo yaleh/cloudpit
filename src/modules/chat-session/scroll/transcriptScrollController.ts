@@ -1,56 +1,13 @@
-import {
-  createControllerRuntime,
-  type ControllerRuntime,
-  type MutableRef,
-  type ReactFreeHooks,
-} from '@/shared/hooks/hookRuntime';
-
+import { createControllerRuntime, type ControllerRuntime, type MutableRef, type ReactFreeHooks } from '@/shared/hooks/hookRuntime';
 import { findRenderedMessageElementById } from '@/modules/chat-session/scroll/transcriptSearchAnchor';
-import { createJumpAnchorLock } from '@/modules/chat-transcript';
-import type { JumpAnchorLock } from '@/modules/chat-transcript';
-import {
-  SEARCH_SCROLL_BUDGET_MS,
-  TRANSCRIPT_FOLLOW_TOLERANCE_PX,
-  captureScrollRestoreState,
-} from '@/modules/chat-session/scroll/transcriptScrollGeometry';
+import { createJumpAnchorLock, type JumpAnchorLock } from '@/modules/chat-transcript';
+import { SEARCH_SCROLL_BUDGET_MS, TRANSCRIPT_FOLLOW_TOLERANCE_PX, captureScrollRestoreState, type ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
 import { transcriptScrollIntentListenersBody } from '@/modules/chat-session/scroll/useTranscriptScrollIntentListeners';
-import type { ScrollRestoreState } from '@/modules/chat-session/scroll/transcriptScrollGeometry';
-import { placeRestoreAndHold } from '@/modules/chat-session/scroll/transcriptRestoreAnchor';
+import { placeRestoreAndHold, restoreReadingAnchorBounded } from '@/modules/chat-session/scroll/transcriptRestoreAnchor';
 import { startInitialBottomSettle } from '@/modules/chat-session/scroll/transcriptFirstOpenSettle';
-import {
-  beginViewportOperation,
-  captureViewportAuthorization,
-  createTranscriptViewportOperationOwner,
-  isDataAuthorizationCurrent,
-  isNativeViewportOwner,
-  settleViewportOperation,
-  settleViewportOperationToNative,
-  settleViewportAuthorization,
-  isViewportAuthorizationCurrent,
-  noteViewportInput,
-  type TranscriptViewportAnchor,
-  type TranscriptViewportAuthorization,
-  type TranscriptViewportOperation,
-  updateViewportOperationAnchor,
-} from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
-import {
-  captureLatestTranscriptSemanticAnchor,
-  captureTranscriptSemanticAnchor,
-  resolveTranscriptSemanticAnchor,
-} from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
-import {
-  PROGRAMMATIC_PLACEMENT_SETTLE_MS,
-  TAIL_VIEWPORT_ANCHOR,
-  clearSemanticAnchorScrollRange,
-  isAppOwnedMaintenanceKind,
-  isPanePinnedToTail,
-  isTailAnchoredOwner,
-  isTransientOperationKind,
-  preserveSemanticAnchorScrollRange,
-  restoreNativeAnchorCorrection,
-  useJavaScriptAnchorCorrection,
-  type TranscriptGeometry,
-} from '@/modules/chat-session/scroll/transcriptAnchorPolicy';
+import { beginViewportOperation, captureViewportAuthorization, createTranscriptViewportOperationOwner, isDataAuthorizationCurrent, isNativeViewportOwner, settleViewportOperation, settleViewportOperationToNative, settleViewportAuthorization, isViewportAuthorizationCurrent, noteViewportInput, type TranscriptViewportAnchor, type TranscriptViewportAuthorization, type TranscriptViewportOperation, updateViewportOperationAnchor } from '@/modules/chat-session/scroll/transcriptViewportOperationOwner';
+import { captureLatestTranscriptSemanticAnchor, captureTranscriptSemanticAnchor, resolveTranscriptSemanticAnchor, type TranscriptSemanticAnchor } from '@/modules/chat-session/scroll/transcriptSemanticAnchor';
+import { PROGRAMMATIC_PLACEMENT_SETTLE_MS, TAIL_VIEWPORT_ANCHOR, clearSemanticAnchorScrollRange, clearUnresolvedAnchorResidual, isAppOwnedMaintenanceKind, isPanePinnedToTail, isTailAnchoredOwner, isTransientOperationKind, preserveSemanticAnchorScrollRange, recordUnresolvedAnchorResidual, restoreNativeAnchorCorrection, useJavaScriptAnchorCorrection, type TranscriptGeometry } from '@/modules/chat-session/scroll/transcriptAnchorPolicy';
 
 /**
  * The transcript viewport's single owner: intent judgement, the DOM listeners
@@ -168,6 +125,8 @@ export function transcriptScrollBody(
    * out again, and a follow must not write over that pan.
    */
   const tailPinnedRowRef = hooks.useRef<{ identity: string; top: number } | null>(null);
+  /** The anchor the reader was looking at when the tab was hidden; re-activation restores it. */
+  const readingAnchorRef = hooks.useRef<TranscriptSemanticAnchor | null>(null);
   /** Set when the browser moved the offset itself (no input, no app write). */
   const browserPanRef = hooks.useRef(false);
 
@@ -400,8 +359,8 @@ export function transcriptScrollBody(
       };
     };
 
-    const first = place();
-    if (!first) return;
+    const first = place(); if (!first) return;
+    if (isTransientOperationKind(owner.kind) && argsRef.current.isPageLoadInFlight()) return; // a page read places at its landing commit
     // A gesture that is still running owns the viewport: place the anchor once
     // for the content under it, but do not hold it for a correction window. The
     // window's own writes would advance the echo count and swallow the gesture's
@@ -818,7 +777,8 @@ export function transcriptScrollBody(
     noteViewportInput(viewportOwnerRef.current, kind, anchor);
   }, [readSemanticOwnerAnchor]);
   const onUserScrollPosition = hooks.useCallback(() => {
-    updateViewportOperationAnchor(viewportOwnerRef.current, readSemanticOwnerAnchor());
+    const anchor = readSemanticOwnerAnchor(); if (anchor) readingAnchorRef.current = anchor; // keep the pre-hide reading anchor
+    updateViewportOperationAnchor(viewportOwnerRef.current, anchor);
   }, [readSemanticOwnerAnchor]);
   const onUserScrollEnd = hooks.useCallback(() => {
     const active = viewportOwnerRef.current.active;
@@ -865,15 +825,23 @@ export function transcriptScrollBody(
    * See `transcriptRestoreAnchor` for the placement and its late-geometry hold.
    */
   hooks.useLayoutEffect(() => {
+    const pane = containerRef.current;
     const becameActive = isActive && !positionRef.current.arrivedActive;
+    const leftWhileActive = !isActive && positionRef.current.arrivedActive;
     positionRef.current.arrivedActive = isActive;
-    if (!isActive || !containerRef.current) return;
+    if (!isActive) {
+      // Leaving: capture only while the pane still has layout (a hidden pane's rects are all zero).
+      if (leftWhileActive && pane && pane.getBoundingClientRect().height > 0) readingAnchorRef.current = captureTranscriptSemanticAnchor(pane);
+      return;
+    }
+    const container = pane;
+    if (!container) return;
 
-    const container = containerRef.current;
     const pending = restoreRef.current.pending;
     if (pending) {
       const current = viewportOwnerRef.current.active;
       if (pending.operationAuthorization && isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization)) {
+        clearUnresolvedAnchorResidual(container);
         placeRestoreAndHold({
           pending,
           container,
@@ -885,20 +853,21 @@ export function transcriptScrollBody(
             pending.operationAuthorization
             && isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization),
           ),
+          onUnresolved: (residual) => recordUnresolvedAnchorResidual(containerRef.current ?? container, residual),
           onSettled: () => {
             if (!pending.operationAuthorization) return;
             if (!isViewportAuthorizationCurrent(viewportOwnerRef.current, pending.operationAuthorization)) return;
-            const pane = containerRef.current ?? container;
-            if (pane && isPanePinnedToTail(pane, detachedRef.current)) {
+            const settledPane = containerRef.current ?? container;
+            if (settledPane && isPanePinnedToTail(settledPane, detachedRef.current)) {
               settleViewportAuthorization(viewportOwnerRef.current, pending.operationAuthorization, TAIL_VIEWPORT_ANCHOR);
-              rememberTailPinnedRow(pane);
+              rememberTailPinnedRow(settledPane);
               return;
             }
             // The restore has settled: native anchoring holds the reading
             // position from here on, exactly as it does after a plain gesture.
             const active = viewportOwnerRef.current.active;
             if (active && settleViewportOperationToNative(viewportOwnerRef.current, active)) {
-              restoreNativeAnchorCorrection(pane);
+              restoreNativeAnchorCorrection(settledPane);
             }
           },
         });
@@ -919,7 +888,22 @@ export function transcriptScrollBody(
     if (becameActive) {
       // Re-entry restores the existing semantic anchor; hidden-tab geometry can
       // change, so a remembered raw scrollTop is not a durable reading position.
-      maintainSemanticAnchor();
+      // Under native ownership no operation holds the pane, so the anchor the
+      // reader left on is restored as a finite, bounded correction here.
+      const anchor = readingAnchorRef.current;
+      if (anchor && isNativeViewportOwner(viewportOwnerRef.current.active) && !isPanePinnedToTail(container, detachedRef.current)) {
+        clearUnresolvedAnchorResidual(container);
+        restoreReadingAnchorBounded({
+          containerRef,
+          anchor,
+          writeScrollTop,
+          preserveScrollRange: preserveSemanticAnchorScrollRange,
+          inputSequence: () => gestureRef.current.inputSequence,
+          onUnresolved: (residual) => recordUnresolvedAnchorResidual(containerRef.current ?? container, residual),
+        });
+      } else {
+        maintainSemanticAnchor();
+      }
     }
   });
 

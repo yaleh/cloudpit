@@ -809,6 +809,12 @@ export type FetchHistoryOptions = {
   offset?: number;
   providerSessionId?: string;
   /**
+   * A transcript path the caller already resolved, for a session whose
+   * application id has no sessions-table row (a discussion's forked file).
+   * Omitted by ordinary readers, which keep resolving through their own row.
+   */
+  jsonlPath?: string;
+  /**
    * Whether the session's run is still in flight at read time.
    *
    * A reader that stamps `forkAnchorId` must withhold it from the final turn

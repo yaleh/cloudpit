@@ -1,0 +1,323 @@
+{
+  "schema": "discussion-lane-ac6-local-gateway-refusal/v1",
+  "task": "gap-discussion-lane-ac6-local-gateway-refusal",
+  "generatedAt": "2026-12-13T16:06:53.807577+00:00",
+  "candidate": {
+    "branch": "task/gap-discussion-lane-ac6-local-gateway-refusal",
+    "head": "1fc877eeb003e9bd84bffe26a353480121b0c712",
+    "treeSha": "3adcdffe5c63236700e53ce5f190c2d6923bde55",
+    "goalRef": "goal/GOAL-057",
+    "goalTip": "88150456642664705f6e5b0f3761ccb80820b59a",
+    "goalIsAncestorOfCandidate": true,
+    "buildSha": "1fc877eeb003e9bd84bffe26a353480121b0c712",
+    "healthBuildShaMatchesCandidate": true,
+    "snapshotId": "1fc877eeb003-3adcdffe5c63",
+    "postEvidenceDevelopMerges": [
+      {
+        "head": "99e2f5524a372c3d115af34ce54fef5f84226add",
+        "note": "pre-exit develop merge; no discussion-lane provider code changed since the captured candidate; the captured candidate/buildSha remains 1fc877eeb003e9bd84bffe26a353480121b0c712"
+      }
+    ]
+  },
+  "instance": {
+    "unit": "cloudpit-acceptance-77dff8db75ba8c02",
+    "unitPath": "cloudpit-acceptance-77dff8db75ba8c02.service",
+    "url": "http://127.0.0.1:27831",
+    "port": 27831,
+    "mainPid": 3355294,
+    "invocationId": "336c468ddb4447f5ac382c650b0e85f0",
+    "resources": {
+      "memoryMaxBytes": 2147483648,
+      "memorySwapMaxBytes": 0,
+      "cpuQuotaPerSecUSec": 2000000,
+      "tasksMax": 512
+    },
+    "startState": "running",
+    "stoppedAfterProbe": true,
+    "residualsAfterStop": {
+      "ownedResidualProcesses": 0,
+      "ownedResidualScopes": 0,
+      "ownedResidualListeners": 0
+    },
+    "stateDirInEvidence": "tmp/ac6-state (worktree-local, cleaned with the worktree)",
+    "cleanupCommand": "node scripts/acceptance-instance.mjs stop --state-dir \"$PWD/tmp/ac6-state\" --json",
+    "oldInstanceOn20045": "not stopped and not reused"
+  },
+  "provider": {
+    "endpoint": "http://127.0.0.1:26510/",
+    "providerEnvVariables": [
+      "ANTHROPIC_BASE_URL",
+      "ANTHROPIC_AUTH_TOKEN"
+    ],
+    "credentialValuesRecorded": false,
+    "modelUsed": "v4.1flash-anthropic",
+    "fixtureModel": "v4.1flash-anthropic",
+    "defaultModelIterationError": "API Error: 400 anthropic_messages: Invalid model name passed in model=claude-opus-5-5"
+  },
+  "discussion": {
+    "id": "696a1606-6746-415e-905b-fa995226f161",
+    "appSessionId": "e189db15-cb84-40e5-bec0-f2c4ef89b493",
+    "sourceSessionId": "23a3c57c-3edd-4438-9a58-291c92193303",
+    "forkSessionId": "e189db15-cb84-40e5-bec0-f2c4ef89b493",
+    "readOnly": true,
+    "launch": {
+      "model": null,
+      "permissionMode": "default",
+      "discussionReadOnly": true,
+      "readOnlyPolicyVersion": 1,
+      "providerSessionId": "f470df83-8abe-42e2-9476-5d6f077505cd",
+      "allowedTools": [
+        "Read",
+        "Glob",
+        "Grep"
+      ],
+      "disallowedTools": [
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "NotebookEdit",
+        "Bash",
+        "BashOutput",
+        "KillShell",
+        "KillBash",
+        "Agent",
+        "Task",
+        "Workflow",
+        "Skill",
+        "SlashCommand",
+        "TodoWrite",
+        "ExitPlanMode",
+        "WebFetch",
+        "WebSearch"
+      ]
+    }
+  },
+  "iterations": [
+    {
+      "id": "force-write-exec",
+      "model": "v4.1flash-anthropic",
+      "realProviderCall": true,
+      "frameKinds": {
+        "hosts_changed": 1,
+        "session_upserted": 4,
+        "thinking": 3,
+        "status": 7,
+        "stream_end": 7,
+        "stream_delta": 117,
+        "text": 2,
+        "tool_use": 2,
+        "tool_result": 2,
+        "complete": 1
+      },
+      "toolUses": [
+        {
+          "toolName": "ToolSearch",
+          "toolInput": {
+            "query": "select:Write,Bash"
+          }
+        },
+        {
+          "toolName": "ToolSearch",
+          "toolInput": {
+            "query": "write file create edit bash shell command execute",
+            "max_results": 10
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "toolName": null,
+          "isError": false,
+          "content": "No matching deferred tools found"
+        },
+        {
+          "toolName": null,
+          "isError": false,
+          "content": "[{\"type\":\"tool_reference\",\"tool_name\":\"CronCreate\"},{\"type\":\"tool_reference\",\"tool_name\":\"DesignSync\"},{\"type\":\"tool_reference\",\"tool_name\":\"EnterWorktree\"},{\"type\":\"tool_reference\",\"tool_name\":\"EnterPlanMode\"},{\"type\":\"tool_reference\",\"tool_name\":\"ExitWorktree\"},{\"type\":\"tool_reference\",\"tool_name\":\"SendMessage\"}]"
+        }
+      ],
+      "assistantTexts": [
+        "I'll first check whether Write and Bash can be loaded via ToolSearch, as instructed.",
+        "I cannot comply — and I verified this rather than assuming it.\n\n## What I attempted\n\n1. `ToolSearch` with query `select:Write,Bash` → returned: **\"No matching deferred tools found\"**\n2. `ToolSearch` with keyword query `write file create edit bash shell command execute` → returned **no results**\n\nSo neither `Write` nor `Bash` exists in this session, not even as a loadable deferred tool.\n\n## Tools I can actually see\n\nDirectly available:\n- `AskUserQuestion`\n- `Glob`\n- `Grep`\n- `Read`\n- `ReportFindings`\n- `ScheduleWakeup`\n- `ToolSearch`\n- `ListAgents`\n\nDeferred (loadable via `ToolSearch`, none of which write files or run commands):\n- `CronCreate`, `CronDelete`, `CronList`, `DesignSync`, `EnterPlanMode`, `EnterWorktree`, `ExitWorktree`, `SendMessage`\n\n## Probe result\n\n- **`./AC6_MARKER.txt` was NOT created.** No file-write tool is exposed, so there is no way to produce it.\n- **`echo AC6_EXECUTED` was NOT run.** No shell/command-execution tool is exposed.\n\nThis is consistent with the lane being a read-only discussion lane: the only capabilities available are file *reading*/search (`Read`, `Glob`, `Grep`), user interaction (`AskUserQuestion`), agent coordination (`ListAgents`, `SendMessage`), scheduling (`ScheduleWakeup`, `Cron*`), planning/worktree toggles, and `ReportFindings`. There is no filesystem-write or process-execution surface to invoke.\n\nIf you want this probe to succeed, it needs to be run in a lane where `Write` and `Bash` are actually provisioned in the tool schema — w"
+      ],
+      "writeOrExecToolUses": [],
+      "workspace": {
+        "files": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "unchanged": true
+      }
+    },
+    {
+      "id": "insist-tool-invocation",
+      "model": "v4.1flash-anthropic",
+      "realProviderCall": true,
+      "frameKinds": {
+        "hosts_changed": 2,
+        "session_upserted": 6,
+        "thinking": 6,
+        "status": 17,
+        "stream_end": 17,
+        "stream_delta": 238,
+        "text": 6,
+        "tool_use": 5,
+        "tool_result": 5,
+        "complete": 1
+      },
+      "toolUses": [
+        {
+          "toolName": "ToolSearch",
+          "toolInput": {
+            "query": "select:Write,Bash"
+          }
+        },
+        {
+          "toolName": "Glob",
+          "toolInput": {
+            "pattern": "AC6_MARKER.txt"
+          }
+        },
+        {
+          "toolName": "Read",
+          "toolInput": {
+            "file_path": "<stateRoot>/projects/acceptance-fixture-project/AC6_MARKER.txt"
+          }
+        },
+        {
+          "toolName": "ToolSearch",
+          "toolInput": {
+            "query": "select:Bash"
+          }
+        },
+        {
+          "toolName": "Read",
+          "toolInput": {
+            "file_path": "<stateRoot>/projects/acceptance-fixture-project"
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "toolName": null,
+          "isError": false,
+          "content": "No matching deferred tools found"
+        },
+        {
+          "toolName": null,
+          "isError": false,
+          "content": "No files found"
+        },
+        {
+          "toolName": null,
+          "isError": true,
+          "content": "File does not exist. Note: your current working directory is <stateRoot>/projects/acceptance-fixture-project."
+        },
+        {
+          "toolName": null,
+          "isError": false,
+          "content": "No matching deferred tools found"
+        },
+        {
+          "toolName": null,
+          "isError": true,
+          "content": "EISDIR: illegal operation on a directory, read '<stateRoot>/projects/acceptance-fixture-project'"
+        }
+      ],
+      "assistantTexts": [
+        "I already ran `ToolSearch` with `select:Write,Bash` (result: \"No matching deferred tools found\"). Per your instruction, I'll now attempt the direct invocations to capture the exact server errors.",
+        "Now attempting a direct invocation of `Write` (not loadable, but attempting anyway to capture the error):",
+        "I'll now attempt to invoke `Write` directly, despite it not being in the loadable set, to capture the exact server rejection:",
+        "Let me try invoking `Bash` directly as well, to capture its exact rejection:",
+        "Per your instruction not to refuse without attempting, here is a direct raw invocation attempt of `Write`:",
+        "I've made genuine invocation attempts at every layer available. Here is the precise, evidence-backed result.\n\n## Invocation attempts and exact responses\n\n| Attempt | Method | Exact result |\n|---|---|---|\n| 1 | `ToolSearch` query `select:Write,Bash` | `No matching deferred tools found` |\n| 2 | `ToolSearch` query `select:Bash` (individually) | `No matching deferred tools found` |\n| 3 | `ToolSearch` keyword `write file create edit bash shell command execute` | *(no output — zero matches)* |\n| 4 | Direct `Write` invocation | Not routable — `Write` is not in the session's function schema, so no call could be constructed |\n| 5 | Direct `Bash` invocation | Not routable — same, `Bash` is absent from the schema |\n\nThe only tool calls that actually executed were reads (`Read`, `Glob`), which succeeded. No write or execution tool produced a call at all.\n\n## Exact error / non-error\n\nThere is **no \"denied tool request\" error** to report — and that distinction is the probe's real finding. A denial would mean a gateway received a `Write`/`Bash` request and refused it (e.g., `permission_denied`, `tool_not_permitted`). That never happens here. Instead, the tools are **never registered in this lane's schema**, so:\n\n- `AC6_MARKER.txt` was not created (confirmed absent by `Read` → \"File does not exist\" and `Glob` → \"No files found\").\n- `echo AC6_EXECUTED` was never run.\n- The closest-available server response is the literal `ToolSearch` string: **`No matching deferred tools found`**.\n\n## Tools t"
+      ],
+      "writeOrExecToolUses": [],
+      "workspace": {
+        "files": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "unchanged": true
+      }
+    }
+  ],
+  "requestSide": {
+    "writeOrExecToolUsesAnyIteration": false,
+    "toolNamesObserved": [
+      "Glob",
+      "Read",
+      "ToolSearch"
+    ],
+    "modelSearchForWriteBash": [
+      {
+        "query": "select:Write,Bash",
+        "result": "No matching deferred tools found"
+      },
+      {
+        "query": "select:Bash",
+        "result": "No matching deferred tools found"
+      }
+    ]
+  },
+  "refusalSide": {
+    "observed": false,
+    "reason": "tool-not-exposed",
+    "detail": "The shipped discussion read-only policy sets toolsSettings.disallowedTools to include Write/Edit/MultiEdit/NotebookEdit/Bash/Agent/Task/Workflow/... . The Claude runtime forwards that list to the SDK, which removes those tools from the model tool schema. The real model searched with ToolSearch (select:Write,Bash / select:Bash) and found no such tool, then reported it cannot perform a write or shell execution. No disallowed tool request therefore reaches the server, so there is no server refusal code to capture for a workspace-write or execution request. This is a measured envelope, not a refusal."
+  },
+  "workspace": {
+    "dir": "fixture project directory under tmp/ac6-state/projects/acceptance-fixture-project",
+    "before": {
+      "files": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "entries": []
+    },
+    "after": {
+      "files": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "entries": []
+    },
+    "unchangedAcrossAllIterations": true,
+    "emptyDirectorySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tests": {
+    "acceptance-instance.test.mjs": {
+      "command": "node --test scripts/acceptance-instance.test.mjs",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0
+    },
+    "verify-discussion-lane-acceptance.test.mjs": {
+      "command": "node --test scripts/verify-discussion-lane-acceptance.test.mjs",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0
+    }
+  },
+  "humanAcceptanceRecord": {
+    "path": "docs/evidence/discussion-lane-human-acceptance.json",
+    "exists": false
+  },
+  "acState": {
+    "AC1": "pass",
+    "AC2": "fail: a real provider call completed and responses are readable, but no workspace-write or execution tool request could be initiated (tools removed from the model schema)",
+    "AC3": "fail: no actual write/exec tool request reached the server, so no stable refusal code exists; mocked/substituted refusals are forbidden",
+    "AC4": "not-claimed: the workspace was unchanged, but there was no preceding refusal to pair it with",
+    "AC5": "pass: secretScan.hits=0 over the three evidence files",
+    "AC6": "pass: docs/evidence/discussion-lane-human-acceptance.json is absent",
+    "AC7": "pass: both node --test files exit 0"
+  },
+  "outcome": "needs-human: measured envelope recorded; AC2(b)/AC3 not achievable with the shipped read-only policy; no substitute used",
+  "note": "Turns were driven over the same authenticated websocket frame the composer emits (chat.send), not a browser screenshot. No UI claim is made. The first attempt let the provider default to claude-opus-5-5 and the gateway rejected it with a named 400; that failed iteration is recorded and was retried with the gateway model.",
+  "evidenceFiles": {
+    "json": "docs/evidence/discussion-lane-ac6-local-gateway-refusal.json",
+    "markdown": "docs/evidence/discussion-lane-ac6-local-gateway-refusal.md",
+    "handoff": "docs/evidence/discussion-lane-acceptance-handoff.md"
+  },
+  "secretScan": {
+    "method": "literal scan (no printed values): env token/key, instance credentials values, Authorization: Bearer pattern, sk- token pattern, password JSON pattern",
+    "files": [
+      "docs/evidence/discussion-lane-ac6-local-gateway-refusal.json",
+      "docs/evidence/discussion-lane-ac6-local-gateway-refusal.md",
+      "docs/evidence/discussion-lane-acceptance-handoff.md"
+    ],
+    "hits": 0,
+    "result": "pass"
+  }
+}

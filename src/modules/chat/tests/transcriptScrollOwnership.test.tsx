@@ -6,7 +6,7 @@ import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
-import { OLDER_MESSAGES_PAGE_SIZE, useTranscriptScrollController } from '@/modules/chat-session';
+import { OLDER_MESSAGES_PAGE_SIZE, OLDER_PAGE_TOP_EDGE_PX, useTranscriptScrollController } from '@/modules/chat-session';
 import { createControllerRuntime } from '@/shared/hooks/hookRuntime';
 import { useController } from '@/shared/hooks/useController';
 
@@ -2208,11 +2208,11 @@ describe('direction intent over the real listeners', () => {
       });
 
       // The press is the evidence that a scrollbar drag is a gesture; the report
-      // it lets through carries the direction — and lands inside the prefetch band,
-      // where a reach for older rows belongs.
+      // it lets through carries the direction — and arrives at the loaded window's
+      // top edge, where a reach for older rows belongs.
       act(() => {
         container.element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-        container.scrollTo(900);
+        container.scrollTo(OLDER_PAGE_TOP_EDGE_PX);
         container.element.dispatchEvent(new Event('scroll', { bubbles: true }));
       });
 
@@ -2223,9 +2223,10 @@ describe('direction intent over the real listeners', () => {
     }
   });
 
-  it('leaves a wheel up deep in a long transcript to the proximity prefetch', () => {
+  it('never lets a wheel up deep in a long transcript ask for a page', () => {
     const { result, requestOlderPage } = renderController([], { hasOlderPage: true });
-    // 4500/500: far below the two-viewport prefetch band (1000px).
+    // 4500/500: far below the loaded window's top edge (120px). The auto-load no
+    // longer arms two screens early, so this gesture must not jump the gun.
     const container = createResizableContainer(5000, 500);
     document.body.appendChild(container.element);
     try {
@@ -2235,7 +2236,7 @@ describe('direction intent over the real listeners', () => {
       });
       expect(
         requestOlderPage,
-        'outside the band the scroll-driven prefetch arms at the approach; the input must not jump the gun',
+        'mid-window the reader has not reached the edge; the intent must not ask',
       ).not.toHaveBeenCalled();
       expect(result.current.isUserScrolledUp, 'the reader is still leaving the bottom').toBe(true);
     } finally {

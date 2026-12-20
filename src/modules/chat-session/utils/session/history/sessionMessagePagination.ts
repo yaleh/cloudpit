@@ -17,17 +17,18 @@ export const SESSION_MESSAGES_PAGE_SIZE = 20;
 export const OLDER_MESSAGES_PAGE_SIZE = 50;
 
 /**
- * How many viewport heights from the top edge the upward prefetch arms at.
+ * How close to the loaded window's top edge an upward intent must be to ask for an older page.
  *
- * The trigger used to be the absolute `scrollTop < 100` — the user had already reached the edge
- * before a page was asked for, so a steady scroll ran into the blank above the loaded rows.
- * Measured in heights rather than pixels, the lead tracks the pane itself: two screens on a
- * short window and on a tall one alike.
+ * The auto-load used to arm two screens before the edge (`OLDER_PAGE_PREFETCH_VIEWPORTS = 2`), so
+ * a steady scroll asked for the next page long before the reader reached the loaded window's top.
+ * That contract is superseded: a page is asked for only when an upward gesture actually arrives
+ * at the top, so ordinary mid-window scrolling never issues a read the reader did not reach for.
+ * The few pixels of lead cover a report that lands inside the first row rather than exactly at 0.
  */
-export const OLDER_PAGE_PREFETCH_VIEWPORTS = 2;
+export const OLDER_PAGE_TOP_EDGE_PX = 120;
 
-/** What the upward path should do at one reported scroll position — see {@link planOlderPagePrefetch}. */
-export type OlderPagePrefetchPlan = 'trigger' | 'hold' | 'release';
+/** What the upward path should do at one reported scroll position — see {@link planOlderPageTopEdge}. */
+export type OlderPageTopEdgePlan = 'trigger' | 'hold' | 'release';
 
 /**
  * Which end of the transcript a direction-bearing input asks the viewport to
@@ -103,25 +104,24 @@ export function resolveTranscriptScrollDirection(input: TranscriptScrollInput): 
 }
 
 /**
- * Decides what `handleScroll` should do at the pane's current position.
+ * Decides what the upward path should do at one reported scroll position.
  *
- * `trigger` asks for an older page once the viewport is within {@link OLDER_PAGE_PREFETCH_VIEWPORTS}
- * heights of the top. While a fetch is in flight or pending, the position it was armed at is the
- * reference: anything at or above it is `hold` (a repeat of the same arrival), and only the
- * position the completed prepend's anchor restore leaves *below* it is `release`, which re-arms
- * the next gesture up. Pure so the trigger distance and the hold can be tested without a DOM.
+ * `trigger` asks for an older page only at the loaded window's top edge, where an upward intent
+ * has actually arrived; mid-window scrolling, downward input and the app's own prepend restore
+ * are all `release` and never start a read. While a fetch is in flight or pending, the position
+ * it was armed at is the reference: anything at or above it is `hold` (a repeat of the same
+ * arrival), and only a position below it is `release`, which re-arms the next gesture. Pure so the
+ * edge and the hold can be tested without a DOM.
  */
-export function planOlderPagePrefetch(input: {
+export function planOlderPageTopEdge(input: {
   scrollTop: number;
-  clientHeight: number;
   /** The position an in-flight or pending older-page fetch was armed at, or null when idle. */
   armedAtScrollTop: number | null;
-}): OlderPagePrefetchPlan {
+}): OlderPageTopEdgePlan {
   if (input.armedAtScrollTop !== null) {
     return input.scrollTop > input.armedAtScrollTop ? 'release' : 'hold';
   }
-  const prefetchBand = OLDER_PAGE_PREFETCH_VIEWPORTS * input.clientHeight;
-  return input.scrollTop > prefetchBand ? 'release' : 'trigger';
+  return input.scrollTop <= OLDER_PAGE_TOP_EDGE_PX ? 'trigger' : 'release';
 }
 
 export type SessionMessagesRequestOptions = {

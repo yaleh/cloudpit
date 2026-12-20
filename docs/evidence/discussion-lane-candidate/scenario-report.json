@@ -1,0 +1,582 @@
+{
+  "scenario": "discussion-lane-session-route",
+  "description": "Start from the fixture mainline's assistant reply, create a real discussion through the shipped entry, land on the APPLICATION discussion session id, and read the forked transcript under that id. A green report proves: the URL keeps the application id, the discussion session never 404s, the transcript is not blank, exactly one discussion record exists for the mainline, the page shows its own read-only banner, Edit and resend is absent, and the composer still accepts and sends. The sidebar's own read-only marker is a different surface and is asserted independently by the wiring test.",
+  "baseUrl": "http://127.0.0.1:5199",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "projectSync": {
+    "used": true,
+    "note": "local injection: /api/projects asks skipSynchronization=1; rows are still the server's"
+  },
+  "mockGateway": {
+    "used": false,
+    "requests": 0
+  },
+  "ok": true,
+  "failedStep": null,
+  "stepCount": 4,
+  "durationMs": 13624,
+  "checkpoints": [
+    {
+      "step": 1,
+      "file": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-1-open-session.png"
+    },
+    {
+      "step": 3,
+      "file": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-3-waitFor-discussion-readonly.png"
+    },
+    {
+      "step": 4,
+      "file": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-4-drive-chat.type.png"
+    }
+  ],
+  "steps": [
+    {
+      "index": 1,
+      "action": "open:session",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-1-open-session.png",
+      "reading": {
+        "route": "/session/df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+        "sidebar": {
+          "mounted": true,
+          "rows": [
+            {
+              "sessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+              "title": "Acceptance fixture conversation",
+              "lastActivity": "2026-12-13T12:31:43.208Z",
+              "ageText": "3m"
+            }
+          ]
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": null,
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [
+            {
+              "role": "user",
+              "text": "Acceptance fixture conversation"
+            },
+            {
+              "role": "assistant",
+              "text": "The isolated acceptance environment is reachable."
+            }
+          ],
+          "composerText": ""
+        },
+        "discussion": {
+          "readOnlyBanner": false,
+          "editControlCount": 1
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 10427.599999904633,
+          "steps": []
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 115,
+        "discussionSessionNotFoundCount": 0,
+        "discussionSessionNotFoundPaths": []
+      }
+    },
+    {
+      "index": 2,
+      "action": "drive:discussion.start",
+      "ok": true,
+      "failures": [],
+      "checkpoint": false,
+      "screenshot": null,
+      "reading": {
+        "route": "/session/df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+        "sidebar": {
+          "mounted": true,
+          "rows": [
+            {
+              "sessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+              "title": "Acceptance fixture conversation",
+              "lastActivity": "2026-12-13T12:31:43.208Z",
+              "ageText": "3m"
+            }
+          ]
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": null,
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [
+            {
+              "role": "user",
+              "text": "Acceptance fixture conversation"
+            },
+            {
+              "role": "assistant",
+              "text": "The isolated acceptance environment is reachable."
+            }
+          ],
+          "composerText": ""
+        },
+        "discussion": {
+          "readOnlyBanner": false,
+          "editControlCount": 1
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 10520.899999856949,
+          "steps": [
+            {
+              "index": 1,
+              "action": "discussion.start",
+              "ms": 1.6000001430511475
+            }
+          ]
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 115,
+        "discussionSessionNotFoundCount": 0,
+        "discussionSessionNotFoundPaths": []
+      }
+    },
+    {
+      "index": 3,
+      "action": "waitFor:discussion:readonly",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-3-waitFor-discussion-readonly.png",
+      "reading": {
+        "route": "/session/efe41ecb-577e-4d80-b93d-756c0638b93b",
+        "sidebar": {
+          "mounted": true,
+          "rows": [
+            {
+              "sessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+              "title": "Acceptance fixture conversation",
+              "lastActivity": "2026-12-13T12:31:43.208Z",
+              "ageText": "3m"
+            }
+          ]
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": null,
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [
+            {
+              "role": "user",
+              "text": "Acceptance fixture conversation"
+            },
+            {
+              "role": "assistant",
+              "text": "The isolated acceptance environment is reachable."
+            }
+          ],
+          "composerText": ""
+        },
+        "discussion": {
+          "readOnlyBanner": true,
+          "editControlCount": 0
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 10601.399999856949,
+          "steps": [
+            {
+              "index": 1,
+              "action": "discussion.start",
+              "ms": 1.6000001430511475
+            }
+          ]
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 115,
+        "discussionSessionNotFoundCount": 0,
+        "discussionSessionNotFoundPaths": [],
+        "discussionRecordCount": 1
+      }
+    },
+    {
+      "index": 4,
+      "action": "drive:chat.type",
+      "ok": true,
+      "failures": [],
+      "checkpoint": true,
+      "screenshot": "/data/home/yale/work/claudecodeui-wt-gap-discussion-lane-real-entry-anchor/tmp/discussion-scenario/report/step-4-drive-chat.type.png",
+      "reading": {
+        "route": "/session/efe41ecb-577e-4d80-b93d-756c0638b93b",
+        "sidebar": {
+          "mounted": true,
+          "rows": [
+            {
+              "sessionId": "df1c9023-4f94-48fa-8ace-1aaf12d6ff15",
+              "title": "Acceptance fixture conversation",
+              "lastActivity": "2026-12-13T12:31:43.208Z",
+              "ageText": "3m"
+            }
+          ]
+        },
+        "quayPulse": {
+          "open": false,
+          "transcript": null,
+          "taskIds": [],
+          "goalIds": []
+        },
+        "cockpit": {
+          "view": null,
+          "focus": null,
+          "focusLabel": null,
+          "wallObjects": [],
+          "echo": null,
+          "cards": null
+        },
+        "settings": null,
+        "codexProviders": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "count": 0,
+          "ids": [],
+          "tokenSet": [],
+          "warnings": [],
+          "responsesOnly": null,
+          "modelProvider": null,
+          "modelProviderOptions": [],
+          "modelLibraryStatus": null,
+          "modelLibraryNotice": null,
+          "modelLibraryError": null,
+          "modelIds": [],
+          "modelLabels": [],
+          "importOpen": false,
+          "importStatus": null,
+          "importCount": 0,
+          "importIds": [],
+          "importBindable": [],
+          "importDirectory": null,
+          "importEnvKeys": [],
+          "importBaseUrls": [],
+          "importWireApis": [],
+          "importError": null
+        },
+        "agyProfiles": {
+          "open": false,
+          "status": null,
+          "error": null,
+          "path": null,
+          "official": null,
+          "rows": [],
+          "empty": false
+        },
+        "chat": {
+          "messages": [
+            {
+              "role": "user",
+              "text": "Acceptance fixture conversation"
+            },
+            {
+              "role": "assistant",
+              "text": "The isolated acceptance environment is reachable."
+            }
+          ],
+          "composerText": "A follow-up question in the read-only discussion"
+        },
+        "discussion": {
+          "readOnlyBanner": true,
+          "editControlCount": 0
+        },
+        "composerDisabled": false,
+        "draftRewrite": {
+          "state": "absent",
+          "available": false,
+          "candidate": ""
+        },
+        "providerGroups": [],
+        "providerGroupModels": {},
+        "selectedProvider": null,
+        "selectedModel": null,
+        "readyPrompt": {
+          "present": false,
+          "text": ""
+        },
+        "costPanel": {
+          "open": false,
+          "accountingNote": null,
+          "cacheHitRatio": null,
+          "segments": [],
+          "rows": []
+        },
+        "activeView": null,
+        "views": [],
+        "focusables": [],
+        "focus": null,
+        "focusLabel": null,
+        "tray": [],
+        "history": [],
+        "zoomStack": [],
+        "lastConfirmed": null,
+        "lastInputPack": null,
+        "inputPackSeamBuilds": 0,
+        "timings": {
+          "totalMs": 10687.399999856949,
+          "steps": [
+            {
+              "index": 1,
+              "action": "discussion.start",
+              "ms": 1.6000001430511475
+            },
+            {
+              "index": 2,
+              "action": "chat.type",
+              "ms": 7.5
+            }
+          ]
+        },
+        "draftRewriteRequests": 0,
+        "debugLogLines": 115,
+        "discussionSessionNotFoundCount": 0,
+        "discussionSessionNotFoundPaths": [],
+        "discussionRecordCount": 1
+      }
+    }
+  ]
+}

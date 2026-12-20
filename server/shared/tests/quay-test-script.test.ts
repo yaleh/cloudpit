@@ -474,6 +474,12 @@ exit 0
     assert.match(r.stdout, /__PERFILE__ duration_ms=\d+ typecheck passed=false end_ms=\d+/);
     assert.match(r.stdout, /__PERFILE_KIND__ file=typecheck kind=assert/);
     assert.match(r.stdout, /__PERFILE__ duration_ms=\d+ lint passed=true end_ms=\d+/);
+    // The `not ok -` head is what quay's per-file parser resolves to a FILE. A pathless
+    // `typecheck` head left every static-stage-only round `failing-lines-unattributable-to-files`
+    // (no baseline A/B, carrier stuck at `not-evaluated`); `static/typecheck` is resolvable AND
+    // names the stage the rerun dispatcher must rerun.
+    assert.match(r.stdout, /^not ok - static\/typecheck: /m, 'a red static stage must name itself attributably');
+    assert.doesNotMatch(r.stdout, /^not ok - typecheck: /m, 'the pathless head is the shape that was unattributable');
 
     const ty = perFileIndex(r.stdout, 'typecheck');
     const li = perFileIndex(r.stdout, 'lint');
@@ -481,6 +487,99 @@ exit 0
     assert.ok(endMs(r.stdout, 'lint') < endMs(r.stdout, 'typecheck'), 'the stub makes lint finish first, so the order above is fixed, not incidental');
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a red lint stage is attributed to static/lint while its __PERFILE__ row keeps the plain label', () => {
+  const dir = tempDir('quay-lint-attr-');
+  try {
+    const bin = writeNpmStub(
+      dir,
+      `#!/usr/bin/env bash
+[ "$1" = "run" ] || exit 0
+[ "$2" = "lint" ] && exit 1
+exit 0
+`,
+    );
+    const r = runSuite([], {
+      PATH: `${bin}:${process.env.PATH ?? ''}`,
+      QUAY_TEST_STOP_AFTER: 'stages',
+      QUAY_TEST_E2E_CMD: 'true',
+    });
+    assert.notEqual(r.status, 0, `a red lint must make the run red; stdout:\n${r.stdout}`);
+    // The anchored unit row is unchanged (its label is the suite's own tally key)…
+    assert.match(r.stdout, /__PERFILE__ duration_ms=\d+ lint passed=false end_ms=\d+/);
+    assert.match(r.stdout, /__PERFILE_KIND__ file=lint kind=assert/);
+    // …while the attribution head names the stage, which is what the rerun dispatcher reruns.
+    assert.match(r.stdout, /^not ok - static\/lint: /m);
+    assert.doesNotMatch(r.stdout, /^not ok - lint: /m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── scripts/quay-rerun-failed.sh: which runner owns a named failure ───────────────────────────
+// The driver splices the failed units into this dispatcher (`loop.rerun_command`). A non-test
+// path routed to the client lane runs 0 tests and reads GREEN — the vacuous-green shape that
+// lets a real type error land. These pins make the routing structural, not incidental.
+
+function writeRerunStubTree(): { worktree: string; mark: string } {
+  const worktree = tempDir('quay-rerun-');
+  const mark = path.join(worktree, 'invocations.log');
+  const scripts = path.join(worktree, 'scripts');
+  mkdirSync(scripts, { recursive: true });
+  // Records the env + argv of every test.sh invocation and exits 0 (the dispatcher forwards it).
+  writeFileSync(
+    path.join(scripts, 'test.sh'),
+    `#!/usr/bin/env bash
+printf 'stop=%s\\n' "\${QUAY_TEST_STOP_AFTER:-unset}" >> "$RERUN_MARK"
+printf 'args=%s\\n' "$*" >> "$RERUN_MARK"
+exit 0
+`,
+    { mode: 0o755 },
+  );
+  return { worktree, mark };
+}
+
+function runRerun(worktree: string, mark: string, files: string[]) {
+  return spawnSync('bash', [path.join(REPO_ROOT, 'scripts/quay-rerun-failed.sh'), '--worktree', worktree, ...files], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, RERUN_MARK: mark },
+  });
+}
+
+test('rerun dispatcher: static/<stage> reruns the static stages, never a positional (stage-skipping) run', () => {
+  const { worktree, mark } = writeRerunStubTree();
+  try {
+    const r = runRerun(worktree, mark, ['static/typecheck']);
+    assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+    const calls = readFileSync(mark, 'utf8');
+    assert.equal(calls, 'stop=stages\nargs=--root ' + worktree + '\n', 'the marker must mean "run both static stages", with no file argument');
+  } finally {
+    rmSync(worktree, { recursive: true, force: true });
+  }
+});
+
+test('rerun dispatcher: a real test file still goes to a positional server/client run', () => {
+  const { worktree, mark } = writeRerunStubTree();
+  try {
+    const r = runRerun(worktree, mark, ['server/shared/tests/some.test.ts']);
+    assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+    assert.equal(readFileSync(mark, 'utf8'), `stop=unset\nargs=--root ${worktree} server/shared/tests/some.test.ts\n`);
+  } finally {
+    rmSync(worktree, { recursive: true, force: true });
+  }
+});
+
+test('rerun dispatcher: a named non-test file never reaches the vitest lane (0 tests would read green)', () => {
+  const { worktree, mark } = writeRerunStubTree();
+  try {
+    const r = runRerun(worktree, mark, ['src/modules/chat/message.ts']);
+    assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+    assert.equal(readFileSync(mark, 'utf8'), 'stop=stages\nargs=--root ' + worktree + '\n', 'a source file must rerun the static stages, not a positional run');
+  } finally {
+    rmSync(worktree, { recursive: true, force: true });
   }
 });
 
@@ -528,6 +627,20 @@ test('e2e-lane false form: the lane block, not the command, is what blocks — a
   });
   assert.equal(r.status, 0, `scoped out, the red arm must not reach the report; stdout:\n${r.stdout}`);
   assert.doesNotMatch(r.stdout, new RegExp(escapeRe(E2E_SPEC)), 'the lane must not run on the scoped path');
+});
+
+// ── server seam (scripts/server-suite.sh): parallel server-only `npm run test:server` ───────────
+test('server seam: a positional server file runs alone, with the static/client/e2e phases skipped', () => {
+  const r = runSuite(['server/shared/tests/log-ring.test.ts'], { QUAY_TEST_STOP_AFTER: 'server' });
+  assert.equal(r.status, 0, `the server seam must run the file; stdout:\n${r.stdout}\nstderr:\n${r.stderr}`);
+  assert.match(
+    r.stdout,
+    /^__PERFILE__ duration_ms=\d+ server\/shared\/tests\/log-ring\.test\.ts passed=true end_ms=\d+$/m,
+    'the named server file must be the reported unit',
+  );
+  assert.doesNotMatch(r.stdout, /^__PERFILE__ duration_ms=\d+ (typecheck|lint) /m, 'static stages must be skipped');
+  assert.doesNotMatch(r.stdout, /e2e-start|session-lifecycle-scenario/, 'the e2e lane must be skipped');
+  assert.doesNotMatch(r.stdout, /client-.*\.test\.(ts|tsx)/, 'the client phase must be skipped');
 });
 
 // ── phase boundary timing (gap-suite-phase-boundary-timing) ───────────────────────────────────

@@ -264,6 +264,9 @@
       "showAll": "모든 메시지 표시",
       "olderPageError": "이전 메시지를 불러오지 못했습니다",
       "olderPageErrorNoProgress": "이전 메시지를 불러오지 못했습니다 — 기록이 아직 변경 중입니다",
+      "olderPageErrorAll": "모든 메시지를 불러오지 못했습니다",
+      "showingHeld": "이미 로드된 {{total}}개 중 {{shown}}개 표시",
+      "allShown": "모든 메시지 표시 완료",
       "retry": "다시 시도"
     }
   },

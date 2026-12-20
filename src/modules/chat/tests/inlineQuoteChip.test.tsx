@@ -372,8 +372,18 @@ describe('locale key sets', () => {
   // added `session.messages.loadedOf` for the bar, while the completed-read notice
   // keeps the drawn-row `showingOf` copy (task
   // gap-older-history-progress-raw-row-units). The pin still catches an accidental add.
-  const EN_KEY_SET_DIGEST = '9130a9f2bd3c06d8a9505d0f488a696c224f78243a49735b139c9478ca59631f';
-  const ZH_KEY_SET_DIGEST = 'e1e6241708d85728f81d874e8fefe0fc1bff0a022de25853abc5115e351aaca3';
+  // Re-measured again on 2026-12-18 when the running Bash row's expand gate was
+  // decoupled from output: the expanded empty-output body added `misc.noOutput`
+  // and `misc.waitingForOutput` to English and Simplified Chinese (task
+  // gap-bash-running-row-expand-gated-on-output); the pin still catches any
+  // later accidental add.
+  // Re-measured again on 2026-12-19 when the pane-level older-history status
+  // surface added `session.messages.olderPageErrorAll`, `showingHeld` and
+  // `allShown` so a failure or a local reveal cannot reuse the network copy
+  // (task gap-transcript-offscreen-history-status); the pin still catches any
+  // later accidental add.
+  const EN_KEY_SET_DIGEST = '307b61360da6e88ab9ae04f905647f29ba28abe65e16c189b03c043472189aec';
+  const ZH_KEY_SET_DIGEST = 'f7dc9d6bff970acd701db545c24fbea38ffc3dbab3ced384e25947b8fb93dca1';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

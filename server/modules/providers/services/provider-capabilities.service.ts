@@ -482,7 +482,7 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsMessageEditing: true,
     // The provider mounts the private-store branch facet and the REAL acceptance
     // (AC-507) proved the whole path on agy 1.5.30, re-measured on 1.5.31
-    // (2026-12-15): a copied store cut at the anchor turn loads and answers from
+    // (2026-12-15), on 1.6.0 (2026-12-18) and on 1.6.1 (2026-12-19): a copied store cut at the anchor turn loads and answers from
     // the retained prefix only, the source is byte-identical, and no ACP
     // `session/fork` is sent. The user-visible fork action is therefore offered.
     supportsSessionForking: true,

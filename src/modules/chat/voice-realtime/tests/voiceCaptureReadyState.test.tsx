@@ -49,7 +49,7 @@ vi.mock('@/modules/auth', () => ({ useAuth: () => ({ token: auth.token }) }));
 /** A controllable audio source: the test pushes the frames, and the capture is ready only then. */
 type FakeSource = VoiceRealtimeAudioSource & { push(frame: VoiceRealtimeAudioFrame): void };
 const sources: FakeSource[] = [];
-vi.mock('@/modules/chat-voice/voice-realtime/audioSource', () => {
+vi.mock('@/modules/chat-voice/voice-realtime/audio/audioSource', () => {
   const make = (): FakeSource => {
     let onFrame: ((frame: VoiceRealtimeAudioFrame) => void) | null = null;
     const source: FakeSource = {

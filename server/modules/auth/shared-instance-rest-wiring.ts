@@ -1,0 +1,148 @@
+/**
+ * Production composition for the shared-instance REST surface (GOAL-067 / MU-04).
+ *
+ * Shared-instance mode is opt-in (`shared-instance/mode.ts`): when it is off this
+ * function mounts nothing and the single-user app keeps its existing JWT
+ * middleware untouched. When it is on, it builds the account/session/token
+ * services over the shipped SQLite stores and mounts, at `/api`:
+ *
+ *   · the shared-instance identity router (login/logout/session + Owner account
+ *     management, which authorizes through the same gate), and
+ *   · the REST authorization middleware, whose inventory and decisions live in
+ *     `shared-instance/rest-gate.ts` / `rest-inventory.ts`.
+ *
+ * The identity router runs first: its own paths are the only `public` rows the
+ * gate hands over, and every other `/api` request reaches the gate. The wiring
+ * returns the services it built so the ONE account/session/token view can also
+ * back the WebSocket gate (GOAL-067 / MU-05) — and so a criterion can create the
+ * bootstrap accounts without a second production instance.
+ */
+
+import { createRequire } from 'node:module';
+
+import type { Express } from 'express';
+
+import { accessTokensDb, githubIdentitiesDb, userDb } from '@/modules/database/index.js';
+
+import { createSharedInstanceAuth, JWT_SECRET } from './auth.middleware.js';
+import { createSharedInstanceAuthRouter } from './auth.routes.js';
+import type { BcryptAdapter } from './auth.module.js';
+import { createPasswordVerifier } from './password/index.js';
+import { createAccountService } from './shared-instance/accounts.js';
+import { createBrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
+import { createAccountCredentials } from './shared-instance/credentials.js';
+import { createGithubOAuthService, createGithubUpstream } from './shared-instance/github-auth.js';
+import { createGithubOAuthConfigSource } from './shared-instance/github-oauth-config.js';
+import { createSharedInstanceGithubRouter } from './shared-instance/github-routes.js';
+import { isSharedInstanceEnabled } from './shared-instance/mode.js';
+import { createPasswordChangeService } from './shared-instance/password-change.service.js';
+import { createRestGate } from './shared-instance/rest-gate.js';
+import { createSessionService } from './shared-instance/sessions.js';
+import { createTokenService } from './shared-instance/tokens.js';
+
+// bcrypt ships no TypeScript declarations here; the composition root narrows the
+// same CJS surface `auth.module.ts` injects as the legacy verifier port.
+const require = createRequire(import.meta.url);
+const bcrypt = require('bcrypt') as BcryptAdapter;
+
+/**
+ * The composite password verifier production runs on: new writes stay scrypt,
+ * and a pre-existing bcrypt row (a single-user install switched to shared mode)
+ * keeps logging in. Verification is read-only — no automatic rehash.
+ */
+function createProductionPasswordVerifier() {
+  return createPasswordVerifier({
+    legacy: { compare: (password, passwordHash) => bcrypt.compare(password, passwordHash) },
+  });
+}
+
+/** The services the mounted surface runs on. */
+export type SharedInstanceRestWiring = {
+  readonly accounts: ReturnType<typeof createAccountService>;
+  readonly sessions: ReturnType<typeof createSessionService>;
+  readonly tokens: ReturnType<typeof createTokenService>;
+  readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
+  readonly github: ReturnType<typeof createGithubOAuthService>;
+  /** The one-time browser-session grant issuer/exchanger the MCP handoff drives. */
+  readonly browserSession: ReturnType<typeof createBrowserSessionHandoff>;
+  readonly githubOAuthConfig: ReturnType<typeof createGithubOAuthConfigSource>;
+  /** The secret the Lax bind proof is signed with (shared with the session service). */
+  readonly sessionSecret: string;
+};
+
+/**
+ * Builds the account/session/token services for shared-instance mode.
+ *
+ * The composition root calls this ONCE and hands the same wiring to the REST
+ * mount and the WebSocket composition (GOAL-067 / MU-05). One instance matters:
+ * `accounts` holds the live-connection registry a revocation closes, so a second
+ * account view built for the socket would leave an Owner's disable/revoke
+ * reaching only the HTTP side.
+ *
+ * @returns the wiring, or null when the install is single-user.
+ */
+export function createSharedInstanceServices(): SharedInstanceRestWiring | null {
+  if (!isSharedInstanceEnabled()) return null;
+
+  const verifier = createProductionPasswordVerifier();
+  const accounts = createAccountService({ accounts: userDb, verifier });
+  const credentials = createAccountCredentials({ accounts, store: userDb, verifier });
+  const sessionSecret = process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET;
+  const sessions = createSessionService({ accounts, secret: sessionSecret });
+  const tokens = createTokenService({ tokens: accessTokensDb, accounts });
+  const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
+  const browserSession = createBrowserSessionHandoff({ accounts, sessions });
+  // The Owner-editable document (settings → env → none) is re-read on every OAuth
+  // start/callback, so a Web save is effective in this process without a restart.
+  const githubOAuthConfig = createGithubOAuthConfigSource();
+  const github = createGithubOAuthService({
+    identities: githubIdentitiesDb,
+    accounts,
+    configSource: () => githubOAuthConfig.effective(),
+    upstreamFactory: createGithubUpstream,
+  });
+  return {
+    accounts,
+    sessions,
+    tokens,
+    passwordChange,
+    github,
+    browserSession,
+    githubOAuthConfig,
+    sessionSecret,
+  };
+}
+
+/**
+ * Mounts the shared-instance REST surface when the mode is enabled.
+ *
+ * The wiring is RETURNED (not just built) because the composition root hands the
+ * same services to the WebSocket composition: `accounts` owns the live-connection
+ * registry a disable/revoke closes, so a second account view would leave an
+ * Owner's action reaching only the HTTP side.
+ *
+ * @returns the wiring, or null when the install is single-user (nothing mounted).
+ */
+export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWiring | null {
+  const resolved = createSharedInstanceServices();
+  if (resolved === null) return null;
+
+  const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
+  const { accounts, sessions, tokens, passwordChange, github, browserSession, githubOAuthConfig, sessionSecret } = resolved;
+  const githubRoutes = createSharedInstanceGithubRouter({
+    github,
+    sessions,
+    auth,
+    oauthConfig: githubOAuthConfig,
+    bindProofSecret: sessionSecret,
+    requireOwner: accounts.requireOwner,
+  });
+
+  app.use(
+    '/api',
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, browserSession, githubRoutes }),
+    createRestGate({ auth }),
+  );
+
+  return resolved;
+}

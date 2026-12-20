@@ -22,6 +22,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createArchguardRefreshJob, type RefreshDuplicates, type RefreshSpawn } from '../refreshJob.js';
 import { createRefreshPublisher } from '../refresh-publish.js';
 import { createRefreshSpawner } from '../refresh-spawn.js';
+import { createArchitectureService } from '../service.js';
 
 const SCOPE_KEY = 'aaaaaaaa';
 const LEGACY_SCOPE_KEY = 'bbbbbbbb';
@@ -395,6 +396,96 @@ test('an unresolvable CLI fails with a readable reason and never spawns', (t) =>
   assert.equal(fake.calls.length, 0, 'an unresolvable CLI must not spawn anything');
   assert.equal(start.status.state, 'failed');
   assert.match(start.status.error ?? '', /cliPath names .*no-such-archguard\.js, which does not exist/);
+});
+
+/**
+ * The artifacts a first-run fake CLI writes: a real index (so the published tree
+ * is readable as a graph, not merely present) with one source-relative file.
+ */
+function writeFirstRunArtifacts(srcDir: string, args: readonly string[]): void {
+  const workDir = workDirOf({ command: '', args, options: {} });
+  writeJson(path.join(workDir, 'query', 'manifest.json'), {
+    version: '1.0',
+    generatedAt: NEW_GENERATED_AT,
+    globalScopeKey: SCOPE_KEY,
+    scopes: [{ key: SCOPE_KEY, label: 'src (typescript)', language: 'typescript', sources: [srcDir] }],
+  });
+  writeJson(path.join(workDir, 'query', SCOPE_KEY, 'arch-index.json'), {
+    version: '1.0',
+    generatedAt: NEW_GENERATED_AT,
+    archJsonHash: 'first-run-hash',
+    language: 'typescript',
+    fileToIds: { 'alpha.ts': ['alpha.ts.Alpha'] },
+    nameToIds: { Alpha: ['alpha.ts.Alpha'] },
+    idToFile: { 'alpha.ts.Alpha': 'alpha.ts' },
+    idToName: { 'alpha.ts.Alpha': 'Alpha' },
+    dependencies: { 'alpha.ts.Alpha': [] },
+    dependents: { 'alpha.ts.Alpha': [] },
+  });
+  writeJson(path.join(workDir, 'query', SCOPE_KEY, 'arch.json'), {
+    version: '1.0',
+    language: 'typescript',
+    entities: [{ id: 'alpha.ts.Alpha', name: 'Alpha', type: 'class', isAbstract: false, members: [] }],
+  });
+}
+
+test('first run: no manifest bootstraps src+server, and the publish is readable as a graph', async (t) => {
+  // A project the tab now offers (the tab is no longer gated on the cache) but
+  // that has never been analysed: no `.archguard` at all.
+  const projectPath = mkdtempSync(path.join(tmpdir(), 'archguard-refresh-first-run-'));
+  t.after(() => rmSync(projectPath, { recursive: true, force: true }));
+  const srcDir = path.join(projectPath, 'src');
+  mkdirSync(srcDir, { recursive: true });
+  mkdirSync(path.join(projectPath, 'server'), { recursive: true });
+  writeFileSync(path.join(srcDir, 'alpha.ts'), 'export class Alpha {}\n', 'utf8');
+  const fakeCli = path.join(projectPath, 'fake-cli.mjs');
+  writeFileSync(fakeCli, '// injected spawn only\n', 'utf8');
+  const settingsPath = path.join(projectPath, 'server.settings.json');
+  writeJson(settingsPath, { architecture: { refresh: { cliPath: fakeCli, memoryLimitMb: 0 } } });
+
+  const fake = makeSpawn((call, child) => {
+    writeFirstRunArtifacts(srcDir, call.args);
+    setImmediate(() => child.emit('close', 0));
+  });
+  const job = createArchguardRefreshJob({
+    resolveProjectPath: () => projectPath,
+    settingsPath,
+    spawnImpl: fake.spawn,
+    hasSystemdRun: () => false,
+    duplicatesRefresh: STUB_DUPLICATES,
+  });
+
+  job.start('project-1');
+  await waitFor(() => job.status('project-1').state === 'succeeded');
+
+  assert.equal(fake.calls.length, 1, 'the first-run analysis spawns exactly once');
+  const call = fake.calls[0];
+  assert.ok(call !== undefined);
+  const sourceIndex = call.args.indexOf('-s');
+  const languageIndex = call.args.indexOf('--lang');
+  assert.ok(sourceIndex >= 0 && languageIndex > sourceIndex);
+  assert.deepEqual(
+    call.args.slice(sourceIndex + 1, languageIndex),
+    [srcDir, path.join(projectPath, 'server')],
+    'without a manifest the bootstrap analyses both source trees',
+  );
+  assert.equal(call.args[languageIndex + 1], 'typescript', 'the default language is retained');
+  assert.deepEqual(call.args.slice(call.args.indexOf('-f'), call.args.indexOf('-f') + 2), ['-f', 'json']);
+
+  // The staged swap published a real tree: the graph service reads it.
+  assert.equal(
+    existsSync(path.join(projectPath, '.archguard', 'query', 'manifest.json')),
+    true,
+    'a successful run publishes the analysis the tab then reads',
+  );
+  const service = createArchitectureService({
+    resolveProjectPath: () => projectPath,
+    readSessionHistory: async () => [],
+  });
+  const graph = await service.readGraph({ projectId: 'project-1' });
+  assert.ok(graph.graph.file.nodes.length > 0, 'the published analysis is drawable');
+  assert.ok(graph.graph.entity.nodes.length > 0);
+  assert.equal(graph.stats.seedFiles, 1, 'the project-level reading seeds every indexed file');
 });
 
 test('the spawn is an argv array with no shell, and the project root is the cwd', async (t) => {

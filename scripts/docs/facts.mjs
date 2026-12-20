@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import { collectMarkdownFiles } from './images.mjs';
+import { validateSettingsDocs } from './settings-facts.mjs';
 import {
   LOCALES_DIR,
   REGISTRY_FILE,
@@ -193,6 +194,10 @@ export function validateFacts(root) {
       }
     }
   }
+
+  // Settings pin: the README sentence and the user guide's table must state the registry's
+  // labels, in its order, with its count. `settings-facts.mjs` derives all of it from code.
+  findings.push(...validateSettingsDocs(root));
 
   // Old narrative must not return anywhere in product Markdown.
   for (const file of collectMarkdownFiles(root)) {

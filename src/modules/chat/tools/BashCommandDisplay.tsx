@@ -65,6 +65,11 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
   const isExporting = useIsExportingTranscript();
   const [openState, setOpen] = useState(false);
   const open = openState || isExporting;
+  // Expandability is its own reading, not a proxy for output. A running command
+  // has no result yet, but the row must still open: it shows the full command
+  // and a waiting/empty state body. `open` keeps an already-opened row closable
+  // even after the state that first allowed it (running output) goes away.
+  const canExpand = open || hasOutput || isRunning;
   const [copied, setCopied] = useState(false);
 
   // Output often arrives after this component first mounts, so apply the
@@ -81,7 +86,7 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
   }, [hasOutput, defaultOpen]);
 
   const toggle = () => {
-    if (hasOutput) {
+    if (canExpand) {
       setOpen((prev) => !prev);
     }
   };
@@ -100,32 +105,32 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
       className={cn(
         'group/cmd overflow-hidden rounded-lg border bg-muted/40 backdrop-blur-sm transition-all duration-200',
         isError ? 'border-red-500/30' : 'border-border/60',
-        hasOutput && !open && 'hover:border-border hover:bg-muted/60',
+        canExpand && !open && 'hover:border-border hover:bg-muted/60',
         open && 'bg-muted/50 shadow-sm',
       )}
     >
-      {/* Command header — clickable when there is output to expand */}
+      {/* Command header — clickable whenever the row has something to show */}
       <div
-        role={hasOutput ? 'button' : undefined}
-        tabIndex={hasOutput ? 0 : undefined}
-        aria-expanded={hasOutput ? open : undefined}
+        role={canExpand ? 'button' : undefined}
+        tabIndex={canExpand ? 0 : undefined}
+        aria-expanded={canExpand ? open : undefined}
         onClick={toggle}
         onKeyDown={(event) => {
-          if (hasOutput && (event.key === 'Enter' || event.key === ' ')) {
+          if (canExpand && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
             toggle();
           }
         }}
         className={cn(
           'flex items-center gap-2 px-2.5 py-1.5 outline-none',
-          hasOutput && 'cursor-pointer focus-visible:ring-1 focus-visible:ring-ring',
+          canExpand && 'cursor-pointer focus-visible:ring-1 focus-visible:ring-ring',
         )}
       >
         <ChevronRight
           className={cn(
             'h-3.5 w-3.5 flex-shrink-0 text-muted-foreground/70 transition-transform duration-200',
             open && 'rotate-90',
-            !hasOutput && 'opacity-0',
+            !canExpand && 'opacity-0',
           )}
         />
         <span className="flex-shrink-0 select-none font-mono text-xs font-semibold text-emerald-500 dark:text-emerald-400">
@@ -133,18 +138,25 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
         </span>
         {/* Not a <code> tag: the global `.chat-message code` rule forces
             `white-space: pre-wrap !important`, which would defeat `truncate`
-            and render collapsed multi-line commands in full. */}
+            and render collapsed multi-line commands in full. The collapsed row
+            is a single truncated line, so `title` carries the full command for
+            the hover reading. */}
         <span
           className={cn(
             'min-w-0 flex-1 font-mono text-xs text-foreground',
             open ? 'whitespace-pre-wrap break-all' : 'truncate',
           )}
+          title={command}
         >
           {command}
         </span>
 
         {isRunning && (
-          <span className="h-2.5 w-2.5 flex-shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-emerald-400" />
+          <span
+            role="status"
+            aria-label="Running"
+            className="h-2.5 w-2.5 flex-shrink-0 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-emerald-400"
+          />
         )}
         {/* The Task entity's state, when this command launched one (AC-194). Read
             by `toolUseId` from the activity snapshot; the row's state changes when
@@ -197,6 +209,25 @@ export const BashCommandDisplay: React.FC<BashCommandDisplayProps> = ({
           >
             {trimmedOutput}
           </pre>
+        </div>
+      )}
+
+      {/* Expanded while there is nothing to print: a running command waits for
+          its result, a finished one reports that it produced no output. The
+          state body is open-only, so a closed row never accumulates a line that
+          was not asked for, and a document (export) never claims to be waiting
+          on a command it rendered statically. */}
+      {open && !hasOutput && !isExporting && (
+        <div
+          data-bash-output-state={isRunning ? 'waiting' : 'empty'}
+          className="settings-content-enter border-t border-border/50 bg-background/50"
+        >
+          {description && (
+            <div className="px-3 pt-2 text-[11px] italic text-muted-foreground/70">{description}</div>
+          )}
+          <div className="px-3 py-2 text-xs italic text-muted-foreground/70">
+            {isRunning ? t('chat:misc.waitingForOutput') : t('chat:misc.noOutput')}
+          </div>
         </div>
       )}
     </div>

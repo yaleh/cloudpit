@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 
 import type { WebSocket } from 'ws';
 
-import { sessionsDb } from '@/modules/database/index.js';
 import { providerModelsService } from '@/modules/providers/index.js';
 import { voiceLexicon } from '@/modules/voice/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/dispatch/chat-run-registry.service.js';
@@ -35,6 +34,35 @@ export type ChatRunDispatchDependencies = {
   runtime: ProviderRuntimeGateway;
   /** Test seam: replaces the default that discards a client-supplied `options.env`. */
   dropClientEnv?: (options: AnyRecord) => AnyRecord;
+  /**
+   * Re-decides the caller's authority at the write commit point (GOAL-067 /
+   * MU-10). `beforeRun` can await slow work — an edit's host close and rewind
+   * above all — and an Owner may revoke or downgrade the account inside that
+   * window. The frame already passed the gate when it arrived, so without a
+   * second reading the provider would still be entered for a caller who no
+   * longer holds the capability: a write that outlives its authorization.
+   *
+   * `null` means "no gate on this transport" (single-user installs), which keeps
+   * the shipped behaviour byte-for-byte. A non-null, disallowing verdict aborts
+   * the dispatch before `runtime.run` — the provider is never entered, the run
+   * is settled as failed, and an already-confirmed write from before the
+   * revocation is left untouched.
+   */
+  reauthorizeWrite?: (userId: string | number | null) => { allowed: boolean; reason: string } | null;
+};
+
+/**
+ * The session facts the dispatcher reads. Narrower than a sessions-table row on
+ * purpose: a discussion has NO sessions row (its application id is resolved by
+ * the discussion lane, not the table), so the send path hands this adapter a
+ * row-shaped slice built from the discussion record. `appSessionId` stays the
+ * discussion's application id — the identity every frame and run is keyed by —
+ * while `providerSessionId` is the fork the provider resumes.
+ */
+export type ChatRunDispatchSession = {
+  provider: string;
+  provider_session_id: string | null;
+  project_path: string | null;
 };
 
 /** The wire protocol carries the model selection; a client-supplied `options.env` is discarded. */
@@ -46,48 +74,23 @@ function withoutClientEnv(options: AnyRecord): AnyRecord {
 /**
  * Registers the run and hands the turn to the provider runtime.
  *
- * `extraRuntimeOptions` is how an edited message asks the provider to resume
- * partway instead of continuing from the tip; a normal send passes nothing.
+ * It lives in its own module so both the transport and the transport-agnostic
+ * control service (`chat-control.service.ts`) can import it without the two
+ * importing each other: the control service's `send` calls this with `ws = null`
+ * and a `beforeRun` hook, so a run opened by MCP, a timer or a discussion is
+ * registered and dispatched through the exact same path `chat.send` uses.
  *
- * It lives in its own module (rather than in the WebSocket transport) so both
- * the transport and the transport-agnostic control service
- * (`chat-control.service.ts`) can import it without the two importing each
- * other: the control service's `send` calls this with `ws = null` and a
- * `beforeRun` hook, so a run opened by MCP or a timer is registered and
- * dispatched through the exact same path `chat.send` uses rather than a second
- * copy of the registry logic.
- *
- * `beforeRun`'s second argument states whether this dispatch took the
- * resident-session busy path — the registry refused the first `startRun`,
- * `acceptsBusyInput` answered yes, and the turn was admitted as a superseding
- * run. It is reported here, through the same hook that reports the run, because
- * the fact belongs to this function's own control flow: a caller that wants to
- * know "was this turn queued into a running process" must not re-derive it by
- * probing the registry, and existing callers (a plain `chat.send`, an edit)
- * simply ignore the extra argument.
- *
- * `connectionOverride` separates "who this run streams to" from "who a refusal
- * is written to". The transport-agnostic control service dispatches with
- * `ws = null` (it reports refusals as its own result, so `dispatchRun` must not
- * also write a `RUN_IN_PROGRESS` frame) but still binds the requesting socket as
- * the run's connection, so a `chat.send` driven through the control service
- * reaches the same audience as before. Left `undefined` by callers that only
- * ever have one socket, in which case `ws` is used.
- *
- * `source` is the run's recorded origin, when the caller knows one the
- * connection cannot state. The control service passes it explicitly because it
- * always dispatches with `ws = null` (and, for a WebSocket send, with a
- * connection override that is also null): without it, `startRun`'s
- * connection-derived default would file every run the service opens as
- * `scheduled`, including a `chat.send` that arrived over a socket and an MCP
- * tool call. Left `undefined` by callers that want `startRun`'s existing
- * default (a run with a connection is `user`, one without is `scheduled`).
+ * `beforeRun`'s second argument says whether this dispatch took the
+ * resident-session busy path; `connectionOverride` separates "who this run
+ * streams to" from "who a refusal is written to" (`ws = null` means the caller
+ * reports refusals itself); `source` is the recorded origin when the connection
+ * cannot state it.
  */
 export async function dispatchRun(
   ws: WebSocket | null,
   userId: string | number | null,
   sessionId: string,
-  session: NonNullable<ReturnType<typeof sessionsDb.getSessionById>>,
+  session: ChatRunDispatchSession,
   data: AnyRecord,
   dependencies: ChatRunDispatchDependencies,
   extraRuntimeOptions: AnyRecord = {},
@@ -96,19 +99,19 @@ export async function dispatchRun(
     info: { busyAccepted: boolean },
   ) => void | Promise<void>,
   connectionOverride?: RealtimeClientConnection | null,
-  /**
-   * A synchronous notification that this dispatch was refused because the
-   * session already has a run in progress.
-   *
-   * The refusal is decided before this function's first `await` (`startRun`
-   * returning null and the provider not accepting busy input are both
-   * synchronous), so a caller that never passes a socket — the shared control
-   * service passes `ws = null` and translates the verdict itself — can still
-   * report the refusal on the same tick `chat.send` arrived. Passed by the
-   * control service alone; every other caller leaves it undefined.
-   */
+  /** The synchronous refusal this dispatch decided (busy session / provider switch). */
   onRefuse?: (refusal: { code: string; message: string }) => void,
   source?: ChatRunSource,
+  /**
+   * The provider-native session id the provider run resumes, when it differs
+   * from `sessionId`.
+   *
+   * A discussion's run/registry identity is its application session id, but the
+   * provider must resume the forked transcript. Keeping the two apart here is
+   * what lets the run be keyed by the app id while `providerSessionId` names the
+   * fork; ordinary sends leave it undefined and the two ids are one.
+   */
+  runtimeSessionId?: string,
 ): Promise<{ started: boolean; error: string | null }> {
   const provider = session.provider as LLMProvider;
 
@@ -300,7 +303,11 @@ export async function dispatchRun(
     attachments: uniqueAttachments,
     images: uniqueAttachments.filter(isImageAttachmentDescriptor),
     files: uniqueAttachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
-    sessionId,
+    // The provider run resumes the session this identity names. For an ordinary
+    // send it is the app id (the runtime resolves its provider-native row); a
+    // discussion passes the fork's provider id so the fork is what is resumed,
+    // while the registry and every outbound frame stay keyed by `sessionId`.
+    sessionId: runtimeSessionId ?? sessionId,
     cwd: clientOptions.cwd ?? session.project_path ?? undefined,
     projectPath: session.project_path ?? clientOptions.projectPath,
     // This dispatch's `command` is a message somebody composed — typed now, or
@@ -334,6 +341,18 @@ export async function dispatchRun(
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
     await beforeRun?.(run, { busyAccepted });
+    // The write commit point: re-read the caller's authority AFTER the work
+    // `beforeRun` may have awaited, and before the provider is entered. A
+    // revocation or downgrade in that window refuses the write here, so it
+    // never reaches the runtime — no half-write, no post-revocation effect.
+    const recheck = dependencies.reauthorizeWrite?.(userId) ?? null;
+    if (recheck !== null && !recheck.allowed) {
+      throw new AppError('The caller is no longer allowed to write to this session.', {
+        code: 'AUTHORIZATION_REVOKED',
+        statusCode: 403,
+        details: { reason: recheck.reason },
+      });
+    }
     await dependencies.runtime.run(provider, command, runtimeOptions, run.writer);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);

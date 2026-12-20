@@ -13,6 +13,12 @@
  * Nothing in a snapshot can carry a secret: the tunnel token and instance secret
  * never leave the credential store or a redacted log line.
  *
+ * Hub switching (gap-remote-access-hub-url-config): the wiring is replaceable.
+ * `setHubUrl` is legal only while `disconnected` — it disconnects/revokes the old
+ * hub state, clears the 0600 credentials, rebuilds the connector client against
+ * the new base and stays disconnected, so the next device flow enrolls on the
+ * new hub instead of reusing credentials minted by the old one.
+ *
  * Leaf discipline: only node builtins, `server/shared/**` and this package.
  */
 import { hostname } from 'node:os';
@@ -22,13 +28,15 @@ import { AppError } from '@/shared/utils.js';
 import { describeDeviceFlowError } from './device-flow.service.js';
 import { redactHeartbeatSecrets } from './heartbeat.service.js';
 import { createConnectorSession } from './remote-access.session.js';
-import { CLOUDFLARED_PINNED_VERSION } from './cloudflared-binary.service.js';
-import type { CloudflaredRunState } from './cloudflared-manager.service.js';
-import type { DeviceAuthorization } from './connector-contract.types.js';
-import type { StoredConnectorCredentials } from './cloud-credentials.store.js';
+import { createRemoteAccessHubController } from './remote-access.hub.js';
+import { CLOUDFLARED_PINNED_VERSION } from './cloudflared/cloudflared-binary.service.js';
+import type { CloudflaredRunState } from './cloudflared/cloudflared-manager.service.js';
+import type { DeviceAuthorization } from './contract/connector-contract.types.js';
+import type { StoredConnectorCredentials } from './contract/cloud-credentials.store.js';
 import type {
   ConnectorSession,
   RemoteAccessAuthorization,
+  RemoteAccessHubConfig,
   RemoteAccessService,
   RemoteAccessServiceOptions,
   RemoteAccessSnapshot,
@@ -41,7 +49,7 @@ function viewState(state: CloudflaredRunState): string {
 }
 
 export function createRemoteAccessService(options: RemoteAccessServiceOptions): RemoteAccessService {
-  const { wiring } = options;
+  let wiring = options.wiring;
   const now = options.now ?? (() => new Date());
   const emit = options.logger ?? (() => {});
 
@@ -197,6 +205,16 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
     return snapshot();
   }
 
+  const hubController = createRemoteAccessHubController({
+    ...(options.hub ? { hub: options.hub } : {}),
+    getWiring: () => wiring,
+    installWiring: (next) => { wiring = next; },
+    ...(options.createWiring ? { createWiring: options.createWiring } : {}),
+    getPhase: () => phase,
+    ensureStarted,
+    disconnect,
+  });
+
   return {
     start: ensureStarted,
     async status() {
@@ -211,7 +229,15 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
         }));
       }
       if (connectPromise) return connectPromise;
-      connectPromise = ensureStarted().then(startConnect).finally(() => {
+      connectPromise = (async () => {
+        await ensureStarted();
+        // A hub-side revoke leaves the old credentials on disk and the local
+        // phase at `revoked`. Clear that session before starting a new Device
+        // Flow, otherwise a restart while the new flow is pending rehydrates
+        // the revoked instance and the UI falls back to `revoked` again.
+        if (phase === 'revoked') await disconnect();
+        return startConnect();
+      })().finally(() => {
         connectPromise = null;
       });
       return connectPromise;
@@ -225,5 +251,10 @@ export function createRemoteAccessService(options: RemoteAccessServiceOptions): 
       await ensureStarted();
       return session ? session.lifecycle.readCredentials() : null;
     },
+    async config() {
+      await ensureStarted();
+      return hubController.current();
+    },
+    setHubUrl: (hubUrl) => hubController.setHubUrl(hubUrl),
   };
 }

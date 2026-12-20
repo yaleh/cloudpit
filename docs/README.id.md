@@ -198,3 +198,5 @@ Cloudpit adalah fork dari [siteboon/claudecodeui](https://github.com/siteboon/cl
 ---
 
 GNU Affero General Public License v3.0 atau lebih baru (AGPL-3.0-or-later) — lihat [LICENSE](../LICENSE) untuk teks lengkapnya, termasuk ketentuan tambahan pada Bagian 7.
+
+- [Shared Instance security model](./security/shared-instance.md) · [operations runbook](./operations/shared-instance.md)

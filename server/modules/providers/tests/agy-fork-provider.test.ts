@@ -508,7 +508,7 @@ test('(AC5/AC6) capability is true after the real acceptance; the facet—not th
     );
     assert.match(
       readRepoFile('src/modules/chat/ChatInterface.tsx'),
-      /onForkFromMessage=\{supportsSessionForking \? handleForkFromMessage : undefined\}/,
+      /onForkFromMessage=\{!readOnly && supportsSessionForking \? handleForkFromMessage : undefined\}/,
     );
 
     const fixture = copyableFixture(path.join(dir, 'home'));

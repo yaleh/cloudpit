@@ -28,7 +28,7 @@ import { useVoiceRealtimeSession } from '@/modules/chat-voice';
 const auth = vi.hoisted(() => ({ token: 'jwt-token' as string | null }));
 vi.mock('@/modules/auth', () => ({ useAuth: () => ({ token: auth.token }) }));
 
-vi.mock('@/modules/chat-voice/voice-realtime/audioSource', () => {
+vi.mock('@/modules/chat-voice/voice-realtime/audio/audioSource', () => {
   const make = () => ({
     async start() {},
     stop() {},

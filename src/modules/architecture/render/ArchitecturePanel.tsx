@@ -1115,8 +1115,32 @@ function useArchitecturePanelModel({
     </button>
   ) : null;
 
-  if (!sessionId) {
-    return { branch: 'no-session' as const, t };
+  // The tab is reachable for every project (no `hasArchguardCache` gate), so the
+  // two "there is nothing to draw yet" states are the tab's own screens:
+  //  · an ABSENT cache is the ordinary first run and offers the project-level
+  //    analysis — no session is required to start it;
+  //  · an UNREADABLE cache is a broken analysis, labelled as such and offering
+  //    the same analysis as its recovery.
+  // Both read the shared refresh state below, so running/failed/retry are the
+  // same readings as the footer's manual re-analysis.
+  if (
+    view.status === 'error'
+    && (view.cause === 'cacheMissing' || view.cause === 'cacheUnreadable')
+  ) {
+    return {
+      branch: 'first-run' as const,
+      t,
+      standalone,
+      fillsViewport,
+      standaloneBackButton,
+      cause: view.cause === 'cacheUnreadable' ? 'unreadable' as const : 'missing' as const,
+      reason: view.cause === 'cacheUnreadable' ? view.message : null,
+      refresh: refresh.status,
+      elapsedMs: refresh.elapsedMs,
+      starting: refresh.starting,
+      requestError: refresh.requestError,
+      start: refresh.start,
+    };
   }
 
   if (view.status === 'idle' || view.status === 'loading') {

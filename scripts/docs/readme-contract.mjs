@@ -51,6 +51,7 @@ export const SETTINGS_SURFACE_LABELS = {
   agents: 'Agents',
   appearance: 'Appearance',
   thisDevice: 'This device',
+  account: 'Account',
   git: 'Git',
   api: 'API & Tokens',
   remoteAccess: 'Remote Access',
@@ -63,6 +64,7 @@ export const SETTINGS_SURFACE_LABELS = {
   notifications: 'Notifications',
   about: 'About',
   diagnostics: 'Diagnostics',
+  sharedInstanceUsers: 'Users & Roles',
 };
 
 /** Old narrative that must not come back into the landing page. */

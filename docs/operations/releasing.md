@@ -20,7 +20,9 @@ must satisfy.
 1. `Release` — runs `npx release-it`, which bumps the version, regenerates the changelog, commits
    `chore(release): v<version>`, tags `v<version>`, creates the GitHub Release, publishes
    `@yalehwang/cloudpit` to npm via trusted publishing (OIDC), and pushes the commit and tag to
-   `yaleh`.
+   `yaleh`. Its `after:version:bump` hook runs `node scripts/docs/sync-version.mjs`, which rewrites
+   the `/health` example in `docs/admin/diagnostics.md` to the new version before the commit, tag
+   and publish; a failure there aborts the release before anything is published.
 2. `Fast-forward main to the release tag` — derives `TAG="v$(node -p "require('./package.json').version")"`,
    fetches `yaleh`'s `main`, checks it out, and runs `git merge --ff-only "$TAG"`, then
    `git push yaleh main`. The step runs under `set -euo pipefail`; any failure fails the job.
@@ -67,7 +69,8 @@ force-push" rules). A rejected `git push yaleh main` fails the job; that is expe
       equals `git rev-parse v<version>` (the workflow prints both; never merge, never force-push).
 - [ ] Documentation is current per [`docs/development/docs.md`](../development/docs.md):
       `npm run docs:check` exits 0, and screenshots were recaptured if the release changed a UI
-      surface.
+      surface. The `/health` example is bumped by `scripts/docs/sync-version.mjs` in release-it's
+      `after:version:bump` hook; the check, not the synchronizer, remains the release gate.
 - [ ] `CHANGELOG.md` contains the new version.
 - [ ] Desktop assets, if any, are attached by the **Desktop Release** workflow.
 

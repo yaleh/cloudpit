@@ -38,7 +38,7 @@ vi.mock('@/shared/api', () => ({
 }));
 
 const { useChatRealtimeHandlers, useSessionStore } = await import('@/modules/chat-session');
-const { createSessionWorkspace, isSessionWorkspace } = await import('@/modules/chat-session/store/sessionWorkspaceStore');
+const { createSessionWorkspace, isSessionWorkspace } = await import('@/modules/chat-session/store/workspace/sessionWorkspaceStore');
 const {
   beginViewportOperation,
   captureViewportAuthorization,
