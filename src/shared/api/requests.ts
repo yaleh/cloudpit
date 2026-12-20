@@ -26,6 +26,7 @@ import {
   getStoredAuthToken,
   recordAuthLapse,
 } from '@/shared/authToken';
+import { hasSharedInstanceCookieSession } from '@/shared/websocketCredential';
 import type {
   ActivitySnapshotFrame,
   SessionMessagesQuery,
@@ -249,16 +250,14 @@ export const sessionMessagesUrl = (
 
 /**
  * The `/voice-realtime` socket URL for the open session (GOAL-031 / AC-312).
- *
- * A browser WebSocket handshake cannot carry an `Authorization` header, so the
- * JWT rides in the query — the same shape the chat socket uses. `session` names
- * the ONE session a voice `session_send` may reach; the server holds a model
- * that tries to name another to it (`createVoiceRealtimeLiveExecutor`), so the
- * "currently open session" binding is decided here and enforced there.
+ * Single-user puts the JWT in the query; a shared-instance tab omits it and the
+ * same-origin upgrade rides the session cookie. `session` binds the one session
+ * a voice `session_send` may reach, so a caller cannot name another one.
  */
-export const voiceRealtimeSocketUrl = (token: string, sessionId: string): string => {
+export const voiceRealtimeSocketUrl = (token: string | null, sessionId: string): string => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/voice-realtime${query({ token, session: sessionId })}`;
+  const credential = hasSharedInstanceCookieSession() ? null : token;
+  return `${protocol}//${window.location.host}/voice-realtime${query({ token: credential, session: sessionId })}`;
 };
 
 export const fileContentPath = (projectId: string, filePath: string) =>
