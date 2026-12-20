@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-chat-session-store
 title: "architecture-analysis: fresh scope 93e0a992 (generatedAt
   2026-12-20T06:47:55Z, staleness=fresh @6a3da871b4f9):
   modules/chat-session/store = 22 files / 77 entities / fanIn 11 / fanO"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
