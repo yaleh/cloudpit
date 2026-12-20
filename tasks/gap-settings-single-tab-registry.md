@@ -2,7 +2,7 @@
 id: gap-settings-single-tab-registry
 title: Settings tab 单一注册表 + 修漂移（不改可见顺序）：sidebar/palette/KNOWN/Reader
   集合同源，registry 保持叶子
-status: ready
+status: done
 labels:
   - gap
 parent: null
