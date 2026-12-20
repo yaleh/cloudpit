@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-ui-rest-access
 title: Classify active shared-instance UI REST routes instead of default-denying them
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -49,11 +49,3 @@ In a real shared-instance browser session, the active UI calls listed above no l
 
 ## ADR-007
 该轴仍暗,理由:本任务只分类 REST 路由行，未改变模块依赖图，未采集 L_D/L_G 读数。
-
-## Blocker
-
-**2026-12-20T08:39:02.782Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget server/modules/auth/shared-instance/contract.ts 基线外→264 — 新文件不得超过 260 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：4a3d05f1-a2e7-4380-8878-9b995e8697f1
