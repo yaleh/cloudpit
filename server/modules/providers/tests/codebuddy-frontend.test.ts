@@ -101,8 +101,7 @@ const EXPECTED_CAPABILITIES = {
     // Agent Teams Phase 1: the 2.190.0 team protocol is consumed (measured
     // from the shipped AcpTeamBridge and reproduced by the committed fake).
     teamObservation: true,
-    // Phase 2 (2.191.3, 2026-12-20): a teammate delivery after the lead turn
-    // resolves leaves agentPhase idle, and the route opens one unattended run.
+    // Phase 2 (2.191.3, 2026-12-20): a teammate delivery after the lead turn resolves drives agentPhase off idle; one unattended run opens.
     teamUnattendedWake: true,
   },
 };
