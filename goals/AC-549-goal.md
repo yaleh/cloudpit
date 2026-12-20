@@ -1,6 +1,6 @@
 ---
 id: AC-549
-status: draft
+status: active
 kind: criterion
 goal: GOAL-071
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -11,4 +11,15 @@ expect: The control wiring test exits 0 and proves WebSocket chat.send and MCP
   receipt without duplicating a ledger, and authorization remains fail-closed.
 origin: GOAL-071 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:04:15.823Z
+statusLog:
+  - at: 2026-12-20T16:04:15.823Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:04:15.823Z
 ---
