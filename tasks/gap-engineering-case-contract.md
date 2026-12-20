@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-contract
 title: 冻结工程 case index provenance 与不复制 transcript contract
-status: ready
+status: done
 labels:
   - gap
 parent: null
