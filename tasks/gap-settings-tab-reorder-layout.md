@@ -35,13 +35,13 @@ depends_on:
 
 ## AC
 
-- [ ] `npx vitest run src/shared/tests/settingsTabs.test.ts src/modules/settings/tests/settingsSidebarOrder.test.tsx` 退出 0：注册表数组顺序逐字等于 Proposal 中的 17 项顺序；`group` 映射为 models: agents/inference/voice/cockpit，personal: appearance/thisDevice/notifications，access: account/git/api/remoteAccess/sharedInstanceUsers，tools: browser/tasks/plugins，system: about/diagnostics；Owner/Writer/single-user 的桌面 sidebar 渲染 5 个 `[data-settings-group]` 标题与 17/16/16 个 `[data-settings-tab]`，Reader 只渲染 3 个非空组与 4 个 tab。
-- [ ] `npx vitest run src/modules/settings/tests/settingsSidebarLocales.test.tsx` 退出 0：12 个 locale 的 `mainTabs.thisDevice` / `mainTabs.remoteAccess` / `settingsGroups.*` 均为非空 string；zh-CN 的 thisDevice/remoteAccess 不是英文默认（不是 `This device` / `Remote Access`）；`i18n.changeLanguage('zh-CN')` 渲染 sidebar 时显示 `本设备` / `远程访问`。
-- [ ] `npx playwright test e2e/settings-sidebar-reachability.spec.ts` 退出 0（隔离实例）：1366×768 与 1600×900 下 Owner 的 17 项全部可点击，点击 Diagnostics 与 Users & Roles 后选中态 id 正确；当 `nav.scrollHeight > nav.clientHeight` 时可通过侧栏滚动到达，最后一项 rect 在 dialog rect 内；390×844 下存在可发现的入口（trigger 或分组换行），打开后列出全部可见项，≤2 次操作到 Diagnostics，active trigger 显示当前 section；Escape/遮罩关闭后焦点回到 trigger。截图与 JSON 写 `docs/evidence/settings-tab-reorder/`。
-- [ ] `docs/evidence/settings-tab-reorder/before-1366x768.json` 与 `before-1600x900.json` 存在，包含 viewport、`nav.scrollHeight`、`nav.clientHeight`、dialog rect、17 个 tab rect、最后可见项与裁切读数；README 写明基线是在生产代码改动前采集（含时间与命令）。同场景 after JSON 存在且逐项可对比。
-- [ ] `npm run docs:check` 退出 0；`npm run docs:check -- --self-test` 退出 0。负控制（每项记录 exit 1 后恢复 0）：(a) 从 docs 表格删掉 Users & Roles 行；(b) 交换 README 句中两个标签的顺序；(c) 把表格一行改成旧标签名。检查的期望 id/标签/顺序/行数必须从 `SETTINGS_MAIN_TABS` 派生，不得手写第二份列表。
-- [ ] `npm run typecheck` 退出 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx` 退出 0。
-- [ ] `npx vitest run src/shared/tests/settingsTabConsumers.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx src/modules/settings/tests` 退出 0；`git diff --name-only -- e2e/cloudpit-brand-preview.spec.ts e2e/cockpit-task-history-report.spec.ts e2e/shared-instance-account-logout.spec.ts e2e/shared-instance-multi-browser.spec.ts scripts/docs/capture-plan.mjs` 为空。
+- [x] `npx vitest run src/shared/tests/settingsTabs.test.ts src/modules/settings/tests/settingsSidebarOrder.test.tsx` 退出 0：注册表数组顺序逐字等于 Proposal 中的 17 项顺序；`group` 映射为 models: agents/inference/voice/cockpit，personal: appearance/thisDevice/notifications，access: account/git/api/remoteAccess/sharedInstanceUsers，tools: browser/tasks/plugins，system: about/diagnostics；Owner/Writer/single-user 的桌面 sidebar 渲染 5 个 `[data-settings-group]` 标题与 17/16/16 个 `[data-settings-tab]`，Reader 只渲染 3 个非空组与 4 个 tab。
+- [x] `npx vitest run src/modules/settings/tests/settingsSidebarLocales.test.tsx` 退出 0：12 个 locale 的 `mainTabs.thisDevice` / `mainTabs.remoteAccess` / `settingsGroups.*` 均为非空 string；zh-CN 的 thisDevice/remoteAccess 不是英文默认（不是 `This device` / `Remote Access`）；`i18n.changeLanguage('zh-CN')` 渲染 sidebar 时显示 `本设备` / `远程访问`。
+- [x] `npx playwright test e2e/settings-sidebar-reachability.spec.ts` 退出 0（隔离实例）：1366×768 与 1600×900 下 Owner 的 17 项全部可点击，点击 Diagnostics 与 Users & Roles 后选中态 id 正确；当 `nav.scrollHeight > nav.clientHeight` 时可通过侧栏滚动到达，最后一项 rect 在 dialog rect 内；390×844 下存在可发现的入口（trigger 或分组换行），打开后列出全部可见项，≤2 次操作到 Diagnostics，active trigger 显示当前 section；Escape/遮罩关闭后焦点回到 trigger。截图与 JSON 写 `docs/evidence/settings-tab-reorder/`。
+- [x] `docs/evidence/settings-tab-reorder/before-1366x768.json` 与 `before-1600x900.json` 存在，包含 viewport、`nav.scrollHeight`、`nav.clientHeight`、dialog rect、17 个 tab rect、最后可见项与裁切读数；README 写明基线是在生产代码改动前采集（含时间与命令）。同场景 after JSON 存在且逐项可对比。
+- [x] `npm run docs:check` 退出 0；`npm run docs:check -- --self-test` 退出 0。负控制（每项记录 exit 1 后恢复 0）：(a) 从 docs 表格删掉 Users & Roles 行；(b) 交换 README 句中两个标签的顺序；(c) 把表格一行改成旧标签名。检查的期望 id/标签/顺序/行数必须从 `SETTINGS_MAIN_TABS` 派生，不得手写第二份列表。
+- [x] `npm run typecheck` 退出 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx` 退出 0。
+- [x] `npx vitest run src/shared/tests/settingsTabConsumers.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx src/modules/settings/tests` 退出 0；`git diff --name-only -- e2e/cloudpit-brand-preview.spec.ts e2e/cockpit-task-history-report.spec.ts e2e/shared-instance-account-logout.spec.ts e2e/shared-instance-multi-browser.spec.ts scripts/docs/capture-plan.mjs` 为空。
 
 ## DoD
 
@@ -92,3 +92,16 @@ depends_on:
 - `docs/evidence/settings-tab-reorder/after-1366x768.png` (new)
 - `docs/evidence/settings-tab-reorder/after-1600x900.png` (new)
 - `docs/evidence/settings-tab-reorder/after-390x844.png` (new)
+
+## 验证记录
+
+- 2026-12-20：在合并 develop 后的 worktree 上逐条复跑 AC。
+- AC1 `npx vitest run src/shared/tests/settingsTabs.test.ts src/modules/settings/tests/settingsSidebarOrder.test.tsx` → 2 files / 11 tests passed。
+- AC2 `npx vitest run src/modules/settings/tests/settingsSidebarLocales.test.tsx` → 3 tests passed。
+- AC3 `npx playwright test e2e/settings-sidebar-reachability.spec.ts` → 1 passed (21.6s)：自起隔离 shared-instance Owner（provision-accounts + SHARED_INSTANCE=1 + Vite），1366×768/1600×900 的 17 项 trial-click、Diagnostics 与 Users & Roles 选中、最后项滚入 Dialog，以及 390×844 trigger+dialog 两次操作、Escape/遮罩关闭与焦点回归全部断言通过。
+- AC4 `docs/evidence/settings-tab-reorder/` 的 before/after JSON 存在：baseline 在实现前的 `fecc1ecb5` 树采集（1366 对话框裁掉 about/diagnostics/sharedInstanceUsers；1600 裁掉 sharedInstanceUsers；nav 不是滚动容器），after 在同一 spec 的隔离实例复测（1366 nav 969/624、scrollTop=345；1600 nav 969/743、scrollTop=226；最后项同时在 nav 与 dialog 内）。
+- AC5 `npm run docs:check` → 0；`npm run docs:check -- --self-test` → 0（含删行、换 README 顺序、换旧标签三个 settings 负控制）；期望 id/标签/顺序/行数由 `readSettingsTabs` 从 `SETTINGS_MAIN_TABS` 解析。
+- AC6 `npm run typecheck` → 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx` → 0。
+- AC7 `npx vitest run src/shared/tests/settingsTabConsumers.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx src/modules/settings/tests` → 37 files / 176 tests passed；指定 e2e 文件与 `scripts/docs/capture-plan.mjs` 的 `git diff --name-only` 为空。
+- 附加读数：`registry-bare-filename-scan --check` exit 1，其 canary carrier 固定为 quay 源码树的 `plugin/scripts/quay-deliver.ts`（本工作区无此树）⇒ 按共享教训记 not-applicable，不伪造 carrier。
+- ADR-007: 该轴仍暗,理由:本任务只重排 leaf 注册表条目并改设置侧栏渲染，未新增模块导入边，本会话未运行 archguard 图分析，故无 L_D/L_G 读数。
