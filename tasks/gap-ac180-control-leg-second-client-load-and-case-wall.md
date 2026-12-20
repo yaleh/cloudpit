@@ -2,7 +2,7 @@
 id: gap-ac180-control-leg-second-client-load-and-case-wall
 title: AC-180 的 (b) 正控制腿被自己的 45s case 墙杀在第二次整页客户端加载上：让 (a)/(b) 复用 beforeAll 已加载的
   SPA、case 墙按内层等待放大到 90s（文件 340s / 闸 360s），判据命令与 (a)(b) 载重断言逐字不动
-status: ready
+status: done
 labels:
   - gap
   - defect
