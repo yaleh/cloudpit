@@ -13,24 +13,18 @@
  *
  * Three readings, and what each establishes:
  *
- *  - a HIT (`ChatRunSummary`) is the run's summary plus its live turn phase and
- *    pending tool from the activity store; a settled run additionally carries its
- *    session's last assistant message.
- *  - a MISS is an ERROR (AC-287): the `runId` named nothing this process has, so
- *    the handler throws `RUN_NOT_FOUND` — an `isError` envelope whose `message`
+ *  - a HIT (`ChatRunSummary`) is the run's summary plus its live turn phase and pending tool from the activity store; a settled run additionally carries its session's last assistant message.
+ *  - a MISS is an ERROR (AC-287): the `runId` named nothing this process has, so the handler throws `RUN_NOT_FOUND` — an `isError` envelope whose `message`
  *    is the cause's own explanation and whose `details` carries
- *    `{ idKind, runId, deliveryId, reason, bootId, fallback }`. `reason` is
- *    `'expired'` for a run that aged out of retention AND for `restarted` (a
- *    previous boot's run: the id no longer names anything this process has),
+ *    `{ idKind, runId, deliveryId, reason, bootId, fallback, durableReceipt }`. `reason` is
+ *    `'expired'` for a run that aged out of retention AND for `restarted` (a previous boot's run: the id no longer names anything this process has),
  *    `'never_issued'` for an id that was never handed out. The `fallback` read —
  *    the named session's recent messages, verbatim — rides in `details` so a
- *    caller still gets the context the old success-shaped miss carried.
- *  - a WAIT returns as soon as one of three things happens — the run reaches a
- *    terminal state, its turn parks on `awaitingPermission`, or the deadline
- *    passes — and never sleeps for a requested `waitSeconds` above
- *    {@link MCP_RUN_GET_MAX_WAIT_SECONDS}. `waitSeconds` absent or `0` returns
- *    the current state without a single `sleep` call: the whole wait loop lives
- *    inside the `waitSeconds > 0` branch, so "immediate" is structural.
+ *    caller still gets the context the old success-shaped miss carried. `durableReceipt`
+ *    is the durable command fact the id bound (AC-549), or `null`.
+ *  - a WAIT returns as soon as one of three things happens — the run reaches a terminal state, its turn parks on `awaitingPermission`, or the deadline
+ *    passes — and never sleeps for a requested `waitSeconds` above {@link MCP_RUN_GET_MAX_WAIT_SECONDS}. `waitSeconds` absent or `0` returns
+ *    the current state without a single `sleep` call: the whole wait loop lives inside the `waitSeconds > 0` branch, so "immediate" is structural.
  *
  * AC-386 adds the DUAL-ID reading (SPEC §8.2): the id may name a run OR a
  * delivery, and the two spaces do not intersect — a `runId` is minted by the run
@@ -51,12 +45,9 @@
  * so in words (its `note`), and the envelope is still thrown — the error is the
  * missing run, not the missing fallback.
  *
- * Cross-module vocabulary comes through the barrels (`ActivityProtocolSnapshot`,
- * `ChatRunLookupResult` from the websocket module). `formatMcpTime` is AC-245's
- * one time renderer — reused rather than restated. The import edge to
- * `mcp-gateway.read-tools.js` closes a cycle whose only members are hoisted
- * function declarations, none read at module-evaluation time, so it cannot
- * touch an uninitialised binding (the overview module avoids the cycle only
+ * Cross-module vocabulary comes through the barrels (`ActivityProtocolSnapshot`, `ChatRunLookupResult` from the websocket module). `formatMcpTime` is AC-245's
+ * one time renderer — reused rather than restated. The import edge to `mcp-gateway.read-tools.js` closes a cycle whose only members are hoisted
+ * function declarations, none read at module-evaluation time, so it cannot touch an uninitialised binding (the overview module avoids the cycle only
  * because it needs nothing but types from the sibling).
  */
 
@@ -68,10 +59,10 @@ import type {
   ResidentDeliveryLookupReason,
 } from '@/shared/types.js';
 import type { ActivityProtocolSnapshot, ChatRunLookupResult } from '@/modules/websocket/index.js';
+import { readDurableReceiptForMiss, type CommandReceiptLookup, type DurableCommandReceiptReading } from '@/modules/command-receipts/index.js';
+import { formatMcpTime, type McpTime, type McpToolInputSchema } from '@/shared/mcp-contract/index.js';
 
 import { MCP_ERROR_CODES, McpToolError } from '../shared/mcp-error-envelope.js';
-import type { McpToolInputSchema } from '@/shared/mcp-contract/index.js';
-import { formatMcpTime, type McpTime } from '@/shared/mcp-contract/index.js';
 import type { McpReadToolSeam } from '../shared/mcp-read-contract.js';
 
 // --------------------------- limits and vocabulary ---------------------------
@@ -191,6 +182,11 @@ export type McpRunGetDeps = {
   deliveries?: {
     lookupById(deliveryId: string): ResidentDeliveryLookup | null;
   };
+  /** The durable receipt reads (AC-549): a live-memory miss still has a command state. */
+  /** Enrichment only — the miss stays an error and no outcome is fabricated from it. */
+  /** Absent port => no durable read (a mount that predates the durable store): the */
+  /** receipt is a reading, never a required dependency of the error. */
+  receipts?: CommandReceiptLookup;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   /** The current process identity; a run whose boot differs from this has been restarted past. */
@@ -264,6 +260,8 @@ export type McpRunGetMiss = {
   bootId: string;
   /** The fallback read: the named session and the messages it yielded, verbatim. */
   fallback: McpRunGetFallback;
+  /** The durable receipt the named id bound, when the mount carries the receipt port. */
+  durableReceipt: DurableCommandReceiptReading | null;
 };
 
 /** The `run_get` tool's SUCCESS result — always a hit; a miss is thrown. */
@@ -487,6 +485,8 @@ async function buildMiss(
     reason: REASON_BY_CAUSE[cause],
     bootId: deps.bootId(),
     fallback: { session: target, messages, note },
+    // AC-549: the live registry no longer holds it, but the durable receipt may.
+    durableReceipt: readDurableReceiptForMiss(input, deps.receipts),
   };
   throw new McpToolError(MCP_ERROR_CODES.RUN_NOT_FOUND, EXPLANATION_BY_CAUSE[cause], false, details);
 }

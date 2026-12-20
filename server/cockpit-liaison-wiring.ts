@@ -1,7 +1,7 @@
 import os from 'os';
 import path from 'path';
 
-import { activityStore, chatRunRegistry, createChatControlService } from '@/modules/websocket/index.js';
+import { activityStore, BOOT_ID, chatRunRegistry, createChatControlService } from '@/modules/websocket/index.js';
 import { providerRuntimeService, uiLastOpenedSessionService } from '@/modules/providers/index.js';
 import { sessionsDb } from '@/modules/database/index.js';
 import { sessionHostManager } from '@/modules/session-hosts/index.js';
@@ -16,6 +16,7 @@ import { createCockpitFleetProvider } from './cockpit-fleet-wiring.js';
 import { createFileLiaisonStore, createLiaisonModule, createQuayFleetRunner } from './modules/liaison/index.js';
 import { setReplySuggestionsUsageObserver } from './modules/reply-suggestions/index.js';
 import { contextEvents } from './modules/context-events/index.js';
+import { createDurableCommandReceiptControl } from './modules/command-receipts/index.js';
 import type { ServerSettings } from './modules/settings/index.js';
 
 /**
@@ -50,7 +51,10 @@ const gitRoutes = createGitModule({
 // is handed to the gateway's chat verbs and to the scheduled-message timer.
 // Neither consumer constructs one of its own; a second instance would give each
 // a separate control plane behind one protocol.
-const chatControl = createChatControlService({
+// The process's single control service, decorated so EVERY accepted send writes its durable
+// command receipt first (AC-549). The wrapper preserves every verb; only `send` is enriched.
+const chatControl = createDurableCommandReceiptControl(
+  createChatControlService({
     runtime: providerRuntimeService,
     // With no session named, `approvals_list` / `answerApproval` must scan the
     // SAME sessions `overview`'s `awaitingPermission` list can report, or one
@@ -69,7 +73,9 @@ const chatControl = createChatControlService({
     recordContextEvent: (event) => {
         void contextEvents.record(event);
     },
-});
+  }),
+  { bootId: BOOT_ID },
+);
 
 // The cockpit's CARD module: the registry, the confirmation channel, the two content executors
 // (`session.send` / `session.start`), the quay-fleet provider and the thin

@@ -38,6 +38,24 @@ export type {
   CommandReplayPolicy,
   CommandTransitionInput,
 } from './durable-command-receipt.js';
+// The control-plane wiring: the ONE write a send makes and the by-identity reads a
+// restarted run / peer-delivery check answer from. The transport adapters never write.
+export {
+  createCommandReceiptReadPort,
+  createCommandReceiptSink,
+  createDurableCommandReceiptControl,
+  projectCommandReceipt,
+  readDurableReceiptForMiss,
+  withDurableCommandReceipts,
+} from './durable-command-receipt-control.js';
+export type {
+  CommandReceiptControlSeam,
+  CommandReceiptIdentityQuery,
+  CommandReceiptLookup,
+  CommandReceiptReadPort,
+  CommandReceiptSink,
+  DurableCommandReceiptReading,
+} from './durable-command-receipt-control.js';
 // The durable persistence seam: drives the contract over the shipped SQLite receipt tables.
 export { createDurableCommandReceiptRepository } from './durable-command-receipt-repository.js';
 export type {
