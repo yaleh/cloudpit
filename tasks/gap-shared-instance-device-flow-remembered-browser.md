@@ -56,6 +56,7 @@ Worktree `gap-shared-instance-device-flow-remembered-browser`, committed impleme
 - server/modules/auth/shared-instance/browser-session-grants.store.ts
 - server/modules/auth/shared-instance/browser-session-device-flow.ts
 - server/modules/auth/shared-instance/browser-session-device-contract.ts
+- server/modules/auth/shared-instance/browser-session-device-requests.store.ts
 - server/modules/database/shared-instance-grants.schema.ts
 - server/modules/database/browser-session-grant-lifetime.migration.ts (new)
 - server/modules/database/init-db.ts
