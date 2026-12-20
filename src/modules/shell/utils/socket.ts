@@ -1,5 +1,6 @@
 import { IS_PLATFORM } from '@/shared/utils';
 import { getStoredAuthToken } from '@/shared/authToken';
+import { hasSharedInstanceCookieSession } from '@/shared/websocketCredential';
 
 type ShellInitMessage = {
   type: 'init';
@@ -40,6 +41,13 @@ export function getShellWebSocketUrl(): string | null {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
   if (IS_PLATFORM) {
+    return `${protocol}//${window.location.host}/shell`;
+  }
+
+  // A shared-instance tab has no legacy JWT; the upgrade is authenticated by the
+  // HttpOnly session cookie the browser attaches to this same-origin handshake.
+  // The query is left empty so no absent/foreign token is offered as a credential.
+  if (hasSharedInstanceCookieSession()) {
     return `${protocol}//${window.location.host}/shell`;
   }
 

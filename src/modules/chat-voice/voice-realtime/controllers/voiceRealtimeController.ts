@@ -44,6 +44,7 @@ import {
 } from '@/modules/chat-voice/voice-realtime/audio/soundCue';
 import type { NarratorStream } from '@/modules/chat-voice/voice-realtime/audio/narratorWav';
 import { voiceRealtimeSocketUrl } from '@/shared/api';
+import { hasSharedInstanceCookieSession } from '@/shared/websocketCredential';
 import { readVoiceRuntimeConfig } from '@/shared/voice/voiceRuntimeConfig';
 import type { ChatMessage, VoiceRealtimeSegmentOutcome } from '@/shared/types';
 import type {
@@ -372,7 +373,7 @@ function voiceRealtimeBody(
         previous?.close();
       }
       stopNarratorAudio();
-      if (!sessionId || !token) {
+      if (!sessionId || (!token && !hasSharedInstanceCookieSession())) {
         cancelReconnect();
         setPhase('failed');
         fail('Sign in and open a session before starting voice control.', null);

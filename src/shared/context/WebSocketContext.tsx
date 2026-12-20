@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { IS_PLATFORM } from '@/shared/utils';
+import { buildChatWebSocketUrl } from '@/shared/websocketCredential';
 import { invalidateSessionHosts, setSessionHostsConnection } from '@/shared/hooks/useSessionHosts';
 import { readDeviceName } from '@/shared/settings/userSettings';
 import { getDeviceId, getTabId } from '@/shared/utils/deviceIdentity';
@@ -24,6 +25,15 @@ export type WebSocketAuthPort = {
   token: string | null;
   /** The signed-in user, or null. Only its presence is read here. */
   user: unknown;
+  /**
+   * True when this page's server is a shared instance and the tab holds its
+   * cookie session (AuthContext's `sharedInstance`). The upgrade is then
+   * authenticated by the HttpOnly `cp_shared_session` cookie the browser
+   * attaches to the same-origin handshake — there is no legacy JWT to put in
+   * the query. Optional so a harness that only knows the JWT port keeps the
+   * single-user behaviour.
+   */
+  cookieAuth?: boolean;
 };
 
 type WebSocketContextType = {
@@ -84,20 +94,10 @@ const sendUiHello = (socket: WebSocket) => {
 };
 
 /**
- * The socket URL for the current credential.
- *
- * The token is carried verbatim, however its `exp` reads against the local clock:
- * the server is the authority on whether a credential is still good, and a socket
- * is not allowed to be a logout trigger. A token the server really rejects shows
- * up as a refused REST request, which is where the session is ended; a socket that
- * simply cannot connect is handled by the reconnect loop below.
+ * The socket URL is selected beside this provider (`shared/websocketCredential`)
+ * because the shell and voice builders must make the same cookie-vs-JWT choice;
+ * see that leaf for the credential rules.
  */
-const buildWebSocketUrl = (token: string | null) => {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  if (IS_PLATFORM) return `${protocol}//${window.location.host}/ws`; // Platform mode: Use same domain as the page (goes through proxy)
-  if (!token) return null;
-  return `${protocol}//${window.location.host}/ws?token=${encodeURIComponent(token)}`; // OSS mode: Use same host:port that served the page
-};
 
 const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextType => {
   const wsRef = useRef<WebSocket | null>(null);
@@ -111,7 +111,7 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
   const listenersRef = useRef(new Set<ServerEventListener>());
   const [isConnected, setIsConnected] = useState(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const { isLoading: isAuthLoading, token, user } = auth;
+  const { isLoading: isAuthLoading, token, user, cookieAuth = false } = auth;
 
   const dispatch = useCallback((event: ServerEvent) => {
     for (const listener of listenersRef.current) {
@@ -130,7 +130,7 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
     if (!IS_PLATFORM && (isAuthLoading || !user)) return;
     try {
       // Construct WebSocket URL
-      const wsUrl = buildWebSocketUrl(token);
+      const wsUrl = buildChatWebSocketUrl(token, cookieAuth);
 
       if (!wsUrl) return console.warn('No authentication token found for WebSocket connection');
 
@@ -182,7 +182,7 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
     } catch (error) {
       console.error('Error creating WebSocket connection:', error);
     }
-  }, [dispatch, isAuthLoading, token, user]); // reconnect with current authentication state
+  }, [cookieAuth, dispatch, isAuthLoading, token, user]); // reconnect with current authentication state
 
   // Declared after `connect` so the effect body does not reference it before
   // initialization. `connect` is memoized on [dispatch, isAuthLoading, token,
