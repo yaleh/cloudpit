@@ -1,7 +1,7 @@
 ---
 id: gap-durable-command-receipt-fault-matrix
 title: 落地 durable command receipt crash/restart fault matrix
-status: todo
+status: ready
 labels:
   - gap
 parent: null
