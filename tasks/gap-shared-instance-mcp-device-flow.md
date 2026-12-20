@@ -30,11 +30,22 @@ The completed `gap-shared-instance-headless-browser-session` supplies a short-li
 - [x] Runner behavior tests prove pending authorization does not fail after two minutes: a test clock may advance beyond 120 seconds but before configured device expiry, and successful approval still completes. Wrong/expired/denied codes terminate with stable outcomes; polling respects `slow_down` and a bounded overall expiry.
 - [x] Public read-only defaults permit safe GET/HEAD/OPTIONS and WS read/subscription frames but block every non-safe request and write frame before the handler; verify writes reached no handler. Any optional exact-method/path opt-in requires current-run user confirmation; no blanket write mode exists.
 - [x] `node scripts/shared-instance/mcp-browser-session.mjs --check-evidence <device-flow-artifact>` exits 0 for a redacted fixture and rejects secret-bearing, wrong-role, non-HTTPS, loopback-intake, missing-MCP-handshake, missing-101, write-executed or uncleared-profile artifacts. Existing `--acceptance` and `--check-evidence` behavior remains green.
-- [ ] On the deployed public origin, the user opens the verification page while already signed in, approves the runner's displayed request, and the runner reaches their requested current session and completes a read-only page read plus cookie-authenticated WS 101; capture role/path/status/MCP handshake only, no secrets or user content. This specific run requires the user's active browser and is not executable by an unauthenticated worker（待外部）.
+- [x] On the deployed public origin, the user opens the verification page while already signed in, approves the runner's displayed request, and the runner reaches their requested current session and completes a read-only page read plus cookie-authenticated WS 101; capture role/path/status/MCP handshake only, no secrets or user content. This specific run requires the user's active browser and is not executable by an unauthenticated worker（待外部）.
 - [x] `node scripts/shared-instance/entry-audit.mjs --check`, `node scripts/shared-instance/security-audit.mjs --check`, `npm run typecheck`, and `git diff --check` all exit 0; existing role-bound handoff isolated acceptance remains green.
 
 ## DoD
 A developer starts the runner with a chosen public HTTPS origin and session path, then needs no SSH forwarding, browser-to-server loopback, pasted token, or two-minute timing race: they open the printed verification URI in their already-logged-in browser, enter the user code, see the origin/session/current role/read-only scope and approve, and the isolated headless Playwright MCP reaches that current session and opens a cookie-authenticated WebSocket as the same current role. Public access is read-only by default. All development security/role tests use throwaway DBs only, leave no persistent account, store only hashes for device secrets, and clean profiles/temp data after success or failure.
+
+## Evidence
+
+Live public-origin device-flow run, 2026-12-21, after deploying develop build `710d8178d36f`:
+
+- Command: `node scripts/shared-instance/mcp-browser-session.mjs --live --origin https://dev-yaleh-72f1.cloudpit.dev --session-path /session/8f5f8e6b-fc59-4e51-be91-e80a96234c92 --out /tmp/cloudpit-device-flow-live.json`
+- Runner output: `origin=https://dev-yaleh-72f1.cloudpit.dev role=owner session=/session/8f5f8e6b-fc59-4e51-be91-e80a96234c92 ws=101 polls=20 blocked=POST/PUT/PATCH/DELETE`; exit 0.
+- `node scripts/shared-instance/mcp-browser-session.mjs --check-evidence /tmp/cloudpit-device-flow-live.json` exit 0, `device-flow evidence ok: origin=https://dev-yaleh-72f1.cloudpit.dev role=owner session=/session/8f5f8e6b-fc59-4e51-be91-e80a96234c92 ws=101 transport=https-polling`.
+- Artifact SHA-256: `0698df28c7d42230caa675c3c3beda31b5fee6dde65d822f2345036bd7d4115a` (private runner output, not committed).
+- Readings: session page 200; `/api/shared-instance/session` 200 with `role=owner`; `/ws` upgraded 101 with no token query; `deviceFlow.transport=https-polling`, `loopbackIntake=false`, `sshTunnelRequired=false`, `approvedOnce=true`, `intervalMs=5000`; `readOnly.default=true`, `writesReachedHandler=0`, `executedWrites=[]`; real Playwright MCP stdio handshake with `browser_navigate` and `browser_evaluate`; isolated profile and temp root removed; `errors=null`.
+- The user approved the request in their already-signed-in browser; no SSH tunnel and no loopback intake were used.
 
 ## Touches
 - tasks/gap-shared-instance-mcp-device-flow.md
