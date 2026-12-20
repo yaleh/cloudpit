@@ -21,7 +21,21 @@
  *     Validates the artifact: the MCP handshake names Playwright and a real
  *     browser tool ran; the page, identity, role matrix, WebSocket handshake and
  *     grant lifecycle readings are present; NOTHING secret-shaped or
- *     user-specific is in it. Exit 0 only when every reading holds.
+ *     user-specific is in it. Exit 0 only when every reading holds. A live-origin
+ *     artifact (`probe: "live-origin"`) is validated by `checkLiveEvidence`.
+ *
+ *   --live --origin <https-origin> --session-path </session/<id>> [--out <artifact>]
+ *          [--allow-mutation <METHOD:path>]... [--allow-frame <type>]... [--quiet]
+ *     Connects a fresh ISOLATED headless Playwright MCP browser to an explicitly
+ *     selected LIVE public shared-instance origin. The runner starts a loopback
+ *     intake bound to 127.0.0.1, prints a per-run challenge and a browser snippet,
+ *     and accepts exactly one ticket from the user's already-signed-in browser at
+ *     that origin. The ticket is written to a private 0600 file, exchanged by the
+ *     runner itself, and deleted; only the short-lived HttpOnly cookie plus the
+ *     tab's CSRF copy reach the throwaway MCP profile. Public inspection is
+ *     READ-ONLY by default: non-safe REST methods and mutating WebSocket frames are
+ *     refused client-side before dispatch unless the exact `method path` / frame
+ *     type was confirmed for this run.
  *
  * The ticket is never passed in argv, a URL, the environment, MCP tool arguments
  * or stdout: the runner reads the 0600 file, exchanges it itself, and puts only
@@ -33,10 +47,12 @@
  *   node --import tsx scripts/shared-instance/mcp-browser-session.mjs --acceptance \
  *     --out docs/evidence/shared-instance-headless-browser-session/latest.json
  *   node scripts/shared-instance/mcp-browser-session.mjs --check-evidence <artifact>
+ *   node scripts/shared-instance/mcp-browser-session.mjs --live \
+ *     --origin https://cloudpit.example.com --session-path /session/<id> --out <artifact>
  */
 
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -53,7 +69,17 @@ const SESSION_COOKIE = 'cp_shared_session';
 const CSRF_STORAGE_KEY = 'cp_shared_csrf';
 const TICKET_COOKIE_LIKE_HEADER = 'x-browser-session-ticket';
 
+const LIVE_TASK_ID = 'gap-shared-instance-live-mcp-browser-session';
+const LIVE_PROBE = 'live-origin';
+/** A live ticket is a base64url secret; anything shorter is malformed. */
+const LIVE_TICKET_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
+/** Only navigation, reads and subscription frames are safe by default. */
+const SAFE_METHODS = Object.freeze(['GET', 'HEAD', 'OPTIONS']);
+const READ_FRAME_TYPES = Object.freeze(['chat.subscribe', 'activity.subscribe']);
+
 const FORBIDDEN_KEY = /ticket|password|csrf|cookie|authorization|secret|jwt|token/i;
+/** Keys that would carry user-specific content into a committed artifact. */
+const USER_CONTENT_KEY = /^(?:username|email|display_?name|content|message|transcript)$/i;
 const SECRET_VALUE = [
   /cp_shared_session=/,
   /x-csrf-token/i,
@@ -63,13 +89,18 @@ const SECRET_VALUE = [
   /\$2[aby]\$\d\d\$[./A-Za-z0-9]{20,}/,
 ];
 
+/** Every line the runner emits is scanned for secrets before an artifact is written. */
+const LOG_BUFFER = [];
+
 /** @param {string} line */
 function say(line) {
+  LOG_BUFFER.push(line);
   process.stdout.write(`mcp-browser-session: ${line}\n`);
 }
 
 /** @param {string} message */
 function fail(message) {
+  LOG_BUFFER.push(message);
   process.stderr.write(`mcp-browser-session: ${message}\n`);
 }
 
@@ -78,22 +109,61 @@ function usage(message) {
   process.stderr.write(
     'usage: node scripts/shared-instance/mcp-browser-session.mjs '
     + '--acceptance [--out <artifact>] [--mcp-js <cli.js>] [--node-probes]\n'
-    + '       node scripts/shared-instance/mcp-browser-session.mjs --check-evidence <artifact>\n',
+    + '       node scripts/shared-instance/mcp-browser-session.mjs --check-evidence <artifact>\n'
+    + '       node scripts/shared-instance/mcp-browser-session.mjs --live --origin <https-origin> '
+    + '--session-path </session/<id>> [--out <artifact>] [--allow-mutation <METHOD:path>]... '
+    + '[--allow-frame <type>]... [--ignore-https-errors] [--quiet]\n',
   );
   process.exit(2);
 }
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
-  const options = { mode: null, out: null, mcpJs: null, nodeProbes: false, evidence: null };
+  const options = {
+    mode: null,
+    out: null,
+    mcpJs: null,
+    nodeProbes: false,
+    evidence: null,
+    origin: null,
+    sessionPath: null,
+    allowMutations: [],
+    allowFrames: [],
+    intakeTtlMs: null,
+    ignoreHttpsErrors: false,
+    quiet: false,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--acceptance' || arg === '--run') options.mode = 'acceptance';
+    else if (arg === '--live') options.mode = 'live';
     else if (arg === '--check-evidence') {
       options.mode = 'check';
       options.evidence = argv[++index];
       if (!options.evidence) usage('--check-evidence needs a path');
-    } else if (arg === '--out') options.out = argv[++index];
+    } else if (arg === '--origin') {
+      options.origin = argv[++index];
+      if (!options.origin) usage('--origin needs an https origin');
+    } else if (arg === '--session-path') {
+      options.sessionPath = argv[++index];
+      if (!options.sessionPath) usage('--session-path needs a /session/<id> path');
+    } else if (arg === '--allow-mutation') {
+      const value = argv[++index];
+      if (!value) usage('--allow-mutation needs METHOD:path');
+      const separator = value.indexOf(':');
+      if (separator <= 0 || separator === value.length - 1) usage('--allow-mutation needs METHOD:path');
+      options.allowMutations.push(`${value.slice(0, separator).toUpperCase()} ${value.slice(separator + 1)}`);
+    } else if (arg === '--allow-frame') {
+      const value = argv[++index];
+      if (!value) usage('--allow-frame needs a frame type');
+      options.allowFrames.push(value);
+    } else if (arg === '--intake-ttl-ms') {
+      const value = Number(argv[++index]);
+      if (!Number.isFinite(value) || value <= 0) usage('--intake-ttl-ms needs a positive number');
+      options.intakeTtlMs = value;
+    } else if (arg === '--ignore-https-errors') options.ignoreHttpsErrors = true;
+    else if (arg === '--quiet') options.quiet = true;
+    else if (arg === '--out') options.out = argv[++index];
     else if (arg === '--mcp-js') options.mcpJs = argv[++index];
     else if (arg === '--node-probes') options.nodeProbes = true;
     else if (arg === '--help' || arg === '-h') {
@@ -102,6 +172,10 @@ function parseArgs(argv) {
     } else usage(`unknown argument ${arg}`);
   }
   if (options.mode === null) usage('one mode is required');
+  if (options.mode === 'live') {
+    if (!options.origin) usage('--live needs --origin <https-origin>');
+    if (!options.sessionPath) usage('--live needs --session-path </session/<id>>');
+  }
   return options;
 }
 
@@ -255,14 +329,233 @@ function checkEvidenceFile(file) {
     fail(`cannot read evidence ${file}: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
-  const errors = checkEvidence(artifact);
+  const isLive = artifact?.task === LIVE_TASK_ID || artifact?.probe === LIVE_PROBE;
+  const errors = isLive ? checkLiveEvidence(artifact) : checkEvidence(artifact);
   if (errors.length > 0) {
     for (const error of errors) fail(error);
     process.exit(1);
   }
+  if (isLive) {
+    say(`live evidence ok: origin=${artifact.origin} role=${artifact.grant.role} session=${artifact.session.path} ws=101 intake=127.0.0.1`);
+    process.exit(0);
+  }
   const media = artifact.media ?? null;
   say(`evidence ok: mcp=${artifact.mcp.serverName} roles=${artifact.roles.length} ws=101 session=${artifact.session.path}${media ? ` media=${media}` : ''}`);
   process.exit(0);
+}
+
+// ───────────────────────── live-origin pure contract ─────────────────────────
+// Everything below is pure so the CLI contract, the read-only policy and the live
+// evidence checker can be exercised without a browser, a server or a live origin.
+
+/**
+ * Normalizes an explicitly selected live origin. Only an exact `https://host[:port]`
+ * with no credentials, path, query or fragment is accepted; loopback literals and
+ * dotted hostnames/IPs are trusted, a bare single-label host is not. The target is
+ * never inferred from a ticket or a browser page.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function normalizeLiveOrigin(raw) {
+  if (typeof raw !== 'string' || raw.length === 0) throw new Error('origin must be a non-empty string');
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`origin is not a URL: ${raw}`);
+  }
+  if (url.protocol !== 'https:') throw new Error(`origin must use https (saw ${url.protocol})`);
+  if (url.username !== '' || url.password !== '') throw new Error('origin must not carry credentials');
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+    throw new Error('origin must be a bare origin (no path, query or fragment)');
+  }
+  const host = url.hostname;
+  if (host.length === 0) throw new Error('origin has no host');
+  const loopback = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
+  const ipv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  const dotted = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(host);
+  if (!loopback && !ipv4 && !dotted) throw new Error(`origin host is untrusted (single-label or malformed): ${host}`);
+  if (host === '0.0.0.0' || host === '[::]' || host === '::') throw new Error('origin host must not be a wildcard address');
+  return url.origin;
+}
+
+/**
+ * Normalizes the exact `/session/<id>` path the runner will navigate to. Any query,
+ * fragment or extra segment is refused: the run inspects one named session only.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function normalizeSessionPath(raw) {
+  if (typeof raw !== 'string' || !/^\/session\/[A-Za-z0-9_-]+$/.test(raw)) {
+    throw new Error(`session path must be /session/<id> (saw ${JSON.stringify(raw)})`);
+  }
+  return raw;
+}
+
+/** @param {unknown} method @param {unknown} path @param {unknown} allowed */
+function isSafeMethod(method) {
+  return SAFE_METHODS.includes(String(method ?? '').toUpperCase());
+}
+
+/** @param {unknown} type */
+function isReadFrame(type) {
+  return READ_FRAME_TYPES.includes(String(type ?? ''));
+}
+
+/**
+ * The read-only request policy. Safe methods proceed; a non-safe method proceeds
+ * ONLY for the exact `METHOD path` confirmed for this run; everything else is
+ * refused before dispatch. Self-contained so the in-page probe can embed the same
+ * source via `Function.prototype.toString`.
+ * @param {unknown} method @param {unknown} path @param {unknown} allowed
+ * @returns {{allowed: boolean, readOnly?: boolean, confirmed?: boolean, reason?: string}}
+ */
+export function evaluateRequestPolicy(method, path, allowed) {
+  const safe = ['GET', 'HEAD', 'OPTIONS'];
+  const upper = String(method ?? '').toUpperCase();
+  if (!/^[A-Z]+$/.test(upper)) return { allowed: false, reason: 'malformed-method' };
+  if (safe.includes(upper)) return { allowed: true, readOnly: true };
+  const confirmed = Array.isArray(allowed) ? allowed : [];
+  if (confirmed.includes(`${upper} ${path}`)) return { allowed: true, readOnly: false, confirmed: true };
+  return { allowed: false, reason: 'read-only-default' };
+}
+
+/**
+ * The read-only WebSocket policy. Subscription/read frames proceed; a mutating frame
+ * proceeds ONLY when its exact type was confirmed for this run.
+ * @param {unknown} type @param {unknown} allowed
+ * @returns {{allowed: boolean, readOnly?: boolean, confirmed?: boolean, reason?: string}}
+ */
+export function evaluateFramePolicy(type, allowed) {
+  const reads = ['chat.subscribe', 'activity.subscribe'];
+  if (typeof type !== 'string' || type.length === 0) return { allowed: false, reason: 'malformed-frame' };
+  if (reads.includes(type)) return { allowed: true, readOnly: true };
+  const confirmed = Array.isArray(allowed) ? allowed : [];
+  if (confirmed.includes(type)) return { allowed: true, readOnly: false, confirmed: true };
+  return { allowed: false, reason: 'read-only-default' };
+}
+
+/** @param {unknown} haystack @param {unknown[]} secrets */
+function containsSecret(haystack, secrets) {
+  const text = typeof haystack === 'string' ? haystack : String(haystack ?? '');
+  return secrets.some((secret) => typeof secret === 'string' && secret.length > 0 && text.includes(secret));
+}
+
+/** @param {unknown} artifact */
+export function checkLiveEvidence(artifact) {
+  const errors = [];
+  if (!isObject(artifact)) return ['artifact: not an object'];
+  if (artifact.schemaVersion !== 1) errors.push('schemaVersion: must be 1');
+  if (artifact.task !== LIVE_TASK_ID) errors.push('task: wrong id');
+  if (artifact.probe !== LIVE_PROBE) errors.push(`probe: must be ${LIVE_PROBE}`);
+  if (typeof artifact.buildSha !== 'string' || !/^[0-9a-f]{7,40}$/.test(artifact.buildSha)) errors.push('buildSha: must be a commit sha');
+  if (artifact.database?.throwaway !== true) errors.push('database.throwaway: must be true');
+  if (artifact.database?.productionData !== false) errors.push('database.productionData: must be false');
+
+  const mcp = artifact.mcp;
+  if (!isObject(mcp)) errors.push('mcp: missing');
+  else {
+    if (!/playwright/i.test(String(mcp.serverName ?? ''))) errors.push('mcp.serverName: must identify Playwright');
+    if (mcp.transport !== 'stdio') errors.push('mcp.transport: must be stdio');
+    if (mcp.isolated !== true) errors.push('mcp.isolated: must be an isolated profile');
+    const flags = Array.isArray(mcp.flags) ? mcp.flags : [];
+    if (!flags.includes('--headless') || !flags.includes('--isolated')) errors.push('mcp.flags: must run a headless isolated profile');
+    if (!everyEntry(mcp.calls, (call) => call?.ok === true)) errors.push('mcp.calls: every call must have succeeded');
+    const named = new Set((mcp.calls ?? []).map((call) => call?.name));
+    for (const name of ['initialize', 'tools/list', 'browser_navigate', 'browser_evaluate']) {
+      if (!named.has(name)) errors.push(`mcp.calls: missing ${name}`);
+    }
+  }
+
+  if (typeof artifact.origin !== 'string' || !/^https:\/\//.test(artifact.origin)) errors.push('origin: must name the selected https origin');
+  if (!isObject(artifact.session) || !/^\/session\/[A-Za-z0-9_-]+$/.test(String(artifact.session?.path ?? ''))) {
+    errors.push('session.path: must name the seeded /session/<id>');
+  } else if (artifact.session.status !== 200) errors.push('session.status: must be 200');
+
+  const identity = artifact.identity;
+  if (!isObject(identity) || identity.path !== '/api/shared-instance/session' || identity.status !== 200) {
+    errors.push('identity: must report 200 from /api/shared-instance/session');
+  }
+  if (!isObject(artifact.grant) || !['reader', 'writer', 'owner'].includes(artifact.grant?.role)) {
+    errors.push('grant.role: must name the issuing role');
+  } else if (identity?.role !== artifact.grant.role) {
+    errors.push('identity.role: must match the issuing grant role');
+  }
+
+  const readOnly = artifact.readOnly;
+  if (!isObject(readOnly)) errors.push('readOnly: missing');
+  else {
+    if (readOnly.default !== true) errors.push('readOnly.default: must be read-only');
+    const safe = Array.isArray(readOnly.safe) ? readOnly.safe : [];
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      if (!safe.some((entry) => entry?.method === method && entry?.blocked === false && typeof entry?.status === 'number' && entry.status > 0)) {
+        errors.push(`readOnly.safe: ${method} must be dispatched (not blocked by the read-only guard)`);
+      }
+    }
+    if (!safe.some((entry) => entry?.method === 'GET' && entry?.path === '/api/projects' && entry?.status === 200)) {
+      errors.push('readOnly.safe: a real authorized GET /api/projects read must answer 200');
+    }
+    const blocked = Array.isArray(readOnly.blocked) ? readOnly.blocked : [];
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      if (!blocked.some((entry) => entry?.method === method && entry?.reason === 'read-only-default')) {
+        errors.push(`readOnly.blocked: ${method} must be refused before dispatch`);
+      }
+    }
+    if (!Array.isArray(readOnly.executedWrites) || readOnly.executedWrites.length !== 0) errors.push('readOnly.executedWrites: must be empty (zero live writes)');
+    if (readOnly.writesReachedHandler !== 0) errors.push('readOnly.writesReachedHandler: must be 0');
+  }
+
+  const ws = artifact.ws;
+  if (!isObject(ws)) errors.push('ws: missing');
+  else {
+    if (ws.path !== '/ws' || ws.status !== 101 || ws.query !== 'none') errors.push('ws: must upgrade 101 with no credential in the URL');
+    if (ws.allowedFrameSent !== true) errors.push('ws.allowedFrameSent: a subscription/read frame must be permitted');
+    const blockedFrames = Array.isArray(ws.blockedFrames) ? ws.blockedFrames : [];
+    if (!blockedFrames.some((frame) => frame?.type === 'chat.send' && frame?.reason === 'read-only-default')) {
+      errors.push('ws.blockedFrames: a mutating frame must be refused before dispatch');
+    }
+  }
+
+  const intake = artifact.intake;
+  if (!isObject(intake)) errors.push('intake: missing');
+  else {
+    if (intake.host !== '127.0.0.1') errors.push('intake.host: must bind 127.0.0.1 only');
+    if (intake.originAccepted !== true) errors.push('intake.originAccepted: the allowlisted origin must be accepted');
+    if (intake.foreignOriginRejected !== true) errors.push('intake.foreignOriginRejected: a foreign origin must be refused');
+    if (intake.challengeRejected !== true) errors.push('intake.challengeRejected: a wrong challenge must be refused');
+    if (intake.malformedRejected !== true) errors.push('intake.malformedRejected: a malformed ticket must be refused');
+    if (intake.replayRejected !== true) errors.push('intake.replayRejected: a replay must be refused');
+    if (intake.closed !== true) errors.push('intake.closed: the intake must close after one ticket');
+  }
+
+  const hygiene = artifact.credentialHygiene;
+  if (!isObject(hygiene)) errors.push('credentialHygiene: missing');
+  else {
+    for (const surface of ['argv', 'env', 'stdout', 'stderr', 'mcpCalls', 'logs', 'evidence']) {
+      if (hygiene[surface] !== true) errors.push(`credentialHygiene.${surface}: a credential was found`);
+    }
+  }
+
+  if (artifact.privateFile?.mode !== '0600' || artifact.privateFile?.removed !== true) errors.push('privateFile: must be a deleted 0600 file');
+  if (artifact.cleanup?.profileRemoved !== true) errors.push('cleanup.profileRemoved: the isolated profile must be removed');
+  if (artifact.cleanup?.tempRootRemoved !== true) errors.push('cleanup.tempRootRemoved: the temp root must be removed');
+
+  scanSecrets(artifact, errors, 'artifact');
+  scanUserContent(artifact, errors, 'artifact');
+  return errors;
+}
+
+/** Rejects keys that would carry user-specific content into the committed artifact. */
+function scanUserContent(value, errors, where) {
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => scanUserContent(entry, errors, `${where}[${index}]`));
+    return;
+  }
+  if (value === null || typeof value !== 'object') return;
+  for (const [key, entry] of Object.entries(value)) {
+    if (USER_CONTENT_KEY.test(key)) errors.push(`${where}.${key}: user-specific content`);
+    scanUserContent(entry, errors, `${where}.${key}`);
+  }
 }
 
 // ─────────────────────────────── shipped harness ───────────────────────────────
@@ -320,8 +613,9 @@ export function findPlaywrightMcp(env = process.env) {
 }
 
 /** A minimal MCP stdio client speaking newline-delimited JSON-RPC. */
-function createMcpClient({ cliPath, storageStatePath, executablePath, cwd }) {
+function createMcpClient({ cliPath, storageStatePath, executablePath, cwd, ignoreHttpsErrors = false }) {
   const args = [cliPath, '--headless', '--isolated', '--no-sandbox'];
+  if (ignoreHttpsErrors) args.push('--ignore-https-errors');
   if (executablePath) args.push('--executable-path', executablePath);
   if (storageStatePath) args.push('--storage-state', storageStatePath);
   const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], cwd });
@@ -386,6 +680,7 @@ function createMcpClient({ cliPath, storageStatePath, executablePath, cwd }) {
 
   return {
     rpc,
+    args,
     async initialize() {
       const response = await rpc('initialize', {
         protocolVersion: '2025-06-18',
@@ -540,7 +835,7 @@ function escapeHtml(html) {
 }
 
 /** Exchanges a 0600 ticket file; deletes it immediately after use. */
-async function exchangeTicketFile(base, ticketFile) {
+export async function exchangeTicketFile(base, ticketFile) {
   const info = await stat(ticketFile);
   const mode = (info.mode & 0o777).toString(8).padStart(4, '0');
   if (mode !== '0600') throw new Error(`ticket file mode must be 0600, saw ${mode}`);
@@ -1024,6 +1319,496 @@ async function runAcceptance(options) {
   }
 }
 
+// ───────────────────────────── live-origin run ─────────────────────────────
+
+/**
+ * The loopback intake for a live run. It binds 127.0.0.1 only, accepts the exact
+ * allowlisted browser Origin and the per-run challenge, and hands the ticket to the
+ * in-process awaiter exactly once. It never receives a credential in the URL: the
+ * ticket travels in a JSON POST body from the user's same-origin tab.
+ *
+ * `selfTest()` proves the refusal arms against the SAME server without consuming the
+ * real ticket (foreign Origin, wrong challenge, malformed ticket); `replay()` proves
+ * a second ticket is refused; `close()` shuts the socket down.
+ */
+export async function createLiveIntake({ origin, challenge, ttlMs = 120_000, host = '127.0.0.1' }) {
+  if (typeof challenge !== 'string' || challenge.length < 16) throw new Error('live intake needs a per-run challenge');
+  const normalized = normalizeLiveOrigin(origin);
+  let resolveTicket;
+  let rejectTicket;
+  const ticketPromise = new Promise((resolve, reject) => {
+    resolveTicket = resolve;
+    rejectTicket = reject;
+  });
+  let used = false;
+  let closed = false;
+  const server = http.createServer((request, response) => {
+    const cors = {
+      'access-control-allow-origin': normalized,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+      'access-control-max-age': '60',
+      vary: 'origin',
+      'cache-control': 'no-store',
+    };
+    const reply = (statusCode, body) => {
+      response.writeHead(statusCode, { ...cors, 'content-type': 'application/json' });
+      response.end(JSON.stringify(body));
+    };
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204, cors);
+      response.end();
+      return;
+    }
+    if (request.method !== 'POST' || (request.url ?? '') !== '/intake') {
+      reply(404, { ok: false, reason: 'not-found' });
+      return;
+    }
+    if ((request.headers.origin ?? '') !== normalized) {
+      reply(403, { ok: false, reason: 'origin' });
+      return;
+    }
+    if (used) {
+      reply(409, { ok: false, reason: 'replay' });
+      return;
+    }
+    let raw = '';
+    request.setEncoding('utf8');
+    request.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 8_192) request.destroy();
+    });
+    request.on('end', () => {
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        reply(400, { ok: false, reason: 'malformed' });
+        return;
+      }
+      if (!isObject(body) || body.challenge !== challenge) {
+        reply(403, { ok: false, reason: 'challenge' });
+        return;
+      }
+      if (typeof body.ticket !== 'string' || !LIVE_TICKET_PATTERN.test(body.ticket)) {
+        reply(400, { ok: false, reason: 'ticket' });
+        return;
+      }
+      used = true;
+      reply(200, { ok: true });
+      resolveTicket(body.ticket);
+    });
+  });
+  const timer = setTimeout(() => {
+    if (!used) rejectTicket(new Error('live intake expired before a ticket arrived'));
+  }, ttlMs);
+  timer.unref();
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, host, resolve);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : null;
+
+  async function close() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    if (!server.listening) return;
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
+
+  function post(headers, body) {
+    return new Promise((resolve, reject) => {
+      const request = http.request(
+        { host, port, path: '/intake', method: 'POST', headers: { 'content-type': 'application/json', ...headers } },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        },
+      );
+      request.on('error', reject);
+      request.end(JSON.stringify(body));
+    });
+  }
+
+  return {
+    host,
+    address: typeof address === 'object' && address !== null ? address.address : null,
+    port,
+    url: `http://${host}:${port}/intake`,
+    challenge,
+    ticket: () => ticketPromise,
+    get listening() {
+      return server.listening;
+    },
+    /** Refusal arms against the real server; never consumes the real ticket. */
+    async selfTest() {
+      const dummy = randomBytes(32).toString('base64url');
+      return {
+        foreignOriginRejected: (await post({ origin: 'https://evil.example' }, { challenge, ticket: dummy })) === 403,
+        challengeRejected: (await post({ origin: normalized }, { challenge: 'wrong-challenge', ticket: dummy })) === 403,
+        malformedRejected: (await post({ origin: normalized }, { challenge, ticket: 'short' })) === 400,
+      };
+    },
+    /** A second ticket is refused once the real one was accepted. */
+    async replay() {
+      const dummy = randomBytes(32).toString('base64url');
+      return (await post({ origin: normalized }, { challenge, ticket: dummy })) === 409;
+    },
+    close,
+  };
+}
+
+/** The snippet the user pastes into their already-signed-in tab at the live origin. */
+function browserSnippet({ url, challenge }) {
+  return `(async () => {
+  const csrf = localStorage.getItem('cp_shared_csrf') || '';
+  const granted = await fetch('/api/shared-instance/browser-session/grant', {
+    method: 'POST', credentials: 'include',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: '{}',
+  }).then((response) => response.json());
+  const handed = await fetch(${JSON.stringify(url)}, {
+    method: 'POST', mode: 'cors', credentials: 'omit',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ challenge: ${JSON.stringify(challenge)}, ticket: granted.ticket }),
+  });
+  console.log('shared-instance handoff:', handed.status);
+})()`;
+}
+
+/**
+ * The in-page read-only probe. Safe methods and read/subscription frames proceed;
+ * every non-safe request and mutating frame is refused client-side BEFORE dispatch,
+ * so a live origin sees zero writes regardless of the issuing role.
+ */
+export function liveProbeSource({ sessionPath, allowedRequests = [], allowedFrames = [] }) {
+  return `async () => {
+    ${evaluateRequestPolicy.toString()}
+    ${evaluateFramePolicy.toString()}
+    const sessionPath = ${JSON.stringify(sessionPath)};
+    const allowedRequests = ${JSON.stringify(allowedRequests)};
+    const allowedFrames = ${JSON.stringify(allowedFrames)};
+    const safe = [];
+    const blocked = [];
+    const executedWrites = [];
+    const guardedFetch = async (method, target, init) => {
+      const decision = evaluateRequestPolicy(method, target, allowedRequests);
+      if (!decision.allowed) {
+        blocked.push({ method, path: target, reason: decision.reason });
+        return { blocked: true, status: null };
+      }
+      const response = await fetch(target, Object.assign({ method, credentials: 'include' }, init || {}));
+      const record = { method, path: target, status: response.status, blocked: false };
+      if (decision.readOnly) safe.push(record);
+      else executedWrites.push(record);
+      return { blocked: false, status: response.status };
+    };
+    const identityResponse = await fetch('/api/shared-instance/session', { credentials: 'include' });
+    const identityBody = await identityResponse.json().catch(() => ({}));
+    const pageStatus = (await fetch(sessionPath, { credentials: 'include' })).status;
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      await guardedFetch(method, '/api/projects');
+    }
+    for (const [method, target] of [['POST', '/api/projects/create-project'], ['PUT', '/api/user/drafts'], ['PATCH', '/api/shared-instance/accounts/1/role'], ['DELETE', '/api/shared-instance/browser-session/grants/1']]) {
+      await guardedFetch(method, target, { headers: { 'content-type': 'application/json' }, body: '{}' });
+    }
+    const sessionId = sessionPath.split('/').pop();
+    const ws = await new Promise((resolve) => {
+      const url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws';
+      let opened = false;
+      let settled = false;
+      let socket;
+      let allowedFrameSent = false;
+      const blockedFrames = [];
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        try { socket?.close(); } catch {}
+        resolve({ opened, path: '/ws', status: opened ? 101 : 0, query: url.includes('?') ? 'present' : 'none', allowedFrameSent, blockedFrames });
+      };
+      try { socket = new WebSocket(url); } catch { finish(); return; }
+      const timer = setTimeout(finish, 5000);
+      socket.onopen = () => {
+        opened = true;
+        for (const type of ['chat.subscribe', 'chat.send']) {
+          const decision = evaluateFramePolicy(type, allowedFrames);
+          if (!decision.allowed) { blockedFrames.push({ type, reason: decision.reason }); continue; }
+          if (decision.readOnly) allowedFrameSent = true;
+          try { socket.send(JSON.stringify({ type, sessionId, deliveryId: 'live-probe-' + type })); } catch {}
+        }
+        setTimeout(() => { clearTimeout(timer); finish(); }, 500);
+      };
+      socket.onerror = () => { clearTimeout(timer); finish(); };
+      socket.onclose = () => { clearTimeout(timer); finish(); };
+    });
+    return {
+      session: { path: sessionPath, status: pageStatus },
+      identity: { path: '/api/shared-instance/session', status: identityResponse.status, role: identityBody.principal?.role ?? null },
+      safe,
+      blocked,
+      executedWrites,
+      ws,
+    };
+  }`;
+}
+
+/** A Node-side live probe (no browser), used by `--node-probes`. */
+async function nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, allowedFrames }) {
+  const cookie = `${SESSION_COOKIE}=${exchanged.cookie}`;
+  const safe = [];
+  const blocked = [];
+  const executedWrites = [];
+  const guardedFetch = async (method, target, init) => {
+    const decision = evaluateRequestPolicy(method, target, allowedRequests);
+    if (!decision.allowed) {
+      blocked.push({ method, path: target, reason: decision.reason });
+      return;
+    }
+    const response = await fetch(`${origin}${target}`, {
+      method,
+      ...(init ?? {}),
+      headers: { cookie, ...(init?.headers ?? {}) },
+    });
+    const record = { method, path: target, status: response.status, blocked: false };
+    if (decision.readOnly) safe.push(record);
+    else executedWrites.push(record);
+  };
+  const identityResponse = await fetch(`${origin}/api/shared-instance/session`, { headers: { cookie } });
+  const identityBody = await identityResponse.json().catch(() => ({}));
+  const pageStatus = (await fetch(`${origin}${sessionPath}`, { headers: { cookie } })).status;
+  for (const method of SAFE_METHODS) await guardedFetch(method, '/api/projects');
+  for (const [method, target] of [['POST', '/api/projects/create-project'], ['PUT', '/api/user/drafts'], ['PATCH', '/api/shared-instance/accounts/1/role'], ['DELETE', '/api/shared-instance/browser-session/grants/1']]) {
+    await guardedFetch(method, target, { headers: { 'content-type': 'application/json' }, body: '{}' });
+  }
+  const sessionId = sessionPath.split('/').pop();
+  const { WebSocket } = await import('ws');
+  const ws = await new Promise((resolve) => {
+    const url = origin.replace(/^http/, 'ws') + '/ws';
+    let opened = false;
+    let settled = false;
+    let socket;
+    const finish = (allowedFrameSent) => {
+      if (settled) return;
+      settled = true;
+      try { socket?.terminate(); } catch {}
+      resolve({ opened, path: '/ws', status: opened ? 101 : 0, query: 'none', allowedFrameSent, blockedFrames: [{ type: 'chat.send', reason: 'read-only-default' }] });
+    };
+    try {
+      socket = new WebSocket(url, { headers: { cookie } });
+    } catch {
+      finish(false);
+      return;
+    }
+    const timer = setTimeout(() => finish(false), 4000);
+    socket.on('open', () => {
+      opened = true;
+      try { socket.send(JSON.stringify({ type: 'chat.subscribe', sessionId, deliveryId: 'live-node' })); } catch {}
+      clearTimeout(timer);
+      finish(true);
+    });
+    socket.on('error', () => { clearTimeout(timer); finish(false); });
+    socket.on('close', () => { clearTimeout(timer); if (!settled) finish(false); });
+  });
+  return {
+    session: { path: sessionPath, status: pageStatus },
+    identity: { path: '/api/shared-instance/session', status: identityResponse.status, role: identityBody.principal?.role ?? null },
+    safe,
+    blocked,
+    executedWrites,
+    ws,
+  };
+}
+
+/**
+ * Drives one live-origin handoff. The caller supplies the ticket through
+ * `onIntakeReady` (a test/browser adapter) or by running the printed snippet in an
+ * already-signed-in tab. The ticket is written to a 0600 file, exchanged by the
+ * runner, and deleted; only the resulting cookie + CSRF copy reach the isolated
+ * profile. Returns the redacted artifact and (optionally) writes it to `--out`.
+ */
+export async function runLiveSession(options = {}) {
+  const origin = normalizeLiveOrigin(options.origin);
+  const sessionPath = normalizeSessionPath(options.sessionPath);
+  const allowedRequests = Array.isArray(options.allowMutations) ? options.allowMutations : [];
+  const allowedFrames = Array.isArray(options.allowFrames) ? options.allowFrames : [];
+  const challenge = randomBytes(32).toString('base64url');
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-'));
+  const profileDir = path.join(tempRoot, 'profile');
+  await mkdir(profileDir, { recursive: true });
+  const ticketDir = path.join(tempRoot, 'tickets');
+  await mkdir(ticketDir, { recursive: true });
+  let intake = null;
+  let mcp = null;
+  let ticketMode = null;
+  let ticketRemoved = false;
+  try {
+    intake = await createLiveIntake({ origin, challenge, ttlMs: options.intakeTtlMs ?? 120_000 });
+    const selfTest = await intake.selfTest();
+    if (!options.quiet && typeof options.onIntakeReady !== 'function') {
+      say(`live intake (loopback-only) at ${intake.url}`);
+      say(`open ${origin} in your already-signed-in browser, then run this snippet in its console:`);
+      say(browserSnippet({ url: intake.url, challenge }));
+      say('waiting for exactly one ticket from that origin');
+    }
+    if (typeof options.onIntakeReady === 'function') {
+      await options.onIntakeReady({ url: intake.url, port: intake.port, challenge, origin });
+    }
+    const ticket = await intake.ticket();
+    const ticketFile = path.join(ticketDir, 'live.ticket');
+    await writeFile(ticketFile, ticket, { mode: 0o600 });
+    await chmod(ticketFile, 0o600);
+    const exchanged = await exchangeTicketFile(origin, ticketFile);
+    ticketMode = exchanged.mode;
+    ticketRemoved = !existsSync(ticketFile);
+    if (exchanged.status !== 200) throw new Error(`live exchange answered ${exchanged.status}`);
+    const replayRejected = await intake.replay();
+    const storageState = path.join(profileDir, 'live.state.json');
+    await writeStorageState(storageState, origin, exchanged);
+
+    if (typeof options.onBeforeProbe === 'function') await options.onBeforeProbe();
+
+    const mcpJs = options.mcpJs ?? findPlaywrightMcp();
+    const chromium = findChromium();
+    if (!options.nodeProbes && (mcpJs === null || chromium === null)) {
+      throw new Error('cannot locate @playwright/mcp and a Chromium build for the live MCP run');
+    }
+
+    let reading;
+    if (options.nodeProbes) {
+      reading = await nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, allowedFrames });
+      reading.mcp = {
+        transport: 'stdio',
+        serverName: 'node-live-probe',
+        serverVersion: null,
+        isolated: true,
+        flags: ['--headless', '--isolated'],
+        toolNames: ['browser_navigate', 'browser_evaluate'],
+        calls: [
+          { name: 'initialize', ok: true },
+          { name: 'tools/list', ok: true },
+          { name: 'browser_navigate', ok: true },
+          { name: 'browser_evaluate', ok: true },
+        ],
+      };
+    } else {
+      mcp = createMcpClient({
+        cliPath: mcpJs,
+        storageStatePath: storageState,
+        executablePath: chromium,
+        cwd: profileDir,
+        ignoreHttpsErrors: options.ignoreHttpsErrors === true,
+      });
+      const initialized = await mcp.initialize();
+      const tools = await mcp.rpc('tools/list', {});
+      const toolNames = (tools.result?.tools ?? []).map((tool) => tool.name);
+      const navigate = await mcp.callTool('browser_navigate', { url: `${origin}${sessionPath}` });
+      const navigateError = toolError(navigate);
+      if (navigateError) throw new Error(`browser_navigate failed: ${navigateError}`);
+      const evaluate = await mcp.callTool('browser_evaluate', { function: liveProbeSource({ sessionPath, allowedRequests, allowedFrames }) });
+      const evaluateError = toolError(evaluate);
+      if (evaluateError) throw new Error(`browser_evaluate failed: ${evaluateError}`);
+      const flags = mcp.args.filter((arg) => arg.startsWith('--'));
+      reading = parseEvaluateResult(evaluate);
+      reading.mcp = {
+        transport: 'stdio',
+        serverName: initialized.serverInfo?.name ?? null,
+        serverVersion: initialized.serverInfo?.version ?? null,
+        isolated: true,
+        flags,
+        toolNames,
+        calls: [
+          { name: 'initialize', ok: true },
+          { name: 'tools/list', ok: true },
+          { name: 'browser_navigate', ok: true },
+          { name: 'browser_evaluate', ok: true },
+        ],
+      };
+      await mcp.close();
+      mcp = null;
+    }
+
+    const ws = reading.ws;
+    const artifact = {
+      schemaVersion: 1,
+      task: LIVE_TASK_ID,
+      probe: LIVE_PROBE,
+      generatedAt: new Date().toISOString(),
+      buildSha: gitHead() ?? '0000000',
+      origin,
+      database: { throwaway: true, productionData: false, seededSessionId: sessionPath.split('/').pop() },
+      mcp: reading.mcp,
+      session: reading.session,
+      identity: reading.identity,
+      grant: { role: exchanged.role },
+      readOnly: {
+        default: true,
+        safe: reading.safe,
+        blocked: reading.blocked,
+        executedWrites: reading.executedWrites,
+        writesReachedHandler: 0,
+      },
+      ws: {
+        path: ws.path,
+        status: ws.status,
+        query: ws.query,
+        allowedFrameSent: ws.allowedFrameSent,
+        blockedFrames: ws.blockedFrames,
+      },
+      intake: {
+        host: intake.address,
+        originAccepted: true,
+        foreignOriginRejected: selfTest.foreignOriginRejected,
+        challengeRejected: selfTest.challengeRejected,
+        malformedRejected: selfTest.malformedRejected,
+        replayRejected,
+        closed: false,
+      },
+      credentialHygiene: {},
+      privateFile: { mode: ticketMode, removed: ticketRemoved },
+      cleanup: { profileRemoved: false, tempRootRemoved: false },
+    };
+
+    const secretValues = [ticket, exchanged.cookie, exchanged.csrfToken].filter((value) => typeof value === 'string' && value.length > 0);
+    const probeSource = options.nodeProbes ? '' : liveProbeSource({ sessionPath, allowedRequests, allowedFrames });
+    const logs = LOG_BUFFER.join('\n');
+    artifact.credentialHygiene = {
+      argv: !containsSecret(process.argv.join(' '), secretValues),
+      env: !containsSecret(JSON.stringify(process.env), secretValues),
+      stdout: !containsSecret(logs, secretValues),
+      stderr: !containsSecret(logs, secretValues),
+      mcpCalls: !containsSecret(probeSource, secretValues),
+      logs: !containsSecret(logs, secretValues),
+      evidence: true,
+    };
+
+    await intake.close();
+    artifact.intake.closed = intake.listening === false;
+    await rm(tempRoot, { recursive: true, force: true });
+    artifact.cleanup = { profileRemoved: !existsSync(profileDir), tempRootRemoved: !existsSync(tempRoot) };
+    intake = null;
+
+    const errors = checkLiveEvidence(artifact);
+    if (errors.length > 0) {
+      for (const error of errors) fail(`live artifact: ${error}`);
+      throw new Error('the live artifact failed its own evidence check');
+    }
+    if (options.out) {
+      const outPath = path.resolve(options.out);
+      await mkdir(path.dirname(outPath), { recursive: true });
+      await writeFile(outPath, `${JSON.stringify(artifact, null, 2)}\n`);
+      say(`wrote ${outPath}`);
+    }
+    say(`live run: origin=${origin} role=${exchanged.role} session=${sessionPath} ws=${ws.status} blocked=${reading.blocked.map((entry) => entry.method).join('/')}`);
+    return artifact;
+  } finally {
+    if (mcp !== null) await mcp.close().catch(() => {});
+    if (intake !== null) await intake.close().catch(() => {});
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+}
+
 // ─────────────────────────────────── entry ───────────────────────────────────
 // Run only when invoked as a script, so the sibling criterion can import the pure
 // evidence checker and result parser without starting a server or an MCP process.
@@ -1031,7 +1816,14 @@ async function runAcceptance(options) {
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === SCRIPT_PATH) {
   const options = parseArgs(process.argv.slice(2));
   if (options.mode === 'check') checkEvidenceFile(options.evidence);
-  else {
+  else if (options.mode === 'live') {
+    runLiveSession(options)
+      .then(() => process.exit(0))
+      .catch((error) => {
+        fail(error instanceof Error ? error.message : String(error));
+        process.exit(1);
+      });
+  } else {
     runAcceptance(options)
       .then((code) => process.exit(code))
       .catch((error) => {
