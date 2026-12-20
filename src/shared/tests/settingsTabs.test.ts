@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+
+import { test } from 'vitest';
+
+import {
+  SETTINGS_MAIN_TABS,
+  isSettingsMainTab,
+  visibleSettingsTabs,
+} from '@/shared/constants';
+import {
+  resolveSharedInstanceAccess,
+  type SharedInstanceAccess,
+} from '@/shared/context/SharedInstanceAccessContext';
+
+/**
+ * The one settings-tab registry.
+ *
+ * Before this task the same tab list was re-declared four times: `SETTINGS_MAIN_TABS`
+ * (10 entries, no longer rendered), the sidebar's `NAV_ITEMS` + `OWNER_NAV_ITEM` (16 + 1),
+ * `useSettingsController`'s `KNOWN_MAIN_TABS` (13, silently dropping account/voice/
+ * diagnostics/sharedInstanceUsers deep links) and `READER_SETTINGS_TABS` (4). The
+ * criteria below pin the registry as the single source: its order is the sidebar's
+ * visible order, and one `visibleSettingsTabs` derivation answers all four access modes.
+ */
+
+/** The visible order named by the task, which must equal the pre-task sidebar order. */
+const EXPECTED_ORDER = [
+  'agents',
+  'appearance',
+  'thisDevice',
+  'account',
+  'git',
+  'api',
+  'remoteAccess',
+  'voice',
+  'tasks',
+  'inference',
+  'cockpit',
+  'browser',
+  'plugins',
+  'notifications',
+  'about',
+  'diagnostics',
+  'sharedInstanceUsers',
+];
+
+const GROUPS = new Set(['models', 'personal', 'access', 'tools', 'system']);
+
+const SINGLE_USER = resolveSharedInstanceAccess('single-user', null);
+const SHARED_WRITER = resolveSharedInstanceAccess('shared-instance', 'writer');
+const SHARED_OWNER = resolveSharedInstanceAccess('shared-instance', 'owner');
+const SHARED_READER = resolveSharedInstanceAccess('shared-instance', 'reader');
+
+function visibleIds(access: SharedInstanceAccess): string[] {
+  return visibleSettingsTabs({
+    readOnly: access.readOnly,
+    canManageAccounts: access.canManageAccounts,
+  }).map((tab) => tab.id);
+}
+
+test('the registry has exactly the 17 registered ids, in the shipped order', () => {
+  const ids = SETTINGS_MAIN_TABS.map((tab) => tab.id);
+  assert.deepEqual(ids, EXPECTED_ORDER);
+  assert.equal(ids.length, 17);
+  assert.equal(new Set(ids).size, 17, `ids must be unique; got ${JSON.stringify(ids)}`);
+});
+
+test('every registry entry carries non-empty label/keywords metadata in a declared group', () => {
+  for (const tab of SETTINGS_MAIN_TABS) {
+    assert.equal(typeof tab.labelKey, 'string', `${tab.id} labelKey`);
+    assert.ok(tab.labelKey.length > 0, `${tab.id} must carry a non-empty labelKey`);
+    assert.equal(typeof tab.defaultLabel, 'string', `${tab.id} defaultLabel`);
+    assert.ok(tab.defaultLabel.length > 0, `${tab.id} must carry a non-empty defaultLabel`);
+    assert.equal(typeof tab.keywords, 'string', `${tab.id} keywords`);
+    assert.ok(tab.keywords.length > 0, `${tab.id} must carry non-empty keywords`);
+    assert.ok(typeof tab.icon === 'function' || typeof tab.icon === 'object', `${tab.id} icon`);
+    assert.ok(GROUPS.has(tab.group), `${tab.id} has an undeclared group ${String(tab.group)}`);
+  }
+});
+
+test('readerAllowed is exactly appearance/account/thisDevice/about', () => {
+  const readerAllowed = SETTINGS_MAIN_TABS.filter((tab) => tab.readerAllowed).map((tab) => tab.id);
+  assert.deepEqual(
+    [...readerAllowed].sort(),
+    ['about', 'account', 'appearance', 'thisDevice'],
+  );
+});
+
+test('ownerOnly is exactly sharedInstanceUsers', () => {
+  const ownerOnly = SETTINGS_MAIN_TABS.filter((tab) => tab.ownerOnly).map((tab) => tab.id);
+  assert.deepEqual(ownerOnly, ['sharedInstanceUsers']);
+});
+
+test('visibleSettingsTabs answers every access mode: 16 / 16 / 17 / 4', () => {
+  assert.equal(visibleIds(SINGLE_USER).length, 16, 'single-user sees every non-owner tab');
+  assert.equal(visibleIds(SHARED_WRITER).length, 16, 'a shared writer sees every non-owner tab');
+  assert.equal(visibleIds(SHARED_OWNER).length, 17, 'an owner sees the owner-only tab too');
+  assert.equal(visibleIds(SHARED_READER).length, 4, 'a reader sees only readerAllowed tabs');
+
+  assert.ok(!visibleIds(SINGLE_USER).includes('sharedInstanceUsers'));
+  assert.ok(!visibleIds(SHARED_WRITER).includes('sharedInstanceUsers'));
+  assert.ok(visibleIds(SHARED_OWNER).includes('sharedInstanceUsers'));
+  assert.deepEqual(
+    [...visibleIds(SHARED_READER)].sort(),
+    ['about', 'account', 'appearance', 'thisDevice'],
+  );
+});
+
+test('isSettingsMainTab accepts the 17 registered ids and rejects legacy/unknown values', () => {
+  for (const id of EXPECTED_ORDER) {
+    assert.equal(isSettingsMainTab(id), true, `${id} must be a registered settings tab`);
+  }
+  assert.equal(isSettingsMainTab('tools'), false, 'legacy "tools" is not a registry id');
+  assert.equal(isSettingsMainTab('nonsense'), false);
+  assert.equal(isSettingsMainTab(''), false);
+});

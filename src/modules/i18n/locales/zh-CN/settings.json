@@ -1023,7 +1023,7 @@
     }
   },
   "sharedInstanceReader": {
-    "readOnlyNotice": "只读访问：仅可使用外观、本设备与关于设置。",
+    "readOnlyNotice": "只读访问：仅可使用外观、本设备、Account 与关于设置。",
     "tabs": {
       "appearance": "外观",
       "thisDevice": "本设备",

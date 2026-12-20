@@ -1315,7 +1315,7 @@
     }
   },
   "sharedInstanceReader": {
-    "readOnlyNotice": "Read-only access: only appearance, device and about settings are available.",
+    "readOnlyNotice": "Read-only access: only appearance, device, Account and about settings are available.",
     "tabs": {
       "appearance": "Appearance",
       "thisDevice": "This device",

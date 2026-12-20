@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ProviderLoginModal } from '@/modules/provider-auth';
-import { useAuth } from '@/modules/auth';
 import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab';
 import { Button } from '@/shared/ui';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
@@ -38,9 +37,11 @@ type DesktopNotificationsState = { enabled: boolean; supported: boolean; connect
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
-  const { sharedInstance, sharedInstanceRole } = useAuth();
+  // The shared-instance access reading, not a second Owner derivation: `canManageAccounts`
+  // is the same value the sidebar and command palette use to decide visibility.
+  const access = useSharedInstanceAccess();
   // UI hiding is convenience, not authorization: the server gate still refuses a Writer/Reader with 403.
-  const canManageSharedInstanceUsers = sharedInstance && sharedInstanceRole === 'owner';
+  const canManageSharedInstanceUsers = access.canManageAccounts;
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
       ? null
@@ -84,7 +85,6 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
   // A shared-instance Reader may only land on a tab that cannot write server state;
   // the sidebar offers just those, and a deep-linked write tab is clamped here too.
-  const access = useSharedInstanceAccess();
   useEffect(() => {
     if (access.readOnly && !(READER_SETTINGS_TABS as readonly string[]).includes(activeTab)) {
       setActiveTab('about');

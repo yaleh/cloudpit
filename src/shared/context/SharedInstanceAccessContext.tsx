@@ -24,6 +24,9 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import type { SettingsMainTab } from '@/shared/types';
+
 /** The three local roles, matching the server contract's `ROLES`. */
 export const SHARED_INSTANCE_ROLES = ['reader', 'writer', 'owner'] as const;
 export type SharedInstanceRole = (typeof SHARED_INSTANCE_ROLES)[number];
@@ -68,12 +71,16 @@ export function resolveSharedInstanceAccess(
 }
 
 /**
- * Settings a Reader may still open: local appearance, product information and the
- * Reader's OWN password. Changing your own credentials is a local identity operation,
- * not a server project write, so the server route accepts every authenticated role;
- * every other write tab stays closed.
+ * Settings a Reader may still open: local appearance, product information, device
+ * settings and the Reader's OWN password. Changing your own credentials is a local
+ * identity operation, not a server project write, so the server route accepts every
+ * authenticated role; every other write tab stays closed.
+ *
+ * Derived from the one settings registry (`readerAllowed`), not a second list.
  */
-export const READER_SETTINGS_TABS = ['appearance', 'account', 'thisDevice', 'about'] as const;
+export const READER_SETTINGS_TABS: SettingsMainTab[] = SETTINGS_MAIN_TABS
+  .filter((tab) => tab.readerAllowed)
+  .map((tab) => tab.id);
 
 const SINGLE_USER_ACCESS = resolveSharedInstanceAccess('single-user', null);
 
