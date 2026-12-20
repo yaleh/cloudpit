@@ -10,7 +10,7 @@ import {
   resolveSharedInstanceAccess,
   type SharedInstanceAccess,
 } from '@/shared/context/SharedInstanceAccessContext';
-import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import { SETTINGS_MAIN_TABS } from '@/shared/settingsTabRegistry';
 
 /**
  * The command palette's settings group is the same registry the sidebar renders.

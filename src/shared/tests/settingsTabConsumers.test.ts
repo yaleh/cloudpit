@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { test } from 'vitest';
 
-import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import { SETTINGS_MAIN_TABS } from '@/shared/settingsTabRegistry';
 
 /**
  * Every literal settings id consumed OUTSIDE the registry must still be one of the
@@ -92,7 +92,7 @@ test('the e2e selectors, docs capture plan and deep-link literals were not renam
     'utf8',
   );
   assert.ok(
-    factReaders.includes("readText(root, 'src/shared/constants.ts')"),
+    factReaders.includes("readText(root, 'src/shared/settingsTabRegistry.ts')"),
     'the docs settings-id reader must read the one registry, not the sidebar',
   );
 });

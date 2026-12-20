@@ -24,7 +24,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import { SETTINGS_MAIN_TABS } from '@/shared/settingsTabRegistry';
 import type { SettingsMainTab } from '@/shared/types';
 
 /** The three local roles, matching the server contract's `ROLES`. */

@@ -6,7 +6,7 @@ import {
   SETTINGS_MAIN_TABS,
   isSettingsMainTab,
   visibleSettingsTabs,
-} from '@/shared/constants';
+} from '@/shared/settingsTabRegistry';
 import {
   resolveSharedInstanceAccess,
   type SharedInstanceAccess,

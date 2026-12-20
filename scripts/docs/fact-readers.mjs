@@ -68,9 +68,9 @@ export function readPackageVersion(root) {
 
 /** @param {string} root @returns {string[]} */
 export function readSettingsIds(root) {
-  // The settings tab list lives in the shared registry the sidebar and command palette
-  // render (previously a second list in SettingsSidebar.tsx); one reader, one source.
-  return uniqueMatches(readText(root, 'src/shared/constants.ts'), /\{\s*id:\s*'([A-Za-z]+)'/g);
+  // The settings tab list lives in the shared leaf registry the sidebar and command
+  // palette render (previously a second list in SettingsSidebar.tsx); one reader, one source.
+  return uniqueMatches(readText(root, 'src/shared/settingsTabRegistry.ts'), /\{\s*id:\s*'([A-Za-z]+)'/g);
 }
 
 /** @param {string} root @returns {string[]} */

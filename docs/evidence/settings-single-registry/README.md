@@ -6,7 +6,10 @@ Implementation commit: `e67c07c9d2b246ae8499ddb22ab9d481aec42e3a`
 The change replaces four independently maintained settings-tab lists (the stale
 10-entry `SETTINGS_MAIN_TABS`, the sidebar's `NAV_ITEMS` + `OWNER_NAV_ITEM`, the
 controller's 13-entry `KNOWN_MAIN_TABS` and the Reader's `READER_SETTINGS_TABS`)
-with ONE 17-entry registry in `src/shared/constants.ts`. The sidebar, the command
+with ONE 17-entry registry in the leaf module `src/shared/settingsTabRegistry.ts`
+(extracted from `src/shared/constants.ts` in this round so the census file stays
+under the 800-line fence; the module imports only lucide icons and the
+`@/shared/types` type). The sidebar, the command
 palette, the deep-link whitelist (`normalizeMainTab`) and the Reader's allowed set
 now derive from it through `visibleSettingsTabs` / `isSettingsMainTab` /
 `readerAllowed`. The visible order and every tab id are unchanged.
@@ -91,7 +94,7 @@ Tests  167 passed (167)
 npm run typecheck   # tsc client + server + scripts
 exit 0
 
-npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx \
+npx oxlint src/shared/settingsTabRegistry.ts src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx \
   src/modules/settings/Settings.tsx src/modules/settings/hooks/useSettingsController.ts \
   src/shared/context/SharedInstanceAccessContext.tsx src/modules/command-palette/CommandPalette.tsx \
   src/shared/tests src/modules/settings/tests src/modules/command-palette/tests
@@ -109,7 +112,7 @@ exit 0
 
 ### docs:check readme — negative control
 
-Removed one registry entry (`diagnostics`) from `src/shared/constants.ts`, then
+Removed one registry entry (`diagnostics`) from `src/shared/settingsTabRegistry.ts`, then
 restored it byte-for-byte from a backup:
 
 ```
@@ -124,6 +127,38 @@ npm run docs:check -- --scope readme --json   # after restore
 exit 0
 { "problems": [], "settings": 17 }
 ```
+
+## Census / ratchet follow-up (2026-12-20)
+
+`src/shared/constants.ts` measured 837 lines after the first implementation
+commit, above the 800-line fence, and the grandfathered line-budget total rose to
+313072 against its 313001 pin. This round moves the whole settings-navigation block
+verbatim into the leaf `src/shared/settingsTabRegistry.ts`:
+
+```
+node --import tsx /tmp/measure-ratchet.mts      # the ratchet's own scanners
+   15 416 -> 431 src/modules/command-palette/CommandPalette.tsx
+    5 371 -> 376 src/modules/settings/hooks/useSettingsController.ts
+  -41 786 -> 745 src/shared/constants.ts
+TOTAL measured 312980 pin 313001 delta -21   # before the census edit
+
+npx tsx --tsconfig server/tsconfig.json --test \
+  server/shared/tests/architecture-ratchet.test.ts \
+  server/shared/tests/architecture-ratchet-pin-freshness.test.ts
+tests 14 / pass 14 / fail 0
+```
+
+`architecture-ratchet.baseline.json` records the move in AC-394's RECORDED CHANGE
+format: `src/shared/constants.ts` 786 → 745, `CommandPalette.tsx` 416 → 431 and
+`useSettingsController.ts` 371 → 376 (the consumers' derived-list wiring), with
+`lineBudget.totalLines` 313001 → 312980 — the only-shrinks rule still binds and no
+threshold is raised. The same census values are read by
+`provider-session-ownership-architecture.test.ts`, which now passes.
+
+The registry's 17 entries, their order and every id are byte-identical to the
+implementation commit's; the UI readings above were captured on `e67c07c9d` and
+the extraction changes no rendered value (the acceptance tests re-read the same
+registry through the new module).
 
 ## Reproduce
 

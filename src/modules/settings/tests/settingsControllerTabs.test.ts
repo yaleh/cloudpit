@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
-import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import { SETTINGS_MAIN_TABS } from '@/shared/settingsTabRegistry';
 import { READER_SETTINGS_TABS } from '@/shared/context/SharedInstanceAccessContext';
 import enSettings from '@/modules/i18n/locales/en/settings.json';
 import zhSettings from '@/modules/i18n/locales/zh-CN/settings.json';

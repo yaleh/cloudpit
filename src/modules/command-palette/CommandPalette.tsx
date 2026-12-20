@@ -33,7 +33,7 @@ import { useTheme } from '@/shared/context/ThemeContext';
 import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { usePaletteOps } from '@/modules/command-palette/context/PaletteOpsContext';
-import { visibleSettingsTabs } from '@/shared/constants';
+import { visibleSettingsTabs } from '@/shared/settingsTabRegistry';
 import type { AppTab, Project } from '@/shared/types';
 import { useSessionsSource } from '@/modules/command-palette/hooks/useSessionsSource';
 import { useFilesSource } from '@/modules/command-palette/hooks/useFilesSource';

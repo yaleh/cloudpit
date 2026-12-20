@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
 import { toResponseJson } from '@/shared/apiResponse';
-import { isSettingsMainTab } from '@/shared/constants';
+import { isSettingsMainTab } from '@/shared/settingsTabRegistry';
 import { useAutoClear } from '@/shared/hooks/useAutoClear';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {

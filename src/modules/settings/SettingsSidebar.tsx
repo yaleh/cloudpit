@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/utils';
 import { PillBar, Pill } from '@/shared/ui';
 import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
-import { visibleSettingsTabs } from '@/shared/constants';
+import { visibleSettingsTabs } from '@/shared/settingsTabRegistry';
 import type { SettingsMainTab } from '@/shared/types';
 
 type SettingsSidebarProps = {
