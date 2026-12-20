@@ -1,12 +1,18 @@
 ---
 id: GOAL-071
 title: Durable Command Facts：session_send 接受事实、dispatch 证据、未知结果与跨重启可读性
-status: active
+status: achieved
 kind: goal
 origin: 用户在 2026-12-20 的 Cloudpit 架构讨论中明确决定：暂缓 Codex
   TUI/Web、离线能力和跨实例聚合，优先建立可恢复的命令事实面与故障矩阵；本目标是 GOAL-045 Delivery/Turn
   内存语义的持久化后继切片，不重做 GOAL-045。
 activatedAt: 2026-12-20T15:55:19.069Z
+statusLog:
+  - at: 2026-12-20T19:08:30.293Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
