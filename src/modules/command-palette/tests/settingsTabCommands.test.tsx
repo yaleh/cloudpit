@@ -135,18 +135,18 @@ test('clicking any settings command calls onOpenSettings with that tab id', asyn
   }
 });
 
-test('zh-CN labels come from mainTabs, and untranslated tabs show their English default', async () => {
+test('zh-CN labels come from mainTabs, and no tab falls back to its raw key', async () => {
   await i18n.changeLanguage('zh-CN');
   const view = renderPalette(SHARED_OWNER);
   await openPalette();
 
   const text = (id: string) => document.querySelector(`[data-settings-command="${id}"]`)?.textContent ?? '';
-  // Translated tabs: the label is the zh-CN `mainTabs.*` copy.
+  // The label is the zh-CN `mainTabs.*` copy for every tab, including the two
+  // (thisDevice/remoteAccess) that used to be untranslated and fell back to defaultLabel.
   expect(text('agents')).toContain('智能体');
   expect(text('appearance')).toContain('外观');
-  // Not translated in zh-CN: the registry's defaultLabel, never the raw key.
-  expect(text('thisDevice')).toContain('This device');
-  expect(text('remoteAccess')).toContain('Remote Access');
+  expect(text('thisDevice')).toContain('本设备');
+  expect(text('remoteAccess')).toContain('远程访问');
   expect(document.body.textContent ?? '').not.toContain('mainTabs.');
 
   view.unmount();
