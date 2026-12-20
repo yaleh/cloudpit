@@ -59,6 +59,8 @@ depends_on:
 上游 codebuddy build 必须发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（重置 2026-12-13 12:06:31 UTC+8），静态对比未见 team/turn 发射路径变化。满足前置前保持 needs-human 停车（⛔ promotion-driver 会把 todo 机械晋升 ready，所以不能用 todo 表达外部依赖）。
 
 
+
+**2026-12-20 复核：条件已满足。** 2.191.3 + 重新登录后，隔离 HOME 与继承 HOME 共 3/3 次测到 post-resolve 的自发 `agentPhase` 轮次（见文末「2.191.3 wake probe」）；quota/登录阻断均已解除。此段保留为立案时读数。
 ## Needs-Human
 
 **2026-12-12T09:38Z — 外部依赖未满足，停车等待上游 build**
@@ -67,10 +69,24 @@ depends_on:
 - 结构依赖：`depends_on: codebuddy-agent-teams-observation-unattended`（本任务的 turn-fence/unattended 路径由父任务先落地）。
 - 处置：满足上述两个条件前不晋升 ready、不派发 worker；满足后由人/调度器重新 triage。
 
-## 2.191.3 wake probe（2026-12-20；未得出 wake 读数——codebuddy 登录已失效）
+## 2.191.3 wake probe（2026-12-20；登录恢复后 3/3 复现 wake）
 
 - **build**：`codebuddy --version` → `2.191.3`（`/home/yale/.nvm/versions/node/v24.21.0/bin/codebuddy`）。相对立案时的 2.190.0 已前进，quota 重置日（2026-12-13）也已过去。
 - **探针**：`tmp/probe-codebuddy-wake-2193.mjs`（tmp 为 gitignored，未提交）。它真实 spawn `codebuddy --acp`，`initialize → session/new → session/set_mode(fullAccess)` 均成功，然后发一条 `session/prompt`：创建 team、spawn 一个 `sleep 25` 后向 lead 发 `CB_WAKE_*` 标记的 teammate，并让 lead 立即结束本轮；prompt resolve 后继续监听 90s，按 host router 的三类唤醒信号计数（`codebuddy.ai/turn` phase started / `agentPhase != idle` / `memberEvent` 活动帧）。
 - **读数**：`session/prompt` 在模型轮开始前即返回 `Error: Authentication required`；两次隔离 HOME（复制 auth + device-id + security/local_storage）与一次 `PROBE_HOME_MODE=inherit` 均相同。独立复核 `codebuddy -p "Reply with exactly OK"`：exit 0、stdout 为空、stderr 逐字为 `401 Authentication required. Please use /login command to sign in to your account (auth-type:cli-external-link, token-type:Bearer, token-length:1662) (target: https://copilot.tencent.com)`。
 - **结论**：这次不是 wake 读数，也不能反证 wake——授权在模型请求前就失败。`teamUnattendedWake` 保持 `false` + not-evaluated。
 - **缺的外部条件**：一个有效的 codebuddy 登录会话（需人执行交互式 `/login` 重新登录；token 文件存在且 Bearer 长度 1662，但服务端 401）。登录恢复后复跑：`PROBE_HOME_MODE=inherit node tmp/probe-codebuddy-wake-2193.mjs`，读 `wakeFramesCount` / `firstWakeFrame` / `markerFramesAfterResolve`；若仍为 0，再按任务正文结论保持 false。
+
+
+### 登录恢复后（人 yale 执行 `codebuddy login`，同日复测）
+
+- **授权**：`codebuddy -p "Reply with exactly OK"` → exit 0、stdout `OK`、stderr 空（2.191.3）。
+- **探针修正**：先前 25s 的 teammate 延迟会把投递落在 lead 的本轮之内（实测 marker 早于 `end_turn`），不构成真正的 post-resolve 唤醒测试。把 teammate 改为 `sleep 75`（`PROBE_TEAMMATE_DELAY_SECS`），确保投递发生在 lead turn resolve 之后；post-resolve 监听 120s。
+- **3/3 次运行读数**（同一 build 2.191.3；`codebuddy.ai/turn` fence 在三次中均为空 `{}`）：
+  - run1（inherit HOME）：`stopReason=end_turn`；resolve 后 45 帧；**wake 帧 4**（`agentPhase`: model_requesting×2 / model_streaming×1 / model_done×1），首个 wake 在 resolve 后 **+56ms**；
+  - run2（inherit HOME）：resolve 后 24 帧；**wake 帧 4**（同上相位），首个 **+53ms**；
+  - run3（**隔离 HOME**：复制 auth + device-id + security/local_storage；登录恢复后隔离模式也可用）：resolve 后 61 帧；**wake 帧 2**（model_requesting×1 / model_streaming×1），首个 **+6ms**。
+- **唤醒内容**：resolve 后的自发轮次里模型自己的 thought 逐字写明「There are later messages (the teammate delivery and the system notification)…」（run1）与「Both messages arrived…」（run2）——即这次 turn 是 teammate 投递触发、进程自发开始的，不是我们发的新 prompt。
+- **信号形状**：没有 `codebuddy.ai/turn` fence；命中的是 router 已有的 fallback 臂 `readCodebuddyAgentPhase`（`codebuddy.ai/agentPhase.phase` 从 `idle` 离开到 `model_requesting → model_streaming [→ model_done]`），`codebuddy-host-update-router.ts` 的条件是 `phase !== null && phase !== 'idle'`，因此 driver 能据此 `openCodebuddyUnattendedTurn`。
+- **工件**（tmp 已 gitignore，未提交）：`tmp/probe-codebuddy-wake-2193.mjs`；`tmp/probe-codebuddy-wake-2193-report.run1.json`、`.run2.json`、`.run3-isolated.json` 与对应 `*-frames*.jsonl`。若要把探针提交，按 Touches 用 `scripts/probe-codebuddy-team-wake.ts`，并把 `PROBE_TEAMMATE_DELAY_SECS=75` 固定进默认值。
+- **结论**：前置条件（上游 build 发出进程自发 wake）**已满足**。`teamUnattendedWake` 仍须等 AC2/AC3 的 driver 单 run / settle 验证通过后才置 true；本段只提供上游运行时读数。
