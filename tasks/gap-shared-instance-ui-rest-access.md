@@ -21,11 +21,11 @@ The production shared-instance REST gate authenticates the cookie correctly, but
 3. Extend the production REST gate criteria with positive role-specific cases and negative/unmatched cases. Verify these paths stop returning `SHARED_INSTANCE_ROUTE_UNCLASSIFIED` for authorized roles while roles lacking the operation remain refused before handler execution.
 
 ## AC
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts` exits 0; the active UI route shapes above match non-null operation rules and reach their stub handlers for authorized principals.
-- [ ] The same tests exercise Reader, Writer, and Owner decisions for the newly classified reads/writes; denied roles receive `SHARED_INSTANCE_FORBIDDEN` before handler execution, and the chosen access does not grant a broader capability than the route's operation requires.
-- [ ] Negative controls prove an unlisted method/path under every touched mount still receives `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`; the catch-all default-deny rows remain in the inventory.
-- [ ] `node scripts/shared-instance/entry-audit.mjs --check` exits 0 and `npm run typecheck` exits 0.
-- [ ] `git diff --check` exits 0.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts` exits 0; the active UI route shapes above match non-null operation rules and reach their stub handlers for authorized principals.
+- [x] The same tests exercise Reader, Writer, and Owner decisions for the newly classified reads/writes; denied roles receive `SHARED_INSTANCE_FORBIDDEN` before handler execution, and the chosen access does not grant a broader capability than the route's operation requires.
+- [x] Negative controls prove an unlisted method/path under every touched mount still receives `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`; the catch-all default-deny rows remain in the inventory.
+- [x] `node scripts/shared-instance/entry-audit.mjs --check` exits 0 and `npm run typecheck` exits 0.
+- [x] `git diff --check` exits 0.
 
 ## DoD
 In a real shared-instance browser session, the active UI calls listed above no longer fail with `SHARED_INSTANCE_ROUTE_UNCLASSIFIED` for the roles authorized by the contract; restricted writes remain denied and do not reach their handlers. The REST inventory still refuses an unlisted route by default. Evidence includes the role-specific HTTP status/body readings and a clean entry audit.
@@ -36,3 +36,16 @@ In a real shared-instance browser session, the active UI calls listed above no l
 - server/modules/auth/shared-instance/contract.ts
 - server/modules/auth/tests/shared-instance-rest.test.ts
 - server/modules/auth/tests/shared-instance-writer.test.ts
+- server/modules/auth/tests/shared-instance-contract.test.ts
+
+## Evidence
+- `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-rest.test.ts server/modules/auth/tests/shared-instance-writer.test.ts` → 32 pass / 0 fail (includes the new role-matrix and negative-control cases at the real request boundary).
+- `shared-instance-contract.test.ts` (operation-count pin 38→40) plus `shared-instance-default-deny|roles|reader|route-coverage` → 27 pass / 0 fail.
+- `node scripts/shared-instance/entry-audit.mjs --check` → exit 0 (117 entries; rest=51).
+- `node scripts/shared-instance/security-audit.mjs --check` → exit 0 (enforced=89, default-deny=14).
+- `npm run typecheck` → exit 0 (client + server + scripts).
+- `git diff --check` → exit 0.
+- `registry-bare-filename-scan.js --check` → exit 1 is the scanner's own delta-canary drift on this non-quay tree (canary `supervisor-bus-identity.sh` absent; reproduces on develop before this change), not a bare-pin finding; fan-in records not-applicable.
+
+## ADR-007
+该轴仍暗,理由:本任务只分类 REST 路由行，未改变模块依赖图，未采集 L_D/L_G 读数。
