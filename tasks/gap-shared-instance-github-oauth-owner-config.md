@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-github-oauth-owner-config
 title: Shared Instance GitHub OAuth：Owner 在 Web 配置 + 首次绑定回调证明
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
