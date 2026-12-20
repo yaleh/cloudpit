@@ -33,10 +33,24 @@ import type { Principal } from './contract.js';
 import { authorize } from './gate.js';
 import type { LoginResult, SessionService } from './sessions.js';
 
-/** A grant is usable for at most fifteen minutes. */
+/** A grant (the one-time ticket) is usable for at most fifteen minutes. */
 export const BROWSER_SESSION_GRANT_TTL_MS = 15 * 60 * 1000;
-/** The ordinary cookie an exchange mints lives fifteen minutes, not seven days. */
-export const BROWSER_SESSION_COOKIE_TTL_MS = 15 * 60 * 1000;
+/** The default cookie an exchange mints lives fifteen minutes: one observation run. */
+export const BROWSER_SESSION_STANDARD_TTL_MS = 15 * 60 * 1000;
+/**
+ * The longest a remembered MCP browser session lives: seven days, the same
+ * ordinary login lifetime. It is granted only when the approving user explicitly
+ * ticks "remember this browser" on the device-authorization page.
+ */
+export const BROWSER_SESSION_REMEMBERED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The two lifetimes an approval may grant. No caller supplies milliseconds. */
+export type BrowserSessionLifetime = 'standard' | 'remembered';
+
+/** Maps a lifetime name to its fixed TTL; nothing outside this table sizes a session. */
+export function browserSessionTtlMs(lifetime: BrowserSessionLifetime): number {
+  return lifetime === 'remembered' ? BROWSER_SESSION_REMEMBERED_TTL_MS : BROWSER_SESSION_STANDARD_TTL_MS;
+}
 /**
  * The one-time ticket travels in this request header, never a URL query, argv or a
  * general environment variable: an intermediary access log cannot capture a header
@@ -60,9 +74,11 @@ export function hashBrowserSessionTicket(ticket: string): string {
 }
 
 /**
- * Builds the handoff service over the shipped account/session services. `now`,
- * `grantTtlMs` and `sessionTtlMs` are seams so a criterion can drive expiry
- * without waiting; production omits them.
+ * Builds the handoff service over the shipped account/session services. `now`
+ * and `grantTtlMs` are seams so a criterion can drive the one-time ticket's
+ * expiry without waiting; production omits them. The exchanged session lifetime
+ * is a named tier, never millisecond input, so no caller can size a cookie
+ * outside the standard/remembered pair.
  */
 export function createBrowserSessionHandoff(dependencies: {
   accounts: AccountService;
@@ -70,12 +86,10 @@ export function createBrowserSessionHandoff(dependencies: {
   grants?: BrowserSessionGrantStore;
   now?: () => number;
   grantTtlMs?: number;
-  sessionTtlMs?: number;
 }) {
   const grants = dependencies.grants ?? sharedInstanceBrowserSessionGrantsDb;
   const now = dependencies.now ?? Date.now;
   const grantTtlMs = Math.min(dependencies.grantTtlMs ?? BROWSER_SESSION_GRANT_TTL_MS, BROWSER_SESSION_GRANT_TTL_MS);
-  const sessionTtlMs = Math.min(dependencies.sessionTtlMs ?? BROWSER_SESSION_COOKIE_TTL_MS, BROWSER_SESSION_COOKIE_TTL_MS);
 
   function requireAllowed(principal: unknown, operation: string): Principal {
     const decision = authorize(principal, { operation });
@@ -93,9 +107,10 @@ export function createBrowserSessionHandoff(dependencies: {
     /**
      * Issues a grant for the caller's OWN account. Any request body is ignored: the
      * userId and role come from the live principal, so another account or a higher
-     * role cannot be named.
+     * role cannot be named. `lifetime` is the approving user's explicit choice and
+     * is persisted on the grant row; the exchange below reads it from there.
      */
-    issue(principalValue: unknown): IssuedBrowserSessionGrant {
+    issue(principalValue: unknown, options: { lifetime?: BrowserSessionLifetime } = {}): IssuedBrowserSessionGrant {
       const principal = requireAllowed(principalValue, 'browserSession.handoff-issue');
       const account = dependencies.accounts.getAccount(Number(principal.userId));
       if (account === null || account.status !== 'active') {
@@ -104,6 +119,7 @@ export function createBrowserSessionHandoff(dependencies: {
           statusCode: 401,
         });
       }
+      const lifetime = options.lifetime ?? 'standard';
       const ticket = randomBytes(32).toString('base64url');
       const createdAt = now();
       const expiresAt = createdAt + grantTtlMs;
@@ -112,6 +128,7 @@ export function createBrowserSessionHandoff(dependencies: {
         tokenHash: hashBrowserSessionTicket(ticket),
         role: account.role,
         sessionVersion: account.sessionVersion,
+        sessionTtlMs: browserSessionTtlMs(lifetime),
         expiresAt,
         createdAt,
       });
@@ -119,9 +136,10 @@ export function createBrowserSessionHandoff(dependencies: {
     },
 
     /**
-     * Exchanges a one-time ticket for a short-lived ordinary session. `null` is the
-     * single opaque refusal: unknown, expired, replayed, revoked, disabled account,
-     * or a role/session-version change since issue all look the same.
+     * Exchanges a one-time ticket for an ordinary session whose lifetime was fixed
+     * when the approving principal issued the grant. `null` is the single opaque
+     * refusal: unknown, expired, replayed, revoked, disabled account, or a
+     * role/session-version change since issue all look the same.
      */
     exchange(ticketValue: unknown, options: { secure: boolean }): LoginResult | null {
       if (typeof ticketValue !== 'string' || ticketValue.length === 0) return null;
@@ -134,7 +152,12 @@ export function createBrowserSessionHandoff(dependencies: {
       if (account.role !== row.role || account.sessionVersion !== row.session_version) return null;
       // Single-use is decided by the database: only the winning UPDATE gets `true`.
       if (!grants.consume(row.id, now())) return null;
-      return dependencies.sessions.issue(account, { secure: options.secure, ttlMs: sessionTtlMs });
+      // The stored value is read as one of exactly two tiers; a legacy or corrupt
+      // row can never widen the cookie beyond the remembered ceiling.
+      const ttlMs = row.session_ttl_ms === BROWSER_SESSION_REMEMBERED_TTL_MS
+        ? BROWSER_SESSION_REMEMBERED_TTL_MS
+        : BROWSER_SESSION_STANDARD_TTL_MS;
+      return dependencies.sessions.issue(account, { secure: options.secure, ttlMs });
     },
 
     /** Revokes one of the caller's OWN grants; another user's id answers `false`. */

@@ -18,6 +18,12 @@
  * single-retrieval; `approved_by`/`role`/`session_version` let the token endpoint
  * re-read the live account before it mints.
  *
+ * `session_ttl_ms` on a grant is the lifetime the approving principal chose for
+ * the ordinary cookie the exchange mints — 900000 (fifteen minutes) by default, or
+ * 604800000 (seven days) when the user explicitly ticked "remember this browser".
+ * `remembered` on a device request is that consent, recorded at decision time so
+ * the unauthenticated poll can only reuse it, never choose it.
+ *
  * This DDL lives here, not in `schema.ts`, because that file is a grandfathered
  * line-budget file whose pinned total may only fall.
  */
@@ -28,6 +34,7 @@ CREATE TABLE IF NOT EXISTS shared_instance_browser_session_grants (
     token_hash TEXT NOT NULL UNIQUE,
     role TEXT NOT NULL,
     session_version INTEGER NOT NULL,
+    session_ttl_ms INTEGER NOT NULL DEFAULT 900000,
     expires_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
     consumed_at INTEGER,
@@ -45,6 +52,7 @@ CREATE TABLE IF NOT EXISTS shared_instance_browser_session_device_requests (
     requested_frames TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'pending',
     interval_ms INTEGER NOT NULL,
+    remembered INTEGER NOT NULL DEFAULT 0,
     expires_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
     last_polled_at INTEGER,

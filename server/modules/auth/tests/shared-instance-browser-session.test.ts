@@ -41,7 +41,8 @@ await initializeDatabase();
 
 const { AppError } = await import('@/shared/utils.js');
 const { mountSharedInstanceRestGate } = await import('../shared-instance-rest-wiring.js');
-const { createBrowserSessionHandoff, hashBrowserSessionTicket } = await import('../shared-instance/browser-session-handoff.js');
+const { createBrowserSessionHandoff, hashBrowserSessionTicket, BROWSER_SESSION_REMEMBERED_TTL_MS, BROWSER_SESSION_STANDARD_TTL_MS } = await import('../shared-instance/browser-session-handoff.js');
+const { createSessionService } = await import('../shared-instance/sessions.js');
 const { createBrowserSessionDeviceFlow } = await import('../shared-instance/browser-session-device-flow.js');
 const { createWebSocketAuthorizer, SHARED_SESSION_COOKIE } = await import('../index.js');
 
@@ -138,14 +139,48 @@ async function mintGrant(session: Session, body: unknown = {}): Promise<{ status
   };
 }
 
-type Exchanged = { status: number; cookie: string; role: string; csrf: string; body: Record<string, unknown> };
+type Exchanged = {
+  status: number;
+  cookie: string;
+  /** The whole Set-Cookie header, so a criterion can read Max-Age. */
+  setCookie: string;
+  role: string;
+  csrf: string;
+  expiresAt: number;
+  body: Record<string, unknown>;
+};
 
-async function exchange(ticket: string | undefined): Promise<Exchanged> {
+async function exchange(ticket: string | undefined, body?: unknown): Promise<Exchanged> {
   const headers: Record<string, string> = {};
   if (ticket !== undefined) headers['x-browser-session-ticket'] = ticket;
-  const response = await fetch(`${base}/api/shared-instance/browser-session/exchange`, { method: 'POST', headers });
-  const body = (await response.json()) as Record<string, unknown>;
-  return { status: response.status, cookie: cookieFrom(response), role: String(body.role ?? ''), csrf: String(body.csrfToken ?? ''), body };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const response = await fetch(`${base}/api/shared-instance/browser-session/exchange`, {
+    method: 'POST',
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const parsed = (await response.json()) as Record<string, unknown>;
+  return {
+    status: response.status,
+    cookie: cookieFrom(response),
+    setCookie: response.headers.get('set-cookie') ?? '',
+    role: String(parsed.role ?? ''),
+    csrf: String(parsed.csrfToken ?? ''),
+    expiresAt: Number(parsed.expiresAt ?? 0),
+    body: parsed,
+  };
+}
+
+/** The raw cookie value out of a `LoginResult.cookie` header string. */
+function loginCookieValue(cookie: string): string {
+  return cookie.split(';')[0].slice(`${SHARED_SESSION_COOKIE}=`.length);
+}
+
+/** The `Max-Age` the browser is told to keep the exchanged cookie. */
+function maxAgeSeconds(setCookie: string): number {
+  const match = /Max-Age=(\d+)/.exec(setCookie);
+  assert.ok(match, `Set-Cookie must carry Max-Age, saw ${setCookie}`);
+  return Number(match[1]);
 }
 
 /** The cookie value as the session service verifies it. */
@@ -178,10 +213,12 @@ test('each role mints a grant for its OWN account; a body cannot name another ac
   }
 });
 
-test('a grant lives at most 15 minutes and only its SHA-256 hash is persisted', async () => {
+test('a grant (the one-time ticket) lives at most 15 minutes and only its SHA-256 hash is persisted', async () => {
   const session = await login('writer');
   const issued = await mintGrant(session);
   assert.equal(issued.status, 201);
+  // This is the TICKET window, not the exchanged cookie: the cookie's lifetime is
+  // the standard or remembered tier asserted separately below.
   const ttl = issued.expiresAt - Date.now();
   assert.ok(ttl > 0 && ttl <= 15 * 60 * 1000, `grant ttl must be within fifteen minutes, saw ${ttl}`);
 
@@ -622,7 +659,7 @@ test('device flow: start and decision attempts are rate-limited and codes are ne
     const live = await startDevice();
     const session = await login('reader');
     await deviceCall('lookup', session, { userCode: live.userCode });
-    await deviceCall('decision', session, { userCode: live.userCode, decision: 'approve' });
+    await deviceCall('decision', session, { userCode: live.userCode, decision: 'approve', remember: true });
     const polled = await pollDevice(live.deviceCode);
     reached = { started: live, exchanged: await exchange(String(polled.body.ticket ?? '')) };
   } finally {
@@ -632,8 +669,175 @@ test('device flow: start and decision attempts are rate-limited and codes are ne
     console.info = originals.info;
   }
   assert.ok(reached);
+  assert.equal(maxAgeSeconds(reached.exchanged.setCookie), 604_800, 'the no-secret capture also covers the remembered path');
   const output = captured.join('\n');
-  for (const secret of [reached.started.deviceCode, reached.started.userCode, reached.exchanged.cookie, reached.exchanged.csrf]) {
-    assert.ok(!output.includes(secret), 'server output must not carry a device code, user code, cookie or CSRF value');
+  for (const secret of [reached.started.deviceCode, reached.started.userCode, reached.exchanged.cookie, reached.exchanged.csrf, PASSWORD]) {
+    assert.ok(!output.includes(secret), 'server output must not carry a device code, user code, cookie, CSRF value or password');
   }
+});
+
+// ─────────────── remembered browser lifetime (gap-shared-instance-device-flow-remembered-browser) ───────────────
+// The fifteen-minute ceiling is replaced by two named tiers. The approving user picks
+// the standard fifteen minutes or, with an explicit tick, at most seven days; the
+// lifetime is recorded server-side on the grant, so the unauthenticated exchange can
+// only read it. These arms pin the tier mapping, the consent, the refusals, the two
+// expiry boundaries and the post-exchange revocation.
+
+test('only an explicit remembered approval grants seven days; the runner cannot choose or upgrade the lifetime', async () => {
+  assert.ok(wires !== null);
+  const owner = await login('owner');
+
+  // The direct grant route has no lifetime input: a body naming one is ignored and
+  // the exchanged cookie is the standard fifteen minutes.
+  const direct = await mintGrant(owner, { lifetime: 'remembered', sessionTtlMs: BROWSER_SESSION_REMEMBERED_TTL_MS });
+  const directExchanged = await exchange(direct.ticket);
+  assert.equal(directExchanged.status, 200);
+  assert.equal(maxAgeSeconds(directExchanged.setCookie), BROWSER_SESSION_STANDARD_TTL_MS / 1000);
+  const directRow = getConnection()
+    .prepare('SELECT session_ttl_ms FROM shared_instance_browser_session_grants WHERE id = ?')
+    .get(direct.grantId) as { session_ttl_ms: number };
+  assert.equal(directRow.session_ttl_ms, BROWSER_SESSION_STANDARD_TTL_MS, 'a direct grant is always the standard tier');
+
+  // The page learns both lifetimes from the server, and an unapproved request is not remembered.
+  const remembered = await startDevice();
+  const looked = await deviceCall('lookup', owner, { userCode: remembered.userCode });
+  assert.equal(looked.status, 200);
+  const pendingView = looked.body.request as Record<string, unknown>;
+  assert.deepEqual(pendingView.sessionLifetimes, { standardSeconds: 900, rememberedSeconds: 604_800 });
+  assert.equal(pendingView.remembered, false);
+
+  const decided = await deviceCall('decision', owner, { userCode: remembered.userCode, decision: 'approve', remember: true });
+  assert.equal(decided.status, 200);
+  assert.equal((decided.body.request as Record<string, unknown>).remembered, true, 'the consent is echoed from the recorded row');
+
+  const polled = await pollDevice(remembered.deviceCode);
+  assert.equal(polled.status, 200);
+  const granted = await exchange(String(polled.body.ticket ?? ''));
+  assert.equal(granted.status, 200);
+  assert.equal(maxAgeSeconds(granted.setCookie), BROWSER_SESSION_REMEMBERED_TTL_MS / 1000);
+  // The remembered CONSENT never lengthens the one-time TICKET: the retrieved
+  // ticket still expires within the fifteen-minute grant ceiling.
+  assert.ok(
+    Number(polled.body.expiresAt) - Date.now() <= BROWSER_SESSION_STANDARD_TTL_MS,
+    'a remembered request\'s one-time ticket still expires within fifteen minutes',
+  );
+  assert.ok(granted.expiresAt - Date.now() > 6 * 24 * 60 * 60 * 1000, 'the exchanged session must actually be days long');
+  const grantRow = getConnection()
+    .prepare('SELECT session_ttl_ms FROM shared_instance_browser_session_grants WHERE token_hash = ?')
+    .get(hashBrowserSessionTicket(String(polled.body.ticket))) as { session_ttl_ms: number };
+  assert.equal(grantRow.session_ttl_ms, BROWSER_SESSION_REMEMBERED_TTL_MS, 'the lifetime is recorded on the grant, not chosen at exchange');
+
+  // The same flow without the tick grants the standard fifteen minutes. This arm
+  // runs the service in-process so the file stays inside the public start limiter
+  // (five starts per source per minute) that the earlier HTTP arms consume.
+  const flow = createBrowserSessionDeviceFlow({ accounts: wires.accounts, handoff: wires.browserSession });
+  const ownerPrincipal = wires.sessions.resolve(cookieValue(owner.cookie))?.principal;
+  assert.ok(ownerPrincipal);
+  const standard = flow.start({ origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH }, 'remembered-standard');
+  const standardDecided = flow.decide(ownerPrincipal, { userCode: standard.userCode, decision: 'approve' }, 'remembered-standard');
+  assert.equal(standardDecided.remembered, false);
+  const standardPoll = flow.poll(standard.deviceCode);
+  assert.equal(standardPoll.status, 'approved');
+  const standardExchanged = await exchange(standardPoll.status === 'approved' ? standardPoll.ticket : '');
+  assert.equal(maxAgeSeconds(standardExchanged.setCookie), BROWSER_SESSION_STANDARD_TTL_MS / 1000);
+  assert.ok(
+    standardPoll.status === 'approved' && standardPoll.expiresAt - Date.now() <= BROWSER_SESSION_STANDARD_TTL_MS,
+    'a standard request\'s one-time ticket still expires within fifteen minutes',
+  );
+
+  // The exchange accepts no lifetime input: an extra `lifetime`/`sessionTtlMs` in
+  // the unauthenticated body is ignored and the cookie stays the tier recorded on
+  // the grant. A runner cannot upgrade its own session by asking.
+  const extraField = await exchange((await mintGrant(owner)).ticket, {
+    lifetime: 'remembered',
+    sessionTtlMs: BROWSER_SESSION_REMEMBERED_TTL_MS,
+  });
+  assert.equal(extraField.status, 200);
+  assert.equal(maxAgeSeconds(extraField.setCookie), BROWSER_SESSION_STANDARD_TTL_MS / 1000, 'an exchange body cannot widen the lifetime');
+
+  // A non-boolean remember is refused before any decision is written.
+  const refused = flow.start({ origin: DEVICE_ORIGIN, sessionPath: DEVICE_SESSION_PATH }, 'remembered-invalid');
+  assert.throws(
+    () => flow.decide(ownerPrincipal, { userCode: refused.userCode, decision: 'approve', remember: 'yes' }, 'remembered-invalid'),
+    (error: unknown) => error instanceof AppError
+      && error.code === 'SHARED_INSTANCE_DEVICE_DECISION_INVALID'
+      && error.statusCode === 400,
+  );
+  assert.equal(flow.inspect(refused.deviceCode)?.status, 'pending', 'a refused consent must leave the request undecided');
+});
+
+test('remembered and standard lifetimes each expire on their own clock; a session-version change kills the remembered cookie', async () => {
+  assert.ok(wires !== null);
+  let clock = 5_000_000;
+  const sessions = createSessionService({
+    accounts: wires.accounts,
+    secret: 'remembered-lifetime-criterion-secret',
+    now: () => clock,
+  });
+  const handoff = createBrowserSessionHandoff({ accounts: wires.accounts, sessions, now: () => clock });
+  const writerSession = await login('writer');
+  const principal = wires.sessions.resolve(cookieValue(writerSession.cookie))?.principal;
+  assert.ok(principal);
+
+  // Remembered: valid one millisecond before seven days, refused at seven days and after.
+  const rememberedGrant = handoff.issue(principal, { lifetime: 'remembered' });
+  const remembered = handoff.exchange(rememberedGrant.ticket, { secure: false });
+  assert.ok(remembered);
+  assert.equal(remembered.expiresAt - clock, BROWSER_SESSION_REMEMBERED_TTL_MS);
+  const rememberedRaw = loginCookieValue(remembered.cookie);
+  clock += BROWSER_SESSION_REMEMBERED_TTL_MS - 1;
+  assert.ok(sessions.resolve(rememberedRaw) !== null, 'a remembered cookie is valid just before seven days');
+  clock += 2;
+  assert.equal(sessions.resolve(rememberedRaw), null, 'a remembered cookie must be refused after seven days');
+
+  // Standard: the same construction with the default lifetime refuses just after fifteen minutes.
+  clock = 6_000_000;
+  const standardGrant = handoff.issue(principal);
+  const standard = handoff.exchange(standardGrant.ticket, { secure: false });
+  assert.ok(standard);
+  assert.equal(standard.expiresAt - clock, BROWSER_SESSION_STANDARD_TTL_MS);
+  const standardRaw = loginCookieValue(standard.cookie);
+  clock += BROWSER_SESSION_STANDARD_TTL_MS - 1;
+  assert.ok(sessions.resolve(standardRaw) !== null, 'a standard cookie is valid just before fifteen minutes');
+  clock += 2;
+  assert.equal(sessions.resolve(standardRaw), null, 'a standard cookie must be refused after fifteen minutes');
+
+  // Session-version change (logout/password change/revocation): an unused remembered
+  // grant refuses, and an exchanged remembered cookie stops resolving.
+  clock = 7_000_000;
+  const unused = handoff.issue(principal, { lifetime: 'remembered' });
+  wires.accounts.revokeSessions(accounts.writer);
+  assert.equal(handoff.exchange(unused.ticket, { secure: false }), null, 'a version change must invalidate an unused remembered grant');
+
+  const afterBump = handoff.issue(principal, { lifetime: 'remembered' });
+  const live = handoff.exchange(afterBump.ticket, { secure: false });
+  assert.ok(live);
+  const liveRaw = loginCookieValue(live.cookie);
+  assert.ok(sessions.resolve(liveRaw) !== null);
+  wires.accounts.revokeSessions(accounts.writer);
+  assert.equal(sessions.resolve(liveRaw), null, 'a version change must kill an exchanged remembered session');
+});
+
+test('an exchanged remembered cookie authenticates REST and WebSocket until a session-version change', async () => {
+  assert.ok(wires !== null);
+  const writer = await login('writer');
+  const principal = wires.sessions.resolve(cookieValue(writer.cookie))?.principal;
+  assert.ok(principal);
+  // The SHIPPED handoff (default session secret) mints the remembered session so the
+  // shipped REST gate and WebSocket authorizer, not a criterion-local service, judge it.
+  const grant = wires.browserSession.issue(principal, { lifetime: 'remembered' });
+  const issued = wires.browserSession.exchange(grant.ticket, { secure: false });
+  assert.ok(issued !== null);
+  assert.ok(issued.expiresAt - Date.now() > 6 * 24 * 60 * 60 * 1000, 'a remembered exchange must be days long');
+  const cookie = `${SHARED_SESSION_COOKIE}=${loginCookieValue(issued.cookie)}`;
+
+  const upgraded = createWebSocketAuthorizer({ sessions: wires.sessions, tokens: wires.tokens });
+  assert.equal(upgraded({ cookie })?.role, 'writer', 'a remembered cookie authorizes the WebSocket upgrade');
+  const rest = await fetch(`${base}/api/projects`, { headers: { cookie } });
+  assert.equal(rest.status, 200, 'a remembered cookie authenticates REST before revocation');
+
+  wires.accounts.revokeSessions(accounts.writer);
+  assert.equal(upgraded({ cookie }), null, 'a version change must kill the remembered WebSocket upgrade');
+  const after = await fetch(`${base}/api/projects`, { headers: { cookie } });
+  assert.equal(after.status, 401, 'a version change must kill the remembered REST credential');
 });

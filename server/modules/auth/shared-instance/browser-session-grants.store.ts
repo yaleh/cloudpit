@@ -23,6 +23,7 @@ export type BrowserSessionGrantRow = {
   token_hash: string;
   role: string;
   session_version: number;
+  session_ttl_ms: number;
   expires_at: number;
   created_at: number;
   consumed_at: number | null;
@@ -34,6 +35,7 @@ export type InsertBrowserSessionGrantInput = {
   tokenHash: string;
   role: string;
   sessionVersion: number;
+  sessionTtlMs: number;
   expiresAt: number;
   createdAt: number;
 };
@@ -50,21 +52,22 @@ export type BrowserSessionGrantStore = {
 };
 
 const GRANT_COLUMNS =
-  'id, user_id, token_hash, role, session_version, expires_at, created_at, consumed_at, revoked_at';
+  'id, user_id, token_hash, role, session_version, session_ttl_ms, expires_at, created_at, consumed_at, revoked_at';
 
 export const sharedInstanceBrowserSessionGrantsDb: BrowserSessionGrantStore = {
   insert(input: InsertBrowserSessionGrantInput): number {
     const result = getConnection()
       .prepare(
         `INSERT INTO shared_instance_browser_session_grants
-           (user_id, token_hash, role, session_version, expires_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+           (user_id, token_hash, role, session_version, session_ttl_ms, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.userId,
         input.tokenHash,
         input.role,
         input.sessionVersion,
+        input.sessionTtlMs,
         input.expiresAt,
         input.createdAt,
       );

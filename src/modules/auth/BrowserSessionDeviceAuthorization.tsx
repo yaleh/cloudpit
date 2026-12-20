@@ -29,9 +29,21 @@ export type DeviceRequestView = {
   readonly requestedFrames: readonly string[];
   readonly readOnlyDefault: boolean;
   readonly role: string;
+  readonly sessionLifetimes: {
+    readonly standardSeconds: number;
+    readonly rememberedSeconds: number;
+  };
+  readonly remembered: boolean;
   readonly expiresAt: number;
   readonly expiresIn: number;
 };
+
+/** A lifetime in seconds as a short human label ("15 minutes", "7 days"). */
+export function lifetimeLabel(seconds: number): string {
+  if (seconds >= 86_400 && seconds % 86_400 === 0) return `${seconds / 86_400} days`;
+  if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} minutes`;
+  return `${seconds} seconds`;
+}
 
 const DEVICE_LOOKUP_PATH = '/api/shared-instance/device/lookup';
 const DEVICE_DECISION_PATH = '/api/shared-instance/device/decision';
@@ -75,6 +87,7 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
   const [request, setRequest] = useState<DeviceRequestView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<'approved' | 'denied' | null>(null);
+  const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
@@ -95,7 +108,10 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
     setBusy(true);
     setError(null);
     try {
-      const decided = await callDevice(DEVICE_DECISION_PATH, csrfToken, { userCode: code, decision });
+      const body = decision === 'approve' && remember
+        ? { userCode: code, decision, remember: true }
+        : { userCode: code, decision };
+      const decided = await callDevice(DEVICE_DECISION_PATH, csrfToken, body);
       setRequest(decided);
       setOutcome(decided.status === 'approved' ? 'approved' : 'denied');
     } catch (failure) {
@@ -169,7 +185,24 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
             <dd className="font-medium uppercase text-foreground">{request.role}</dd>
             <dt className="text-muted-foreground">Scope</dt>
             <dd className="text-foreground">
-              {request.readOnlyDefault ? 'Read-only by default' : 'Custom'}. Expires in {request.expiresIn}s.
+              {request.readOnlyDefault ? 'Read-only by default' : 'Custom'}. The user code expires in {request.expiresIn}s.
+            </dd>
+            <dt className="text-muted-foreground">Session lifetime</dt>
+            <dd className="space-y-1 text-foreground">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  disabled={busy}
+                  onChange={(event) => setRemember(event.target.checked)}
+                />
+                <span>Remember this MCP browser for {lifetimeLabel(request.sessionLifetimes.rememberedSeconds)}</span>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                {remember
+                  ? `The runner receives a ${lifetimeLabel(request.sessionLifetimes.rememberedSeconds)} session; logout or a session revocation still ends it immediately.`
+                  : `Leave this unchecked for a ${lifetimeLabel(request.sessionLifetimes.standardSeconds)} session.`}
+              </p>
             </dd>
           </dl>
           {request.requestedMutations.length > 0 && (
@@ -192,7 +225,8 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
               className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
               onClick={() => void decide('approve')}
             >
-              Approve as {request.role}
+              Approve as {request.role} ·{' '}
+              {lifetimeLabel(remember ? request.sessionLifetimes.rememberedSeconds : request.sessionLifetimes.standardSeconds)}
             </button>
             <button
               type="button"
@@ -206,10 +240,14 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
         </section>
       )}
 
-      {outcome !== null && (
+      {outcome !== null && request !== null && (
         <p role="status" className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground">
           {outcome === 'approved'
-            ? 'Approved. Return to the runner; it will pick up the read-only session.'
+            ? `Approved for a ${lifetimeLabel(
+                request.remembered
+                  ? request.sessionLifetimes.rememberedSeconds
+                  : request.sessionLifetimes.standardSeconds,
+              )} session. Return to the runner; it will pick it up.`
             : 'Denied. The runner will not receive a session.'}
         </p>
       )}

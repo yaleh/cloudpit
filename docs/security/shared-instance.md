@@ -304,7 +304,9 @@ profile, adding a persistent test account, or elevating a Reader/Writer to Owner
   `x-browser-session-ticket` header (never a URL query), re-reads the live account
   status/role/`session_version`, refuses an account disabled or changed since issue, consumes the
   row exactly once (a replay or two racing exchanges yield one cookie at most), and mints an
-  ordinary shared-instance cookie with a 15-minute lifetime. That cookie resolves through the same
+  ordinary shared-instance cookie whose lifetime is the tier recorded on the grant: **15 minutes**
+  by default, or **at most 7 days** when the approving user explicitly remembered the browser
+  (see "Remembered browser lifetime" below). That cookie resolves through the same
   live account/role checks as a login cookie for REST and WebSocket; the handoff is not a second
   authorization path and cannot bypass the gate.
 - `scripts/shared-instance/mcp-browser-session.mjs --acceptance` builds the shipped composition
@@ -344,8 +346,9 @@ The transport is a server-mediated Device Authorization Grant (`gap-shared-insta
   terminal refusals. Nothing depends on a two-minute intake budget.
 - The operator opens the printed verification URI in the tab that is **already signed in** and
   enters the user code. `POST /api/shared-instance/device/lookup` shows the literal origin,
-  session path, approving role and the read-only default (plus any declared write opt-in);
-  `POST /api/shared-instance/device/decision` approves or denies. Both require the ordinary
+  session path, approving role, the read-only default (plus any declared write opt-in) and the
+  two lifetimes an approval may grant; `POST /api/shared-instance/device/decision` approves or
+  denies. Both require the ordinary
   session cookie plus CSRF, and both label the request as the caller's own account: the body
   cannot name a user or a role, and a request whose recorded origin differs from the browser's
   `Origin` header is refused before any decision. One approval only; another account cannot
@@ -362,6 +365,27 @@ The transport is a server-mediated Device Authorization Grant (`gap-shared-insta
 The device code, user code, approval and retrieval rows hold hashes only; a database read
 cannot replay either code. `POST /api/shared-instance/device/revoke` lets the runner cancel a
 request it no longer needs.
+
+**Remembered browser lifetime** (`gap-shared-instance-device-flow-remembered-browser`). The
+fifteen-minute ceiling is a default, not the only tier. On the authorization page the user sees
+the approving role and the lifetime that will be issued, and an **unchecked** "Remember this MCP
+browser for 7 days" control. Approving with the tick sends `remember: true` and grants a session
+of at most **7 days** (604800 seconds); approving without it — or approving through the direct
+`/browser-session/grant` route, whose body is ignored — grants the standard **15 minutes**.
+
+- The lifetime is decided server-side at approval and written to the one-time grant
+  (`session_ttl_ms`); the unauthenticated exchange reads it and has no lifetime input, so a runner
+  cannot choose, request or upgrade its own session. A stored value outside the two tiers is read
+  as the standard tier.
+- A non-boolean `remember` is a `400 SHARED_INSTANCE_DEVICE_DECISION_INVALID` and writes no
+  decision.
+- A remembered cookie is an ordinary session: `HttpOnly`, `SameSite=Strict`, `Secure` in
+  production. Logout, a `session_version` bump (revocation or password change), a role change, an
+  account disable, or the seven-day expiry all end it through the same live checks as a normal
+  login. The grant itself still expires within fifteen minutes, so a remembered approval cannot be
+  redeemed late.
+- Evidence artifacts record only the lifetime/Max-Age and role; the cookie, CSRF token, device
+  code, user code and password are never written to logs or evidence.
 
 **Read-only by default.** Public inspection permits only `GET`/`HEAD`/`OPTIONS` and the
 `chat.subscribe`/`activity.subscribe` read frames. Every non-safe REST method and every

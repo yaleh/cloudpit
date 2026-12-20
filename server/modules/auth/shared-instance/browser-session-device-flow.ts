@@ -21,7 +21,11 @@ import { randomBytes } from 'node:crypto';
 import { AppError } from '@/shared/utils.js';
 
 import type { AccountService } from './accounts.js';
-import type { BrowserSessionHandoff } from './browser-session-handoff.js';
+import {
+  BROWSER_SESSION_REMEMBERED_TTL_MS,
+  BROWSER_SESSION_STANDARD_TTL_MS,
+  type BrowserSessionHandoff,
+} from './browser-session-handoff.js';
 import {
   sharedInstanceDeviceRequestsDb,
   type DeviceRequestRow,
@@ -104,6 +108,11 @@ export function createBrowserSessionDeviceFlow(dependencies: {
       requestedFrames: parseDeviceList(row.requested_frames),
       readOnlyDefault: true,
       role,
+      sessionLifetimes: {
+        standardSeconds: BROWSER_SESSION_STANDARD_TTL_MS / 1000,
+        rememberedSeconds: BROWSER_SESSION_REMEMBERED_TTL_MS / 1000,
+      },
+      remembered: row.remembered === 1,
       expiresAt: row.expires_at,
       expiresIn: Math.max(0, Math.ceil((row.expires_at - now()) / 1000)),
     };
@@ -166,11 +175,18 @@ export function createBrowserSessionDeviceFlow(dependencies: {
     },
 
     /** Explicit approve or deny; the identity/role come ONLY from the live principal. */
-    decide(principalValue: unknown, input: { userCode?: unknown; decision?: unknown }, sourceKey: string): DeviceRequestView {
+    decide(
+      principalValue: unknown,
+      input: { userCode?: unknown; decision?: unknown; remember?: unknown },
+      sourceKey: string,
+    ): DeviceRequestView {
       const principal = requireAllowed(principalValue, 'browserSession.device-decide');
       requireDecisionAttempt(sourceKey);
       if (input.decision !== 'approve' && input.decision !== 'deny') {
         throw deviceError('SHARED_INSTANCE_DEVICE_DECISION_INVALID', 400, 'decision must be approve or deny');
+      }
+      if (input.remember !== undefined && typeof input.remember !== 'boolean') {
+        throw deviceError('SHARED_INSTANCE_DEVICE_DECISION_INVALID', 400, 'remember must be a boolean');
       }
       const row = liveRow(input.userCode);
       if (row.status === 'approved' && String(row.approved_by) !== principal.userId) {
@@ -179,11 +195,15 @@ export function createBrowserSessionDeviceFlow(dependencies: {
       const account = dependencies.accounts.getAccount(Number(principal.userId));
       if (account === null || account.status !== 'active') throw deviceError('SHARED_INSTANCE_UNAUTHENTICATED', 401, 'No active account');
       const approved = input.decision === 'approve';
+      // The consent is recorded now, on the server-side decision, together with the
+      // identity facts; the unauthenticated poll only reuses it.
+      const remembered = approved && input.remember === true ? 1 : 0;
       const changed = requests.decide(row.id, {
         status: approved ? 'approved' : 'denied',
         approvedBy: approved ? account.id : null,
         role: approved ? account.role : null,
         sessionVersion: approved ? account.sessionVersion : null,
+        remembered,
         decidedAt: now(),
       }, now());
       if (!changed) {
@@ -193,7 +213,7 @@ export function createBrowserSessionDeviceFlow(dependencies: {
         }
         throw deviceError('SHARED_INSTANCE_DEVICE_ALREADY_DECIDED', 409, 'Device request is no longer pending');
       }
-      return view({ ...row, status: approved ? 'approved' : 'denied', role: approved ? account.role : null }, account.role);
+      return view({ ...row, status: approved ? 'approved' : 'denied', role: approved ? account.role : null, remembered }, account.role);
     },
 
     /** The runner's poll: pending/slow_down until exactly one approved ticket. */
@@ -221,7 +241,10 @@ export function createBrowserSessionDeviceFlow(dependencies: {
       if (account === null || account.status !== 'active') return { status: 'access_denied' };
       if (account.role !== row.role || account.sessionVersion !== row.session_version) return { status: 'access_denied' };
       if (!requests.consume(row.id, at)) return { status: 'access_denied' };
-      const issued = dependencies.handoff.issue({ userId: String(account.id), role: account.role, authMethod: 'session' });
+      const issued = dependencies.handoff.issue(
+        { userId: String(account.id), role: account.role, authMethod: 'session' },
+        { lifetime: row.remembered === 1 ? 'remembered' : 'standard' },
+      );
       return { status: 'approved', ticket: issued.ticket, role: issued.role, expiresAt: issued.expiresAt };
     },
 

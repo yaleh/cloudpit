@@ -30,6 +30,7 @@ export type DeviceRequestRow = {
   requested_frames: string;
   status: DeviceRequestStatus;
   interval_ms: number;
+  remembered: number;
   expires_at: number;
   created_at: number;
   last_polled_at: number | null;
@@ -59,6 +60,8 @@ export type DecideDeviceRequestInput = {
   approvedBy: number | null;
   role: string | null;
   sessionVersion: number | null;
+  /** The approving user's explicit "remember this browser" consent (0 or 1). */
+  remembered: number;
   decidedAt: number;
 };
 
@@ -81,7 +84,7 @@ export type DeviceRequestStore = {
 };
 
 const COLUMNS = 'id, device_code_hash, user_code_hash, origin, session_path, requested_mutations, '
-  + 'requested_frames, status, interval_ms, expires_at, created_at, last_polled_at, poll_count, '
+  + 'requested_frames, status, interval_ms, remembered, expires_at, created_at, last_polled_at, poll_count, '
   + 'approved_by, role, session_version, decided_at, consumed_at, revoked_at';
 
 export const sharedInstanceDeviceRequestsDb: DeviceRequestStore = {
@@ -140,11 +143,11 @@ export const sharedInstanceDeviceRequestsDb: DeviceRequestStore = {
     const result = getConnection()
       .prepare(
         `UPDATE shared_instance_browser_session_device_requests
-            SET status = ?, approved_by = ?, role = ?, session_version = ?, decided_at = ?
+            SET status = ?, approved_by = ?, role = ?, session_version = ?, remembered = ?, decided_at = ?
           WHERE id = ? AND status = 'pending' AND consumed_at IS NULL
             AND revoked_at IS NULL AND expires_at > ?`,
       )
-      .run(input.status, input.approvedBy, input.role, input.sessionVersion, input.decidedAt, id, now);
+      .run(input.status, input.approvedBy, input.role, input.sessionVersion, input.remembered, input.decidedAt, id, now);
     return result.changes > 0;
   },
 

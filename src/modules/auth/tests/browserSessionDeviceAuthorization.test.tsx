@@ -27,6 +27,8 @@ function requestView(overrides: Partial<DeviceRequestView> = {}): DeviceRequestV
     requestedFrames: [],
     readOnlyDefault: true,
     role: 'writer',
+    sessionLifetimes: { standardSeconds: 900, rememberedSeconds: 604_800 },
+    remembered: false,
     expiresAt: Date.now() + 600_000,
     expiresIn: 600,
     ...overrides,
@@ -95,13 +97,59 @@ describe('BrowserSessionDeviceAuthorization', () => {
     render(<BrowserSessionDeviceAuthorization csrfToken="csrf-token-value" initialUserCode={USER_CODE} />);
     fireEvent.click(await screen.findByRole('button', { name: /Approve as writer/i }));
 
-    expect(await screen.findByText(/Approved\. Return to the runner/)).toBeTruthy();
+    expect(await screen.findByText(/Approved for a 15 minutes session\. Return to the runner/)).toBeTruthy();
     const decisionCall = fetchStub.calls.find(([url]) => url.endsWith('/decision'));
     expect(decisionCall).toBeTruthy();
     const body = requestBody(decisionCall![1]);
     expect(body).toEqual({ userCode: USER_CODE, decision: 'approve' });
     expect(body).not.toHaveProperty('userId');
     expect(body).not.toHaveProperty('role');
+    expect(body).not.toHaveProperty('remember');
+  });
+
+  it('shows the default lifetime and an unchecked remember control', async () => {
+    mockFetch(() => jsonResponse({ success: true, request: requestView() }));
+
+    render(<BrowserSessionDeviceAuthorization csrfToken="csrf-token-value" initialUserCode={USER_CODE} />);
+    await screen.findByText('https://cloudpit.example');
+
+    const remember = screen.getByLabelText(/Remember this MCP browser for 7 days/) as HTMLInputElement;
+    expect(remember.checked).toBe(false);
+    expect(screen.getByText(/Leave this unchecked for a 15 minutes session/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Approve as writer · 15 minutes/ })).toBeTruthy();
+  });
+
+  it('sends remember:true only after the user ticks the control, and reports the granted lifetime', async () => {
+    const fetchStub = mockFetch((url) => {
+      if (url.endsWith('/lookup')) return jsonResponse({ success: true, request: requestView() });
+      return jsonResponse({ success: true, request: requestView({ status: 'approved', remembered: true }) });
+    });
+
+    render(<BrowserSessionDeviceAuthorization csrfToken="csrf-token-value" initialUserCode={USER_CODE} />);
+    const remember = await screen.findByLabelText(/Remember this MCP browser for 7 days/);
+    fireEvent.click(remember);
+    expect(screen.getByRole('button', { name: /Approve as writer · 7 days/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Approve as writer · 7 days/ }));
+
+    expect(await screen.findByText(/Approved for a 7 days session\. Return to the runner/)).toBeTruthy();
+    const decisionCall = fetchStub.calls.find(([url]) => url.endsWith('/decision'));
+    expect(requestBody(decisionCall![1])).toEqual({ userCode: USER_CODE, decision: 'approve', remember: true });
+  });
+
+  it('never sends a remember flag on denial', async () => {
+    const fetchStub = mockFetch((url) => {
+      if (url.endsWith('/lookup')) return jsonResponse({ success: true, request: requestView() });
+      return jsonResponse({ success: true, request: requestView({ status: 'denied' }) });
+    });
+
+    render(<BrowserSessionDeviceAuthorization csrfToken="csrf-token-value" initialUserCode={USER_CODE} />);
+    fireEvent.click(await screen.findByLabelText(/Remember this MCP browser for 7 days/));
+    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+
+    expect(await screen.findByText(/Denied\. The runner will not receive a session/)).toBeTruthy();
+    const decisionCall = fetchStub.calls.find(([url]) => url.endsWith('/decision'));
+    expect(requestBody(decisionCall![1])).toEqual({ userCode: USER_CODE, decision: 'deny' });
   });
 
   it('denies with the same minimal payload and reports the denial', async () => {

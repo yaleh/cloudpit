@@ -137,6 +137,18 @@ export type DeviceRequestView = {
   readonly requestedFrames: readonly string[];
   readonly readOnlyDefault: true;
   readonly role: Role;
+  /**
+   * The two lifetimes an approval may grant, in seconds, so the page renders the
+   * server's policy instead of duplicating constants. `standardSeconds` is the
+   * default; `rememberedSeconds` applies only when the user ticks the explicit
+   * remember control.
+   */
+  readonly sessionLifetimes: {
+    readonly standardSeconds: number;
+    readonly rememberedSeconds: number;
+  };
+  /** True once an approval has recorded the explicit remember consent. */
+  readonly remembered: boolean;
   readonly expiresAt: number;
   readonly expiresIn: number;
 };
