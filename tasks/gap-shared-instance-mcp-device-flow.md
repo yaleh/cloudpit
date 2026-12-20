@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-mcp-device-flow
 title: Replace the loopback browser handoff with a server-mediated MCP device flow
-status: todo
+status: ready
 labels:
   - gap
   - defect
