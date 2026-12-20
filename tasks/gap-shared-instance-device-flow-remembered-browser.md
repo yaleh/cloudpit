@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-device-flow-remembered-browser
 title: Let a device-flow approval remember the MCP browser for at most seven days
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
