@@ -2,7 +2,7 @@
 id: gap-shared-instance-cookie-ws-clients
 title: Shared-instance browser WebSockets must authenticate with the session
   cookie without a legacy JWT
-status: todo
+status: ready
 labels:
   - gap
   - defect
