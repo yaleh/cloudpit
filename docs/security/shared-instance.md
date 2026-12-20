@@ -207,6 +207,17 @@ whose value the server returned at login. A missing or wrong token is `403`
 `SHARED_INSTANCE_CSRF_INVALID`, refused before the handler. A bearer token is an explicit header,
 not ambient browser state, so it needs no CSRF token.
 
+**Session bootstrap (`GET /api/shared-instance/session`).** While the cookie is valid the route
+answers `200 { success: true, principal, user, role, csrfToken }` with `Cache-Control: no-store`:
+the public account, its role, and the `csrfToken` THIS cookie session was signed with (the same
+value the login answer carried). A second tab, a tab whose `sessionStorage` was discarded under
+mobile memory pressure, or a reload therefore adopts the session straight from the cookie instead
+of being asked for the password again — the old "another tab must sign in again" behavior is gone.
+This is not a second credential path: the cookie is `HttpOnly` + `SameSite=Strict`, so a cross-site
+request cannot present it and the same-origin policy keeps another origin from reading the body.
+The `csrfToken` is not the session credential (an XSS already holds the same-origin cookie), and a
+bearer/CLI/MCP caller (`authMethod !== 'session'`) receives the identity but no `csrfToken`.
+
 **CLI/MCP tokens.** An Owner mints a token with
 `POST /api/shared-instance/tokens` (`{ "userId": <id>, "kind": "cli" | "mcp" }`); the raw secret is
 returned once and only its SHA-256 hash is stored in `access_tokens`. Clients send

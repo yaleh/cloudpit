@@ -236,3 +236,48 @@ test('a pre-existing bcrypt row logs in through the shared-instance router, read
   const hashAfter = createHash('sha256').update(row.password_hash, 'utf8').digest('hex');
   assert.equal(hashAfter, hashBefore, 'a successful login must not rewrite password_hash (no automatic rehash)');
 });
+
+test('GET /session bootstraps a live cookie with THIS session CSRF token and refuses an absent one', async () => {
+  const loginResponse = await login('owner', OWNER_PASSWORD);
+  const cookie = cookieFrom(loginResponse);
+  const { csrfToken, user } = (await loginResponse.json()) as { csrfToken: string; user: { username: string } };
+
+  const response = await fetch(`${base}/api/shared-instance/session`, { headers: { cookie } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store', 'a live-session answer must not be cached');
+  const body = (await response.json()) as {
+    success: boolean;
+    principal: { userId: string; role: string };
+    user: { username: string };
+    role: string;
+    csrfToken: string;
+  };
+  assert.equal(body.success, true);
+  assert.equal(body.user.username, user.username, 'the bootstrap names the current account');
+  assert.equal(body.role, 'owner');
+  assert.equal(body.principal.role, 'owner');
+  assert.equal(body.csrfToken, csrfToken, 'the re-issued token is the one the login issued for this session');
+  assert.ok(body.csrfToken.length > 20);
+
+  const missing = await fetch(`${base}/api/shared-instance/session`);
+  assert.equal(missing.status, 401, 'no cookie is still an unauthenticated session');
+  assert.equal(
+    ((await missing.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_UNAUTHENTICATED',
+  );
+});
+
+test('a bearer session bootstrap carries the identity but never a CSRF token', async () => {
+  const owner = accountService.listAccounts(OWNER).find((entry) => entry.username === 'owner');
+  assert.ok(owner, 'precondition: the owner account exists');
+  const issued = tokenService.issueToken(OWNER, { userId: owner.id, kind: 'cli' });
+
+  const response = await fetch(`${base}/api/shared-instance/session`, {
+    headers: { authorization: `Bearer ${issued.token}` },
+  });
+  assert.equal(response.status, 200);
+  const body = (await response.json()) as { user: { username: string }; role: string; csrfToken?: string };
+  assert.equal(body.user.username, 'owner');
+  assert.equal(body.role, 'owner');
+  assert.equal('csrfToken' in body, false, 'a CLI/MCP bearer caller must not receive a CSRF secret');
+});

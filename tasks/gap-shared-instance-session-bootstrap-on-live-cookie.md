@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-session-bootstrap-on-live-cookie
 title: Shared-instance 有效 cookie 会话在标签页丢失 sessionStorage 后仍可恢复（GET /session 补发 CSRF）
-status: ready
+status: done
 labels:
   - gap
   - defect
