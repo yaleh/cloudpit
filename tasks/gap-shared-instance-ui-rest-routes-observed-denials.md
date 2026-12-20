@@ -60,3 +60,11 @@ Commands, all exit 0 at `d8a76b711`:
 ## ADR-007 dark-axis record
 
 该轴仍暗,理由:本任务只给现有 REST 库存补分类行与一个窄写操作，未新增模块或依赖边，架构图未重跑。
+
+## Blocker
+
+**2026-12-20T10:10:13.582Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget server/modules/auth/shared-instance/contract.ts 基线外→264 — 新文件不得超过 260 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：d719bdf2-38ca-4e30-9c8a-5779ad228c0e

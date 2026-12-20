@@ -25,24 +25,25 @@ import {
 } from '@/modules/auth/shared-instance/sharedInstanceRequest';
 import { passwordFailureCode, requestPasswordChange } from '@/modules/auth/shared-instance/sharedInstancePassword';
 import type { PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
+import {
+  detectSharedInstanceSession,
+  probeSharedInstanceSession,
+} from '@/modules/auth/shared-instance/sharedSessionProbe';
+import type { SharedSessionProbeVerdict } from '@/modules/auth/shared-instance/sharedSessionProbe';
 import { SHARED_INSTANCE_CSRF_STORAGE_KEY } from '@/shared/authToken';
 
 /** The three shared-instance roles (GOAL-067). */
 export type SharedInstanceRole = 'reader' | 'writer' | 'owner';
 
+/** Re-exported so callers keep one import site for the verdict vocabulary. */
+export type { SharedSessionProbeVerdict };
+
 /** Per-tab copies of the server's login answer; the session cookie itself stays HttpOnly. */
 const SHARED_INSTANCE_IDENTITY_STORAGE_KEY = 'shared-instance-identity';
-
-type SharedInstanceProbeResult = 'shared-authenticated' | 'shared-unauthenticated' | 'single-user';
 
 type SharedInstanceIdentity = {
   user: AuthUser;
   role: SharedInstanceRole;
-};
-
-type SharedInstanceSessionPayload = {
-  success?: boolean;
-  principal?: { userId?: string; role?: string; authMethod?: string };
 };
 
 type SharedInstanceLoginPayload = {
@@ -105,7 +106,11 @@ export type SharedInstanceSession = ReturnType<typeof useSharedInstanceSession>;
  * resulting mode, role and CSRF token. `onUserAdopted` lets AuthContext put the
  * account into its own `user` state without this hook owning that state.
  */
-export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUser) => void }) {
+export function useSharedInstanceSession(options: {
+  onUserAdopted: (user: AuthUser) => void;
+  /** A revalidation proved the cookie is gone; the per-tab copies are already cleared. */
+  onSessionLapsed?: () => void;
+}) {
   const { t } = useTranslation('auth');
   // `null` = the one-time probe has not answered yet; only `false` starts the
   // classic JWT self-check.
@@ -136,30 +141,21 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
     writeSessionValue(SHARED_INSTANCE_CSRF_STORAGE_KEY, null);
   }, []);
 
-  const detect = useCallback(async (): Promise<SharedInstanceProbeResult> => {
-    try {
-      const response = await fetch(SHARED_INSTANCE_PATHS.session, {
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-      });
-      if (response.status === 401) return 'shared-unauthenticated';
-      if (!response.ok) return 'single-user';
-      const payload = await readSharedInstancePayload<SharedInstanceSessionPayload>(response);
-      if (!payload?.principal || !isSharedInstanceRole(payload.principal.role)) {
-        return 'single-user';
-      }
-      return 'shared-authenticated';
-    } catch {
-      // An unreachable probe must not invent a login wall on a single-user install.
-      return 'single-user';
+  /** Only a server 401 clears the per-tab copies and asks the provider to leave the authenticated UI. */
+  const revalidate = useCallback(async (): Promise<SharedSessionProbeVerdict> => {
+    const verdict = await probeSharedInstanceSession();
+    if (verdict === 'lapsed') {
+      clear();
+      options.onSessionLapsed?.();
     }
-  }, []);
+    return verdict;
+  }, [clear, options.onSessionLapsed]);
 
   useEffect(() => {
     if (mode !== null) return undefined;
     let cancelled = false;
     void (async () => {
-      const result = await detect();
+      const result = await detectSharedInstanceSession();
       if (cancelled) return;
       if (result === 'single-user') {
         setMode(false);
@@ -180,7 +176,7 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
     return () => {
       cancelled = true;
     };
-  }, [adopt, detect, mode]);
+  }, [adopt, mode]);
 
   const login = useCallback(
     async (username: string, password: string): Promise<AuthActionResult> => {
@@ -256,5 +252,5 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
     [adopt, clear, t],
   );
 
-  return { mode, role, csrfToken, login, logout, changePassword };
+  return { mode, role, csrfToken, login, logout, changePassword, revalidate };
 }
