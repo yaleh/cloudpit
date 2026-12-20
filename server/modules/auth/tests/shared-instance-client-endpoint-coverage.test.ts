@@ -183,7 +183,8 @@ const fixtureRules: readonly RestRouteRule[] = FIXTURE === 'omit-oauth-consent'
 
 const { endpoints, unresolved } = collectClientEndpoints(CLIENT_API_DIR);
 
-test('AC1: every client-called /api shape is classified or owned by the backlog', () => {
+test('AC1: every client-called /api shape is classified or owned by the backlog', (t) => {
+  t.diagnostic(`client endpoints=${endpoints.length} backlog=${backlogEntries().length} unresolved=${unresolved.length}`);
   assert.ok(endpoints.length >= 200, `expected the endpoint map to yield >= 200 unique shapes, saw ${endpoints.length}`);
   assert.deepEqual(findClientEndpointViolations(endpoints, fixtureRules), []);
   for (const shape of OAUTH_SHAPES) {
@@ -236,8 +237,7 @@ test('AC4: a capability denial emits one structured, secret-free line per key wi
   try {
     const gate = makeGate({ userId: 'reader-1', role: 'reader', authMethod: 'session' });
     const first = driveGate(gate, 'POST', '/api/projects/create-project');
-    assert.equal(first.statusCode, 403);
-    assert.equal(first.code, 'SHARED_INSTANCE_FORBIDDEN');
+    assert.equal(first.statusCode, 403); assert.equal(first.code, 'SHARED_INSTANCE_FORBIDDEN');
     assert.equal(first.passed, false, 'a denied write must not reach its handler');
     const denied = () => captured.filter((line) => line.startsWith('[shared-instance] route-denied'));
     assert.equal(denied().length, 1, `exactly one structured denial line, saw ${captured.length} warn lines`);

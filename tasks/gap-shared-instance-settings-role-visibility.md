@@ -3,7 +3,7 @@ id: gap-shared-instance-settings-role-visibility
 title: "Shared-instance settings role visibility: personal tabs for every role,
   provider tabs for Writer/Owner, instance tabs for Owner, and no requests from
   hidden surfaces"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
