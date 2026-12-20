@@ -19,12 +19,22 @@ goal_ac: AC-549
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-control-wiring.test.ts` exits 0 and proves WebSocket chat.send and MCP session_send share durable accepted, run_get reads on live-memory miss, and peer delivery correlation does not create a second ledger.
-- [ ] `node scripts/verify-command-receipt-auth-wiring.mjs --check` exits 0 and proves every new REST/WS/MCP read entry is classified, Reader/Writer behavior is explicit, and an unclassified entry is refused before handler side effects.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-control-wiring.test.ts` exits 0 and proves WebSocket chat.send and MCP session_send share durable accepted, run_get reads on live-memory miss, and peer delivery correlation does not create a second ledger.
+- [x] `node scripts/verify-command-receipt-auth-wiring.mjs --check` exits 0 and proves every new REST/WS/MCP read entry is classified, Reader/Writer behavior is explicit, and an unclassified entry is refused before handler side effects.
 
 ## DoD
 
 A real isolated gateway composition exercises both send transports, a durable receipt readback, a peer_result fact readback, and the shared-instance gate; existing run_get and knowledge_facts contracts remain compatible and no transcript正文 is stored.
+
+## Evidence
+
+- AC1: `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-control-wiring.test.ts` exit 0, 5/5 pass on a real temp SQLite created by the shipped `initializeDatabase()`. Readings: the real WebSocket dispatcher (`handleChatConnection`) and the real MCP builder (`buildSessionSend`) both answer accepted sends and leave exactly one durable receipt each (`countReceipts=2`) through the one decorated control service; `run_get` returns `RUN_NOT_FOUND` whose `details.durableReceipt` names the command's `dispatching`/`pending`/`in-flight` state after the live registry was cleared, while `idKind`/`reason`/`fallback` are unchanged; a `peer_result` chain is `verified: true` against the same accepted correlation and leaves `countReceipts` and the session-control ledger's `size()` unchanged (no second ledger); the receipt row serializes no sent text and no client id; the shared-instance WS gate allows `chat.send` for a Writer, refuses it for a Reader (`reader-not-whitelisted`), and refuses an unclassified frame before any handler counter moves.
+- AC2: `node scripts/verify-command-receipt-auth-wiring.mjs --check` exit 0, 17/17 readings. It imports the shipped `OPERATION_CATALOG`, `authorize`, `matchRestRoute`, `MCP_TOOL_ANNOTATIONS` / `classifyMcpToolOperation` / `createMcpToolAuthorizer` and `classifyWsFrame` through tsx: `run_get` and `knowledge_facts` are `mcp.tool.read` (Reader- and Writer-readable), `session_send` is `mcp.tool.write` (Reader refused, Writer allowed), `chat.send` is `messages.send` (Reader refused, Writer allowed); the durable receipt read adds no REST mount and no WS frame (both default-deny), and unclassified MCP/REST/WS entries are refused with zero handler calls.
+- Static: `npx tsc --noEmit -p server/tsconfig.json` exit 0; `npx oxlint <changed files>` exit 0; `architecture-ratchet.test.ts` 14/14 pass with `lineBudget total=312780 pinned=312780` (net-zero on grandfathered files; new module is ≤260 lines); `server-import-cycle-budget.test.ts` 16/16 pass with no new directory or file SCC; `quay-test-script.test.ts` 25/25 pass with the new test's duration row added to `scripts/suite-duration-baseline.tsv`.
+
+## ADR-007
+
+- L_G import-cycle-budget: sccs=0
 
 ## Touches
 
