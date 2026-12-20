@@ -69,11 +69,3 @@ Socket lifecycle head: two expected pre-interruption opens (login page + seeded-
 该轴仍暗,理由: 本变更的 L_G 由 frontend-import-cycle-budget 断言等于既有 pin（未新增环），该测试不打印计数，故无可用数字读数；L_D 无本变更对应读数。
 
 Pin freshness re-run after lowering the census: `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet-pin-freshness.test.ts` → 4/4 pass (lineBudget <total> pin=312783 measured=312783; the re-pinned grandfathered entries and the RECORDED CHANGE paragraph live in `architecture-ratchet.baseline.json`, now declared in Touches). The adjacent import-cycle budget test stays green. Pre-merge gate: `anti-drift-touches-check.js` → ANTI-DRIFT OK (13 actual files within 15 Touches globs); `registry-bare-filename-scan.js` → exit 1 with the same pre-existing `supervisor-bus-identity.sh` known-sample message that reproduces on develop (no `plugin/scripts` universe in this repo), recorded as not-applicable rather than fabricating a carrier.
-
-## Blocker
-
-**2026-12-20T10:20:34.719Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312980 measured=312783 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：1c631947-6339-46e0-8208-d3541476790f
