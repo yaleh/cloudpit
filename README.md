@@ -147,10 +147,18 @@ restore works.
 
 ## Security
 
-Cloudpit is a **single-user, self-hosted** application by default. The first registration creates
-the only account; every later request is scoped to that account's token. An opt-in
-`Shared Instance` mode adds Reader/Writer/Owner roles behind one server-side gate; it is never
-enabled unless you set `SHARED_INSTANCE=1` (see the links in [Security](#security)).
+Cloudpit is a **self-hosted shared workspace**. Per the migration recorded in ADR-008, a multi-user
+instance with Reader/Writer/Owner roles is the target default; single-user is a one-release escape
+hatch. The workspace itself is shared — there is no per-user project or session visibility — while
+personal state (tokens, credentials, drafts, preferences, notifications) is scoped to the signed-in
+account. Until the default-flip task lands, the running code still treats an unset
+`SHARED_INSTANCE` as single-user.
+
+| `SHARED_INSTANCE` | Mode |
+| --- | --- |
+| unset, empty, anything else | **multi-user (default after the migration)** |
+| `1` or `true` | multi-user |
+| `0` or `false` | single-user escape hatch, kept for at least one release |
 
 - **Bind and authenticate.** `HOST=0.0.0.0` is the default so a phone on your network can connect.
   Set `HOST=127.0.0.1` when you do not need that, and put a reverse proxy with TLS in front before
@@ -163,10 +171,13 @@ enabled unless you set `SHARED_INSTANCE=1` (see the links in [Security](#securit
   server's operating-system user. Enable resident mode only for projects and machines you trust.
 - **Keep the data root private.** `auth.db` contains the account, API keys and OAuth tokens; back it
   up and restrict it like any other credential store.
-- **Shared Instance is opt-in.** Enable it explicitly with `SHARED_INSTANCE=1`, provision the first
-  Owner, and give each person Reader (browse), Writer (the existing project operations) or Owner
-  (accounts and revocation). Every entry point is refused server-side unless classified, and users
-  are disabled/revoked on their next request — not hidden in the UI. Read the
+- **Multi-user is the target default.** Provision the first Owner out of band; startup fails closed
+  unless the database is readable and at least one active Owner exists. Set an explicit
+  `SHARED_INSTANCE_SESSION_SECRET` — multi-user sessions do not fall back to the legacy JWT key.
+  Reader browses, Writer performs the existing project operations, Owner manages accounts and
+  revocation. Every entry point is refused server-side unless classified, and users are
+  disabled/revoked on their next request — not hidden in the UI. The legacy JWT register/login
+  routes are the escape hatch's auth surface, never a second multi-user authorization path. Read the
   [security model](docs/security/shared-instance.md) and the
   [operations runbook](docs/operations/shared-instance.md) before exposing it.
 
