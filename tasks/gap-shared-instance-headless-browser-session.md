@@ -38,16 +38,20 @@ A developer can authorize an isolated headless MCP browser from their own existi
 ## Touches
 - tasks/gap-shared-instance-headless-browser-session.md
 - server/modules/auth/auth.routes.ts
+- server/modules/auth/shared-instance-browser-session.routes.ts (new)
 - server/modules/auth/shared-instance/sessions.ts
 - server/modules/auth/shared-instance/contract.ts
 - server/modules/auth/shared-instance/rest-inventory.ts
 - server/modules/auth/shared-instance-rest-wiring.ts
 - server/modules/auth/shared-instance/browser-session-handoff.ts (new)
 - server/modules/auth/shared-instance/browser-session-grants.store.ts (new)
+- server/modules/auth/shared-instance/self-service-operations.ts (new)
 - server/modules/database/schema.ts
+- server/modules/database/shared-instance-grants.schema.ts (new)
 - server/modules/auth/tests/shared-instance-browser-session.test.ts (new)
 - server/modules/websocket/tests/shared-instance-wiring.test.ts
 - scripts/shared-instance/mcp-browser-session.mjs (new)
 - scripts/shared-instance/tests/mcp-browser-session.test.mjs (new)
 - scripts/suite-duration-baseline.tsv
 - docs/security/shared-instance.md
+- docs/evidence/shared-instance-headless-browser-session/latest.json (new)
