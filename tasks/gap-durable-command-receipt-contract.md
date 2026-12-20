@@ -38,7 +38,3 @@ The repository contains one production contract/state-machine surface consumed b
 - server/shared/tests/cloudpit-goal-exit-gate.test.ts
 - server/shared/tests/cloudpit-goal-exit-gate.baseline.json
 - tasks/gap-durable-command-receipt-contract.md
-
-## Blocker
-
-resolved 2026-12-21 — the prior exited-not-landed round's only red was the AC-455 recorded-change directory ratchet rejecting the new `modules/command-receipts` module directory. Added `modules/command-receipts` to both `GATE_DIRECTORY_PIN` in `server/shared/tests/cloudpit-goal-exit-gate.test.ts` and `moduleDirectories` in `server/shared/tests/cloudpit-goal-exit-gate.baseline.json` in the same reviewed change (the package is a leaf: its files import only each other, no cross-directory edge, so sccs=[] and cycleGroups are untouched, utilsLineCount unchanged at 116). Both ratchet files are now declared in `## Touches`. `server/shared/tests/cloudpit-goal-exit-gate.test.ts` now passes (extra=[] pin=143 duplicatePinEntries=0).
