@@ -35,6 +35,7 @@ import {
   VOICE_USER_IDENTIFIERS_TABLE_SCHEMA_SQL,
 } from '@/modules/database/schema.js';
 import { SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL } from '@/modules/database/shared-instance-approval-ledger.schema.js';
+import { SHARED_INSTANCE_GITHUB_TABLES_SCHEMA_SQL } from '@/modules/database/repositories/auth/github-identities.js';
 const SQLITE_UUID_SQL = `
 lower(hex(randomblob(4))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
@@ -42,12 +43,10 @@ lower(hex(randomblob(2))) || '-' ||
 lower(hex(randomblob(2))) || '-' ||
 lower(hex(randomblob(6)))
 `;
-
 type TableInfoRow = {
   name: string;
   pk: number;
 };
-
 const tableExists = (db: Database, tableName: string): boolean =>
   Boolean(
     db
@@ -1273,6 +1272,7 @@ export const runMigrations = (db: Database) => {
 
     db.exec(APP_CONFIG_TABLE_SCHEMA_SQL);
     db.exec(SHARED_INSTANCE_APPROVAL_LEDGER_TABLE_SCHEMA_SQL);
+    db.exec(SHARED_INSTANCE_GITHUB_TABLES_SCHEMA_SQL);
     db.exec(USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL);
     db.exec(VAPID_KEYS_TABLE_SCHEMA_SQL);
     db.exec(PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL);

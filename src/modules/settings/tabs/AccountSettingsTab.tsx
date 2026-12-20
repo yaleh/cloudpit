@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/modules/auth';
 import type { PasswordChangeFailureCode } from '@/modules/auth';
+import AccountGithubLinkSection from '@/modules/settings/tabs/AccountGithubLinkSection';
 
 /** The same floor account creation and the server-side policy use. */
 const PASSWORD_MIN_LENGTH = 6;
@@ -43,7 +44,7 @@ function isValidInlineError(value: unknown): value is InlineError {
 
 export default function AccountSettingsTab() {
   const { t } = useTranslation('settings');
-  const { user, sharedInstance, sharedInstanceRole, changePassword, logout } = useAuth();
+  const { user, sharedInstance, sharedInstanceRole, sharedInstanceCsrfToken, changePassword, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -125,6 +126,8 @@ export default function AccountSettingsTab() {
           {t('auth:logout.button')}
         </button>
       </div>
+
+      {sharedInstance && <AccountGithubLinkSection csrfToken={sharedInstanceCsrfToken} />}
 
       {error !== null && (
         <div

@@ -36,7 +36,14 @@
       "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
       "network": "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
       "unknown": "No se pudo cambiar la contraseña."
-    }
+    },
+    "githubTitle": "Cuenta de GitHub",
+    "githubDescription": "Vincula tu cuenta de GitHub a esta cuenta local.",
+    "githubLoading": "Cargando estado de vinculacion...",
+    "githubLinkedAs": "Vinculada como {{username}}",
+    "githubUnlink": "Desvincular",
+    "githubConnect": "Vincular GitHub",
+    "githubError": "La accion de GitHub fallo. Intentalo de nuevo."
   },
   "mcp": {
     "title": "Servidores MCP",

@@ -36,7 +36,14 @@
       "sessionExpired": "Sesi Anda berakhir. Silakan masuk lagi.",
       "network": "Tidak dapat mengubah kata sandi. Coba lagi.",
       "unknown": "Tidak dapat mengubah kata sandi."
-    }
+    },
+    "githubTitle": "Akun GitHub",
+    "githubDescription": "Hubungkan akun GitHub Anda ke akun lokal ini.",
+    "githubLoading": "Memuat status tautan...",
+    "githubLinkedAs": "Tertaut sebagai {{username}}",
+    "githubUnlink": "Putuskan",
+    "githubConnect": "Hubungkan GitHub",
+    "githubError": "Tindakan GitHub gagal. Coba lagi."
   },
   "mcp": {
     "title": "Server MCP",

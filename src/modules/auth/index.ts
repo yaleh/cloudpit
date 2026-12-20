@@ -5,3 +5,11 @@ export { useSharedInstanceSession } from '@/modules/auth/shared-instance/sharedI
 export { buildSharedInstanceHeaders, fetchSharedInstance, readSharedInstancePayload } from '@/modules/auth/shared-instance/sharedInstanceRequest';
 export type { PasswordChangeFailureCode, PasswordChangeResult } from '@/modules/auth/shared-instance/sharedInstancePassword';
 export type { SharedInstanceRole } from '@/modules/auth/shared-instance/sharedInstanceSession';
+export {
+  SHARED_INSTANCE_GITHUB_PATHS,
+  fetchGithubLink,
+  startGithubBind,
+  unlinkGithub,
+  navigateToGithub,
+} from '@/modules/auth/shared-instance/sharedInstanceGithub';
+export type { GithubLinkStatus } from '@/modules/auth/shared-instance/sharedInstanceGithub';

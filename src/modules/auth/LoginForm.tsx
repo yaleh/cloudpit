@@ -8,6 +8,7 @@ import { useAuth } from '@/modules/auth/context/AuthContext';
 import AuthErrorAlert from '@/modules/auth/AuthErrorAlert';
 import AuthInputField from '@/modules/auth/AuthInputField';
 import AuthScreenLayout from '@/modules/auth/AuthScreenLayout';
+import { SHARED_INSTANCE_GITHUB_PATHS } from '@/modules/auth/shared-instance/sharedInstanceGithub';
 
 type LoginFormState = {
   username: string;
@@ -38,6 +39,12 @@ export default function LoginForm() {
   // "session expired" banner a never-signed-in visitor used to get.
   const reachedFromConsent =
     typeof window !== 'undefined' && window.location.pathname.endsWith(OAUTH_CONSENT_SPA_PATH);
+
+  // A failed GitHub callback lands back on `/` with `github=error&reason=...`; the
+  // reason stays in the URL (no secret) and the message is a recoverable prompt to
+  // retry, not a dead end. Username/password login remains available beside it.
+  const githubFailed =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('github') === 'error';
 
   const updateField = useCallback((field: keyof LoginFormState, value: string) => {
     setFormState((previous) => ({ ...previous, [field]: value }));
@@ -108,6 +115,12 @@ export default function LoginForm() {
 
         <AuthErrorAlert errorMessage={errorMessage || sessionError || ''} />
 
+        {sharedInstance && githubFailed && (
+          <p role="alert" data-testid="github-login-error" className="text-sm text-destructive">
+            {t('login.githubError')}
+          </p>
+        )}
+
         <button
           type="submit"
           disabled={isSubmitting}
@@ -122,6 +135,16 @@ export default function LoginForm() {
             t('login.submit')
           )}
         </button>
+
+        {sharedInstance && (
+          <a
+            data-testid="shared-instance-github-login"
+            href={SHARED_INSTANCE_GITHUB_PATHS.loginStart}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+          >
+            {t('login.githubSubmit')}
+          </a>
+        )}
       </form>
     </AuthScreenLayout>
   );

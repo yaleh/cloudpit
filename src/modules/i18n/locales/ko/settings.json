@@ -36,7 +36,14 @@
       "sessionExpired": "세션이 만료되었습니다. 다시 로그인하세요.",
       "network": "비밀번호를 변경할 수 없습니다. 다시 시도하세요.",
       "unknown": "비밀번호를 변경할 수 없습니다."
-    }
+    },
+    "githubTitle": "GitHub 계정",
+    "githubDescription": "GitHub 계정을 이 로컬 계정에 연결합니다.",
+    "githubLoading": "연결 상태 불러오는 중...",
+    "githubLinkedAs": "{{username}}(으)로 연결됨",
+    "githubUnlink": "연결 해제",
+    "githubConnect": "GitHub 연결",
+    "githubError": "GitHub 작업에 실패했습니다. 다시 시도하세요."
   },
   "mcp": {
     "title": "MCP 서버",
