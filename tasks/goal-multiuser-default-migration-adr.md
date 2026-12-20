@@ -32,16 +32,29 @@ The goal/ADR must carry:
 
 ## AC
 
-- [ ] AC1 `goals/GOAL-070-多用户为默认与单用户逃生开关.md` exists with origin, scope, non-goals (no project/session ACL, no tenant isolation), exit conditions, and each exit condition names a runnable criterion or the providing task (tasks 1-6). Status is draft/inactive; this task does not activate or achieve it.
-- [ ] AC2 `adr/ADR-008-多用户为默认与单用户逃生开关.md` records the decision, the supersession of GOAL-067 AC-538 and its single-user-default non-goal, alternatives (keep opt-in; tenant ACL), consequences and rollback. GOAL-067's file is not edited.
-- [ ] AC3 rollout checklist: DB backup including WAL, build, maintenance-window restart with the shared-PGID child-session warning, Owner/Writer/Reader + WS + MCP + consent + settings verification, and a rollback `SHARED_INSTANCE=0` exercised in an isolated instance with evidence.
-- [ ] AC4 docs/README updated: default value table (unset => multi-user; `0` => single-user escape hatch), explicit session secret, at-least-one-owner preflight, no per-user project/session visibility, legacy JWT disposition.
-- [ ] AC5 `npm run docs:check` exits 0; `git diff --name-only` contains no server/src runtime file; the goal is not marked active/achieved.
-- [ ] AC6 the goal lists tasks 1-6 as prerequisites and requires the client-endpoint backlog to be zero or every remaining entry explicitly hidden/denied with an owner before the flip.
+- [x] AC1 `goals/GOAL-070-多用户为默认与单用户逃生开关.md` exists with origin, scope, non-goals (no project/session ACL, no tenant isolation), exit conditions, and each exit condition names a runnable criterion or the providing task (tasks 1-6). Status is draft/inactive; this task does not activate or achieve it.
+- [x] AC2 `adr/ADR-008-多用户为默认与单用户逃生开关.md` records the decision, the supersession of GOAL-067 AC-538 and its single-user-default non-goal, alternatives (keep opt-in; tenant ACL), consequences and rollback. GOAL-067's file is not edited.
+- [x] AC3 rollout checklist: DB backup including WAL, build, maintenance-window restart with the shared-PGID child-session warning, Owner/Writer/Reader + WS + MCP + consent + settings verification, and a rollback `SHARED_INSTANCE=0` exercised in an isolated instance with evidence.
+- [x] AC4 docs/README updated: default value table (unset => multi-user; `0` => single-user escape hatch), explicit session secret, at-least-one-owner preflight, no per-user project/session visibility, legacy JWT disposition.
+- [x] AC5 `npm run docs:check` exits 0; `git diff --name-only` contains no server/src runtime file; the goal is not marked active/achieved.
+- [x] AC6 the goal lists tasks 1-6 as prerequisites and requires the client-endpoint backlog to be zero or every remaining entry explicitly hidden/denied with an owner before the flip.
 
 ## DoD
 
 A human can read one goal and one ADR and decide the migration: why multi-user becomes the default, exactly what must be true before the flip, how to roll out safely, how to roll back, and that project/session visibility remains shared. No code or goal-state changes are made by this task.
+
+## 验证记录
+
+该轴仍暗,理由:本任务只新增 draft GOAL、ADR 与文档，未新增或移动模块或依赖边，没有可比的 L_D/L_G 新读数。
+
+- AC1: `goals/GOAL-070-多用户为默认与单用户逃生开关.md` exists; frontmatter `status: draft` (not active/achieved); has 背景/范围/非目标/退出条件; the 8 exit-condition entries name task 1-6, a runnable criterion, or the providing task.
+- AC2: `adr/ADR-008-多用户为默认与单用户逃生开关.md` exists; carries 决策, 取代 GOAL-067 AC-538, 备选方案 (A keep opt-in / B project/tenant ACL rejected), 影响 and 迁移与回滚; `git diff develop -- goals/GOAL-067-*.md` is empty.
+- AC3: `docs/operations/shared-instance.md#roll-out-the-default-flip` lists DB backup including WAL, `npm run build`, maintenance-window restart with the shared-PGID child-session warning, Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings verification, and the `SHARED_INSTANCE=0` isolated rollback. Real two-boot readings are in `docs/evidence/shared-instance-default-migration/rollback-exercise.json`: `SHARED_INSTANCE=1` -> `GET /api/shared-instance/session`=401, `POST /api/shared-instance/login`=401; `SHARED_INSTANCE=0` -> `POST /api/shared-instance/login`=404, `GET /api/auth/status`=200, `/health`=200 on both boots. verdict = {sharedRouterMountedWhenOn: true, sharedRouterUnmountedWhenOff: true, legacyAuthActiveWhenOff: true}.
+- AC4: `docs/security/shared-instance.md` and README now carry the default value table (unset => multi-user; `0`/`false` => escape hatch), the explicit `SHARED_INSTANCE_SESSION_SECRET`, the at-least-one-active-Owner fail-closed preflight, no per-user project/session visibility, and the legacy JWT disposition.
+- AC5: `npm run docs:check` exit 0 (links/images/facts/i18n/screenshots/readme all ok); `git diff --name-only develop...HEAD` lists only README.md, docs/security/shared-instance.md, docs/operations/shared-instance.md, docs/evidence/shared-instance-default-migration/rollback-exercise.json, goals/GOAL-070-*.md and adr/ADR-008-*.md (no server/ or src/ file); GOAL-070 is `status: draft`.
+- AC6: GOAL-070's 执行任务（tasks 1-6） lists six prerequisites and 客户端端点积压闸 requires the backlog to be zero or every remaining entry explicitly hide/deny or owned before the flip.
+- Anti-drift: `anti-drift-touches-check --merge-target develop` -> OK (6 actual files within 7 Touches); after merging develop, `npm run docs:check` still exits 0.
+- Scoped pre-merge: `registry-bare-filename-scan.js --check` exits 1 on the known-sample canary because the carrier `plugin/scripts/quay-deliver.ts` is absent from this non-quay tree; the identical exit 1 reproduces on the untouched develop checkout, so it is pre-existing/environmental and fan-in records it not-applicable (no carrier fabricated).
 
 ## Touches
 
@@ -50,4 +63,5 @@ A human can read one goal and one ADR and decide the migration: why multi-user b
 - adr/ADR-008-多用户为默认与单用户逃生开关.md (new)
 - docs/security/shared-instance.md
 - docs/operations/shared-instance.md
+- docs/evidence/shared-instance-default-migration/rollback-exercise.json (new)
 - README.md
