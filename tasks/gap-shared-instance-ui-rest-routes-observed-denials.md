@@ -2,7 +2,7 @@
 id: gap-shared-instance-ui-rest-routes-observed-denials
 title: Classify remaining active shared-instance UI REST routes observed as
   default-denied
-status: ready
+status: done
 labels:
   - gap
   - defect
