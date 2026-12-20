@@ -3,7 +3,7 @@ id: goal-multiuser-default-migration-adr
 title: "Draft the multi-user-default migration goal + ADR: unset SHARED_INSTANCE
   means multi-user, single-user is a one-release escape hatch, no
   project/session ACL"
-status: ready
+status: done
 labels:
   - goal
   - shared-instance
