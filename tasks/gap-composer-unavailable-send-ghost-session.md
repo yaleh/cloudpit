@@ -2,7 +2,7 @@
 id: gap-composer-unavailable-send-ghost-session
 title: Do not leave a ghost new conversation when the composer knows the initial
   send cannot reach WebSocket
-status: todo
+status: ready
 labels:
   - gap
   - defect
