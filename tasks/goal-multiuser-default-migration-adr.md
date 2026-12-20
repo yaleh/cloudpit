@@ -53,6 +53,8 @@ A human can read one goal and one ADR and decide the migration: why multi-user b
 - AC4: `docs/security/shared-instance.md` and README now carry the default value table (unset => multi-user; `0`/`false` => escape hatch), the explicit `SHARED_INSTANCE_SESSION_SECRET`, the at-least-one-active-Owner fail-closed preflight, no per-user project/session visibility, and the legacy JWT disposition.
 - AC5: `npm run docs:check` exit 0 (links/images/facts/i18n/screenshots/readme all ok); `git diff --name-only develop...HEAD` lists only README.md, docs/security/shared-instance.md, docs/operations/shared-instance.md, docs/evidence/shared-instance-default-migration/rollback-exercise.json, goals/GOAL-070-*.md and adr/ADR-008-*.md (no server/ or src/ file); GOAL-070 is `status: draft`.
 - AC6: GOAL-070's 执行任务（tasks 1-6） lists six prerequisites and 客户端端点积压闸 requires the backlog to be zero or every remaining entry explicitly hide/deny or owned before the flip.
+- Anti-drift: `anti-drift-touches-check --merge-target develop` -> OK (6 actual files within 7 Touches); after merging develop, `npm run docs:check` still exits 0.
+- Scoped pre-merge: `registry-bare-filename-scan.js --check` exits 1 on the known-sample canary because the carrier `plugin/scripts/quay-deliver.ts` is absent from this non-quay tree; the identical exit 1 reproduces on the untouched develop checkout, so it is pre-existing/environmental and fan-in records it not-applicable (no carrier fabricated).
 
 ## Touches
 
