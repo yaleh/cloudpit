@@ -194,6 +194,55 @@ test('the own-account OAuth consent/grant operations are self-service for every 
   );
 });
 
+test('the own-account Settings personal operations are self-service for every role', () => {
+  // gap-shared-instance-settings-rest-parity: every role reaches its OWN tokens,
+  // credentials, preferences, onboarding, git identity, push and notification switches.
+  // Each subject is derived from the authenticated principal, never a client id, so this
+  // is own-account access and not a widening of the Reader browse whitelist.
+  const shapes: readonly [string, 'read' | 'write'][] = [
+    ['personal.tokens.list', 'read'],
+    ['personal.tokens.issue', 'write'],
+    ['personal.tokens.revoke', 'write'],
+    ['personal.credentials.list', 'read'],
+    ['personal.credentials.create', 'write'],
+    ['personal.credentials.delete', 'write'],
+    ['personal.credentials.toggle', 'write'],
+    ['personal.push.key', 'read'],
+    ['personal.push.subscribe', 'write'],
+    ['personal.push.unsubscribe', 'write'],
+    ['personal.mcpGateway.read', 'read'],
+    ['personal.mcpAudit.read', 'read'],
+    ['personal.preferences.read', 'read'],
+    ['personal.preferences.write', 'write'],
+    ['personal.onboarding.complete', 'write'],
+    ['personal.gitConfig.read', 'read'],
+    ['personal.gitConfig.write', 'write'],
+    ['notificationPreferences.write', 'write'],
+  ];
+  for (const role of ROLES) {
+    for (const [name, operationClass] of shapes) {
+      const decision = authorize(PRINCIPALS[role], { operation: name });
+      assert.equal(decision.allowed, true, `${role} must reach its own ${name}: ${decision.reason}`);
+      assert.equal(decision.operationClass, operationClass, `${name} must stay ${operationClass}-class`);
+      assert.ok(
+        decision.capability === 'personal.manage' || decision.capability === 'metadata.read',
+        `${name} must consume personal.manage (or the metadata read)`,
+      );
+    }
+  }
+  // The two personal capabilities are held by every role exactly once.
+  for (const role of ROLES) {
+    assert.equal(ROLE_CAPABILITIES[role].filter((c) => c === 'personal.manage').length, 1, `${role} holds personal.manage once`);
+  }
+  // `notificationPreferences.write` is own-account state, not a Writer operation; a
+  // composer draft save stays a Writer operation.
+  assert.equal(authorize(PRINCIPALS.reader, { operation: 'notificationPreferences.write' }).allowed, true);
+  assert.equal(authorize(PRINCIPALS.reader, { operation: 'drafts.write' }).reason, 'reader-not-whitelisted');
+  assert.equal(authorize(PRINCIPALS.writer, { operation: 'drafts.write' }).allowed, true);
+  assert.ok(Object.hasOwn(WRITER_OPERATIONS, 'drafts.write'), 'drafts.write stays a Writer operation');
+  assert.equal(Object.hasOwn(WRITER_OPERATIONS, 'notificationPreferences.write'), false);
+});
+
 test('Reader is denied every writer and owner operation', () => {
   const reader = PRINCIPALS.reader;
   for (const name of WRITE_NAMES) {

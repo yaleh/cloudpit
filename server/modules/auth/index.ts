@@ -80,3 +80,8 @@ export type {
   WsGateRecord,
   WsUpgradeHeaders,
 } from './shared-instance/ws-gate.js';
+// The REST inventory (GOAL-067 / MU-04): the runtime matcher other modules' criteria
+// resolve a Settings/provider/instance shape through. Re-exported from the barrel so a
+// cross-module test (settings route-coverage) does not deep-import this module's files.
+export { REST_ROUTE_RULES, matchRestRoute } from './shared-instance/rest-inventory.js';
+export type { RestRouteRule } from './shared-instance/rest-inventory.js';

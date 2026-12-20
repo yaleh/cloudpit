@@ -97,7 +97,6 @@ const READER_GETS: readonly [string, string][] = [
   // status, browser-use settings, voice config/health, scheduled messages, drafts).
   ['/api/plugins', 'plugins-list'],
   ['/api/taskmaster/installation-status', 'taskmaster-installation-status'],
-  ['/api/browser-use/settings', 'browser-use-settings'],
   ['/api/voice/config', 'voice-config'],
   ['/api/voice/runtime-config', 'voice-runtime-config'],
   ['/api/voice/health', 'voice-health'],
@@ -183,6 +182,100 @@ const REPLY_SUGGESTION_PATHS: readonly [('get' | 'post' | 'put'), string, string
   ['put', '/api/reply-suggestions/debug-log', 'reply-debug-log'],
 ];
 for (const [method, route, name] of REPLY_SUGGESTION_PATHS) mountRoute(method, route, name);
+
+// gap-shared-instance-settings-rest-parity: the personal, provider and Owner instance
+// Settings shapes, mounted as stubs at the exact paths the shipped routers serve, so the
+// role matrix is proven at the request boundary rather than only by the coverage walk.
+const PERSONAL_GETS: readonly [string, string][] = [
+  ['/api/settings/access-tokens', 'personal-access-tokens'],
+  ['/api/settings/credentials', 'personal-credentials'],
+  ['/api/settings/push/vapid-public-key', 'personal-push-key'],
+  ['/api/settings/mcp-gateway', 'personal-mcp-gateway'],
+  ['/api/settings/mcp-audit', 'personal-mcp-audit'],
+  ['/api/user/preferences', 'personal-preferences'],
+  ['/api/user/onboarding-status', 'personal-onboarding-status'],
+  ['/api/user/git-config', 'personal-git-config'],
+];
+for (const [route, name] of PERSONAL_GETS) mountRoute('get', route, name);
+
+const PERSONAL_WRITES: readonly [('post' | 'delete' | 'patch' | 'put'), string, string][] = [
+  ['post', '/api/settings/access-tokens', 'personal-token-issue'],
+  ['delete', '/api/settings/access-tokens/9', 'personal-token-revoke'],
+  ['post', '/api/settings/credentials', 'personal-credential-create'],
+  ['delete', '/api/settings/credentials/9', 'personal-credential-delete'],
+  ['patch', '/api/settings/credentials/9/toggle', 'personal-credential-toggle'],
+  ['post', '/api/settings/push/subscribe', 'personal-push-subscribe'],
+  ['post', '/api/settings/push/unsubscribe', 'personal-push-unsubscribe'],
+  ['patch', '/api/user/preferences', 'personal-preferences-write'],
+  ['post', '/api/user/complete-onboarding', 'personal-onboarding-complete'],
+  ['post', '/api/user/git-config', 'personal-git-config-write'],
+];
+for (const [method, route, name] of PERSONAL_WRITES) mountRoute(method, route, name);
+
+const PROVIDER_READS: readonly [string, string][] = [
+  ['/api/settings/codex/model-providers', 'provider-codex-read'],
+  ['/api/settings/agy/custom-endpoint', 'provider-agy-read'],
+  ['/api/settings/codebuddy/models', 'provider-surface-read'],
+  ['/api/settings/agy/service-profiles', 'provider-agy-profiles-read'],
+  ['/api/settings/dsh/profile', 'provider-dsh-read'],
+  ['/api/settings/inference', 'provider-inference-read'],
+];
+for (const [route, name] of PROVIDER_READS) mountRoute('get', route, name);
+
+const PROVIDER_WRITES: readonly [string, string][] = [
+  ['/api/settings/codex/model-providers/test', 'provider-codex-test'],
+  ['/api/settings/agy/custom-endpoint/test', 'provider-agy-test'],
+  ['/api/settings/codebuddy/models/test', 'provider-surface-test'],
+  ['/api/settings/inference/test', 'provider-inference-test'],
+];
+for (const [route, name] of PROVIDER_WRITES) mountRoute('post', route, name);
+const PROVIDER_SAVES: readonly [string, string][] = [
+  ['/api/settings/codex/model-providers', 'provider-codex-save'],
+  ['/api/settings/agy/custom-endpoint', 'provider-agy-save'],
+  ['/api/settings/codebuddy/models', 'provider-surface-save'],
+  ['/api/settings/agy/service-profiles', 'provider-agy-profiles-save'],
+  ['/api/settings/dsh/profile', 'provider-dsh-save'],
+  ['/api/settings/inference', 'provider-inference-save'],
+];
+for (const [route, name] of PROVIDER_SAVES) mountRoute('put', route, name);
+
+const INSTANCE_READS: readonly [string, string][] = [
+  ['/api/settings/cockpit/session-start', 'instance-cockpit-read'],
+  ['/api/remote-access/status', 'instance-remote-status'],
+  ['/api/remote-access/config', 'instance-remote-config'],
+  ['/api/diagnostics/features', 'instance-diagnostics-features'],
+  ['/api/diagnostics/recent-failures', 'instance-diagnostics-failures'],
+  ['/api/diagnostics/bundle', 'instance-diagnostics-bundle'],
+  ['/api/diagnostics/logs/sources', 'instance-diagnostics-sources'],
+  ['/api/diagnostics/logs', 'instance-diagnostics-logs'],
+];
+for (const [route, name] of INSTANCE_READS) mountRoute('get', route, name);
+// The Owner-only browser runtime settings read, mounted at the exact shipped path.
+mountRoute('get', '/api/browser-use/settings', 'browser-use-settings');
+// The plugin administration shapes reuse the existing `/api/plugins/install` mount; every
+// other Owner surface below is mounted at its exact shipped path.
+const INSTANCE_WRITES: readonly [('post' | 'put' | 'patch' | 'delete'), string, string][] = [
+  ['put', '/api/settings/cockpit/session-start', 'instance-cockpit-save'],
+  ['patch', '/api/settings/cockpit/session-start', 'instance-cockpit-patch'],
+  ['post', '/api/remote-access/config/test', 'instance-remote-config-test'],
+  ['put', '/api/remote-access/config', 'instance-remote-config-save'],
+  ['post', '/api/remote-access/connect', 'instance-remote-connect'],
+  ['post', '/api/remote-access/poll', 'instance-remote-poll'],
+  ['post', '/api/remote-access/disconnect', 'instance-remote-disconnect'],
+  ['post', '/api/system/update', 'instance-system-update'],
+  ['post', '/api/system/deploy', 'instance-system-deploy'],
+  ['put', '/api/browser-use/settings', 'instance-browser-settings-save'],
+  ['post', '/api/browser-use/runtime/install', 'instance-browser-runtime'],
+  ['post', '/api/plugins/install', 'plugin-write'],
+  ['post', '/api/plugins/probe/update', 'instance-plugin-update'],
+  ['put', '/api/plugins/probe/enable', 'instance-plugin-enable'],
+  ['delete', '/api/plugins/probe', 'instance-plugin-uninstall'],
+];
+for (const [method, route, name] of INSTANCE_WRITES) mountRoute(method, route, name);
+mountRoute('get', '/api/system/deploy-readiness', 'instance-deploy-readiness');
+mountRoute('get', '/api/browser-use/status', 'instance-browser-status');
+// `/api/plugins/install` is already mounted above as `plugin-write`; the plugin
+// administration reads/writes below reuse it instead of registering a shadow route.
 
 app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
   if (error instanceof AppError) {
@@ -647,7 +740,6 @@ test('active shared-instance UI routes are classified per shape with least-privi
   for (const route of [
     '/api/plugins',
     '/api/taskmaster/installation-status',
-    '/api/browser-use/settings',
     '/api/voice/config',
     '/api/voice/runtime-config',
     '/api/voice/health',
@@ -657,6 +749,10 @@ test('active shared-instance UI routes are classified per shape with least-privi
     assert.equal(matchRestRoute('GET', route)?.operation, 'metadata.read', `GET ${route} must be a metadata read`);
     assert.equal(resolveOperation('metadata.read')?.capability, 'metadata.read');
   }
+  // Browser-use settings moved to the Owner instance surface
+  // (gap-shared-instance-settings-rest-parity): its read can expose the runtime policy.
+  assert.equal(matchRestRoute('GET', '/api/browser-use/settings')?.operation, 'settings.manage');
+  assert.equal(resolveOperation('settings.manage')?.capability, 'account.manage');
   assert.equal(matchRestRoute('PUT', '/api/user/drafts')?.operation, 'drafts.write');
   assert.equal(resolveOperation('drafts.write')?.capability, 'message.write');
   assert.equal(matchRestRoute('POST', '/api/observation/view-events')?.operation, 'viewEvents.record');
@@ -697,7 +793,6 @@ test('active shared-instance UI routes are classified per shape with least-privi
   for (const [route, name] of [
     ['/api/plugins', 'plugins-list'],
     ['/api/taskmaster/installation-status', 'taskmaster-installation-status'],
-    ['/api/browser-use/settings', 'browser-use-settings'],
     ['/api/voice/config', 'voice-config'],
     ['/api/voice/runtime-config', 'voice-runtime-config'],
     ['/api/voice/health', 'voice-health'],
@@ -710,6 +805,17 @@ test('active shared-instance UI routes are classified per shape with least-privi
       assert.equal(((await response.json()) as { handler: string }).handler, name);
     }
   }
+
+  // The Owner-only browser runtime settings read: the Owner reaches it; Writer/Reader get
+  // a capability denial, never the handler.
+  for (const session of [writer, reader]) {
+    const before = counter('browser-use-settings');
+    const refused = await fetch(`${base}/api/browser-use/settings`, { headers: { cookie: session.cookie } });
+    assert.equal(refused.status, 403, `${session.role} GET browser-use settings must be refused`);
+    assert.equal(counter('browser-use-settings'), before);
+  }
+  const ownerRead = await fetch(`${base}/api/browser-use/settings`, { headers: { cookie: owner.cookie } });
+  assert.equal(ownerRead.status, 200, 'Owner GET browser-use settings must be allowed');
 });
 
 test('active UI mounts are not widened: an unlisted method/path stays UNCLASSIFIED and the catch-all survives', async () => {
@@ -773,7 +879,9 @@ test('residual observed UI routes are classified per shape with least-privilege 
     ['GET', '/api/taskmaster/mcp-status', 'metadata.read', 'metadata.read'],
     ['GET', '/api/taskmaster/tasks/p1', 'projects.detail', 'project.read'],
     ['GET', '/api/settings/notification-preferences', 'metadata.read', 'metadata.read'],
-    ['PUT', '/api/settings/notification-preferences', 'notificationPreferences.write', 'message.write'],
+    // gap-shared-instance-settings-rest-parity: the caller's own Settings → Notifications
+    // switches are personal self-service for every role, not a Writer operation.
+    ['PUT', '/api/settings/notification-preferences', 'notificationPreferences.write', 'personal.manage'],
   ];
   for (const [method, route, operation, capability] of shapes) {
     const rule = matchRestRoute(method, route);
@@ -785,10 +893,11 @@ test('residual observed UI routes are classified per shape with least-privilege 
     assert.equal(rule.operationClass, definition.operationClass, `${method} ${route} class must agree with the catalog`);
     assert.equal(rule.surface, definition.surface, `${method} ${route} surface must agree with the catalog`);
   }
-  // The two per-user writes (draft delete, notification-preference save) consume the
-  // caller's own message capability; they are never a project/session/admin write.
+  // The draft delete is the caller's own message state; the notification save is
+  // own-account personal state. Neither is ever a project/session/admin write.
+  assert.equal(resolveOperation('drafts.write')?.capability, 'message.write');
+  assert.equal(resolveOperation('notificationPreferences.write')?.capability, 'personal.manage');
   for (const operation of ['drafts.write', 'notificationPreferences.write']) {
-    assert.equal(resolveOperation(operation)?.capability, 'message.write');
     assert.equal(resolveOperation(operation)?.surface, 'rest');
   }
 
@@ -814,7 +923,6 @@ test('residual observed UI routes are classified per shape with least-privilege 
 
   for (const [method, route, name] of [
     ['DELETE', '/api/user/drafts', 'user-drafts-delete'],
-    ['PUT', '/api/settings/notification-preferences', 'notification-preferences-write'],
   ] as const) {
     for (const session of [writer, owner]) {
       const before = counter(name);
@@ -840,6 +948,19 @@ test('residual observed UI routes are classified per shape with least-privilege 
       `${method} ${route} must be a capability denial, not an unclassified route`,
     );
     assert.equal(counter(name), before, `Reader ${method} ${route} must not reach its handler`);
+  }
+
+  // The caller's own notification-preference save is personal self-service: every role
+  // reaches its handler (gap-shared-instance-settings-rest-parity).
+  for (const session of [reader, writer, owner]) {
+    const before = counter('notification-preferences-write');
+    const response = await fetch(`${base}/api/settings/notification-preferences`, {
+      method: 'PUT',
+      headers: { ...headers(session, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 200, `${session.role} PUT notification preferences must be self-service`);
+    assert.equal(counter('notification-preferences-write'), before + 1);
   }
   // Per-user data isolation is exercised against the REAL Settings/User routers and
   // SQLite stores in e2e/shared-instance-ui-rest-residuals.spec.ts: two Writer sessions
@@ -1048,4 +1169,180 @@ test('MU-12: an unclassified rejection emits one structured method+path line wit
   assert.match(lines[0], /"count":\d+/);
   assert.ok(!lines[0].includes('secret-cookie-value'), 'the log must not carry a cookie');
   assert.ok(!lines[0].includes('secret-csrf-value'), 'the log must not carry a CSRF token');
+});
+
+// ── gap-shared-instance-settings-rest-parity: personal / provider / instance matrix ──
+const SETTINGS_MATRIX: readonly [string, string, string, string][] = [
+  // [method, path, operation, capability]
+  ['GET', '/api/settings/access-tokens', 'personal.tokens.list', 'personal.manage'],
+  ['POST', '/api/settings/access-tokens', 'personal.tokens.issue', 'personal.manage'],
+  ['DELETE', '/api/settings/access-tokens/9', 'personal.tokens.revoke', 'personal.manage'],
+  ['GET', '/api/settings/credentials', 'personal.credentials.list', 'personal.manage'],
+  ['POST', '/api/settings/credentials', 'personal.credentials.create', 'personal.manage'],
+  ['DELETE', '/api/settings/credentials/9', 'personal.credentials.delete', 'personal.manage'],
+  ['PATCH', '/api/settings/credentials/9/toggle', 'personal.credentials.toggle', 'personal.manage'],
+  ['GET', '/api/settings/push/vapid-public-key', 'personal.push.key', 'personal.manage'],
+  ['POST', '/api/settings/push/subscribe', 'personal.push.subscribe', 'personal.manage'],
+  ['POST', '/api/settings/push/unsubscribe', 'personal.push.unsubscribe', 'personal.manage'],
+  ['GET', '/api/settings/mcp-gateway', 'personal.mcpGateway.read', 'metadata.read'],
+  ['GET', '/api/settings/mcp-audit', 'personal.mcpAudit.read', 'metadata.read'],
+  ['GET', '/api/user/preferences', 'personal.preferences.read', 'personal.manage'],
+  ['PATCH', '/api/user/preferences', 'personal.preferences.write', 'personal.manage'],
+  ['GET', '/api/user/onboarding-status', 'personal.preferences.read', 'personal.manage'],
+  ['POST', '/api/user/complete-onboarding', 'personal.onboarding.complete', 'personal.manage'],
+  ['GET', '/api/user/git-config', 'personal.gitConfig.read', 'personal.manage'],
+  ['POST', '/api/user/git-config', 'personal.gitConfig.write', 'personal.manage'],
+  ['GET', '/api/settings/codex/model-providers', 'metadata.read', 'metadata.read'],
+  ['POST', '/api/settings/codex/model-providers/test', 'providers.manage', 'project.write'],
+  ['PUT', '/api/settings/codex/model-providers', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/agy/custom-endpoint', 'metadata.read', 'metadata.read'],
+  ['POST', '/api/settings/agy/custom-endpoint/test', 'providers.manage', 'project.write'],
+  ['PUT', '/api/settings/agy/custom-endpoint', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/codebuddy/models', 'metadata.read', 'metadata.read'],
+  ['PUT', '/api/settings/codebuddy/models', 'providers.manage', 'project.write'],
+  ['POST', '/api/settings/codebuddy/models/test', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/agy/service-profiles', 'metadata.read', 'metadata.read'],
+  ['PUT', '/api/settings/agy/service-profiles', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/dsh/profile', 'metadata.read', 'metadata.read'],
+  ['PUT', '/api/settings/dsh/profile', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/inference', 'metadata.read', 'metadata.read'],
+  ['PUT', '/api/settings/inference', 'providers.manage', 'project.write'],
+  ['POST', '/api/settings/inference/test', 'providers.manage', 'project.write'],
+  ['GET', '/api/settings/cockpit/session-start', 'settings.manage', 'account.manage'],
+  ['PUT', '/api/settings/cockpit/session-start', 'settings.manage', 'account.manage'],
+  ['PATCH', '/api/settings/cockpit/session-start', 'settings.manage', 'account.manage'],
+  ['GET', '/api/remote-access/status', 'settings.manage', 'account.manage'],
+  ['GET', '/api/remote-access/config', 'settings.manage', 'account.manage'],
+  ['POST', '/api/remote-access/config/test', 'settings.manage', 'account.manage'],
+  ['PUT', '/api/remote-access/config', 'settings.manage', 'account.manage'],
+  ['POST', '/api/remote-access/connect', 'settings.manage', 'account.manage'],
+  ['POST', '/api/remote-access/poll', 'settings.manage', 'account.manage'],
+  ['POST', '/api/remote-access/disconnect', 'settings.manage', 'account.manage'],
+  ['GET', '/api/diagnostics/features', 'settings.manage', 'account.manage'],
+  ['GET', '/api/diagnostics/recent-failures', 'settings.manage', 'account.manage'],
+  ['GET', '/api/diagnostics/bundle', 'settings.manage', 'account.manage'],
+  ['GET', '/api/diagnostics/logs/sources', 'settings.manage', 'account.manage'],
+  ['GET', '/api/diagnostics/logs', 'settings.manage', 'account.manage'],
+  ['GET', '/api/system/deploy-readiness', 'metadata.read', 'metadata.read'],
+  ['POST', '/api/system/update', 'settings.manage', 'account.manage'],
+  ['POST', '/api/system/deploy', 'settings.manage', 'account.manage'],
+  ['POST', '/api/plugins/install', 'settings.manage', 'account.manage'],
+  ['POST', '/api/plugins/probe/update', 'settings.manage', 'account.manage'],
+  ['PUT', '/api/plugins/probe/enable', 'settings.manage', 'account.manage'],
+  ['DELETE', '/api/plugins/probe', 'settings.manage', 'account.manage'],
+  ['GET', '/api/browser-use/status', 'metadata.read', 'metadata.read'],
+  ['GET', '/api/browser-use/settings', 'settings.manage', 'account.manage'],
+  ['PUT', '/api/browser-use/settings', 'settings.manage', 'account.manage'],
+  ['POST', '/api/browser-use/runtime/install', 'settings.manage', 'account.manage'],
+];
+
+test('settings parity rows: every personal/provider/instance shape names its policy operation', () => {
+  for (const [method, route, operation, capability] of SETTINGS_MATRIX) {
+    const rule = matchRestRoute(method, route);
+    assert.ok(rule !== null, `${method} ${route} must have an inventory row`);
+    assert.equal(rule.operation, operation, `${method} ${route} must name ${operation}`);
+    const definition = resolveOperation(operation);
+    assert.ok(definition !== null, `${operation} must be catalogued`);
+    assert.equal(definition.capability, capability, `${operation} must consume ${capability}`);
+    assert.equal(rule.operationClass, definition.operationClass, `${method} ${route} class must match the catalog`);
+    assert.equal(rule.surface, definition.surface, `${method} ${route} surface must match the catalog`);
+  }
+});
+
+test('settings parity matrix: personal is self-service, provider writes are Writer+, instance is Owner-only', async () => {
+  const owner = await login('owner');
+  const writer = await login('writer');
+  const reader = await login('reader');
+  const sessions = [owner, writer, reader] as const;
+
+  /** Drives one call and, when it must be allowed, proves the handler really ran. */
+  async function callAs(session: Session, method: string, route: string, name: string, allowed: boolean) {
+    const before = counter(name);
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: method === 'GET' ? { cookie: session.cookie } : { ...headers(session, true), 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
+    if (allowed) {
+      assert.equal(response.status, 200, `${session.role} ${method} ${route} must be allowed`);
+      assert.equal(counter(name), before + 1, `${method} ${route} must reach its handler for a ${session.role}`);
+    } else {
+      const body = (await response.json()) as { error: { code: string } };
+      assert.equal(response.status, 403, `${session.role} ${method} ${route} must be refused`);
+      assert.equal(body.error.code, 'SHARED_INSTANCE_FORBIDDEN', `${method} ${route} must be a capability denial`);
+      assert.equal(counter(name), before, `${method} ${route} must not reach its handler for a ${session.role}`);
+    }
+  }
+
+  // Personal reads and writes are self-service for EVERY role, Reader included.
+  for (const [route, name] of PERSONAL_GETS) {
+    for (const session of sessions) await callAs(session, 'GET', route, name, true);
+  }
+  for (const [method, route, name] of PERSONAL_WRITES) {
+    for (const session of sessions) await callAs(session, method.toUpperCase(), route, name, true);
+  }
+  assert.equal(matchRestRoute('PUT', '/api/settings/notification-preferences')?.operation, 'notificationPreferences.write');
+
+  // Provider reads are metadata for every role; saves and real probes are Writer+.
+  for (const [route, name] of PROVIDER_READS) {
+    for (const session of sessions) await callAs(session, 'GET', route, name, true);
+  }
+  for (const [method, route, name] of [
+    ...PROVIDER_WRITES.map(([r, n]) => ['POST', r, n] as const),
+    ...PROVIDER_SAVES.map(([r, n]) => ['PUT', r, n] as const),
+  ]) {
+    await callAs(writer, method, route, name, true);
+    await callAs(owner, method, route, name, true);
+    await callAs(reader, method, route, name, false);
+  }
+
+  // Owner instance surfaces: Owner may read/write; Writer and Reader are refused.
+  for (const [route, name] of INSTANCE_READS) {
+    await callAs(owner, 'GET', route, name, true);
+    for (const session of [writer, reader]) await callAs(session, 'GET', route, name, false);
+  }
+  await callAs(owner, 'GET', '/api/browser-use/settings', 'browser-use-settings', true);
+  for (const session of [writer, reader]) await callAs(session, 'GET', '/api/browser-use/settings', 'browser-use-settings', false);
+  for (const [method, route, name] of INSTANCE_WRITES) {
+    await callAs(owner, method.toUpperCase(), route, name, true);
+    for (const session of [writer, reader]) await callAs(session, method.toUpperCase(), route, name, false);
+  }
+  await callAs(owner, 'GET', '/api/system/deploy-readiness', 'instance-deploy-readiness', true);
+  await callAs(owner, 'GET', '/api/browser-use/status', 'instance-browser-status', true);
+  await callAs(reader, 'GET', '/api/system/deploy-readiness', 'instance-deploy-readiness', true);
+  await callAs(reader, 'GET', '/api/browser-use/status', 'instance-browser-status', true);
+
+  // A credential/config reading carries no secret: the stub answers only its handler id,
+  // and neither the response nor the denial reflects the cookie or CSRF token.
+  for (const [route, name] of [
+    ['/api/settings/credentials', 'personal-credentials'],
+    ['/api/remote-access/config', 'instance-remote-config'],
+  ] as const) {
+    const response = await fetch(`${base}${route}`, { headers: { cookie: owner.cookie } });
+    const text = await response.text();
+    assert.equal((JSON.parse(text) as { handler: string }).handler, name);
+    assert.ok(!text.includes(owner.cookie), `${route} must not echo the session cookie`);
+    assert.ok(!text.includes(owner.csrf), `${route} must not echo the CSRF token`);
+  }
+
+  // An adjacent, unlisted shape stays UNCLASSIFIED — the rows classify named shapes only.
+  for (const [method, route] of [
+    ['PUT', '/api/settings/access-tokens'],
+    ['DELETE', '/api/settings/push/vapid-public-key'],
+    ['POST', '/api/settings/cockpit/session-start'],
+    ['GET', '/api/remote-access/unknown-shape'],
+    ['POST', '/api/plugins/probe/install'],
+  ] as const) {
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(owner, true), 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
+    assert.equal(response.status, 403, `${method} ${route} must stay refused even for the Owner`);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+      `${method} ${route} must reach its mount's default-deny row`,
+    );
+  }
 });
