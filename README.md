@@ -125,8 +125,8 @@ Inside a session the tab strip shows these views:
 | Shell | A terminal in the project directory | Always; disabled for resident sessions |
 | Plugin tabs | Each enabled plugin's own view | The plugin is installed and enabled |
 
-Settings has 17 sections: Agents, Appearance, This device, Account, Git, API & Tokens, Remote Access,
-Voice, Tasks, Inference, Cockpit, Browser, Plugins, Notifications, About, Diagnostics and Users & Roles.
+Settings has 17 sections: Agents, Inference, Voice, Cockpit, Appearance, This device, Notifications,
+Account, Git, API & Tokens, Remote Access, Users & Roles, Browser, Tasks, Plugins, About and Diagnostics.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data

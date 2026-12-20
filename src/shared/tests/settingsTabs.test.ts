@@ -4,6 +4,7 @@ import { test } from 'vitest';
 
 import {
   SETTINGS_MAIN_TABS,
+  SETTINGS_TAB_GROUPS,
   isSettingsMainTab,
   visibleSettingsTabs,
 } from '@/shared/settingsTabRegistry';
@@ -23,26 +24,47 @@ import {
  * visible order, and one `visibleSettingsTabs` derivation answers all four access modes.
  */
 
-/** The visible order named by the task, which must equal the pre-task sidebar order. */
+/** The visible order named by the task: grouped by concern, Diagnostics last. */
 const EXPECTED_ORDER = [
   'agents',
+  'inference',
+  'voice',
+  'cockpit',
   'appearance',
   'thisDevice',
+  'notifications',
   'account',
   'git',
   'api',
   'remoteAccess',
-  'voice',
-  'tasks',
-  'inference',
-  'cockpit',
+  'sharedInstanceUsers',
   'browser',
+  'tasks',
   'plugins',
-  'notifications',
   'about',
   'diagnostics',
-  'sharedInstanceUsers',
 ];
+
+/** The group each tab is drawn under. `models | personal | access | tools | system`. */
+const EXPECTED_GROUPS: Record<string, string> = {
+  agents: 'models',
+  inference: 'models',
+  voice: 'models',
+  cockpit: 'models',
+  appearance: 'personal',
+  thisDevice: 'personal',
+  notifications: 'personal',
+  account: 'access',
+  git: 'access',
+  api: 'access',
+  remoteAccess: 'access',
+  sharedInstanceUsers: 'access',
+  browser: 'tools',
+  tasks: 'tools',
+  plugins: 'tools',
+  about: 'system',
+  diagnostics: 'system',
+};
 
 const GROUPS = new Set(['models', 'personal', 'access', 'tools', 'system']);
 
@@ -75,6 +97,19 @@ test('every registry entry carries non-empty label/keywords metadata in a declar
     assert.ok(tab.keywords.length > 0, `${tab.id} must carry non-empty keywords`);
     assert.ok(typeof tab.icon === 'function' || typeof tab.icon === 'object', `${tab.id} icon`);
     assert.ok(GROUPS.has(tab.group), `${tab.id} has an undeclared group ${String(tab.group)}`);
+    assert.equal(tab.group, EXPECTED_GROUPS[tab.id], `${tab.id} is drawn under the wrong group`);
+  }
+});
+
+test('the five groups are declared in draw order, models first and system last', () => {
+  assert.deepEqual(SETTINGS_TAB_GROUPS.map((group) => group.id), ['models', 'personal', 'access', 'tools', 'system']);
+  for (const group of SETTINGS_TAB_GROUPS) {
+    assert.ok(
+      SETTINGS_MAIN_TABS.some((tab) => tab.group === group.id),
+      `group ${group.id} must own at least one registry tab`,
+    );
+    assert.ok(group.labelKey.startsWith('settingsGroups.'), `${group.id} labelKey`);
+    assert.ok(group.defaultLabel.length > 0, `${group.id} defaultLabel`);
   }
 });
 

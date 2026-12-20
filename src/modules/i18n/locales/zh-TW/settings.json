@@ -115,7 +115,16 @@
     "about": "關於",
     "cockpit": "駕駛艙",
     "diagnostics": "診斷與日誌",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "本裝置",
+    "remoteAccess": "遠端存取"
+  },
+  "settingsGroups": {
+    "models": "代理與模型",
+    "personal": "個人",
+    "access": "身分與存取",
+    "tools": "工具與擴充",
+    "system": "系統"
   },
   "notifications": {
     "title": "通知",

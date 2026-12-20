@@ -250,7 +250,16 @@
     "inference": "Inference",
     "diagnostics": "Diagnostics",
     "sharedInstanceUsers": "Users & Roles",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "This device",
+    "remoteAccess": "Remote Access"
+  },
+  "settingsGroups": {
+    "models": "Agents & models",
+    "personal": "Personal",
+    "access": "Identity & access",
+    "tools": "Tools & extensions",
+    "system": "System"
   },
   "notifications": {
     "title": "Notifications",

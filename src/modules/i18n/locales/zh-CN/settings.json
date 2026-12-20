@@ -221,7 +221,16 @@
     "inference": "推理配置",
     "diagnostics": "诊断与日志",
     "sharedInstanceUsers": "用户与角色",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "本设备",
+    "remoteAccess": "远程访问"
+  },
+  "settingsGroups": {
+    "models": "智能体与模型",
+    "personal": "个人",
+    "access": "身份与访问",
+    "tools": "工具与扩展",
+    "system": "系统"
   },
   "notifications": {
     "title": "通知",

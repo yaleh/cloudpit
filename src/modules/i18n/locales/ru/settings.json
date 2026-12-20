@@ -114,7 +114,16 @@
     "about": "О программе",
     "cockpit": "Кокпит",
     "diagnostics": "Диагностика",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "Это устройство",
+    "remoteAccess": "Удалённый доступ"
+  },
+  "settingsGroups": {
+    "models": "Агенты и модели",
+    "personal": "Персональные",
+    "access": "Идентификация и доступ",
+    "tools": "Инструменты и расширения",
+    "system": "Система"
   },
   "notifications": {
     "title": "Уведомления",

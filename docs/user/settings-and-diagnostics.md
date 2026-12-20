@@ -4,29 +4,33 @@
 
 ## 这个功能是什么（What this is）
 
-**Settings** is one dialog with a section per concern. On a desktop it is the sidebar on the left;
-below the `md` breakpoint it becomes a horizontal pill bar. Settings that live on the account
+**Settings** is one dialog with a section per concern. On a desktop it is a grouped, scrollable
+sidebar on the left — Agents & models, Personal, Identity & access, Tools & extensions and System;
+below the `md` breakpoint it becomes a trigger naming the current section, which opens the same
+grouped list as a dialog. Settings that live on the account
 (agent logins, inference, plugins) are stored by the server; a few settings are explicitly
 **This device** and stay in the browser.
 
 The dialog currently has **seventeen** sections. That is the live reading of the sidebar's
-`data-settings-tab` entries on the isolated demo instance (2026-12-19), and it is the list below:
+`data-settings-tab` entries on the isolated demo instance (2026-12-20), and it is the list below:
 
 | Section | What it holds |
 | --- | --- |
 | **Agents** | A connection card for each of the seven providers, the **BUILT-IN MODELS** library, and provider-specific surfaces (**CodeBuddy models.json**, **DeepSeek Harness profile**, Antigravity's Gemini-compatible endpoint and service profiles) |
+| **Inference** | One shared provider and the two fixed profiles (**Reply suggestions**, **Task history report**) |
+| **Voice** | Voice input, Live Voice and local voice data; see [Voice](./voice.md) |
+| **Cockpit** | **New conversation**: the model and reasoning effort a cockpit-created conversation starts with |
 | **Appearance** | Dark mode, the display **Language**, project sorting, and code-editor options (word wrap, minimap, line numbers, font size) |
 | **This device** | Theme, **Send by Ctrl+Enter**, and the voice shortcuts; saved in this browser only |
+| **Notifications** | Browser push, desktop notifications, the finish/approval sound, and event types |
 | **Account** | The signed-in username and role, and **Change password** (self-service, both single-user and shared-instance modes) |
 | **Git** | **Git Configuration**: the name and email written to `git config --global` |
 | **API & Tokens** | Cloudpit API keys, personal access tokens, the **Cloudpit MCP** gateway, connected apps and OAuth clients |
-| **Voice** | Voice input, Live Voice and local voice data; see [Voice](./voice.md) |
-| **Tasks** | **Enable TaskMaster Integration** and the CLI setup state |
-| **Inference** | One shared provider and the two fixed profiles (**Reply suggestions**, **Task history report**) |
-| **Cockpit** | **New conversation**: the model and reasoning effort a cockpit-created conversation starts with |
+| **Remote Access** | The tunnel and the address this instance is shared on, and the connection state it reports |
+| **Users & Roles** | The accounts on a shared instance: role, status, password reset and session revocation (an Owner only) |
 | **Browser** | The agent-browser runtime and the settings that let agents open monitored sessions |
+| **Tasks** | **Enable TaskMaster Integration** and the CLI setup state |
 | **Plugins** | Install, update, enable and remove plugins |
-| **Notifications** | Browser push, desktop notifications, the finish/approval sound, and event types |
 | **About** | Version and update state |
 | **Diagnostics** | **Diagnostics & Logs**: feature health, recent failures, the redacted bundle and the log drawer |
 

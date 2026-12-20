@@ -151,7 +151,16 @@
     "about": "정보",
     "cockpit": "콕핏",
     "diagnostics": "진단",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "이 기기",
+    "remoteAccess": "원격 액세스"
+  },
+  "settingsGroups": {
+    "models": "에이전트 및 모델",
+    "personal": "개인",
+    "access": "ID 및 액세스",
+    "tools": "도구 및 확장",
+    "system": "시스템"
   },
   "notifications": {
     "title": "알림",

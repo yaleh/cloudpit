@@ -114,7 +114,16 @@
     "about": "概要",
     "cockpit": "コックピット",
     "diagnostics": "診断",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "このデバイス",
+    "remoteAccess": "リモートアクセス"
+  },
+  "settingsGroups": {
+    "models": "エージェントとモデル",
+    "personal": "パーソナル",
+    "access": "アイデンティティとアクセス",
+    "tools": "ツールと拡張",
+    "system": "システム"
   },
   "notifications": {
     "title": "通知",

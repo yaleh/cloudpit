@@ -449,6 +449,16 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
   // fan-in host, which is the same headroom the sibling resident/voice entries declare.
   'shared-instance-multi-browser.spec.ts': 300_000,
+  // The settings-sidebar reachability criterion (gap-settings-tab-reorder-layout): ONE case spawns its
+  // own shipped server (`SHARED_INSTANCE=1`, provisioned Owner) and Vite client, signs in through the
+  // real login form, then reads two desktop viewports (17 tabs, 5 group headings, 17 trial clicks plus
+  // Diagnostics / Users & Roles state), the 390×844 trigger + dialog (two taps, Escape, backdrop, focus
+  // return), and the zh-CN switch. The same shape as the MU-12 entry above — a self-spawned pair, so
+  // the config's own webServers are unused — and its boot + pre-bundle costs get the same budget.
+  // MEASURED 2026-12-20 on this worktree: `1 passed (21.7s)` for the whole invocation. 300_000 keeps
+  // ~6x over that reading for a load-slowed fan-in host; the criterion's own gate has no separate
+  // deadline, so this is the run's ceiling.
+  'settings-sidebar-reachability.spec.ts': 300_000,
   // The architecture tab's geometry criterion: cases in one worker, each
   // driving a real page (two viewports of the main arm, the semantic-zoom
   // readings, and control arms that inject a defect style and re-read).

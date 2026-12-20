@@ -114,7 +114,16 @@
     "about": "À propos",
     "cockpit": "Cockpit",
     "diagnostics": "Diagnostic",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "Cet appareil",
+    "remoteAccess": "Accès distant"
+  },
+  "settingsGroups": {
+    "models": "Agents et modèles",
+    "personal": "Personnel",
+    "access": "Identité et accès",
+    "tools": "Outils et extensions",
+    "system": "Système"
   },
   "notifications": {
     "title": "Notifications",

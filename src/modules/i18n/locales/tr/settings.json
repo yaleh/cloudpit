@@ -115,7 +115,16 @@
     "about": "Hakkında",
     "cockpit": "Kokpit",
     "diagnostics": "Tanılama",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "Bu cihaz",
+    "remoteAccess": "Uzak erişim"
+  },
+  "settingsGroups": {
+    "models": "Ajanlar ve modeller",
+    "personal": "Kişisel",
+    "access": "Kimlik ve erişim",
+    "tools": "Araçlar ve uzantılar",
+    "system": "Sistem"
   },
   "notifications": {
     "title": "Bildirimler",

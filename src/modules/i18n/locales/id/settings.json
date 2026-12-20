@@ -151,7 +151,16 @@
     "about": "Tentang",
     "cockpit": "Cockpit",
     "diagnostics": "Diagnostik",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "Perangkat ini",
+    "remoteAccess": "Akses jarak jauh"
+  },
+  "settingsGroups": {
+    "models": "Agen & model",
+    "personal": "Pribadi",
+    "access": "Identitas & akses",
+    "tools": "Alat & ekstensi",
+    "system": "Sistem"
   },
   "notifications": {
     "title": "Notifikasi",

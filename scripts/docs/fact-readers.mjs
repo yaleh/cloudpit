@@ -66,11 +66,33 @@ export function readPackageVersion(root) {
   }
 }
 
+/** One settings tab as the registry declares it: id, English label and group, in array order. */
+/** @typedef {{ id: string, label: string, group: string }} SettingsTabFact */
+
+/**
+ * The settings tabs the ONE registry declares, in its array order.
+ *
+ * The registry writes one entry per line (`{ id: '…', labelKey: '…', defaultLabel: '…', …,
+ * group: '…', … }`), so the reader takes the ordered lines rather than a second list. A tree
+ * without the registry file (a docs-check fixture) yields `[]`; callers skip the pin then.
+ */
+/** @param {string} root @returns {SettingsTabFact[]} */
+export function readSettingsTabs(root) {
+  const source = readText(root, 'src/shared/settingsTabRegistry.ts');
+  /** @type {SettingsTabFact[]} */
+  const tabs = [];
+  for (const line of source.split('\n')) {
+    const match = /^\s*\{\s*id:\s*'([A-Za-z]+)',\s*labelKey:\s*'[^']+',\s*defaultLabel:\s*'([^']+)',.*\bgroup:\s*'([a-z]+)'/.exec(line);
+    if (match !== null) tabs.push({ id: match[1], label: match[2], group: match[3] });
+  }
+  return tabs;
+}
+
 /** @param {string} root @returns {string[]} */
 export function readSettingsIds(root) {
   // The settings tab list lives in the shared leaf registry the sidebar and command
   // palette render (previously a second list in SettingsSidebar.tsx); one reader, one source.
-  return uniqueMatches(readText(root, 'src/shared/settingsTabRegistry.ts'), /\{\s*id:\s*'([A-Za-z]+)'/g);
+  return readSettingsTabs(root).map((tab) => tab.id);
 }
 
 /** @param {string} root @returns {string[]} */
