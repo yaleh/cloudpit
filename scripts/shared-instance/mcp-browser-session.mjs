@@ -66,7 +66,8 @@ const ROOT = path.resolve(path.dirname(SCRIPT_PATH), '../..');
 const SESSION_ID = 'hbs-seeded-test-session';
 const PASSWORD = 'hbs-throwaway-password';
 const SESSION_COOKIE = 'cp_shared_session';
-const CSRF_STORAGE_KEY = 'cp_shared_csrf';
+/** Must match `SHARED_INSTANCE_CSRF_STORAGE_KEY` in `src/shared/authToken.ts`. */
+const CSRF_STORAGE_KEY = 'shared-instance-csrf';
 const TICKET_COOKIE_LIKE_HEADER = 'x-browser-session-ticket';
 
 const LIVE_TASK_ID = 'gap-shared-instance-live-mcp-browser-session';
@@ -75,7 +76,6 @@ const LIVE_PROBE = 'live-origin';
 const LIVE_TICKET_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
 /** Only navigation, reads and subscription frames are safe by default. */
 const SAFE_METHODS = Object.freeze(['GET', 'HEAD', 'OPTIONS']);
-const READ_FRAME_TYPES = Object.freeze(['chat.subscribe', 'activity.subscribe']);
 
 const FORBIDDEN_KEY = /ticket|password|csrf|cookie|authorization|secret|jwt|token/i;
 /** Keys that would carry user-specific content into a committed artifact. */
@@ -392,16 +392,6 @@ export function normalizeSessionPath(raw) {
   return raw;
 }
 
-/** @param {unknown} method @param {unknown} path @param {unknown} allowed */
-function isSafeMethod(method) {
-  return SAFE_METHODS.includes(String(method ?? '').toUpperCase());
-}
-
-/** @param {unknown} type */
-function isReadFrame(type) {
-  return READ_FRAME_TYPES.includes(String(type ?? ''));
-}
-
 /**
  * The read-only request policy. Safe methods proceed; a non-safe method proceeds
  * ONLY for the exact `METHOD path` confirmed for this run; everything else is
@@ -613,11 +603,12 @@ export function findPlaywrightMcp(env = process.env) {
 }
 
 /** A minimal MCP stdio client speaking newline-delimited JSON-RPC. */
-function createMcpClient({ cliPath, storageStatePath, executablePath, cwd, ignoreHttpsErrors = false }) {
+function createMcpClient({ cliPath, storageStatePath, initScriptPath, executablePath, cwd, ignoreHttpsErrors = false }) {
   const args = [cliPath, '--headless', '--isolated', '--no-sandbox'];
   if (ignoreHttpsErrors) args.push('--ignore-https-errors');
   if (executablePath) args.push('--executable-path', executablePath);
   if (storageStatePath) args.push('--storage-state', storageStatePath);
+  if (initScriptPath) args.push('--init-script', initScriptPath);
   const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], cwd });
   const pending = new Map();
   let nextId = 0;
@@ -886,7 +877,12 @@ async function login(base, username) {
   return { cookie, csrf: body.csrfToken, role: body.role, userId: body.user?.id };
 }
 
-/** Writes a storage state (cookie + per-tab CSRF copy) into the throwaway profile. */
+/**
+ * Writes a storage state (cookie + per-tab CSRF copy) into the throwaway profile.
+ * Playwright's storage state can only seed cookies and localStorage; the CSRF copy
+ * is carried here and `writeCsrfBridge` moves it into sessionStorage (where the app
+ * reads it) before any page script runs.
+ */
 async function writeStorageState(file, base, exchanged) {
   const url = new URL(base);
   const expires = Math.floor(Date.now() / 1000) + 900;
@@ -910,6 +906,23 @@ async function writeStorageState(file, base, exchanged) {
     }),
     { mode: 0o600 },
   );
+  await chmod(file, 0o600);
+}
+
+/**
+ * Writes an init script that copies the per-tab CSRF token from the storage-state
+ * localStorage slot into sessionStorage before any page script runs. The script text
+ * is constant (no credential), so only its path — never the token — reaches argv or
+ * MCP JSON-RPC; the value itself stays in the throwaway 0600 storage state/profile.
+ */
+async function writeCsrfBridge(file) {
+  const source = `(() => {
+  try {
+    const token = localStorage.getItem(${JSON.stringify(CSRF_STORAGE_KEY)});
+    if (typeof token === 'string' && token.length > 0) sessionStorage.setItem(${JSON.stringify(CSRF_STORAGE_KEY)}, token);
+  } catch {}
+})();\n`;
+  await writeFile(file, source, { mode: 0o600 });
   await chmod(file, 0o600);
 }
 
@@ -1464,7 +1477,9 @@ export async function createLiveIntake({ origin, challenge, ttlMs = 120_000, hos
 /** The snippet the user pastes into their already-signed-in tab at the live origin. */
 function browserSnippet({ url, challenge }) {
   return `(async () => {
-  const csrf = localStorage.getItem('cp_shared_csrf') || '';
+  // The shared-instance login writes the per-tab CSRF copy to sessionStorage
+  // under the app's key (src/shared/authToken.ts).
+  const csrf = sessionStorage.getItem('shared-instance-csrf') || '';
   const granted = await fetch('/api/shared-instance/browser-session/grant', {
     method: 'POST', credentials: 'include',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: '{}',
@@ -1589,11 +1604,12 @@ async function nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, 
     let opened = false;
     let settled = false;
     let socket;
+    const blockedFrames = [];
     const finish = (allowedFrameSent) => {
       if (settled) return;
       settled = true;
       try { socket?.terminate(); } catch {}
-      resolve({ opened, path: '/ws', status: opened ? 101 : 0, query: 'none', allowedFrameSent, blockedFrames: [{ type: 'chat.send', reason: 'read-only-default' }] });
+      resolve({ opened, path: '/ws', status: opened ? 101 : 0, query: 'none', allowedFrameSent, blockedFrames });
     };
     try {
       socket = new WebSocket(url, { headers: { cookie } });
@@ -1604,9 +1620,15 @@ async function nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, 
     const timer = setTimeout(() => finish(false), 4000);
     socket.on('open', () => {
       opened = true;
-      try { socket.send(JSON.stringify({ type: 'chat.subscribe', sessionId, deliveryId: 'live-node' })); } catch {}
+      let allowedFrameSent = false;
+      for (const type of ['chat.subscribe', 'chat.send']) {
+        const decision = evaluateFramePolicy(type, allowedFrames);
+        if (!decision.allowed) { blockedFrames.push({ type, reason: decision.reason }); continue; }
+        if (decision.readOnly) allowedFrameSent = true;
+        try { socket.send(JSON.stringify({ type, sessionId, deliveryId: 'live-node-' + type })); } catch {}
+      }
       clearTimeout(timer);
-      finish(true);
+      finish(allowedFrameSent);
     });
     socket.on('error', () => { clearTimeout(timer); finish(false); });
     socket.on('close', () => { clearTimeout(timer); if (!settled) finish(false); });
@@ -1666,6 +1688,8 @@ export async function runLiveSession(options = {}) {
     const replayRejected = await intake.replay();
     const storageState = path.join(profileDir, 'live.state.json');
     await writeStorageState(storageState, origin, exchanged);
+    const csrfBridge = path.join(profileDir, 'csrf-bridge.js');
+    await writeCsrfBridge(csrfBridge);
 
     if (typeof options.onBeforeProbe === 'function') await options.onBeforeProbe();
 
@@ -1696,6 +1720,7 @@ export async function runLiveSession(options = {}) {
       mcp = createMcpClient({
         cliPath: mcpJs,
         storageStatePath: storageState,
+        initScriptPath: csrfBridge,
         executablePath: chromium,
         cwd: profileDir,
         ignoreHttpsErrors: options.ignoreHttpsErrors === true,
