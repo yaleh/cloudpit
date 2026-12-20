@@ -1088,3 +1088,8 @@
 # __PERFILE__ duration_ms≈2630 on an isolated run, tsx startup included; the file is new, so no
 # green ledger round contains it yet).
 2630	server/modules/auth/tests/shared-instance-app-ui-route-coverage.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/observation/tests/transcript-source-access-regression.test.ts
+# (gap-transcript-source-access-regression, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms≈5900 on an isolated run, tsx startup included; the file is new, so no
+# green ledger round contains it yet).
+5900	server/modules/observation/tests/transcript-source-access-regression.test.ts

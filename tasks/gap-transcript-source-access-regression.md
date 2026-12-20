@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-source-access-regression
 title: 把 source availability 接回 transcript 浏览与 GOAL-069 回归
-status: ready
+status: done
 labels:
   - gap
 parent: null
