@@ -2,7 +2,7 @@
 id: gap-shared-instance-client-endpoint-inventory-parity
 title: "Shared-instance client endpoint inventory parity: AST coverage test,
   owned backlog, and structured denial logs"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
