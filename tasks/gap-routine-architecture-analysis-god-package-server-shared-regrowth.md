@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-server-shared-regrowth
 title: "architecture-analysis: server/shared is 21 direct .ts files / 15
   entities (98 recursive files, 769 entities, 17,482 lines, fanIn 973) — the
   done server-shared split pinned <=19 dir"
-status: needs-human
+status: superseded
 labels:
   - gap
   - routine-filed
@@ -90,3 +90,17 @@ Move provider-conversation-search.ts and the newest root leaf(s) into the existi
 - 未落地原因：step=suite: not ok - server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts:   AssertionError [ERR_ASSERTION]: quay-fleet was not found (checked QUAY_FLEET_BIN, PATH and /tmp/quay-suite-mfigapro-hZQPVK/quay-run-mfigapro/home/.quay-fleet/bin/quay-fleet); this contract suite is fail-closed because an unchecked contract is not a contract. Set CONTRACT_TESTS_ALLOW_MISSING_FLEET= [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts,server/modules/providers/tests/session-synchronizer-exclusions.test.ts,server/modules/projects/tests/session-filter-realdata.test.ts,server/modules/quay/tests/contracts/fleet-cli-contracts.test.ts,server/modules/providers/tests/session-rename-writeback.test.ts,server/modules/voice-realtime/tests/voice-realtime-omission-fill-params-source.test.ts]
 - run_id：wk-prod-anchor
 - session_id：40aec649-e007-47b8-8808-dd67392b6e4b
+
+## Resolution
+
+**2026-12-20，人 yale 授权收尾 → `superseded`；不重发、不复活 worktree 里的拆分。**
+
+- **原 finding 的前提已被后续 ratchet 重录吸收**。立案时写的是「done 的 server-shared 拆分把 `directFiles` 钉在 ≤19；`provider-conversation-search.ts`（2026-12-16）把根推回 pin 之上」。本任务 worktree 里的拆分确实做成了 19（`server/shared/*.ts | wc -l` = 19，baseline 同提交下调到 19），但它没有落地。
+- **现读数（develop `00d4293ef` 树）**：
+  - `git ls-tree develop:server/shared | grep -c '\.ts$'` → **21**；
+  - `git show develop:server/shared/tests/architecture-ratchet.baseline.json | jq '.godPackages["server/shared"].directFiles'` → **21**（12-17/12-18 多次重录，最近一次为 `30ee022d6`）。
+  - 即 develop 的 pin 与实测一致，**不存在「实测越线」**。
+- **判定规则读数**：`server/shared/tests/architecture-ratchet.test.ts` 的 `compareGodPackages`（约 :608-630）只对「`directFiles` 下降但 `lines` 与 `fanOut` 都没有下降（只搬迁不算拆分）」判红；`directFiles` 回升本身不产生 violation。原 finding 描述的「over the pin」不是该棘轮会判红的状态。
+- **复发检查**：`.quay/routine-findings.jsonl` 中同一 `concept_key`（`architecture-analysis|god-package-server-shared-regrowth`）在 `2026-12-17T01:57:40.140Z` 之后无新记录；12-18 的 server/shared 记录是不同 concept（`structural-hub-server-shared-fanin-2254`）。
+- **为什么不重发**：把 worktree 的 19 与 baseline 19 落回 develop 会与当前的 21 记录冲撞，触发棘轮争用；而 finding 要求的「≤19 且同提交下调 pin」已不再指向任何红判据。若将来确要再拆 server/shared，应另立一个以**当前 21 为基线**的新 finding/任务。
+- **未做 / 未声称**：未改 `architecture-ratchet.baseline.json`，未写 goal，未合并 worktree 的提交；本任务已勾的 AC/DoD 与 Evidence 保留为历史读数，但不足以让它以 `done` 结案——它服务的那条 finding 已不成立。
