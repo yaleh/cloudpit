@@ -2,7 +2,7 @@
 id: gap-shared-instance-headless-browser-session
 title: Provide a short-lived role-bound session handoff for isolated headless
   MCP browsers
-status: todo
+status: ready
 labels:
   - gap
   - defect
