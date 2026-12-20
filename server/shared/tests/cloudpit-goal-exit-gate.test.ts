@@ -152,6 +152,14 @@ const GATE_DIRECTORY_PIN: readonly string[] = [
   'modules/cockpit/brief',
   'modules/cockpit/cards',
   'modules/cockpit/fleet',
+  // RECORDED CHANGE (2026-12-21, gap-durable-command-receipt-contract): the
+  // durable command-receipt identity/state contract lands in the new leaf package
+  // `modules/command-receipts`. It imports only its own files (no other
+  // `server/modules/**` directory), so the directory graph stays acyclic
+  // (sccs=[], cycleGroups untouched) and `utilsLineCount` is unchanged at 116.
+  // Added here and to cloudpit-goal-exit-gate.baseline.json together, exactly as
+  // the recorded-change contract requires.
+  'modules/command-receipts',
   'modules/commands',
   'modules/context-events',
   'modules/database',

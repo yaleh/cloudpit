@@ -59,6 +59,18 @@ export { providerModelsDb } from '@/modules/database/repositories/providers/prov
 export { projectsDb } from '@/modules/database/repositories/sessions/projects.db.js';
 export { pushSubscriptionsDb } from '@/modules/database/repositories/notifications/push-subscriptions.js';
 export { scanStateDb } from '@/modules/database/repositories/observation/scan-state.db.js';
+// durableCommandReceiptDb: the shipped SQLite persistence for durable command receipts
+// (accepted/terminal identity, bounded retention, restart adjudication). Exposed through the
+// observation subpackage barrel so the command-receipts module's durable repository reaches it
+// through THIS module's public surface rather than a deep leaf import.
+export { durableCommandReceiptDb } from '@/modules/database/repositories/observation/index.js';
+export type {
+  AppendCommandReceiptTransitionInput,
+  CommandReceiptRow,
+  CommandReceiptSnapshot,
+  CommandReceiptTransitionRow,
+  InsertAcceptedCommandReceiptInput,
+} from '@/modules/database/repositories/observation/index.js';
 // sessionDraftsDb: used by User for drafts and Scheduled Messages for server-owned queued turns.
 export { sessionDraftsDb } from '@/modules/database/repositories/sessions/session-drafts.db.js';
 export type {

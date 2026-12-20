@@ -114,9 +114,11 @@ export type {
 export {
   SESSION_CONTROL_LEDGER_LIMIT,
   createSessionControlLedger,
+  deliveryIdentityOf,
 } from './knowledge-delivery-ledger.js';
 export type {
   ISessionControlLedger,
+  SessionControlDeliveryIdentity,
   SessionControlSendLedger,
   SessionDeliveryCorrelation,
   SessionDeliveryCorrelationInput,

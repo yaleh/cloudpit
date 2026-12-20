@@ -45,6 +45,31 @@ export type SessionDeliveryCorrelationInput = {
   targetSessionId: string;
 };
 
+/**
+ * The ONE delivery identity a durable command receipt may reference.
+ *
+ * The durable command-receipt contract stores a `deliveryId` that has to be this value — the
+ * {deliveryId} recorded here — rather than a second id minted for the same dispatch. Exposing the
+ * identity as its own projection (instead of making every consumer reach into the whole record)
+ * keeps the delivery ledger the single owner of that identity while the receipt, the peer-delivery
+ * reader and the later repository all name the same thing. It is deliberately a structural subset:
+ * adding receipt fields never changes the ledger's shape, and reading it cannot mint an id.
+ */
+export type SessionControlDeliveryIdentity = Pick<
+  SessionDeliveryCorrelation,
+  'deliveryId' | 'correlationId' | 'sourceSessionId' | 'targetSessionId'
+>;
+
+/** Projects one recorded correlation onto the delivery identity a durable receipt binds. */
+export function deliveryIdentityOf(record: SessionDeliveryCorrelation): SessionControlDeliveryIdentity {
+  return {
+    deliveryId: record.deliveryId,
+    correlationId: record.correlationId,
+    sourceSessionId: record.sourceSessionId,
+    targetSessionId: record.targetSessionId,
+  };
+}
+
 /** The write/read ledger one process holds for accepted cross-session sends. */
 export interface ISessionControlLedger {
   recordDeliveryCorrelation(input: SessionDeliveryCorrelationInput): SessionDeliveryCorrelation;
