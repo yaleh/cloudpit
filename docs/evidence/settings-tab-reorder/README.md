@@ -16,7 +16,7 @@ after the run.
 | Step | When (local) | Tree | Command |
 | --- | --- | --- | --- |
 | Baseline | 2026-12-20 10:43 | `fecc1ecb5` (pre-change `develop`) | `SETTINGS_REORDER_CAPTURE=baseline npx playwright test e2e/settings-sidebar-reachability.spec.ts` |
-| After | 2026-12-20 10:57 (captured after the implementation commit, so the recorded `commit` is the one answering) | implementation commit named in each JSON's `commit` | `npx playwright test e2e/settings-sidebar-reachability.spec.ts` |
+| After | 2026-12-20 10:58 (captured after the implementation commit, so the recorded `commit` is the one answering) | implementation commit named in each JSON's `commit` | `npx playwright test e2e/settings-sidebar-reachability.spec.ts` |
 
 The baseline run is on the unmodified registry/sidebar: the production order and rendering had not
 been edited when `before-*.json` was written. The baseline was captured as JSON only — the geometry
