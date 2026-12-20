@@ -1,11 +1,17 @@
 ---
 id: GOAL-072
 title: Transcript Source Availability：provider transcript 可损失时的可访问性与读取事实
-status: active
+status: achieved
 kind: goal
 origin: 用户在 2026-12-20 的 Cloudpit 架构讨论中明确：完整 transcript 可损失，不优先引入冗余 transcript
   存储；优先保障仍可访问 transcript 的良好读取体验，并在 source 缺失、部分损坏或不可读时显式表达事实。
 activatedAt: 2026-12-20T15:55:20.696Z
+statusLog:
+  - at: 2026-12-20T18:30:54.495Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
