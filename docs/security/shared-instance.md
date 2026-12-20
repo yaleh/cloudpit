@@ -80,6 +80,31 @@ implicit agent launches (`entry-gate.ts`), plus the account/token routes
 (`auth.routes.ts`). The WebSocket gate is wired into the production composition
 (`server/websocket-wiring.ts`) both at the upgrade and per inbound frame.
 
+## OAuth consent and connected apps
+
+The MCP OAuth consent screen and the settings "connected apps" surface are classified per
+shape, not per mount. The consent context/decision and the caller's **own** grants/tokens are
+authenticated self-service (capability `mcp.authorize`): a Reader may drive its own consent and
+revoke its own grants, but never another account's. OAuth **client administration** stays
+Owner-only (capability `account.manage`). Unlisted methods and paths remain default-denied.
+
+| Shape | Operation | Capability |
+| --- | --- | --- |
+| `GET /api/oauth/authorize/context` | `mcp.consent.read` | `mcp.authorize` |
+| `POST /api/oauth/authorize/decision` | `mcp.consent.decide` | `mcp.authorize` |
+| `GET /api/settings/oauth-tokens` | `mcp.grants.read` | `mcp.authorize` |
+| `GET /api/settings/oauth-grants` | `mcp.grants.read` | `mcp.authorize` |
+| `DELETE /api/settings/oauth-grants/:grantId` | `mcp.grants.revoke` | `mcp.authorize` |
+| `GET /api/settings/oauth-clients` | `settings.manage` | `account.manage` (Owner) |
+| `PATCH /api/settings/oauth-clients/:clientId/disable` | `settings.manage` | `account.manage` (Owner) |
+| `POST /api/oauth/clients` | `settings.manage` | `account.manage` (Owner) |
+
+The rows live in `rest-inventory-oauth.ts`, composed by `rest-inventory.groups.ts` and spread
+into `rest-inventory.ts`, so the main inventory stays under its line budget and the independent
+audit reads the same composed table. The consent flow itself is unchanged from single-user: a
+read-only grant needs only the session; a state-changing scope re-confirms the signed-in user's
+own password, and the decision binds the grant to the authenticated user id.
+
 ## Browser sessions, CSRF and tokens
 
 **Session cookie.** A successful `POST /api/shared-instance/login` sets `cp_shared_session`:

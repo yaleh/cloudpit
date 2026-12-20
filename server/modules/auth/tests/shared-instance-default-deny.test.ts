@@ -171,6 +171,29 @@ test('Reader is allowed exactly the declared browse operations', () => {
   assert.equal(isAuthorized(reader, { operation: 'projects.list' }), true);
 });
 
+test('the own-account OAuth consent/grant operations are self-service for every role', () => {
+  const shapes: readonly [string, 'read' | 'write'][] = [
+    ['mcp.consent.read', 'read'],
+    ['mcp.consent.decide', 'write'],
+    ['mcp.grants.read', 'read'],
+    ['mcp.grants.revoke', 'write'],
+  ];
+  for (const role of ROLES) {
+    for (const [name, operationClass] of shapes) {
+      const decision = authorize(PRINCIPALS[role], { operation: name });
+      assert.equal(decision.allowed, true, `${role} must reach its own ${name}: ${decision.reason}`);
+      assert.equal(decision.operationClass, operationClass, `${name} must stay ${operationClass}-class`);
+      assert.equal(decision.capability, 'mcp.authorize');
+    }
+  }
+  // An adapter that relabels the read half as a write is denied, so a consent READ
+  // cannot be re-described as a decision.
+  assert.equal(
+    authorize(PRINCIPALS.reader, { operation: 'mcp.consent.read', operationClass: 'write' }).reason,
+    'operation-class-mismatch',
+  );
+});
+
 test('Reader is denied every writer and owner operation', () => {
   const reader = PRINCIPALS.reader;
   for (const name of WRITE_NAMES) {

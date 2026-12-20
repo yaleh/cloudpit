@@ -16,6 +16,7 @@
 
 import type { OperationClass, Surface } from './contract.js';
 import { MIGRATED_ROUTE_DEFINITIONS, toRestRouteRows } from './route-definition.js';
+import { REST_ROUTE_ROW_GROUPS } from './rest-inventory.groups.js';
 
 /** The guard a matched request receives before its handler runs. */
 export type RestRouteGuard = 'public' | 'authorize';
@@ -72,11 +73,12 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   // Identity surfaces: their own transports prove identity, so the gate never
   // authorizes them (the shared-instance router runs authenticate + requireCsrf).
   ['/api/auth', '*', '*', 'middleware', null, 'public'],
-  // The PAT self-check verifies the bearer token itself; the JWT consent API under
-  // `/api/oauth/authorize` is NOT public and stays default-denied for now.
+  // The PAT self-check verifies the bearer token itself. The OAuth consent JSON API
+  // is NOT public: its own rows (the row groups below) keep it authenticated per shape.
   ['/api/oauth', 'GET', '/token-info', 'read', null, 'public'],
   ['/api/oauth', '*', '*', 'write', null],
   ['/api/shared-instance', '*', '*', 'middleware', null, 'public'],
+  ...REST_ROUTE_ROW_GROUPS,
 
   // Migrated tracer-bullet mounts: rows generated from the one route-definition table.
   ...MIGRATED_ROUTE_ROWS,
