@@ -190,6 +190,29 @@ export {
   defaultViewEventsPath,
 } from './view-events.service.js';
 export type { ViewEventsSettings } from './view-events.service.js';
+// consumer: the engineering case index (GOAL-073). A case is a structured PROJECTION with source
+// references, never a transcript mirror; this barrel is the owner module's only public door.
+export {
+  createEngineeringCaseStore,
+  deriveEngineeringCaseKey,
+  ENGINEERING_CASE_KINDS,
+  ENGINEERING_CASE_SOURCE_KINDS,
+  ENGINEERING_CASE_STATES,
+  ENGINEERING_CASE_SUMMARY_MAX_CHARS,
+} from './core/index.js';
+export type {
+  EngineeringCase,
+  EngineeringCaseDraft,
+  EngineeringCaseEvidenceKind,
+  EngineeringCaseEvidenceRef,
+  EngineeringCaseKind,
+  EngineeringCaseSourceKind,
+  EngineeringCaseSourceRef,
+  EngineeringCaseState,
+  EngineeringCaseStore,
+  EngineeringCaseStoreDeps,
+  EngineeringCaseSummary,
+} from './core/index.js';
 
 import type { Express, RequestHandler } from 'express';
 import { createObservationModule as createObservationModuleForComposition } from './observation.module.js';
