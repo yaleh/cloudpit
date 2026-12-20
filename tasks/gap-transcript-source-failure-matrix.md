@@ -29,6 +29,9 @@ A deterministic harness drives the real history/read composition and leaves a fa
 
 - server/modules/providers/services/sessions/session-conversations-search.service.ts
 - server/modules/providers/services/sessions/sessions.service.ts
+- server/modules/providers/services/sessions/index.ts
+- server/modules/providers/services/sessions/transcript-source-read.ts (new)
+- server/modules/providers/services/runtime/session-history-cache.service.ts
 - server/modules/providers/tests/codex-transcript-format.test.ts
 - server/modules/observation/tests/transcript-source-failure-matrix.test.ts (new)
 - scripts/verify-transcript-source-failure-evidence.mjs (new)
