@@ -81,11 +81,3 @@ extra:
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只把 settings tab 清单收敛为单一数据注册表并改其消费方，未新增运行时模块依赖边；archguard L_G 轴本轮未测量。
-
-## Blocker
-
-**2026-12-20T02:11:02.260Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313001 measured=313072 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：cbe446a5-df93-4a8a-b51e-6b7ba15f568d
