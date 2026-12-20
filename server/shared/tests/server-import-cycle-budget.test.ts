@@ -340,6 +340,14 @@ const MANIFEST_PIN: readonly string[] = [
   'modules/cockpit/cards',
   'modules/cockpit/fleet',
   'modules/commands',
+  // THIRTY-FOURTH RECORDED CHANGE (2026-12-21, gap-durable-command-receipt-restart-persistence):
+  // `modules/command-receipts` gained its SANCTIONED persistence edge — the durable repository
+  // reads/writes the shipped SQLite tables through `modules/database/repositories/observation`'s
+  // barrel (the same one-way feature-module -> database direction every storing module takes).
+  // The edge is one-way: the database/observation files import only `modules/database/core` and
+  // `server/shared/**`, never `modules/command-receipts` back, so no SCC member is added and
+  // every cycle group is untouched (`sccs=[]`). `directoryManifest`/`nodeCount` rise 140 -> 141.
+  'modules/command-receipts',
   'modules/context-events',
   'modules/database',
   'modules/database/core',

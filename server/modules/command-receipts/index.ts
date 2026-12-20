@@ -38,3 +38,12 @@ export type {
   CommandReplayPolicy,
   CommandTransitionInput,
 } from './durable-command-receipt.js';
+// The durable persistence seam: drives the contract over the shipped SQLite receipt tables.
+export { createDurableCommandReceiptRepository } from './durable-command-receipt-repository.js';
+export type {
+  AcceptDurableCommandInput,
+  AdjudicatePriorBootInput,
+  DurableCommandReceiptRepository,
+  DurableCommandReceiptRepositoryOptions,
+  PriorBootAdjudication,
+} from './durable-command-receipt-repository.js';
