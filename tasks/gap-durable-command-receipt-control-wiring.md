@@ -1,7 +1,7 @@
 ---
 id: gap-durable-command-receipt-control-wiring
 title: 把 durable receipt 接入 control.send、run_get 与 peer delivery
-status: ready
+status: done
 labels:
   - gap
 parent: null
