@@ -2,7 +2,7 @@
 id: gap-shared-instance-live-mcp-browser-session
 title: Drive an isolated headless MCP browser against a user-authorized live
   shared-instance origin
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -46,11 +46,3 @@ A developer can connect a fresh isolated headless Playwright MCP browser to the 
 ## ADR-007 暗轴
 
 该轴仍暗,理由:AC6 的真实公共 origin 运行只能由操作者自己的已登录浏览器发起，执行器不持有该会话；隔离 HTTPS 测试 origin 已对同一机制给出真实读数。
-
-## Blocker
-
-**2026-12-20T15:03:46.117Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/cli/tests/connector-cli.test.ts:   AssertionError [ERR_ASSERTION]: the fake binary echoed the token and the connector redacted it [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/modules/cli/tests/connector-cli.test.ts,static/lint changed=-]
-- run_id：wk-prod-anchor
-- session_id：ece8aafe-da94-40bd-8c95-24f50fd8f47b
