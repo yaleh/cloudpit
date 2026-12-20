@@ -11,6 +11,14 @@ import type { ServerEvent, UiHelloFrame } from '@/shared/types';
 type ServerEventListener = (event: ServerEvent) => void;
 
 /**
+ * The verdict a shared-instance session revalidation returns, declared
+ * STRUCTURALLY here (not imported from `modules/auth`): the shared layer must not
+ * take a dependency on a feature module, even a type one. The values are the
+ * same four `classifySharedInstanceProbe` produces; only `lapsed` ends recovery.
+ */
+export type SharedSessionProbeVerdict = 'valid' | 'lapsed' | 'denied' | 'unavailable';
+
+/**
  * The auth state this provider needs, supplied by the application assembly point
  * (`App`) rather than read here.
  *
@@ -34,6 +42,13 @@ export type WebSocketAuthPort = {
    * single-user behaviour.
    */
   cookieAuth?: boolean;
+  /**
+   * Shared-instance only: re-reads the live cookie session before a closed or
+   * half-open socket is reopened. `lapsed` (the server's 401) means the session
+   * is gone and recovery must stop; `denied`/`unavailable` are not evidence of
+   * a lapse and recovery continues. Absent in the single-user install.
+   */
+  revalidateSession?: () => Promise<SharedSessionProbeVerdict>;
 };
 
 type WebSocketContextType = {
@@ -99,6 +114,9 @@ const sendUiHello = (socket: WebSocket) => {
  * see that leaf for the credential rules.
  */
 
+/** How long a closed socket waits for the fallback timer before a recovery try. */
+const RECONNECT_DELAY_MS = 3_000;
+
 const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextType => {
   const wsRef = useRef<WebSocket | null>(null);
   const unmountedRef = useRef(false); // Track if component is unmounted
@@ -111,7 +129,34 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
   const listenersRef = useRef(new Set<ServerEventListener>());
   const [isConnected, setIsConnected] = useState(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const { isLoading: isAuthLoading, token, user, cookieAuth = false } = auth;
+  const { isLoading: isAuthLoading, token, user, cookieAuth = false, revalidateSession } = auth;
+
+  /**
+   * Freshness of the established socket, read from the server's own heartbeat
+   * announcement. `lastFrameAt` moves on every delivered frame; `staleAfter` is
+   * the window the server said it beats within (`unreachableAfterMs`). A
+   * half-open transport never fires `onclose`, so this is the only proof a
+   * socket has gone quiet. `staleAfter === null` means no announcement has
+   * arrived yet and no judgement is possible.
+   */
+  const lastFrameAtRef = useRef(0);
+  const staleAfterRef = useRef<number | null>(null);
+  const staleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Latest-closure trampolines for the memoized socket handlers and the window
+  // listeners: `recover`/`connect` read current `user`/`token` without making
+  // every helper depend on them (which would re-run the connect effect).
+  const connectRef = useRef<() => void>(() => {});
+  const recoverRef = useRef<(reason: string) => void>(() => {});
+  const revalidateRef = useRef(revalidateSession);
+  // Coalesces bursts of recovery signals (online + focus + visible in one tick):
+  // `recover` awaits the session revalidation before it reconnects, and without
+  // this a second signal in that window would open a second socket.
+  const recoveringRef = useRef(false);
+
+  useEffect(() => {
+    revalidateRef.current = revalidateSession;
+  }, [revalidateSession]);
 
   const dispatch = useCallback((event: ServerEvent) => {
     for (const listener of listenersRef.current) {
@@ -123,12 +168,71 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
     }
   }, []);
 
-  // Named function expression so the reconnect timer below can call itself
-  // without reading the `connect` binding while it is still initializing.
+  const clearReconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current !== null) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+  }, []);
+
+  const clearStale = useCallback(() => {
+    if (staleTimeoutRef.current !== null) {
+      clearTimeout(staleTimeoutRef.current);
+      staleTimeoutRef.current = null;
+    }
+  }, []);
+
+  /** True while the last announced heartbeat window has not elapsed. */
+  const isFresh = useCallback(() => {
+    const staleAfter = staleAfterRef.current;
+    if (staleAfter === null) return true;
+    return Date.now() - lastFrameAtRef.current < staleAfter;
+  }, []);
+
+  /**
+   * Arm the ONE freshness watchdog. Every delivered frame re-arms it; if no
+   * frame arrives inside the window the server announced, the socket is
+   * half-open and exactly one recovery runs.
+   */
+  const armFreshnessRef = useRef<() => void>(() => {});
+  const armFreshness = useCallback(() => {
+    clearStale();
+    const staleAfter = staleAfterRef.current;
+    if (staleAfter === null || unmountedRef.current) return;
+    const remaining = Math.max(0, staleAfter - (Date.now() - lastFrameAtRef.current));
+    staleTimeoutRef.current = setTimeout(() => {
+      staleTimeoutRef.current = null;
+      if (unmountedRef.current) return;
+      if (Date.now() - lastFrameAtRef.current >= staleAfter) {
+        recoverRef.current('heartbeat-stale');
+      } else {
+        // Re-arm through the ref so the callback does not capture itself while
+        // its declaration is still initializing.
+        armFreshnessRef.current();
+      }
+    }, remaining);
+  }, [clearStale]);
+  armFreshnessRef.current = armFreshness;
+
+  const detach = useCallback((socket: WebSocket) => {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+  }, []);
+
+  // Named function expression so it can be stored for the recovery path without
+  // reading the `connect` binding while it is still initializing.
   const connect = useCallback(function connect() {
     if (unmountedRef.current) return; // Prevent connection if unmounted
     if (!IS_PLATFORM && (isAuthLoading || !user)) return;
     try {
+      // At most ONE live socket: a recovery signal racing the reconnect timer
+      // must not open a second upgrade.
+      const existing = wsRef.current;
+      if (existing && (existing.readyState === WebSocket.CONNECTING || existing.readyState === WebSocket.OPEN)) {
+        return;
+      }
       // Construct WebSocket URL
       const wsUrl = buildChatWebSocketUrl(token, cookieAuth);
 
@@ -138,9 +242,12 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
       // Store connecting sockets too, so a token refresh can close them before
       // their handshake completes with stale credentials.
       wsRef.current = websocket;
+      lastFrameAtRef.current = Date.now();
 
       websocket.onopen = () => {
         setIsConnected(true);
+        clearReconnect();
+        lastFrameAtRef.current = Date.now();
         // Announce this browser's identity before anything else can be asked of
         // this connection: the server holds it in memory per connection, so the
         // announcement and the connection have the same lifetime.
@@ -153,8 +260,16 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
       };
 
       websocket.onmessage = (event) => {
+        lastFrameAtRef.current = Date.now();
         try {
           const data = JSON.parse(event.data) as ServerEvent;
+          // The subscribe hello announces the server's beat window; only a
+          // delivered announcement arms the freshness watchdog.
+          const announced = typeof data.unreachableAfterMs === 'number' ? data.unreachableAfterMs : null;
+          if (announced !== null && announced > 0) {
+            staleAfterRef.current = announced;
+            armFreshness();
+          }
           dispatch(data);
         } catch (error) {
           console.error('Error parsing WebSocket message:', error);
@@ -167,12 +282,14 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
         }
         setIsConnected(false);
         wsRef.current = null;
-
-        // Attempt to reconnect after 3 seconds
-        reconnectTimeoutRef.current = setTimeout(() => {
-          if (unmountedRef.current) return; // Prevent reconnection if unmounted
-          connect();
-        }, 3000);
+        clearStale();
+        // Bounded: at most one pending reconnect timer.
+        if (reconnectTimeoutRef.current === null && !unmountedRef.current) {
+          reconnectTimeoutRef.current = setTimeout(() => {
+            reconnectTimeoutRef.current = null;
+            recoverRef.current('closed');
+          }, RECONNECT_DELAY_MS);
+        }
       };
 
       websocket.onerror = (error) => {
@@ -182,12 +299,59 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
     } catch (error) {
       console.error('Error creating WebSocket connection:', error);
     }
-  }, [cookieAuth, dispatch, isAuthLoading, token, user]); // reconnect with current authentication state
+  }, [armFreshness, clearReconnect, clearStale, cookieAuth, dispatch, isAuthLoading, token, user]); // reconnect with current authentication state
+
+  connectRef.current = connect;
+
+  /**
+   * The single recovery path. It never tears down a healthy open socket, never
+   * opens a second one, and for a shared-instance session it asks the server
+   * whether the cookie is still accepted BEFORE reconnecting: a 401 (`lapsed`)
+   * stops recovery so the auth provider can show the login state, while a 403
+   * denial or a 5xx/transport failure keeps the session and lets recovery
+   * continue.
+   */
+  const recover = useCallback(async (_reason: string) => {
+    if (unmountedRef.current) return;
+    if (!IS_PLATFORM && (isAuthLoading || !user)) return;
+    // One recovery at a time; a burst of signals is a single attempt.
+    if (recoveringRef.current) return;
+    recoveringRef.current = true;
+    try {
+      const socket = wsRef.current;
+      const live = socket !== null
+        && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN);
+      if (live) {
+        // A healthily open socket (or one still handshaking) needs no recovery.
+        // Only a half-open OPEN socket — its announced heartbeat window elapsed —
+        // is torn down here.
+        if (socket.readyState !== WebSocket.OPEN || isFresh()) return;
+        detach(socket);
+        try {
+          socket.close();
+        } catch {
+          // Already gone: nothing to close.
+        }
+        wsRef.current = null;
+        setIsConnected(false);
+        clearStale();
+      }
+
+      if (cookieAuth) {
+        const verdict = await revalidateRef.current?.();
+        if (verdict === 'lapsed') return;
+      }
+
+      connectRef.current();
+    } finally {
+      recoveringRef.current = false;
+    }
+  }, [clearStale, cookieAuth, detach, isAuthLoading, isFresh, user]);
+
+  recoverRef.current = recover;
 
   // Declared after `connect` so the effect body does not reference it before
-  // initialization. `connect` is memoized on [dispatch, isAuthLoading, token,
-  // user] and `dispatch` is stable, so depending on it reconnects on exactly
-  // the same transitions as the previous [isAuthLoading, token, user] list.
+  // initialization.
   useEffect(() => {
     // The cleanup below sets unmountedRef = true. Without this reset, every
     // re-run of the effect (e.g. on token refresh) would short-circuit connect()
@@ -200,9 +364,8 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
 
     return () => {
       unmountedRef.current = true;
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
+      clearReconnect();
+      clearStale();
       const activeSocket = wsRef.current;
       if (activeSocket) {
         // Prevent the intentionally closed, old-token socket from scheduling
@@ -215,7 +378,30 @@ const useWebSocketProviderState = (auth: WebSocketAuthPort): WebSocketContextTyp
         wsRef.current = null;
       }
     };
-  }, [connect, isAuthLoading, user]); // reconnect after authentication or token refresh
+  }, [clearReconnect, clearStale, connect, isAuthLoading, user]); // reconnect after authentication or token refresh
+
+  // Shared-instance recovery on the three transport signals a browser gives:
+  // coming back online, regaining focus, and the tab becoming visible. Each is
+  // a hint that a socket may have gone half-open while throttled/backgrounded;
+  // `recover` de-duplicates them into at most one socket and one timer.
+  useEffect(() => {
+    if (!cookieAuth) return undefined;
+    const recoverNow = () => {
+      clearReconnect();
+      recoverRef.current('signal');
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') recoverNow();
+    };
+    window.addEventListener('online', recoverNow);
+    window.addEventListener('focus', recoverNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', recoverNow);
+      window.removeEventListener('focus', recoverNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [clearReconnect, cookieAuth]);
 
   const sendMessage = useCallback((message: unknown) => {
     const socket = wsRef.current;

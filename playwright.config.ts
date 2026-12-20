@@ -449,6 +449,15 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
   // fan-in host, which is the same headroom the sibling resident/voice entries declare.
   'shared-instance-multi-browser.spec.ts': 300_000,
+  // The WebSocket session revalidation/recovery criterion (gap-shared-instance-ws-session-
+  // revalidation-and-reconnect): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`,
+  // provisioned Owner, a short activity heartbeat) and Vite client, signs in through the real
+  // login form, opens a seeded session, interrupts the transport (offline/online) and then has
+  // the server revoke the cookie session. Same self-spawned shape as the MU-12 entry above, so
+  // the config's own webServers are unused and this inherits the same boot + pre-bundle cost.
+  // 300_000 keeps the sibling value; the spec's own `test.setTimeout(240_000)` is the tighter
+  // case bound inside it.
+  'shared-instance-ws-session-recovery.spec.ts': 300_000,
   // The settings-sidebar reachability criterion (gap-settings-tab-reorder-layout): ONE case spawns its
   // own shipped server (`SHARED_INSTANCE=1`, provisioned Owner) and Vite client, signs in through the
   // real login form, then reads two desktop viewports (17 tabs, 5 group headings, 17 trial clicks plus

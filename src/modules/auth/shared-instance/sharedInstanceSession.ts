@@ -57,6 +57,29 @@ export function isSharedInstanceRole(value: unknown): value is SharedInstanceRol
   return value === 'reader' || value === 'writer' || value === 'owner';
 }
 
+/**
+ * The four verdicts an ongoing `/api/shared-instance/session` revalidation can
+ * produce.
+ *
+ * Only `lapsed` (HTTP 401) is evidence the credential is gone. A `denied` 4xx
+ * (an ordinary authorization refusal such as the gate's 403) and an
+ * `unavailable` 5xx/transport failure are NOT: treating either as a lapse would
+ * sign a user out over a permission denial or a transient outage, exactly the
+ * defect the single-user self-check learned to avoid. `valid` is a live session.
+ */
+export type SharedSessionProbeVerdict = 'valid' | 'lapsed' | 'denied' | 'unavailable';
+
+/**
+ * Classifies one session-probe answer. Kept pure so the request path, the hook
+ * and the focused test all read ONE rule instead of three branches.
+ */
+export function classifySharedSessionProbe(status: number): SharedSessionProbeVerdict {
+  if (status >= 200 && status < 300) return 'valid';
+  if (status === 401) return 'lapsed';
+  if (status >= 400 && status < 500) return 'denied';
+  return 'unavailable';
+}
+
 function readSessionValue(key: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -105,7 +128,15 @@ export type SharedInstanceSession = ReturnType<typeof useSharedInstanceSession>;
  * resulting mode, role and CSRF token. `onUserAdopted` lets AuthContext put the
  * account into its own `user` state without this hook owning that state.
  */
-export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUser) => void }) {
+export function useSharedInstanceSession(options: {
+  onUserAdopted: (user: AuthUser) => void;
+  /**
+   * Called when a revalidation proves the server no longer accepts the cookie.
+   * The hook has already dropped the per-tab identity/CSRF copies by then; this
+   * lets the owning auth provider clear `user` and show the login state.
+   */
+  onSessionLapsed?: () => void;
+}) {
   const { t } = useTranslation('auth');
   // `null` = the one-time probe has not answered yet; only `false` starts the
   // classic JWT self-check.
@@ -114,10 +145,15 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const csrfRef = useRef<string | null>(null);
   const onUserAdoptedRef = useRef(options.onUserAdopted);
+  const onSessionLapsedRef = useRef(options.onSessionLapsed);
 
   useEffect(() => {
     onUserAdoptedRef.current = options.onUserAdopted;
   }, [options.onUserAdopted]);
+
+  useEffect(() => {
+    onSessionLapsedRef.current = options.onSessionLapsed;
+  }, [options.onSessionLapsed]);
 
   const adopt = useCallback((identity: SharedInstanceIdentity, nextCsrfToken: string) => {
     setRole(identity.role);
@@ -154,6 +190,34 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
       return 'single-user';
     }
   }, []);
+
+  /**
+   * Re-checks the LIVE cookie session. Used when the transport has to decide
+   * whether a closed/stale socket may be reopened: a 401 means the server has
+   * ended this session (logout, revoke, disable, password change) and the tab
+   * must leave the authenticated UI, while a 403 authorization denial or a
+   * 5xx/transport failure must leave the session exactly as it is.
+   *
+   * The per-tab identity/CSRF copies are cleared BEFORE `onSessionLapsed` runs,
+   * so the login screen never resumes a stale principal. Only a 401 clears.
+   */
+  const revalidate = useCallback(async (): Promise<SharedSessionProbeVerdict> => {
+    try {
+      const response = await fetch(SHARED_INSTANCE_PATHS.session, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+      const verdict = classifySharedSessionProbe(response.status);
+      if (verdict === 'lapsed') {
+        clear();
+        onSessionLapsedRef.current?.();
+      }
+      return verdict;
+    } catch {
+      // Unreachable / aborted: the credential was not refused, so it is kept.
+      return 'unavailable';
+    }
+  }, [clear]);
 
   useEffect(() => {
     if (mode !== null) return undefined;
@@ -256,5 +320,5 @@ export function useSharedInstanceSession(options: { onUserAdopted: (user: AuthUs
     [adopt, clear, t],
   );
 
-  return { mode, role, csrfToken, login, logout, changePassword };
+  return { mode, role, csrfToken, login, logout, changePassword, revalidate };
 }
