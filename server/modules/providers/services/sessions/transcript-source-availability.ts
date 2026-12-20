@@ -133,10 +133,9 @@ function availability(
 /**
  * Classifies one source reading into the contract.
  *
- * Precedence is deliberate and total: the first matching rule wins, so a single
- * reading maps to exactly one state and one error set. `stale` outranks the
- * loading/partial branches because data known to be behind the source must never
- * be presented as a fresh or merely-growing reading.
+ * Precedence is total: the first matching rule wins, so one reading maps to exactly
+ * one state and one error set. `stale` outranks loading/partial because data known
+ * to be behind the source must never look fresh or merely-growing.
  */
 export function resolveTranscriptSourceAvailability(
   reading: TranscriptSourceReading,
