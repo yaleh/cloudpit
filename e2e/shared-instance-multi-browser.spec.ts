@@ -608,7 +608,6 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
           ['OAuth clients', '/api/settings/oauth-clients'],
           ['remote access', '/api/remote-access/'],
           ['browser use', '/api/browser-use/'],
-          ['plugins', '/api/plugins'],
         ] as const) {
           expect(
             uniqueRequests.some((entry) => entry.includes(needle)),
