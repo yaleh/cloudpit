@@ -151,6 +151,7 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
   'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
+  'notificationPreferences.write': { capability: 'message.write', surface: 'rest' }, // caller's own prefs
   'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
@@ -186,8 +187,7 @@ function defineOperationCatalog(): Readonly<Record<string, OperationDefinition>>
 }
 
 /** The operation catalog shared by every gate. */
-export const OPERATION_CATALOG: Readonly<Record<string, OperationDefinition>> =
-  defineOperationCatalog();
+export const OPERATION_CATALOG: Readonly<Record<string, OperationDefinition>> = defineOperationCatalog();
 
 /**
  * Capabilities each role holds. Reader's row is DERIVED from `READER_WHITELIST` — there is

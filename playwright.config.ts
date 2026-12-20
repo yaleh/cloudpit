@@ -449,6 +449,16 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
   // fan-in host, which is the same headroom the sibling resident/voice entries declare.
   'shared-instance-multi-browser.spec.ts': 300_000,
+  // The REST route-inventory residuals criterion (gap-shared-instance-ui-rest-routes-
+  // observed-denials): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`) and
+  // Vite client, provisions four accounts, signs FOUR real Chromium contexts (Owner, two
+  // Writers, Reader) in through the shipped login form, then reads the five previously
+  // denied UI shapes, two default-deny controls and a two-Writer per-user isolation probe.
+  // Same self-spawned-pair shape as the MU-12 entry above: the config's own webServers are
+  // unused, so the boot + cold pre-bundle belong to this budget. MEASURED 2026-12-20 on this
+  // worktree: `1 passed (24.3s)` for the whole invocation (22.3s case). 300_000 keeps ~12x
+  // over that reading for a load-slowed fan-in host, matching the sibling entries.
+  'shared-instance-ui-rest-residuals.spec.ts': 300_000,
   // The WebSocket session revalidation/recovery criterion (gap-shared-instance-ws-session-
   // revalidation-and-reconnect): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`,
   // provisioned Owner, a short activity heartbeat) and Vite client, signs in through the real
