@@ -116,8 +116,11 @@ test('every catalogued operation is classified with declared values', () => {
   // password reset (`accounts.reset-password`, `account.manage`), plus MU-12's five
   // REST tracer-bullet operations: `providers.manage` (project.write),
   // `replySuggestions.suggest|rewrite|event` (message.write) and `settings.manage`
-  // (account.manage, Owner-only — the reply-suggestions debug-log switch).
-  assert.equal(names.length, 38);
+  // (account.manage, Owner-only — the reply-suggestions debug-log switch), plus
+  // gap-shared-instance-ui-rest-access's two per-user UI writes: `drafts.write` (the
+  // composer draft save) and `viewEvents.record` (one batch of viewing episodes), both
+  // `message.write`.
+  assert.equal(names.length, 40);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

@@ -60,7 +60,7 @@ app.use(express.json());
 const wires = mountSharedInstanceRestGate(app);
 assert.ok(wires !== null, 'shared-instance mode must install the REST surface');
 
-function mount(method: 'get' | 'post' | 'patch' | 'delete', route: string, name: string): void {
+function mount(method: 'get' | 'post' | 'put' | 'patch' | 'delete', route: string, name: string): void {
   const register = app[method] as unknown as (
     path: string,
     handler: (request: ExpressRequest, response: ExpressResponse) => void,
@@ -79,6 +79,18 @@ mount('get', '/api/session-hosts', 'session-hosts.list');
 mount('get', '/api/session-hosts/probe', 'session-hosts.show');
 mount('post', '/api/session-hosts/probe/start', 'session-hosts.start');
 mount('post', '/api/session-hosts/probe/close', 'session-hosts.close');
+// The active shared-instance UI surface from gap-shared-instance-ui-rest-access: reads
+// are browse metadata; the draft save and view-event batch are the Writer's narrow writes.
+mount('get', '/api/plugins', 'plugins.list');
+mount('get', '/api/taskmaster/installation-status', 'taskmaster.installation');
+mount('get', '/api/browser-use/settings', 'browser-use.settings');
+mount('get', '/api/voice/config', 'voice.config');
+mount('get', '/api/voice/runtime-config', 'voice.runtime-config');
+mount('get', '/api/voice/health', 'voice.health');
+mount('get', '/api/scheduled-messages', 'scheduled-messages.list');
+mount('get', '/api/user/drafts', 'drafts.list');
+mount('put', '/api/user/drafts', 'drafts.save');
+mount('post', '/api/observation/view-events', 'observation.view-events');
 app.use((error: unknown, _request: ExpressRequest, response: ExpressResponse, _next: NextFunction) => {
   if (error instanceof AppError) {
     response.status(error.statusCode).json({ success: false, error: { code: error.code, message: error.message } });
@@ -255,6 +267,61 @@ test('writer-retains-existing-ops: session-hosts start/close for Writer/Owner, r
       'SHARED_INSTANCE_FORBIDDEN',
       `Reader POST ${route} must be a role denial, not an unclassified route`,
     );
+  }
+});
+
+test('writer-retains-existing-ops: active UI reads are browsable by every role and the narrow writes stay Writer/Owner', async () => {
+  const writer = await login('writer');
+  const owner = await login('owner');
+  const reader = await login('reader');
+
+  for (const [route, name] of [
+    ['/api/plugins', 'plugins.list'],
+    ['/api/taskmaster/installation-status', 'taskmaster.installation'],
+    ['/api/browser-use/settings', 'browser-use.settings'],
+    ['/api/voice/config', 'voice.config'],
+    ['/api/voice/runtime-config', 'voice.runtime-config'],
+    ['/api/voice/health', 'voice.health'],
+    ['/api/scheduled-messages', 'scheduled-messages.list'],
+    ['/api/user/drafts', 'drafts.list'],
+  ] as const) {
+    for (const [label, session] of [['Writer', writer], ['Owner', owner], ['Reader', reader]] as const) {
+      const before = handlers[name] ?? 0;
+      const response = await fetch(`${base}${route}`, { headers: headersOf(session, false) });
+      assert.equal(response.status, 200, `${label} GET ${route} must be allowed`);
+      assert.equal(((await response.json()) as { handler: string }).handler, name);
+      assert.equal(handlers[name], before + 1, `${route} must reach its handler for a ${label}`);
+    }
+  }
+
+  for (const [method, route, name] of [
+    ['PUT', '/api/user/drafts', 'drafts.save'],
+    ['POST', '/api/observation/view-events', 'observation.view-events'],
+  ] as const) {
+    for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
+      const before = handlers[name] ?? 0;
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headersOf(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${label} ${method} ${route} must not be refused by the role gate`);
+      assert.equal(handlers[name], before + 1, `${label} ${method} ${route} must reach its handler`);
+    }
+
+    const before = handlers[name] ?? 0;
+    const refused = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headersOf(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(refused.status, 403, `Reader ${method} ${route} must be refused`);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_FORBIDDEN',
+      `Reader ${method} ${route} must be a role denial, not an unclassified route`,
+    );
+    assert.equal(handlers[name], before, `Reader ${method} ${route} must not reach its handler`);
   }
 });
 
