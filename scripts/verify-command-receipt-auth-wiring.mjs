@@ -137,6 +137,11 @@ function loadReadings() {
 
 /** @type {Array<{ name: string, ok: boolean, detail?: string }>} */
 const checks = [];
+/**
+ * @param {string} name
+ * @param {boolean} ok
+ * @param {string} [detail]
+ */
 function check(name, ok, detail) {
   checks.push(detail === undefined ? { name, ok } : { name, ok, detail });
   process.stdout.write(`[command-receipt-auth-wiring] ${ok ? 'ok  ' : 'FAIL'} ${name}${detail === undefined ? '' : ' — ' + detail}\n`);

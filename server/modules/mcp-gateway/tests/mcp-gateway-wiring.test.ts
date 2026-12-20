@@ -134,9 +134,12 @@ type Located = { call: ts.CallExpression; line: number; binding: string | null }
 /**
  * A PURE syntax-tree read over its argument: it does not import `server/index.ts`
  * (importing the entrypoint would run the whole process). It finds every
- * `createChatControlService(` call, takes the identifier it is bound to, and
- * checks that identifier appears (recursively, so nesting inside object
- * literals counts) among the arguments of each consumer call.
+ * `createChatControlService(` call, takes the identifier the call's RESULT is
+ * ultimately bound to — climbing through a wrapping decorator call such as
+ * AC-549's `createDurableCommandReceiptControl(createChatControlService(...))`,
+ * so the one instance the consumers receive is the one read — and checks that
+ * identifier appears (recursively, so nesting inside object literals counts)
+ * among the arguments of each consumer call.
  */
 export function scanSingleControlServiceWiring(source: string): WiringReading {
   const sourceFile = ts.createSourceFile('wiring.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
@@ -144,11 +147,30 @@ export function scanSingleControlServiceWiring(source: string): WiringReading {
   const constructors: Located[] = [];
 
   const bindingOf = (call: ts.CallExpression): string | null => {
-    const parent = call.parent;
+    // The constructor's result may pass through a decorator/wrapper before it is
+    // named (AC-549 wraps it in `createDurableCommandReceiptControl`); the service
+    // the consumers receive is the OUTERMOST expression, so climb through
+    // parentheses, `as`/`satisfies` assertions and wrapper call arguments until a
+    // variable declaration names it.
+    let node: ts.Node = call;
+    let parent = node.parent;
+    while (parent !== undefined) {
+      if (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent)) {
+        node = parent;
+        parent = node.parent;
+        continue;
+      }
+      if (ts.isCallExpression(parent) && parent.arguments.some((argument) => argument === node)) {
+        node = parent;
+        parent = node.parent;
+        continue;
+      }
+      break;
+    }
     if (
       parent !== undefined &&
       ts.isVariableDeclaration(parent) &&
-      parent.initializer === call &&
+      parent.initializer === node &&
       ts.isIdentifier(parent.name)
     ) {
       return parent.name.text;
