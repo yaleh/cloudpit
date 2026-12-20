@@ -68,7 +68,7 @@ goal_ac: AC-180
 - [x] AC1 直跑稳定绿：连续 3 次 `npx playwright test e2e/resident-enter-send.spec.ts` 均 `EXIT=0` 且输出含 `2 passed`；每次贴跑前 `uptime` load1、整轮 wall、`session.lifecycle_mode=resident`、`host.resident.bindsSession=true`、`control.lifecycle_mode=per-run`；3 次输出均不含 `Test timeout of`，最大 wall < `340_000`。
 - [x] AC2 预算已放大且可读：`grep -n "test.describe.configure({ timeout: 90_000 })" e2e/resident-enter-send.spec.ts` 命中 1 行；`grep -n "'resident-enter-send.spec.ts': 340_000" playwright.config.ts` 命中 1 行；`grep -n '^timeoutMs: 360000$' goals/AC-180-*.md` 命中 1 行；`grep -n 'SINGLE_SPEC_CEILING_MS = 55_000' playwright.config.ts` 仍命中。
 - [x] AC3 两条腿复用已加载 SPA（无多余文档加载）：一次 `--trace on` 的运行里，对客户端根的文档型请求（`_resourceType: document`）恰好 1 次；同 trace 中 (b) 的 `POST /api/providers/sessions` 请求体含 `"lifecycleMode":"per-run"` 且响应 201；整次运行 `EXIT=0`、`2 passed`。
-- [ ] AC4 假形态仍红（承重；2026-12-20 人 yale 授权改写为等价臂）：临时删除 `src/modules/chat/ChatInterface.tsx` 中传给 composer hook 的 `newSessionLifecycleMode: lifecycleModeForCreate(),` 一行（当前 :899；`9ddf7c1bb` 后唯一承载「新会话常驻意图」的注入点）后复跑，(b) 必须在 `createdMode` 处红（`Expected: "per-run" / Received: "resident"`，`1 passed / 1 failed`），(a) 仍绿（resident）；从 HEAD 还原该文件后同一命令 `EXIT=0`、`2 passed`；贴两次原始输出，且 `git diff -- src/** | wc -c` == 0。⛔ 原文「直接调底层 `handleSubmit`」臂已因架构搬迁而空转（见「实测记录」），不再作为承重臂；该 AC 的原意（绕过记录常驻意图的入口必须红）不变，只把变异点换到当前承载意图的唯一位置。
+- [x] AC4 假形态仍红（承重；2026-12-20 人 yale 授权改写为等价臂）：临时删除 `src/modules/chat/ChatInterface.tsx` 中传给 composer hook 的 `newSessionLifecycleMode: lifecycleModeForCreate(),` 一行（当前 :899；`9ddf7c1bb` 后唯一承载「新会话常驻意图」的注入点）后复跑，(b) 必须在 `createdMode` 处红（`Expected: "per-run" / Received: "resident"`，`1 passed / 1 failed`），(a) 仍绿（resident）；从 HEAD 还原该文件后同一命令 `EXIT=0`、`2 passed`；贴两次原始输出，且 `git diff -- src/** | wc -c` == 0。⛔ 原文「直接调底层 `handleSubmit`」臂已因架构搬迁而空转（见「实测记录」），不再作为承重臂；该 AC 的原意（绕过记录常驻意图的入口必须红）不变，只把变异点换到当前承载意图的唯一位置。
 - [x] AC5 判定面未弱化、diff 范围受控：`git diff --name-only $(git merge-base develop HEAD)` 只含 `e2e/resident-enter-send.spec.ts`、`playwright.config.ts`、`goals/AC-180-…md` 与本任务文件；`git diff … -- src/** server/** | wc -c` == 0；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` 的条数为 0；`npm run typecheck` 与 `npm run lint` exit 0。
 
 ## DoD
@@ -106,6 +106,21 @@ WT=/data/home/yale/work/claudecodeui-worktrees/gap-ac180-control-leg-second-clie
 - **为什么改写**：AC4 原文的假形态是「把 Enter 处理改成直调底层 `handleSubmit`」。`9ddf7c1bb`（2026-10-31）把常驻意图搬进 hook 选项 `newSessionLifecycleMode`（由 `src/modules/chat/ChatInterface.tsx:899` 的 `lifecycleModeForCreate()` 在 render 时求值），表单提交与直调 `handleSubmit` 读到同一个值 ⇒ 该变异不再改变 `createBody`/`createdMode`，2026-12-19 实测 EXIT=0、`2 passed`。原文路径 `src/modules/chat/hooks/useChatComposerState.ts` 也已过期（实际为 `src/modules/chat-composer/hooks/useChatComposerState.ts`）。
 - **等价臂（已实测，2026-12-19 worker 读数）**：删除 `ChatInterface.tsx:899` 的 `newSessionLifecycleMode: lifecycleModeForCreate(),` ⇒ `EXIT=1`、`1 passed / 1 failed`；(b) 在 `createdMode` 处红（`Expected: "per-run" / Received: "resident"`），(a) 仍绿（resident）；从 HEAD 还原后 `EXIT=0`、`2 passed`。
 - **裁定**：AC4 改写为上述等价臂；AC1/AC2/AC3/AC5 与 DoD 逐字不变，`criterion:` 命令与 `expect:` 全文未动，`src/**` / `server/**` 零改动。实现提交 `e5f2318d6` 保留在 worktree，等待重派验证与落地。
+
+## 续做验证（2026-12-20，重派 worker；develop 已合入分支）
+
+WT 同前；合并提交 `002118dcd`（merge develop；冲突只在任务文件，按 per-hunk union 取 develop 的 AC4 改写与 AC4 裁定段、保留本分支的实测记录）。所有读数均在本合并后的树上采集，HEAD^{tree}=`6d29e66bcc8fe3731e011792547c923179802658`。
+
+- AC1（post-merge 连续 3 次直跑）：跑前 load1 26.44 / 26.94 / 28.73；整轮 wall 14053 / 14299 / 15072 ms；`2 passed (13.1s / 13.4s / 14.1s)`；均 EXIT=0、输出无 `Test timeout of`；每轮 `session.lifecycle_mode=resident`、`host.resident.bindsSession=true`、`control.lifecycle_mode=per-run`；最大 wall 15072 < 340000。
+- AC2：`grep -n "test.describe.configure({ timeout: 90_000 })" e2e/resident-enter-send.spec.ts` ⇒ `575`；`grep -n "'resident-enter-send.spec.ts': 340_000" playwright.config.ts` ⇒ `964`（develop 合并后行号由 935 前移到 964，值未变）；`grep -n '^timeoutMs: 360000$' goals/AC-180-*.md` ⇒ `8`；`grep -n 'SINGLE_SPEC_CEILING_MS = 55_000' playwright.config.ts` ⇒ `440`。
+- AC3（`npx playwright test e2e/resident-enter-send.spec.ts --trace on`，EXIT=0，`2 passed (14.3s)`，wall 15384 ms，data-dir `quay-e2e-ehB6vV`）：`2-trace.network` 1812 条 resource-snapshot 中 `_resourceType === "document"` 恰好 1 条——`2026-12-20T13:04:03.898Z GET http://127.0.0.1:9605/ status=200`（beforeAll 冷加载）；两条腿的 SPA 切换未再产生文档请求；(b) 的 `POST /api/providers/sessions` 响应 201、请求体 `"lifecycleMode":"per-run"`（`initialMessage:"enter key per-run control"`）；(a) 同端点响应 201 且请求体无 `lifecycleMode`（`initialMessage:"enter key resident probe"`）。
+- AC4（承重等价臂，post-merge 两次原始输出）：
+  - 变异：删除 `src/modules/chat/ChatInterface.tsx:899` 的 `newSessionLifecycleMode: lifecycleModeForCreate(),` 后复跑 ⇒ `EXIT=1`、`1 passed / 1 failed (36.6s)`；(a) `✓` 仍绿（`session.lifecycle_mode=resident`）；(b) `✘` 在 `createdMode` 处红——`control.lifecycle_mode=resident`、`Expected: "per-run" / Received: "resident"`（断言文案 "a session created with the switch off must read per-run …"）。变异期间 `git diff -- src/** | wc -c` = 604。
+  - 还原：`git checkout -- src/modules/chat/ChatInterface.tsx` ⇒ `git diff -- src/** | wc -c` = 0；复跑 `EXIT=0`、`2 passed (15.9s)`，`session.lifecycle_mode=resident`、`host.resident.bindsSession=true`、`control.lifecycle_mode=per-run`。
+- AC5：`git diff --name-only $(git merge-base develop HEAD)` 仅 `e2e/resident-enter-send.spec.ts`、`playwright.config.ts`、`goals/AC-180-用-enter-键发送与点发送按钮等价-未勾选知情不能发出-勾选后落成常驻.md`（任务文件与 develop 同文，故不入 diff）；`… -- src/** server/** | wc -c` = 0；新增行匹配 `retries|repeat-each|test\.skip|test\.only|page\.route\(` = 0；`npm run typecheck` EXIT=0、`npm run lint` EXIT=0（仅 warning）。
+- 裸文件名扫描：`registry-bare-filename-scan.js --check` 在本树 exit 1，原因是 canary `supervisor-bus-identity.sh` 在本 checkout 无引用（非 quay 源码树）、carrier `plugin/scripts/quay-deliver.ts` 不存在，属 not-applicable；未在本树造 carrier。
+- anti-drift：`anti-drift-touches-check.js` ⇒ `ANTI-DRIFT OK … 3 actual file(s), all within declared Touches (4 glob(s))`，exit 0。
+- 留待 driver：fan-in 全量 suite 与 `.quay/gate-events.jsonl` 的 AC-180 尾部重判（DoD 由 driver 的 goal gate 执行）。
 
 ## Blocker
 
