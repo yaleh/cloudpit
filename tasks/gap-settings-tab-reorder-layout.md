@@ -58,17 +58,20 @@ depends_on:
 
 - `tasks/gap-settings-tab-reorder-layout.md` (new, self-touch)
 - `src/shared/constants.ts`
+- `src/shared/settingsTabRegistry.ts` (the registry the predecessor moved out of `constants.ts`)
 - `src/modules/settings/SettingsSidebar.tsx`
 - `src/modules/settings/Settings.tsx`
 - `src/shared/tests/settingsTabs.test.ts`
 - `src/modules/settings/tests/settingsSidebarOrder.test.tsx` (new)
 - `src/modules/settings/tests/settingsSidebarLocales.test.tsx` (new)
 - `e2e/settings-sidebar-reachability.spec.ts` (new)
+- `playwright.config.ts`
 - `README.md`
 - `docs/user/settings-and-diagnostics.md`
 - `scripts/docs/facts.mjs`
 - `scripts/docs/fact-readers.mjs`
 - `scripts/docs/selftest.mjs`
+- `scripts/docs/settings-facts.mjs` (new)
 - `src/modules/i18n/locales/de/settings.json`
 - `src/modules/i18n/locales/en/settings.json`
 - `src/modules/i18n/locales/es/settings.json`
