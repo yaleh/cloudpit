@@ -1,6 +1,7 @@
 /**
  * Row-module composition for the shared-instance REST inventory
- * (gap-shared-instance-oauth-consent-and-app-surfaces-inventory).
+ * (gap-shared-instance-oauth-consent-and-app-surfaces-inventory,
+ * gap-shared-instance-settings-rest-parity).
  *
  * `rest-inventory.ts` is at its 260-line ceiling, so row families live in their
  * own modules and are composed here. The main file spreads `REST_ROUTE_ROW_GROUPS`
@@ -12,6 +13,10 @@
  */
 import type { RestInventoryRow } from './rest-inventory-oauth.js';
 import { OAUTH_CONSENT_ROWS } from './rest-inventory-oauth.js';
+import { SETTINGS_PARITY_ROWS } from './rest-inventory-settings.js';
 
 /** Every row module, in the order they are spread into the inventory. */
-export const REST_ROUTE_ROW_GROUPS: readonly RestInventoryRow[] = [...OAUTH_CONSENT_ROWS];
+export const REST_ROUTE_ROW_GROUPS: readonly RestInventoryRow[] = [
+  ...OAUTH_CONSENT_ROWS,
+  ...SETTINGS_PARITY_ROWS,
+];

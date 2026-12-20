@@ -50,9 +50,10 @@ matrix, not a per-user filter:
 - Owner: everything a Writer may do, plus account/role/revocation management.
 
 Personal state is the exception and is scoped to the signed-in account: CLI/MCP tokens, OAuth
-grants, API keys and credentials, drafts, notification and user preferences, and device state. A
-Reader manages their own personal state but cannot read or change another account's. There is no
-per-project role, tenant, workspace partition or cross-instance sharing.
+grants, API keys and credentials, push subscriptions, drafts, notification and user preferences,
+and device state. A Reader manages their own personal state (`personal.manage`) but cannot read or
+change another account's. There is no per-project role, tenant, workspace partition or
+cross-instance sharing.
 
 ## First Owner, startup preflight and account provisioning
 
@@ -90,7 +91,7 @@ The vocabulary and role matrix live in one file,
 
 | Role | May do |
 | --- | --- |
-| `reader` | browse projects, sessions, historical transcripts, the read-only live output and necessary metadata, exactly the `READER_WHITELIST` operations |
+| `reader` | browse projects, sessions, historical transcripts, the read-only live output and necessary metadata, exactly the `READER_WHITELIST` operations; manage its **own** account state (`personal.manage`: tokens, credentials, push, preferences, notification switches) |
 | `writer` | everything a Reader may do, plus the project/session/message/file/terminal/port-forward/approval operations the single-user app already allows |
 | `owner` | everything a Writer may do, plus account creation, role changes, disable and token revocation (`account.manage`) |
 
@@ -133,6 +134,36 @@ into `rest-inventory.ts`, so the main inventory stays under its line budget and 
 audit reads the same composed table. The consent flow itself is unchanged from single-user: a
 read-only grant needs only the session; a state-changing scope re-confirms the signed-in user's
 own password, and the decision binds the grant to the authenticated user id.
+
+## Settings → API, provider and instance surfaces
+
+The rest of the Settings page is classified per shape too, by capability domain
+(`rest-inventory-settings.ts`, composed by `rest-inventory.groups.ts`). There is no mount-wide
+allow: an unlisted method or path falls through to the mount's default-deny row and is refused
+as `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`.
+
+- **Personal, every role (`personal.manage`, own account only).** Access tokens
+  (list/issue/revoke), GitHub credentials (list/create/delete/toggle), the public push key and
+  the caller's own push subscription, user preferences, onboarding completion, git identity and
+  the Settings → Notifications switches (`notificationPreferences.write`, moved here from
+  `message.write`). The gateway status and the tool-call audit are `metadata.read`. Every handler
+  derives its subject from the authenticated principal; no request carries another account's id.
+  Composer drafts and view-event batches stay `message.write` (Writer+) because they are shared
+  session state, not account state.
+- **Provider, Writer+Owner.** Codex model-provider import/save/test, the agy custom endpoint,
+  agy service profiles, dsh profiles, inference profiles and every registered generic provider
+  surface (today CodeBuddy's `models` panel). Settings reads are `metadata.read`; writes and the
+  real connection probes are `providers.manage`.
+- **Instance, Owner (`settings.manage`).** Cockpit session-start GET/PUT/PATCH, remote access
+  status/config/config-test/connect/poll/disconnect, diagnostics features/recent-failures/bundle/
+  logs-sources/logs, system update and deploy, plugin install/update/enable/uninstall and the
+  browser-use settings/runtime install. The deploy-readiness and browser-use status reads are
+  server metadata (`metadata.read`); a read that would reveal a configured secret stays Owner-only.
+
+The real `createSettingsRouter` stack is walked by
+`server/modules/settings/tests/shared-instance-settings-route-coverage.test.ts`: every enumerated
+route (including the generically mounted provider surface) must name a catalogued operation, and a
+fixture surface with an unlisted `mountPath` reds the criterion.
 
 ## Browser sessions, CSRF and tokens
 

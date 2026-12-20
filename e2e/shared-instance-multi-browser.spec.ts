@@ -574,13 +574,35 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
       ],
     };
     const settingsVisibility: Record<string, unknown> = {};
+    const settingsResponses: Record<string, unknown> = {};
+    /** Reader-only surfaces that must not even be requested (the Agents tabs are Writer+). */
+    const readerForbiddenProvider = /\/api\/settings\/(?:codex|agy|codebuddy|dsh|inference)(?:\/|\?|$)/;
     for (const session of [reader, writer, owner]) {
       const requests: string[] = [];
+      const responses: Record<string, { status: number; code: string | null }> = {};
       const record = (request: { method(): string; url(): string }) => {
         const url = new URL(request.url());
         requests.push(`${request.method()} ${url.pathname}${url.search}`);
       };
+      const recordResponse = async (response: {
+        url(): string;
+        status(): number;
+        request(): { method(): string };
+        json(): Promise<unknown>;
+      }) => {
+        const url = new URL(response.url());
+        if (!url.pathname.startsWith('/api/')) return;
+        let code: string | null = null;
+        try {
+          const body = await response.json() as { error?: { code?: string } };
+          code = body?.error?.code ?? null;
+        } catch {
+          code = null;
+        }
+        responses[`${response.request().method()} ${url.pathname}`] = { status: response.status(), code };
+      };
       session.page.on('request', record);
+      session.page.on('response', recordResponse);
       await session.page.locator('[data-testid="open-settings"]:visible').click();
       await session.page.locator('[data-settings-tab]:visible').first().waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
       await session.page.waitForTimeout(800);
@@ -589,20 +611,39 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
           .filter((element) => (element as HTMLElement).offsetParent !== null)
           .map((element) => element.getAttribute('data-settings-tab') ?? ''),
       );
-      if (session.username === 'owner') {
-        // Positive control: open every Owner administration surface and record its requests.
-        for (const tab of ['api', 'remoteAccess', 'diagnostics', 'browser', 'plugins', 'cockpit']) {
-          const button = session.page.locator(`[data-settings-tab="${tab}"]:visible`).first();
-          if (await button.count() === 0) continue;
-          await button.click();
-          await session.page.waitForTimeout(400);
-        }
+      // Click EVERY visible tab, so each rendered surface really issues its data fetch and
+      // the reading below is "what the visible page got", not a synthetic request.
+      for (const tab of tabs) {
+        const button = session.page.locator(`[data-settings-tab="${tab}"]:visible`).first();
+        if (await button.count() === 0) continue;
+        await button.click();
+        await session.page.waitForTimeout(300);
       }
+      await session.page.waitForTimeout(500);
       session.page.off('request', record);
+      session.page.off('response', recordResponse);
       const uniqueRequests = Array.from(new Set(requests));
       const forbidden = uniqueRequests.filter((entry) => forbiddenSurfaces.some((pattern) => pattern.test(entry)));
-      settingsVisibility[session.username] = { tabs, requests: uniqueRequests, forbidden };
+      // A VISIBLE Settings → API/provider/instance surface must never answer the gate's
+      // refusal. A role may see a handler-level 4xx for its own data, but 403 from the
+      // shared-instance gate on these surfaces is the silent-empty-list bug this criterion
+      // guards. (Unrelated tabs — e.g. the voice speaker-model preview — have their own
+      // inventory tasks and are not part of this reading.)
+      const settingsSurface = /^\/api\/(?:settings|user|diagnostics|remote-access|plugins|browser-use|system)(?:\/|$)/;
+      const refused = Object.entries(responses)
+        .filter(([key, reading]) => reading.status === 403 && settingsSurface.test(key.slice(key.indexOf(' ') + 1)));
+      const gateRefusals = refused.filter(([, reading]) =>
+        reading.code === 'SHARED_INSTANCE_FORBIDDEN' || reading.code === 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+      settingsVisibility[session.username] = { tabs, requests: uniqueRequests, forbidden, refused, gateRefusals };
+      settingsResponses[session.username] = Object.fromEntries(refused);
       expect(tabs, `${session.username} settings tabs`).toEqual(expectedSettingsTabs[session.username]);
+      expect(gateRefusals, `${session.username}: no visible settings surface may be refused by the gate`).toEqual([]);
+      if (session.username === 'reader') {
+        expect(
+          uniqueRequests.filter((entry) => readerForbiddenProvider.test(entry)),
+          'Reader must not even request a Writer+ provider surface',
+        ).toEqual([]);
+      }
       if (session.username === 'owner') {
         for (const [label, needle] of [
           ['OAuth clients', '/api/settings/oauth-clients'],
@@ -621,6 +662,71 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
       await session.page.locator('[data-settings-tab]').first().waitFor({ state: 'hidden', timeout: CHILD_READY_TIMEOUT_MS }).catch(() => undefined);
     }
     readings.settingsVisibility = settingsVisibility;
+    readings.settingsRefusals = settingsResponses;
+
+    // ---- Settings → API parity: every role's OWN personal surfaces answer a real
+    // reading, provider settings are Writer+, and the Owner instance surfaces stay Owner.
+    // These are direct server calls through the browser's own cookie jar (the real Vite
+    // proxy), so the reading is the API answer the page receives.
+    const personalReads: readonly [string, (body: any) => boolean][] = [
+      ['/api/settings/access-tokens', (body) => Array.isArray(body?.tokens)],
+      ['/api/settings/oauth-tokens', (body) => Array.isArray(body?.tokens)],
+      ['/api/settings/credentials?type=github_token', (body) => Array.isArray(body?.credentials)],
+      ['/api/settings/notification-preferences', (body) => body?.success === true],
+      ['/api/settings/push/vapid-public-key', (body) => body !== null],
+      ['/api/settings/mcp-gateway', (body) => body !== null && typeof body?.enabled === 'boolean'],
+      ['/api/settings/mcp-audit', (body) => Array.isArray(body?.rows)],
+      ['/api/user/preferences', (body) => body !== null],
+      ['/api/user/git-config', (body) => body !== null],
+    ];
+    const settingsParity: Record<string, unknown> = {};
+    for (const session of [reader, writer, owner]) {
+      const readingsByRole: Record<string, number> = {};
+      for (const [pathname, hasRealReading] of personalReads) {
+        const reading = await call(session, clientUrl, 'GET', pathname);
+        expect(reading.status, `${session.username} GET ${pathname} is personal self-service`).toBe(200);
+        expect(hasRealReading(reading.body), `${pathname} must answer a real list/reading for ${session.username}`).toBe(true);
+        readingsByRole[`GET ${pathname}`] = reading.status;
+      }
+      const saved = await call(session, clientUrl, 'PUT', '/api/settings/notification-preferences', { csrf: true, data: {} });
+      expect(saved.status, `${session.username} saves only its own notification preferences`).toBe(200);
+      readingsByRole['PUT /api/settings/notification-preferences'] = saved.status;
+      settingsParity[session.username] = readingsByRole;
+    }
+    // Provider settings: reads are metadata for every role; a save is Writer+.
+    const providerReads: readonly string[] = [
+      '/api/settings/codex/model-providers',
+      '/api/settings/agy/custom-endpoint',
+      '/api/settings/codebuddy/models',
+      '/api/settings/inference',
+    ];
+    for (const session of [reader, writer, owner]) {
+      for (const pathname of providerReads) {
+        const reading = await call(session, clientUrl, 'GET', pathname);
+        expect(reading.status, `${session.username} GET ${pathname} must be a metadata read`).toBe(200);
+      }
+    }
+    const readerSave = await call(reader, clientUrl, 'PUT', '/api/settings/agy/custom-endpoint', { csrf: true, data: {} });
+    expectRefused(readerSave, 'Reader provider save');
+    const writerSave = await call(writer, clientUrl, 'PUT', '/api/settings/inference', { csrf: true, data: {} });
+    expect(writerSave.status, 'a Writer provider save must reach its handler, never the role gate').not.toBe(403);
+    settingsParity.readerProviderSave = readerSave.status;
+    settingsParity.writerProviderSave = writerSave.status;
+    // Instance settings: the Owner reaches each read; Writer and Reader get the capability denial.
+    for (const pathname of [
+      '/api/diagnostics/features',
+      '/api/remote-access/status',
+      '/api/settings/cockpit/session-start',
+      '/api/browser-use/settings',
+    ]) {
+      const ownerReading = await call(owner, clientUrl, 'GET', pathname);
+      expect(ownerReading.status, `Owner GET ${pathname} must be allowed`).toBe(200);
+      for (const session of [writer, reader]) {
+        expectRefused(await call(session, clientUrl, 'GET', pathname), `${session.username} GET ${pathname}`);
+      }
+      settingsParity[`GET ${pathname}`] = ownerReading.status;
+    }
+    readings.settingsParity = settingsParity;
 
     // ---- Reader: browse is allowed, every write is refused server-side ----------
     const browse: Record<string, unknown> = {};

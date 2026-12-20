@@ -89,20 +89,24 @@ test('the Reader whitelist is an explicit browse table with no write capability'
 
 test('reader capabilities are derived from the whitelist; writer/owner extend it explicitly', () => {
   const derived = [...new Set(Object.values(READER_WHITELIST).map((entry) => entry.capability))].sort();
-  // The own-account operations (gap-shared-instance-headless-browser-session and
-  // gap-shared-instance-oauth-consent-and-app-surfaces-inventory) are NOT part of the
+  // The own-account operations (headless handoff, OAuth consent/grants and the Settings →
+  // API personal rows from gap-shared-instance-settings-rest-parity) are NOT part of the
   // browse whitelist: they are the ONE self-service table every role holds, so
-  // `session.handoff` and `mcp.authorize` extend the derived set exactly once each.
-  assert.deepEqual([...ROLE_CAPABILITIES.reader].sort(), [...derived, 'session.handoff', 'mcp.authorize'].sort());
+  // `session.handoff`, `mcp.authorize` and `personal.manage` extend the derived set once each.
+  assert.deepEqual(
+    [...ROLE_CAPABILITIES.reader].sort(),
+    [...derived, 'session.handoff', 'mcp.authorize', 'personal.manage'].sort(),
+  );
   assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'session.handoff').length, 1);
   assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'mcp.authorize').length, 1);
+  assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'personal.manage').length, 1);
   assert.deepEqual(
     [...ROLE_CAPABILITIES.writer].sort(),
-    [...derived, 'session.handoff', 'mcp.authorize', 'message.write', 'project.write', 'session.write'].sort(),
+    [...derived, 'session.handoff', 'mcp.authorize', 'personal.manage', 'message.write', 'project.write', 'session.write'].sort(),
   );
   assert.deepEqual(
     [...ROLE_CAPABILITIES.owner].sort(),
-    [...derived, 'session.handoff', 'mcp.authorize', 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
+    [...derived, 'session.handoff', 'mcp.authorize', 'personal.manage', 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
   );
   assert.equal(ROLE_CAPABILITIES.reader.includes('account.manage'), false);
   assert.equal(ROLE_CAPABILITIES.writer.includes('account.manage'), false);
@@ -122,25 +126,14 @@ test('every catalogued operation is classified with declared values', () => {
       ...Object.keys(OWNER_OPERATIONS),
     ].sort(),
   );
-  // MU-02's 27, plus the two Reader rows (files.read / mcp.tool.read) that landed
-  // after this branch forked, plus MU-09's three transport-scoped approval decisions
-  // (`approvals.decide.rest|ws|mcp`, all `message.write`), plus PW-02's Owner
-  // password reset (`accounts.reset-password`, `account.manage`), plus MU-12's five
-  // REST tracer-bullet operations: `providers.manage` (project.write),
-  // `replySuggestions.suggest|rewrite|event` (message.write) and `settings.manage`
-  // (account.manage, Owner-only — the reply-suggestions debug-log switch), plus
-  // gap-shared-instance-ui-rest-access's two per-user UI writes: `drafts.write` (the
-  // composer draft save) and `viewEvents.record` (one batch of viewing episodes), both
-  // `message.write`, plus gap-shared-instance-ui-rest-routes-observed-denials's
-  // `notificationPreferences.write` (the caller's own Settings → Notifications switches,
-  // also `message.write` — a per-user mutation, not an admin settings change), plus
-  // gap-shared-instance-headless-browser-session's two own-account handoff writes
-  // (`browserSession.handoff-issue|revoke`, `session.handoff`): they are write-class but
-  // the ONE explicit Reader-reachable self-service table, whose subject is the caller's own
-  // account — see `self-service-operations.ts`; never part of the browse whitelist. Plus
-  // gap-shared-instance-oauth-consent-and-app-surfaces-inventory's four own-account OAuth
-  // operations (`mcp.consent.read|decide`, `mcp.grants.read|revoke`) behind `mcp.authorize`.
-  assert.equal(names.length, 47);
+  // The count grows only with a named operation. MU-02's table plus the tracer bullets
+  // is 47; gap-shared-instance-settings-rest-parity moves `notificationPreferences.write`
+  // from Writer into the self-service table (+0) and adds the eighteen own-account
+  // personal operations (tokens, credentials, push, preferences, onboarding, git
+  // config, gateway/audit reads): 64 catalogued operations. The personal rows are
+  // write-capable for every role but their subject is always the caller's OWN account,
+  // so they live in the self-service table and never in the browse whitelist.
+  assert.equal(names.length, 64);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

@@ -8,8 +8,8 @@
  *
  * This file is the source of truth for that vocabulary, with no I/O: `gate.ts` decides,
  * `route-definition.ts` names operations per route, and the entry inventory classifies
- * every entry with an `OPERATION_CLASSES` value; the permission ratchet fails on drift.
- * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`, so a new surface stays refused until named here; `READER_WHITELIST` is the browse table.
+ * every entry; the permission ratchet fails on drift. DEFAULT DENY: `resolveOperation()`
+ * answers `null` for an unnamed operation; `READER_WHITELIST` is the browse table.
  *
  * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
@@ -38,6 +38,7 @@ export const CAPABILITIES = [
   'transcript.read',
   'realtime.read',
   'metadata.read',
+  'personal.manage',
   'account.manage',
   'session.handoff',
   'mcp.authorize',
@@ -151,7 +152,6 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
   'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
-  'notificationPreferences.write': { capability: 'message.write', surface: 'rest' }, // caller's own prefs
   'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */

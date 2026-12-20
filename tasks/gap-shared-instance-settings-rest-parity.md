@@ -54,15 +54,20 @@ In shared-instance mode the Settings -> API personal page works for every role (
 ## Touches
 
 - tasks/gap-shared-instance-settings-rest-parity.md
+- server/modules/auth/index.ts
 - server/modules/auth/shared-instance/contract.ts
 - server/modules/auth/shared-instance/self-service-operations.ts
 - server/modules/auth/shared-instance/rest-inventory-settings.ts (new)
 - server/modules/auth/shared-instance/rest-inventory.groups.ts
 - server/modules/auth/tests/shared-instance-contract.test.ts
 - server/modules/auth/tests/shared-instance-default-deny.test.ts
+- server/modules/auth/tests/shared-instance-reader.test.ts
 - server/modules/auth/tests/shared-instance-rest.test.ts
+- server/modules/auth/tests/shared-instance-writer.test.ts
+- server/modules/auth/tests/shared-instance-client-endpoint-coverage.test.ts
 - server/modules/settings/tests/shared-instance-settings-route-coverage.test.ts (new)
 - scripts/suite-duration-baseline.tsv
 - server/shared/tests/quay-test-script.test.ts
 - docs/security/shared-instance.md
 - docs/security/shared-instance-audit.md
+- e2e/shared-instance-multi-browser.spec.ts
