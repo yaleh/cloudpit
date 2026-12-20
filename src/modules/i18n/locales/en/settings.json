@@ -90,7 +90,14 @@
       "sessionExpired": "Your session expired. Please log in again.",
       "network": "Could not change the password. Try again.",
       "unknown": "Could not change the password."
-    }
+    },
+    "githubTitle": "GitHub account",
+    "githubDescription": "Link your GitHub account to this local account.",
+    "githubLoading": "Loading link status...",
+    "githubLinkedAs": "Linked as {{username}}",
+    "githubUnlink": "Unlink",
+    "githubConnect": "Link GitHub",
+    "githubError": "GitHub action failed. Please try again."
   },
   "mcp": {
     "title": "MCP Servers",

@@ -15,6 +15,7 @@ export type { InsertMcpAuditLogInput, McpAuditLogRow } from '@/modules/database/
 export { appConfigDb } from '@/modules/database/repositories/providers/app-config.js';
 export { credentialsDb } from '@/modules/database/repositories/auth/credentials.js';
 export { githubTokensDb } from '@/modules/database/repositories/auth/github-tokens.js';
+export { githubIdentitiesDb } from '@/modules/database/repositories/auth/github-identities.js';
 // oauthAuthorizationCodesDb: used by the OAuth module to persist PKCE authorization codes (hash only).
 export { oauthAuthorizationCodesDb } from '@/modules/database/repositories/auth/oauth-authorization-codes.db.js';
 export type {

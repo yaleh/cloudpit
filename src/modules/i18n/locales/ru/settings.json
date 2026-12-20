@@ -35,7 +35,14 @@
       "sessionExpired": "Сеанс истёк. Войдите снова.",
       "network": "Не удалось изменить пароль. Повторите попытку.",
       "unknown": "Не удалось изменить пароль."
-    }
+    },
+    "githubTitle": "Учётная запись GitHub",
+    "githubDescription": "Привяжите свою учётную запись GitHub к этой локальной учётной записи.",
+    "githubLoading": "Загрузка статуса привязки...",
+    "githubLinkedAs": "Привязано как {{username}}",
+    "githubUnlink": "Отвязать",
+    "githubConnect": "Привязать GitHub",
+    "githubError": "Действие GitHub не удалось. Попробуйте снова."
   },
   "mcp": {
     "title": "MCP серверы",

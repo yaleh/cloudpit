@@ -35,7 +35,14 @@
       "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
       "network": "Impossible de changer le mot de passe. Réessayez.",
       "unknown": "Impossible de changer le mot de passe."
-    }
+    },
+    "githubTitle": "Compte GitHub",
+    "githubDescription": "Liez votre compte GitHub a ce compte local.",
+    "githubLoading": "Chargement de l etat de liaison...",
+    "githubLinkedAs": "Lie en tant que {{username}}",
+    "githubUnlink": "Dissocier",
+    "githubConnect": "Lier GitHub",
+    "githubError": "L action GitHub a echoue. Veuillez reessayer."
   },
   "mcp": {
     "title": "Serveurs MCP",

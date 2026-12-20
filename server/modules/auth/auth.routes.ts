@@ -117,6 +117,12 @@ type SharedInstanceRouterDependencies = {
    * mounted, so a test can build the older identity surface without them.
    */
   passwordChange?: PasswordChangeService;
+  /**
+   * The GitHub identity sub-router (login/bind/link/unlink), injected by the
+   * composition root. Absent when GitHub OAuth is not configured, so the rest of
+   * the identity surface is unaffected.
+   */
+  githubRoutes?: express.Router;
 };
 
 /**
@@ -128,7 +134,7 @@ type SharedInstanceRouterDependencies = {
  * thrown `AppError` reaches the app's existing error envelope.
  */
 export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRouterDependencies): express.Router {
-  const { accounts, sessions, tokens, auth, passwordChange } = dependencies;
+  const { accounts, sessions, tokens, auth, passwordChange, githubRoutes } = dependencies;
   const router = express.Router();
   const secure = process.env.NODE_ENV === 'production';
 
@@ -220,6 +226,11 @@ export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRoute
   router.delete('/shared-instance/tokens/:tokenId', auth.authenticate, auth.requireCsrf, handle((req, res) => {
     res.json({ success: tokens.revokeToken(req.sharedInstancePrincipal, Number(req.params.tokenId)) });
   }));
+
+  // The GitHub identity routes carry their own per-route guards.
+  if (githubRoutes !== undefined) {
+    router.use(githubRoutes);
+  }
 
   return router;
 }

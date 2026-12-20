@@ -35,7 +35,14 @@
       "sessionExpired": "セッションの有効期限が切れました。再度サインインしてください。",
       "network": "パスワードを変更できませんでした。もう一度お試しください。",
       "unknown": "パスワードを変更できませんでした。"
-    }
+    },
+    "githubTitle": "GitHub アカウント",
+    "githubDescription": "GitHub アカウントをこのローカルアカウントにリンクします。",
+    "githubLoading": "リンク状態を読み込み中...",
+    "githubLinkedAs": "{{username}} としてリンク済み",
+    "githubUnlink": "リンク解除",
+    "githubConnect": "GitHub をリンク",
+    "githubError": "GitHub の操作に失敗しました。もう一度お試しください。"
   },
   "mcp": {
     "title": "MCPサーバー",

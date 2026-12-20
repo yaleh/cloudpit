@@ -35,7 +35,14 @@
       "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
       "network": "Impossibile cambiare la password. Riprova.",
       "unknown": "Impossibile cambiare la password."
-    }
+    },
+    "githubTitle": "Account GitHub",
+    "githubDescription": "Collega il tuo account GitHub a questo account locale.",
+    "githubLoading": "Caricamento stato di collegamento...",
+    "githubLinkedAs": "Collegato come {{username}}",
+    "githubUnlink": "Scollega",
+    "githubConnect": "Collega GitHub",
+    "githubError": "Azione GitHub non riuscita. Riprova."
   },
   "mcp": {
     "title": "Server MCP",

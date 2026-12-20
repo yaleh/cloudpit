@@ -22,7 +22,7 @@ import { createRequire } from 'node:module';
 
 import type { Express } from 'express';
 
-import { accessTokensDb, userDb } from '@/modules/database/index.js';
+import { accessTokensDb, githubIdentitiesDb, userDb } from '@/modules/database/index.js';
 
 import { createSharedInstanceAuth, JWT_SECRET } from './auth.middleware.js';
 import { createSharedInstanceAuthRouter } from './auth.routes.js';
@@ -30,6 +30,12 @@ import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
 import { createAccountCredentials } from './shared-instance/credentials.js';
+import {
+  createGithubOAuthService,
+  createGithubUpstream,
+  resolveGithubOAuthConfig,
+} from './shared-instance/github-auth.js';
+import { createSharedInstanceGithubRouter } from './shared-instance/github-routes.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 import { createPasswordChangeService } from './shared-instance/password-change.service.js';
 import { createRestGate } from './shared-instance/rest-gate.js';
@@ -58,6 +64,7 @@ export type SharedInstanceRestWiring = {
   readonly sessions: ReturnType<typeof createSessionService>;
   readonly tokens: ReturnType<typeof createTokenService>;
   readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
+  readonly github: ReturnType<typeof createGithubOAuthService>;
 };
 
 /**
@@ -83,7 +90,18 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
-  return { accounts, sessions, tokens, passwordChange };
+  const githubConfig = resolveGithubOAuthConfig();
+  // The upstream is only exercised when configured; a null config leaves a stub so
+  // the routes still exist and refuse cleanly rather than 404.
+  const github = createGithubOAuthService({
+    identities: githubIdentitiesDb,
+    accounts,
+    upstream: githubConfig === null
+      ? { exchangeCode: async () => null, fetchUser: async () => null }
+      : createGithubUpstream(githubConfig),
+    config: githubConfig,
+  });
+  return { accounts, sessions, tokens, passwordChange, github };
 }
 
 /**
@@ -101,11 +119,12 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens, passwordChange } = resolved;
+  const { accounts, sessions, tokens, passwordChange, github } = resolved;
+  const githubRoutes = createSharedInstanceGithubRouter({ github, sessions, auth });
 
   app.use(
     '/api',
-    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange }),
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, githubRoutes }),
     createRestGate({ auth }),
   );
 

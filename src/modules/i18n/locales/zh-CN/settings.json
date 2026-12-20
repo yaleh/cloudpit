@@ -71,7 +71,14 @@
       "sessionExpired": "会话已过期，请重新登录。",
       "network": "无法修改密码，请重试。",
       "unknown": "无法修改密码。"
-    }
+    },
+    "githubTitle": "GitHub 账户",
+    "githubDescription": "将您的 GitHub 账户绑定到此本地账户。",
+    "githubLoading": "正在加载绑定状态...",
+    "githubLinkedAs": "已绑定为 {{username}}",
+    "githubUnlink": "解除绑定",
+    "githubConnect": "绑定 GitHub",
+    "githubError": "GitHub 操作失败，请重试。"
   },
   "mcp": {
     "title": "MCP 服务器",

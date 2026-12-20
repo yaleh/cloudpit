@@ -35,7 +35,14 @@
       "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
       "network": "Parola değiştirilemedi. Tekrar deneyin.",
       "unknown": "Parola değiştirilemedi."
-    }
+    },
+    "githubTitle": "GitHub hesabi",
+    "githubDescription": "GitHub hesabinizi bu yerel hesaba baglayin.",
+    "githubLoading": "Baglanti durumu yukleniyor...",
+    "githubLinkedAs": "{{username}} olarak bagli",
+    "githubUnlink": "Baglantiyi kaldir",
+    "githubConnect": "GitHub i bagla",
+    "githubError": "GitHub islemi basarisiz. Tekrar deneyin."
   },
   "mcp": {
     "title": "MCP Sunucuları",
