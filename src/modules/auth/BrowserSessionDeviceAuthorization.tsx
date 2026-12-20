@@ -1,18 +1,11 @@
 /**
- * The same-origin device-authorization page
- * (gap-shared-instance-mcp-device-flow).
- *
- * The isolated MCP runner prints a verification URI and a short user code. The
- * user opens this page in their ALREADY-SIGNED-IN shared-instance browser; the page
- * reads the request through the ordinary cookie + CSRF surface and shows exactly
- * what is being asked for — the literal polling origin, the requested session path,
- * the approving role, and the read-only default — before any decision. Approve and
- * Deny are the only actions; neither sends an identity, because the server binds the
- * decision to the resolved principal.
- *
- * The page never receives a device code: its only secret is the user code, which is
- * in the page URL because the user copies it from the runner. The runner retrieves
- * the one-time ticket by polling; this page has no way to mint a cookie.
+ * The same-origin device-authorization page (gap-shared-instance-mcp-device-flow): the
+ * isolated MCP runner prints a verification URI and a short user code the user opens in
+ * their ALREADY-SIGNED-IN shared-instance browser. The page reads the request through the
+ * ordinary cookie + CSRF surface and shows exactly what is asked for — polling origin,
+ * session path, approving role, and read-only default — before any decision. Approve/Deny
+ * send no identity; the server binds the decision to the resolved principal. The page never
+ * receives a device code (only the URL user code); the runner gets its ticket by polling.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -29,10 +22,7 @@ export type DeviceRequestView = {
   readonly requestedFrames: readonly string[];
   readonly readOnlyDefault: boolean;
   readonly role: string;
-  readonly sessionLifetimes: {
-    readonly standardSeconds: number;
-    readonly rememberedSeconds: number;
-  };
+  readonly sessionLifetimes: { readonly standardSeconds: number; readonly rememberedSeconds: number };
   readonly remembered: boolean;
   readonly expiresAt: number;
   readonly expiresIn: number;
@@ -126,7 +116,6 @@ export function BrowserSessionDeviceAuthorization({ csrfToken, initialUserCode }
       started.current = true;
       void load(initialUserCode);
     }
-    // The initial lookup runs once per mounted page, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUserCode]);
 

@@ -1,20 +1,17 @@
 /**
  * Server-mediated Device Authorization Grant for the isolated headless MCP browser
- * (gap-shared-instance-mcp-device-flow).
+ * (gap-shared-instance-mcp-device-flow). The runner POSTs the public HTTPS origin it will
+ * poll, the exact session path it wants, and its declared request/frame opt-ins (empty is
+ * the read-only default). It receives a high-entropy device code (kept only as a SHA-256
+ * hash) and a short human user code that the user types on the same-origin authorization
+ * page. The approving principal is whichever shared-instance session the browser already
+ * has; no request field can name another account or role. On approval the runner's next
+ * poll retrieves ONE existing short-lived role-bound handoff ticket, which the runner
+ * exchanges itself for an ordinary HttpOnly cookie. The plaintext ticket is never
+ * persisted, and the device codes are hash-only.
  *
- * The runner POSTs the public HTTPS origin it will poll, the exact session path it
- * wants, and its declared request/frame opt-ins (empty is the read-only default).
- * It receives a high-entropy device code (kept only as a SHA-256 hash) and a short
- * human user code that the user types on the same-origin authorization page. The
- * approving principal is whichever shared-instance session the browser already has;
- * no request field can name another account or role. On approval the runner's next
- * poll retrieves ONE existing short-lived role-bound handoff ticket, which the
- * runner exchanges itself for an ordinary HttpOnly cookie. The plaintext ticket is
- * never persisted, and the device codes are hash-only.
- *
- * FAIL CLOSED: an unknown/expired/revoked/denied/consumed request, a disabled
- * account, or a role/session-version change since approval answers a stable
- * refusal. Approval and ticket retrieval are single conditional UPDATEs.
+ * FAIL CLOSED: an unknown/expired/revoked/denied/consumed request, a disabled account, or
+ * a role/session-version change since approval answers a stable refusal. Approval and ticket retrieval are single conditional UPDATEs.
  */
 import { randomBytes } from 'node:crypto';
 
