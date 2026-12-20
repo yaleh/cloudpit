@@ -710,18 +710,10 @@ export function useChatComposerState({
       }
 
       // The socket is not open: the frame cannot leave this client, so the send
-      // has already failed and there is nothing to wait for.
-      //
-      // This is declared HERE — before the attachment upload and, in
-      // particular, before the brand-new-session allocation below — because
-      // those are server writes that outlive the attempt. A session row minted
-      // for a frame that can never be sent is a conversation the user never
-      // started: it stays in the session list with no provider id and no
-      // transcript, and the navigation that follows the allocation opens it as
-      // if the send had happened. So on this branch nothing is allocated, no
-      // local turn is marked, no optimistic row is added, and the draft stays
-      // exactly where the user typed it. The deadline further down is for the
-      // other case: a socket that looks open and then says nothing back.
+      // has already failed. Declared HERE — before the attachment upload and the
+      // brand-new-session allocation — because a row minted for a frame that can
+      // never be sent is a conversation the user never started. The deadline
+      // below is for a socket that looks open and then says nothing back.
       if (isConnected === false) {
         setSendFailed(true);
         return;
