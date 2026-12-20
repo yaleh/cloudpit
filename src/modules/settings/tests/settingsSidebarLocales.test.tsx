@@ -20,7 +20,6 @@ import trSettings from '@/modules/i18n/locales/tr/settings.json';
 import zhCNSettings from '@/modules/i18n/locales/zh-CN/settings.json';
 import zhTWSettings from '@/modules/i18n/locales/zh-TW/settings.json';
 import { SharedInstanceAccessProvider, resolveSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
-import { SETTINGS_TAB_GROUPS } from '@/shared/settingsTabRegistry';
 
 /**
  * The sidebar's own copy in all twelve shipped locales.
@@ -47,7 +46,7 @@ const LOCALES = {
 };
 
 const REQUIRED_MAIN_TABS = ['thisDevice', 'remoteAccess'];
-const REQUIRED_GROUPS = SETTINGS_TAB_GROUPS.map((group) => group.id);
+const REQUIRED_GROUPS = ['models', 'personal', 'access', 'tools', 'system'];
 
 const resources = Object.fromEntries(
   Object.entries(LOCALES).map(([code, settings]) => [code, { settings }]),

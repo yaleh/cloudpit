@@ -5,12 +5,28 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/shared/utils';
 import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import {
-  SETTINGS_TAB_GROUPS,
   visibleSettingsTabs,
   type SettingsMainTabMeta,
-  type SettingsTabGroupMeta,
+  type SettingsTabGroup,
 } from '@/shared/settingsTabRegistry';
 import type { SettingsMainTab } from '@/shared/types';
+
+/**
+ * The groups in draw order, with the `settingsGroups.*` keys and English fallbacks. Presentation
+ * lives here rather than in the registry leaf: the registry owns the tab order and each tab's
+ * group, this component owns how the groups are labelled and drawn.
+ */
+const SETTINGS_SIDEBAR_GROUPS: Array<{
+  id: SettingsTabGroup;
+  labelKey: string;
+  defaultLabel: string;
+}> = [
+  { id: 'models', labelKey: 'settingsGroups.models', defaultLabel: 'Agents & models' },
+  { id: 'personal', labelKey: 'settingsGroups.personal', defaultLabel: 'Personal' },
+  { id: 'access', labelKey: 'settingsGroups.access', defaultLabel: 'Identity & access' },
+  { id: 'tools', labelKey: 'settingsGroups.tools', defaultLabel: 'Tools & extensions' },
+  { id: 'system', labelKey: 'settingsGroups.system', defaultLabel: 'System' },
+];
 
 type SettingsSidebarProps = {
   activeTab: SettingsMainTab;
@@ -19,14 +35,15 @@ type SettingsSidebarProps = {
   canManageSharedInstanceUsers?: boolean;
 };
 
-type GroupedTabs = { group: SettingsTabGroupMeta; tabs: SettingsMainTabMeta[] };
+type SidebarGroup = (typeof SETTINGS_SIDEBAR_GROUPS)[number];
+type GroupedTabs = { group: SidebarGroup; tabs: SettingsMainTabMeta[] };
 
 /**
  * Rendered by Settings to switch between the settings dialog's main sections.
  *
  * The tab list is NOT re-declared here: `visibleSettingsTabs` derives it from the one
  * registry in `@/shared/settingsTabRegistry`, and the groups it is drawn under come from
- * `SETTINGS_TAB_GROUPS` there. So the sidebar, the command palette, the deep-link whitelist
+ * each tab's `group` there. So the sidebar, the command palette, the deep-link whitelist
  * and the Reader's allowed set cannot drift apart.
  *
  * DESKTOP: group headings with separators in a sidebar that is its own scroll container
@@ -46,7 +63,7 @@ export default function SettingsSidebar({ activeTab, onChange, canManageSharedIn
     canManageAccounts: canManageSharedInstanceUsers,
   });
   const roleLayout = access.mode === 'shared-instance' ? access.role ?? 'unauthenticated' : undefined;
-  const groups: GroupedTabs[] = SETTINGS_TAB_GROUPS
+  const groups: GroupedTabs[] = SETTINGS_SIDEBAR_GROUPS
     .map((group) => ({ group, tabs: items.filter((tab) => tab.group === group.id) }))
     .filter((entry) => entry.tabs.length > 0);
   const activeItem = items.find((tab) => tab.id === activeTab) ?? items[0];
@@ -75,7 +92,7 @@ export default function SettingsSidebar({ activeTab, onChange, canManageSharedIn
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [menuOpen]);
 
-  const groupLabel = (group: SettingsTabGroupMeta) =>
+  const groupLabel = (group: SidebarGroup) =>
     t(group.labelKey, { defaultValue: group.defaultLabel });
   const tabLabel = (tab: SettingsMainTabMeta) =>
     t(tab.labelKey, { defaultValue: tab.defaultLabel });

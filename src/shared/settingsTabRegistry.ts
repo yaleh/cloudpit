@@ -29,27 +29,8 @@ import type { SettingsMainTab } from '@/shared/types';
  * can no longer drift apart. Array order is the sidebar's visible order.
  */
 
-/** The five groups a settings tab belongs to, in the order the sidebar draws them. */
+/** The five groups a settings tab belongs to. The sidebar owns their labels and draw order. */
 export type SettingsTabGroup = 'models' | 'personal' | 'access' | 'tools' | 'system';
-
-/** One drawn group: its id, the translation key under `settingsGroups.*`, and the English fallback. */
-export type SettingsTabGroupMeta = {
-  id: SettingsTabGroup;
-  labelKey: string;
-  defaultLabel: string;
-};
-
-/**
- * The groups in visible order. A group with no visible tab is not drawn (a Reader sees three:
- * personal, access and system).
- */
-export const SETTINGS_TAB_GROUPS: SettingsTabGroupMeta[] = [
-  { id: 'models', labelKey: 'settingsGroups.models', defaultLabel: 'Agents & models' },
-  { id: 'personal', labelKey: 'settingsGroups.personal', defaultLabel: 'Personal' },
-  { id: 'access', labelKey: 'settingsGroups.access', defaultLabel: 'Identity & access' },
-  { id: 'tools', labelKey: 'settingsGroups.tools', defaultLabel: 'Tools & extensions' },
-  { id: 'system', labelKey: 'settingsGroups.system', defaultLabel: 'System' },
-];
 
 /** Shape of one entry in `SETTINGS_MAIN_TABS`. */
 export type SettingsMainTabMeta = {

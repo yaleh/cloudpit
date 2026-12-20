@@ -15,7 +15,6 @@ import {
 } from '@/shared/context/SharedInstanceAccessContext';
 import {
   SETTINGS_MAIN_TABS,
-  SETTINGS_TAB_GROUPS,
   visibleSettingsTabs,
 } from '@/shared/settingsTabRegistry';
 
@@ -23,7 +22,7 @@ import {
  * The desktop sidebar's grouped rendering, read from the real component.
  *
  * WHAT THIS PINS. The dialog's left column draws FIVE group headings in
- * `SETTINGS_TAB_GROUPS` order and the registry's tabs under them: an Owner sees all
+ * the sidebar's declared order and the registry's tabs under them: an Owner sees all
  * 17, a Writer and a single-user install see 16 (the owner-only entry is absent), and
  * a Reader sees only its four read-only tabs under the three groups that own them.
  * `settingsTabs.test.ts` pins the registry itself; this file pins what the sidebar
@@ -34,6 +33,8 @@ const SINGLE_USER = resolveSharedInstanceAccess('single-user', null);
 const WRITER = resolveSharedInstanceAccess('shared-instance', 'writer');
 const OWNER = resolveSharedInstanceAccess('shared-instance', 'owner');
 const READER = resolveSharedInstanceAccess('shared-instance', 'reader');
+/** The five groups the sidebar draws, in order. */
+const GROUP_IDS = ['models', 'personal', 'access', 'tools', 'system'];
 
 await i18next.use(initReactI18next).init({
   lng: 'en',
@@ -69,7 +70,7 @@ function renderSidebar(access: SharedInstanceAccess) {
 
 test('an Owner sees all five group headings and the registry\'s 17 tabs', () => {
   const { view, groupHeadings, tabIds } = renderSidebar(OWNER);
-  assert.deepEqual(groupHeadings, SETTINGS_TAB_GROUPS.map((group) => group.id));
+  assert.deepEqual(groupHeadings, GROUP_IDS);
   assert.equal(tabIds.length, 17);
   assert.deepEqual(tabIds, SETTINGS_MAIN_TABS.map((tab) => tab.id));
   assert.equal(tabIds[tabIds.length - 1], 'diagnostics', 'Diagnostics stays last');
@@ -80,7 +81,7 @@ test('an Owner sees all five group headings and the registry\'s 17 tabs', () => 
 test('a Writer and a single-user install see 16 tabs under the same five groups', () => {
   for (const access of [WRITER, SINGLE_USER]) {
     const { view, groupHeadings, tabIds } = renderSidebar(access);
-    assert.deepEqual(groupHeadings, SETTINGS_TAB_GROUPS.map((group) => group.id), `${access.mode}/${String(access.role)}`);
+    assert.deepEqual(groupHeadings, GROUP_IDS, `${access.mode}/${String(access.role)}`);
     assert.equal(tabIds.length, 16, `${access.mode}/${String(access.role)} tab count`);
     assert.ok(!tabIds.includes('sharedInstanceUsers'), `${access.mode}/${String(access.role)} must not see Users & Roles`);
     assert.deepEqual(

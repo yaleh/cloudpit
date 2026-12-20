@@ -4,7 +4,6 @@ import { test } from 'vitest';
 
 import {
   SETTINGS_MAIN_TABS,
-  SETTINGS_TAB_GROUPS,
   isSettingsMainTab,
   visibleSettingsTabs,
 } from '@/shared/settingsTabRegistry';
@@ -101,16 +100,12 @@ test('every registry entry carries non-empty label/keywords metadata in a declar
   }
 });
 
-test('the five groups are declared in draw order, models first and system last', () => {
-  assert.deepEqual(SETTINGS_TAB_GROUPS.map((group) => group.id), ['models', 'personal', 'access', 'tools', 'system']);
-  for (const group of SETTINGS_TAB_GROUPS) {
-    assert.ok(
-      SETTINGS_MAIN_TABS.some((tab) => tab.group === group.id),
-      `group ${group.id} must own at least one registry tab`,
-    );
-    assert.ok(group.labelKey.startsWith('settingsGroups.'), `${group.id} labelKey`);
-    assert.ok(group.defaultLabel.length > 0, `${group.id} defaultLabel`);
+test('the five groups appear in the registry in draw order, models first and system last', () => {
+  const order: string[] = [];
+  for (const tab of SETTINGS_MAIN_TABS) {
+    if (!order.includes(tab.group)) order.push(tab.group);
   }
+  assert.deepEqual(order, ['models', 'personal', 'access', 'tools', 'system']);
 });
 
 test('readerAllowed is exactly appearance/account/thisDevice/about', () => {
