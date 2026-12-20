@@ -204,14 +204,6 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 ## ADR-007 暗轴记录
 该轴仍暗,理由:本任务只修改 agy host 的 update 归因路由并新增 63 行叶子模块，架构层声明与依赖环读数不变（architecture-ratchet 9/9、server-import-cycle-budget 16/16 绿），无可采集的 L_D/L_G 变化。
 
-## Blocker
-
-**2026-12-17T12:28:45.740Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: suite NOT run (refused) — [full-suite-runner] SUITE-NOT-RUN branch=single-flight-refusal ts=2026-12-17T12:28:45.722Z reason="another runner is already in flight (state=running, pid=2037958); re-run after it finishes" — no test was executed by this round
-- run_id：wk-prod-anchor
-- session_id：c0c7590f-d187-48c8-a6f3-b7682e54c253
-
 ## Needs-Human
 
 **执行 2026-12-17T12:28:47.168Z — 停派终止（失败无法归因，⛔ 不再重派）**
