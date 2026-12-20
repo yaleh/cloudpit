@@ -27,13 +27,13 @@ extra:
 
 ## AC
 
-- [ ] `npx vitest run src/shared/tests/settingsTabs.test.ts` 退出 0：`SETTINGS_MAIN_TABS` 恰好 17 个唯一 id，顺序逐字等于 Proposal 第 1 条；每项都有非空 `labelKey` / `defaultLabel` / `keywords`，`group` ∈ {models,personal,access,tools,system}；`readerAllowed` 恰为 appearance/account/thisDevice/about；`ownerOnly` 恰为 sharedInstanceUsers；`visibleSettingsTabs` 在 single-user / shared writer / shared owner / shared reader 四种 access 下分别给出 16 / 16 / 17 / 4 项；`isSettingsMainTab` 对 17 个 id 全 true、对 `'tools'` false。
-- [ ] `npx vitest run src/shared/tests/settingsTabConsumers.test.ts` 退出 0：扫描 `e2e/**` 的 `data-settings-tab="…"`、`scripts/docs/capture-plan.mjs` 的 `openSettings(page, '…')`、`src/**` 的 `openSettings('…')` 与 `initialTab="…"` 字面量，全部 ⊆ 17 个注册表 id；并且 `git diff --name-only -- e2e scripts/docs/capture-plan.mjs` 为空（ID 与既有选择器未改）。
-- [ ] `npx vitest run src/modules/settings/tests/settingsControllerTabs.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx` 退出 0：`normalizeMainTab` 对 account/voice/diagnostics/sharedInstanceUsers 返回自身（不再回落 agents），`tools` 仍 → agents、未知值仍 → agents；Reader sidebar 的 tab 集合等于 `READER_SETTINGS_TABS`（由注册表派生，4 项）；Writer/Owner 保留全部写 tab；en 与 zh-CN 的 `sharedInstanceReader.readOnlyNotice` 都包含 Account。
-- [ ] `npx vitest run src/modules/command-palette/tests/settingsTabCommands.test.tsx` 退出 0：single-user 与 shared writer 渲染 16 个 `[data-settings-command]`（没有 Users & Roles），shared owner 17 个，shared reader 4 个；点击任一命令以对应 id 调用 `onOpenSettings`；zh-CN 下 `agents` / `appearance` 等有 key 的标签来自 `mainTabs`，`thisDevice` / `remoteAccess` 显示 `defaultLabel` 而不是原始 key。
-- [ ] `npm run docs:check -- --scope readme --json` 退出 0 且输出的 `settings` 为 17；负控制：临时删掉注册表一项 → 同一命令退出 1；恢复 → 退出 0（命令与输出记录在 Evidence）。
-- [ ] `npm run typecheck` 退出 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx src/modules/settings/hooks/useSettingsController.ts src/shared/context/SharedInstanceAccessContext.tsx src/modules/command-palette/CommandPalette.tsx src/shared/tests src/modules/settings/tests src/modules/command-palette/tests` 退出 0。
-- [ ] `npx vitest run src/modules/settings/tests` 退出 0（既有设置页测试无回归）。
+- [x] `npx vitest run src/shared/tests/settingsTabs.test.ts` 退出 0：`SETTINGS_MAIN_TABS` 恰好 17 个唯一 id，顺序逐字等于 Proposal 第 1 条；每项都有非空 `labelKey` / `defaultLabel` / `keywords`，`group` ∈ {models,personal,access,tools,system}；`readerAllowed` 恰为 appearance/account/thisDevice/about；`ownerOnly` 恰为 sharedInstanceUsers；`visibleSettingsTabs` 在 single-user / shared writer / shared owner / shared reader 四种 access 下分别给出 16 / 16 / 17 / 4 项；`isSettingsMainTab` 对 17 个 id 全 true、对 `'tools'` false。
+- [x] `npx vitest run src/shared/tests/settingsTabConsumers.test.ts` 退出 0：扫描 `e2e/**` 的 `data-settings-tab="…"`、`scripts/docs/capture-plan.mjs` 的 `openSettings(page, '…')`、`src/**` 的 `openSettings('…')` 与 `initialTab="…"` 字面量，全部 ⊆ 17 个注册表 id；并且 `git diff --name-only -- e2e scripts/docs/capture-plan.mjs` 为空（ID 与既有选择器未改）。
+- [x] `npx vitest run src/modules/settings/tests/settingsControllerTabs.test.ts src/modules/settings/tests/shared-instance-reader-ui.test.tsx` 退出 0：`normalizeMainTab` 对 account/voice/diagnostics/sharedInstanceUsers 返回自身（不再回落 agents），`tools` 仍 → agents、未知值仍 → agents；Reader sidebar 的 tab 集合等于 `READER_SETTINGS_TABS`（由注册表派生，4 项）；Writer/Owner 保留全部写 tab；en 与 zh-CN 的 `sharedInstanceReader.readOnlyNotice` 都包含 Account。
+- [x] `npx vitest run src/modules/command-palette/tests/settingsTabCommands.test.tsx` 退出 0：single-user 与 shared writer 渲染 16 个 `[data-settings-command]`（没有 Users & Roles），shared owner 17 个，shared reader 4 个；点击任一命令以对应 id 调用 `onOpenSettings`；zh-CN 下 `agents` / `appearance` 等有 key 的标签来自 `mainTabs`，`thisDevice` / `remoteAccess` 显示 `defaultLabel` 而不是原始 key。
+- [x] `npm run docs:check -- --scope readme --json` 退出 0 且输出的 `settings` 为 17；负控制：临时删掉注册表一项 → 同一命令退出 1；恢复 → 退出 0（命令与输出记录在 Evidence）。
+- [x] `npm run typecheck` 退出 0；`npx oxlint src/shared/constants.ts src/modules/settings/SettingsSidebar.tsx src/modules/settings/Settings.tsx src/modules/settings/hooks/useSettingsController.ts src/shared/context/SharedInstanceAccessContext.tsx src/modules/command-palette/CommandPalette.tsx src/shared/tests src/modules/settings/tests src/modules/command-palette/tests` 退出 0。
+- [x] `npx vitest run src/modules/settings/tests` 退出 0（既有设置页测试无回归）。
 
 ## DoD
 
@@ -66,3 +66,14 @@ extra:
 - `docs/evidence/settings-single-registry/readings.json` (new)
 - `docs/evidence/settings-single-registry/owner-sidebar-palette.png` (new)
 - `docs/evidence/settings-single-registry/reader-notice.png` (new)
+
+## Evidence
+
+- `docs/evidence/settings-single-registry/README.md` — commands, raw outputs and the docs-check negative control.
+- `docs/evidence/settings-single-registry/readings.json` — isolated shared-instance readings: Owner 17/17, Writer 16/16, Reader 4/4; every clicked command selected its own id; no raw `mainTabs.*` key in the DOM.
+- `docs/evidence/settings-single-registry/owner-sidebar-palette.png`, `docs/evidence/settings-single-registry/reader-notice.png` — real-browser screenshots.
+- Isolated capture buildSha: e67c07c9d2b246ae8499ddb22ab9d481aec42e3a (implementation commit).
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只把 settings tab 清单收敛为单一数据注册表并改其消费方，未新增运行时模块依赖边；archguard L_G 轴本轮未测量。
