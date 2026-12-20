@@ -14,9 +14,9 @@
  * What the readings prove:
  *
  *  · none of the five observed calls answers `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`: the
- *    reads reach their handlers for every role, the notification-preference save and the
- *    draft delete reach their handlers for Writer/Owner and are refused 403
- *    `SHARED_INSTANCE_FORBIDDEN` for a Reader;
+ *    reads reach their handlers for every role, the notification-preference save is
+ *    self-service for every role (Settings parity), the draft delete reaches its handler
+ *    for Writer/Owner and is refused 403 `SHARED_INSTANCE_FORBIDDEN` for a Reader;
  *  · notification preferences and drafts are per-user: a second Writer cannot read the
  *    first Writer's saved switches or draft scope, and the first still reads its own;
  *  · an unlisted shape beside each touched mount (`GET /api/taskmaster/tasks`,
@@ -252,6 +252,52 @@ async function sampleUiShapes(page: Page): Promise<Record<string, ShapeReading>>
   });
 }
 
+/**
+ * Drives the app-UI parity shapes (gap-shared-instance-app-ui-rest-parity) from inside
+ * the page: the architecture search POST read, the cockpit card actions, a git commit,
+ * the worktree list, the observation wall, the cockpit card projection, a plugin
+ * manifest and the browser-use status/sessions reads. Handler-level 4xx is expected
+ * (the probe ids do not exist); the readings assert the GATE's disposition.
+ */
+async function sampleAppUiShapes(page: Page): Promise<Record<string, ShapeReading>> {
+  return page.evaluate(async () => {
+    const csrf = sessionStorage.getItem('shared-instance-csrf');
+    const call = async (method: string, requestPath: string, body?: unknown) => {
+      const response = await fetch(requestPath, {
+        method,
+        credentials: 'include',
+        headers: {
+          'content-type': 'application/json',
+          ...(csrf === null ? {} : { 'x-csrf-token': csrf }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const text = await response.text();
+      let code: string | null = null;
+      try {
+        const parsed = JSON.parse(text) as { error?: { code?: string } };
+        code = parsed?.error?.code ?? null;
+      } catch {
+        code = null;
+      }
+      return { method, path: requestPath, status: response.status, code, body: text.slice(0, 400) };
+    };
+
+    return {
+      architectureSearch: await call('POST', '/api/architecture/search', { projectId: '999999', query: 'ab' }),
+      cockpitConfirm: await call('POST', '/api/cockpit/cards/confirm', { cardId: 'probe', revision: 1, optionId: 'probe' }),
+      cockpitDismiss: await call('POST', '/api/cockpit/cards/dismiss', { cardId: 'probe', revision: 1 }),
+      gitCommit: await call('POST', '/api/git/commit', { project: '999999', message: 'probe' }),
+      worktreesList: await call('GET', '/api/worktrees?project=999999'),
+      observationWall: await call('GET', '/api/observation/wall'),
+      cockpitCards: await call('GET', '/api/cockpit/cards'),
+      pluginManifest: await call('GET', '/api/plugins/probe/manifest'),
+      browserStatus: await call('GET', '/api/browser-use/status'),
+      browserSessions: await call('GET', '/api/browser-use/sessions'),
+    };
+  });
+}
+
 /** Runs one page call and returns its parsed reading. */
 async function readJson(page: Page, method: string, requestPath: string, body?: unknown): Promise<ShapeReading & { json: unknown }> {
   return page.evaluate(async ({ method: callMethod, requestPath: callPath, body: callBody }) => {
@@ -396,14 +442,15 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
       expect(shapes.taskList.body).toContain('Project not found');
       expect(shapes.notificationRead.status, `${role}: own notification preferences read`).toBe(200);
 
-      const writes = [['notificationWrite', shapes.notificationWrite], ['draftDelete', shapes.draftDelete]] as const;
-      for (const [name, reading] of writes) {
-        if (role === 'reader') {
-          expect(reading.status, `Reader ${reading.method} ${reading.path} must be refused`).toBe(403);
-          expect(reading.code, `Reader ${name} must be a capability denial`).toBe('SHARED_INSTANCE_FORBIDDEN');
-        } else {
-          expect(reading.status, `${role} ${reading.method} ${reading.path} must be handled`).toBe(200);
-        }
+      // gap-shared-instance-settings-rest-parity moved the notification switch save into
+      // the self-service table: every role writes its OWN row. The draft delete stays a
+      // Writer+ message operation, so a Reader is still a role denial there.
+      expect(shapes.notificationWrite.status, `${role}: own notification preferences save`).toBe(200);
+      if (role === 'reader') {
+        expect(shapes.draftDelete.status, 'Reader draft delete must be refused').toBe(403);
+        expect(shapes.draftDelete.code, 'Reader draft delete must be a capability denial').toBe('SHARED_INSTANCE_FORBIDDEN');
+      } else {
+        expect(shapes.draftDelete.status, `${role} draft delete must be handled`).toBe(200);
       }
 
       // Default-deny controls: both are unlisted beside the touched mounts for every role.
@@ -413,8 +460,39 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
           .toBe('SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
       }
 
-      perRole[role] = shapes;
+      // App-UI parity shapes (gap-shared-instance-app-ui-rest-parity): the reads are
+      // browsable for every role; the cockpit/git writes are Writer+ (Reader is a role
+      // denial, never an UNCLASSIFIED gate refusal). Handler-level 4xx proves it ran.
+      const appShapes = await sampleAppUiShapes(sessions[role]!.page);
+      for (const name of ['architectureSearch', 'worktreesList', 'observationWall', 'cockpitCards', 'pluginManifest', 'browserStatus', 'browserSessions'] as const) {
+        const reading = appShapes[name];
+        expect(reading.status, `${role} ${reading.method} ${reading.path} must be browsable`).not.toBe(403);
+        expect(reading.code, `${role} ${reading.method} ${reading.path} must not be a gate refusal`)
+          .not.toBe('SHARED_INSTANCE_FORBIDDEN');
+        expect(reading.code, `${role} ${reading.method} ${reading.path} must not be UNCLASSIFIED`)
+          .not.toBe('SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+      }
+      for (const name of ['cockpitConfirm', 'cockpitDismiss', 'gitCommit'] as const) {
+        const reading = appShapes[name];
+        if (role === 'reader') {
+          expect(reading.status, `Reader ${reading.method} ${reading.path} must be refused`).toBe(403);
+          expect(reading.code, `Reader ${name} must be a capability denial`).toBe('SHARED_INSTANCE_FORBIDDEN');
+        } else {
+          expect(reading.status, `${role} ${reading.method} ${reading.path} must reach the handler`).not.toBe(403);
+          expect(reading.code, `${role} ${name} must not be UNCLASSIFIED`).not.toBe('SHARED_INSTANCE_ROUTE_UNCLASSIFIED');
+        }
+      }
+
+      perRole[role] = { ...shapes, appUi: appShapes };
     }
+
+    // No authorized app-UI call may have been refused as UNCLASSIFIED (the control
+    // shapes above are expected to log, so the filter names only the app-UI mounts).
+    const appUnclassified = serverLog.join('').split('\n').filter(
+      (line) => line.includes('route-unclassified')
+        && /"path":"\/api\/(architecture|cockpit\/cards|git|worktrees|observation|plugins|browser-use)(?:[/"?])/.test(line),
+    );
+    expect(appUnclassified, 'the app-UI calls must never be UNCLASSIFIED').toEqual([]);
 
     // 6. Per-user isolation against the REAL Settings/User routers and SQLite stores:
     //    writer-a saves its own switches + draft; writer-b cannot read either.

@@ -1,7 +1,7 @@
 /**
  * Own-account operations every role holds (gap-shared-instance-headless-browser-session,
  * gap-shared-instance-oauth-consent-and-app-surfaces-inventory,
- * gap-shared-instance-settings-rest-parity).
+ * gap-shared-instance-settings-rest-parity, gap-shared-instance-app-ui-rest-parity).
  *
  * Every entry's subject is the caller's OWN account: the handoff service derives the
  * user and role from the resolved principal, and the OAuth consent/grant operations
@@ -49,6 +49,14 @@ export const SELF_SERVICE_OPERATIONS = {
   'personal.push.key': { capability: 'personal.manage', surface: 'rest', operationClass: 'read' },
   'personal.push.subscribe': { capability: 'personal.manage', surface: 'rest', operationClass: 'write' },
   'personal.push.unsubscribe': { capability: 'personal.manage', surface: 'rest', operationClass: 'write' },
+
+  // The observation surface's own-account state (gap-shared-instance-app-ui-rest-parity):
+  // the seen cursor, the pin list and the caller's own view-event batch. These are the
+  // signed-in user's telemetry, not shared session state, so every role holds them; the
+  // handler derives the subject from the authenticated principal.
+  'personal.observation.seen': { capability: 'personal.manage', surface: 'rest', operationClass: 'write' },
+  'personal.observation.watch': { capability: 'personal.manage', surface: 'rest', operationClass: 'write' },
+  'viewEvents.record': { capability: 'personal.manage', surface: 'rest', operationClass: 'write' },
 } as const;
 
 /** The catalog rows: own-account operations a Reader may reach, each with its own class. */

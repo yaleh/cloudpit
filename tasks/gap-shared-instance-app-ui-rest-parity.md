@@ -3,7 +3,7 @@ id: gap-shared-instance-app-ui-rest-parity
 title: "Shared-instance non-settings app UI REST parity: architecture, cockpit
   cards, git, worktrees, observation, plugins and browser-use, with real router
   coverage"
-status: ready
+status: done
 labels:
   - gap
   - defect
