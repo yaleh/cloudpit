@@ -19,12 +19,25 @@ goal_ac: AC-550
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-fault-matrix.test.ts` exits 0 and records all six boundaries with expected state, provider dispatch count, restart reading, and adjudication.
-- [ ] `node scripts/verify-command-receipt-fault-evidence.mjs --check` exits 0 and proves R0 has no accepted/effect, R1 has accepted without proven dispatch, R2/R3 become unknown, R4 remains terminal, R5 remains queryable, and no unknown is auto-replayed.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-fault-matrix.test.ts` exits 0 and records all six boundaries with expected state, provider dispatch count, restart reading, and adjudication.
+- [x] `node scripts/verify-command-receipt-fault-evidence.mjs --check` exits 0 and proves R0 has no accepted/effect, R1 has accepted without proven dispatch, R2/R3 become unknown, R4 remains terminal, R5 remains queryable, and no unknown is auto-replayed.
 
 ## DoD
 
 The repository contains a reproducible crash/restart harness and a committed evidence report generated from the real command path; every matrix row names the evidence used and the absence of evidence, not a guessed provider outcome.
+
+## Evidence
+
+- AC1: `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-fault-matrix.test.ts` exit 0, 1/1 pass. Each of the six boundaries runs the shipped `createDurableCommandReceiptRepository` + `createCommandReceiptSink` over a real temporary SQLite file created by `initializeDatabase()`, crashes by `closeConnection()`, restarts with `initializeDatabase()` over the same file, then reads the next-boot adjudication through `createCommandReceiptReadPort` / `readDurableReceiptForMiss`, with a counted provider seam. Readings: R0 insert-before `receiptState=null` `providerDispatchCount=0` `adjudication={unknown:[],kept:[]}` (no accepted row, no effect); R1 accepted-commit `state=accepted` `dispatch=0` `kept=[fault-R1]` `durableReadByDeliveryId=false` (accepted without a proven dispatch); R2 dispatch-marker `before=dispatching` → `unknown` `dispatch=0` `unknown=[fault-R2]`; R3 provider-call `before=dispatching` → `unknown` `dispatch=1`; R4 terminal-commit `succeeded` terminal `dispatch=1`, adjudication leaves it; R5 client-ack `succeeded` terminal `dispatch=1` `durableReadByDeliveryId=true` (queryable through the shipped read surface). Every boundary is run with the transcript source present and absent and yields identical receipt readings (`transcriptIndependent=true`); no `unknown` auto-replays (`providerDispatchCountAfterReplay == providerDispatchCount`; `requestAutoReplay` → `unknown-not-replayable`; a `dispatching` write → `illegal-transition`).
+- AC2: `node scripts/verify-command-receipt-fault-evidence.mjs --check` exit 0, 10/10 readings. It re-runs the harness through the project `tsx`, independently proves each of the six boundary claims plus "no unknown auto-replayed" and "receipt fact independent of transcript availability", and confirms `docs/evidence/durable-command-receipt-fault-matrix.json` is byte-reproducible from the fresh run.
+- Static: `npx tsc --noEmit -p server/tsconfig.json` exit 0; `npx tsc --noEmit -p scripts/tsconfig.json` exit 0; `npx oxlint <changed files>` exit 0.
+- Architecture: `architecture-ratchet.test.ts` 10/10 pass (the change adds no scanned source file; `tests/` is pruned from the scan). `server-import-cycle-budget.test.ts` 16/16 pass with `files=1048 staticEdges=4271 sccs=[]` — the harness and checker add no server source import edge.
+
+## ADR-007 暗轴
+
+- L_G import-cycle-budget: sccs=0
+
+The change adds only a test file, a verification script and a committed evidence report; it introduces no server source import edge, so the import graph gains no non-trivial SCC and the dark axis stays at zero.
 
 ## Touches
 
