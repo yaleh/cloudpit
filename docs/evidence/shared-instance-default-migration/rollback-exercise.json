@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "task": "goal-multiuser-default-migration-adr",
+  "artifact": "isolated rollback exercise (SHARED_INSTANCE=0 escape hatch)",
+  "executedAt": "2026-12-20T15:11:34Z",
+  "method": "real server (tsx server/index.ts), throwaway SQLite DB provisioned with owner/writer/reader, two boots: SHARED_INSTANCE=1 then SHARED_INSTANCE=0",
+  "serverHead": "f9d298e664591bb1cc720f1a1feb3e10503c1e6f",
+  "serverTree": "8e0c7d9d276b1d4bba44e0995d0880414dd1d17a",
+  "database": {
+    "bytes": 450560,
+    "sha256": "d55d44fe4be80adeba666cff3b7b42757d3e217594dd1aebb7fbc0c46bde2534",
+    "provisionExit": 0,
+    "provisionSummary": {"database":"<worktree>/tmp/rollback-exercise/state/cloudpit/auth.db","accounts":[{"username":"alice","role":"owner","id":1,"status":"created"},{"username":"bob","role":"writer","id":2,"status":"created"},{"username":"carol","role":"reader","id":3,"status":"created"}]}
+  },
+  "sharedMode": {
+    "SHARED_INSTANCE": "1",
+    "port": 3973,
+    "booted": 1,
+    "healthStatus": 200,
+    "sharedInstanceSessionStatus": 401,
+    "sharedInstanceLoginPostStatus": 401,
+    "authStatusStatus": 200,
+    "expectation": "shared identity router mounted -> GET /api/shared-instance/session is 401 and POST /api/shared-instance/login is routed (not 404)"
+  },
+  "rollback": {
+    "SHARED_INSTANCE": "0",
+    "port": 3983,
+    "booted": 1,
+    "healthStatus": 200,
+    "sharedInstanceSessionStatus": 302,
+    "sharedInstanceLoginPostStatus": 404,
+    "authStatusStatus": 200,
+    "authStatusReach": 200,
+    "expectation": "escape hatch -> POST /api/shared-instance/login is a bare 404 (router not mounted) and legacy /api/auth/status is still 200; an unmatched GET falls to the SPA layer, so GET is not the mount discriminator"
+  },
+  "verdict": {
+    "sharedRouterMountedWhenOn": true,
+    "sharedRouterUnmountedWhenOff": true,
+    "legacyAuthActiveWhenOff": true
+  },
+  "notes": [
+    "The database was created by provisioning, so it already carries the additive shared-instance columns before the rollback boot.",
+    "The server was stopped and every child process group was terminated between boots; state under this run is throwaway."
+  ]
+}

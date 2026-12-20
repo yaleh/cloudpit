@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import { useCredentialsSettings } from '@/modules/settings/hooks/useCredentialsSettings';
 import { useOAuthSettings } from '@/modules/settings/hooks/useOAuthSettings';
 import AccessTokensSection from '@/modules/settings/tabs/api-settings/sections/AccessTokensSection';
@@ -14,6 +15,12 @@ import OAuthClientsSection from '@/modules/settings/tabs/api-settings/sections/O
 /** Rendered by Settings for the "api" tab, managing Cloudpit personal access tokens, connected apps (OAuth grants and clients) and GitHub credentials. */
 export default function CredentialsSettingsTab() {
   const { t } = useTranslation('settings');
+  // The "OAuth clients (advanced)" section is an Owner administration surface. In
+  // shared-instance mode a Reader/Writer keeps their own personal sections (tokens,
+  // grants, credentials) but the client-management list is neither rendered nor
+  // requested; single-user installs are unrestricted.
+  const access = useSharedInstanceAccess();
+  const canManageOAuthClients = access.mode !== 'shared-instance' || access.canManageAccounts;
   const {
     accessTokens,
     oauthTokens,
@@ -72,6 +79,7 @@ export default function CredentialsSettingsTab() {
   } = useOAuthSettings({
     confirmRevokeGrantText: t('connectedApps.list.revokeConfirm'),
     confirmDisableClientText: t('oauthClients.list.disableConfirm'),
+    canManageOAuthClients,
   });
 
   if (loading) {
@@ -109,7 +117,7 @@ export default function CredentialsSettingsTab() {
         onRevokeAccessToken={revokeAccessToken}
       />
 
-      {newlyCreatedClient && (
+      {canManageOAuthClients && newlyCreatedClient && (
         <NewOAuthClientAlert client={newlyCreatedClient} onDismiss={dismissNewClient} />
       )}
 
@@ -117,18 +125,20 @@ export default function CredentialsSettingsTab() {
         <>
           <ConnectedAppsSection grants={grants} onRevokeGrant={revokeGrant} />
 
-          <OAuthClientsSection
-            clients={clients}
-            showNewClientForm={showNewClientForm}
-            newClientName={newClientName}
-            newClientRedirectUris={newClientRedirectUris}
-            onShowNewClientFormChange={setShowNewClientForm}
-            onNewClientNameChange={setNewClientName}
-            onNewClientRedirectUrisChange={setNewClientRedirectUris}
-            onCreateClient={createManualClient}
-            onCancelCreateClient={cancelNewClientForm}
-            onDisableClient={disableClient}
-          />
+          {canManageOAuthClients && (
+            <OAuthClientsSection
+              clients={clients}
+              showNewClientForm={showNewClientForm}
+              newClientName={newClientName}
+              newClientRedirectUris={newClientRedirectUris}
+              onShowNewClientFormChange={setShowNewClientForm}
+              onNewClientNameChange={setNewClientName}
+              onNewClientRedirectUrisChange={setNewClientRedirectUris}
+              onCreateClient={createManualClient}
+              onCancelCreateClient={cancelNewClientForm}
+              onDisableClient={disableClient}
+            />
+          )}
         </>
       )}
 

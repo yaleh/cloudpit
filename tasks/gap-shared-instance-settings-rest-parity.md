@@ -3,7 +3,7 @@ id: gap-shared-instance-settings-rest-parity
 title: "Shared-instance Settings REST parity: personal self-service for every
   role, provider settings for Writer/Owner, instance settings for Owner, with a
   real router coverage test"
-status: todo
+status: ready
 labels:
   - gap
   - defect

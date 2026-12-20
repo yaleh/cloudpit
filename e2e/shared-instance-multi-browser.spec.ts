@@ -550,6 +550,78 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
     expect([reader.role, writer.role, owner.role, readerOther.role]).toEqual(['reader', 'writer', 'owner', 'reader']);
     readings.signedIn = { reader: reader.role, writer: writer.role, owner: owner.role, readerOther: readerOther.role };
 
+    // ---- Settings role visibility: the matrix, and no request from a hidden surface ----
+    // Each role opens the REAL Settings dialog. The sidebar's visible tab ids must equal
+    // the registry matrix, and a Reader/Writer must make ZERO requests to an Owner
+    // surface (the dialog is derived from the same `visibleSettingsTabs` policy, so a
+    // hidden tab's component never mounts). The Owner is the positive control: opening
+    // its administration tabs really does request those endpoints.
+    const forbiddenSurfaces = [
+      /\/api\/settings\/oauth-clients/,
+      /\/api\/remote-access\//,
+      /\/api\/diagnostics(?:\/|\?|$)/,
+      /\/api\/browser-use\/(?:settings|runtime)/,
+      /\/api\/plugins(?:\/|\?|$)/,
+      /\/api\/settings\/cockpit\/session-start/,
+    ];
+    const expectedSettingsTabs: Record<string, string[]> = {
+      reader: ['appearance', 'thisDevice', 'notifications', 'account', 'api', 'about'],
+      writer: ['agents', 'inference', 'voice', 'appearance', 'thisDevice', 'notifications', 'account', 'git', 'api', 'tasks', 'about'],
+      owner: [
+        'agents', 'inference', 'voice', 'cockpit', 'appearance', 'thisDevice', 'notifications',
+        'account', 'git', 'api', 'remoteAccess', 'sharedInstanceUsers', 'browser', 'tasks',
+        'plugins', 'about', 'diagnostics',
+      ],
+    };
+    const settingsVisibility: Record<string, unknown> = {};
+    for (const session of [reader, writer, owner]) {
+      const requests: string[] = [];
+      const record = (request: { method(): string; url(): string }) => {
+        const url = new URL(request.url());
+        requests.push(`${request.method()} ${url.pathname}${url.search}`);
+      };
+      session.page.on('request', record);
+      await session.page.locator('[data-testid="open-settings"]:visible').click();
+      await session.page.locator('[data-settings-tab]:visible').first().waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+      await session.page.waitForTimeout(800);
+      const tabs = await session.page.locator('[data-settings-tab]').evaluateAll((elements) =>
+        elements
+          .filter((element) => (element as HTMLElement).offsetParent !== null)
+          .map((element) => element.getAttribute('data-settings-tab') ?? ''),
+      );
+      if (session.username === 'owner') {
+        // Positive control: open every Owner administration surface and record its requests.
+        for (const tab of ['api', 'remoteAccess', 'diagnostics', 'browser', 'plugins', 'cockpit']) {
+          const button = session.page.locator(`[data-settings-tab="${tab}"]:visible`).first();
+          if (await button.count() === 0) continue;
+          await button.click();
+          await session.page.waitForTimeout(400);
+        }
+      }
+      session.page.off('request', record);
+      const uniqueRequests = Array.from(new Set(requests));
+      const forbidden = uniqueRequests.filter((entry) => forbiddenSurfaces.some((pattern) => pattern.test(entry)));
+      settingsVisibility[session.username] = { tabs, requests: uniqueRequests, forbidden };
+      expect(tabs, `${session.username} settings tabs`).toEqual(expectedSettingsTabs[session.username]);
+      if (session.username === 'owner') {
+        for (const [label, needle] of [
+          ['OAuth clients', '/api/settings/oauth-clients'],
+          ['remote access', '/api/remote-access/'],
+          ['browser use', '/api/browser-use/'],
+        ] as const) {
+          expect(
+            uniqueRequests.some((entry) => entry.includes(needle)),
+            `the Owner settings surfaces must request ${label}`,
+          ).toBe(true);
+        }
+      } else {
+        expect(forbidden, `${session.username} must make no request to a hidden Owner surface`).toEqual([]);
+      }
+      await session.page.keyboard.press('Escape');
+      await session.page.locator('[data-settings-tab]').first().waitFor({ state: 'hidden', timeout: CHILD_READY_TIMEOUT_MS }).catch(() => undefined);
+    }
+    readings.settingsVisibility = settingsVisibility;
+
     // ---- Reader: browse is allowed, every write is refused server-side ----------
     const browse: Record<string, unknown> = {};
     for (const pathname of [
@@ -832,6 +904,117 @@ test('three real browsers: Reader browse/write denial, Writer operations, Owner 
     readings.viteLogTail = logs.vite.split('\n').slice(-20);
     console.log(`__MU12_EVIDENCE__${JSON.stringify(readings)}`);
     throw error;
+  } finally {
+    for (const context of contexts) await context.close().catch(() => undefined);
+    killGroup(vite);
+    killGroup(server);
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * AC4's single-user browser reading: an install with NO access provider renders the
+ * unchanged settings dialog — the FULL registry tab list and no role notice/role
+ * layout. The account is created through the shipped register API and onboarding is
+ * committed, so the run reads the real app shell rather than the first-run wizard.
+ */
+test('single-user settings show the full tab list and no role notice', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const dataDir = fs.mkdtempSync(path.join(process.env.QUAY_E2E_DATA_DIR ?? os.tmpdir(), 'single-user-settings-'));
+  const dbPath = path.join(dataDir, 'auth.db');
+  const serverPort = await privatePort();
+  const clientPort = await privatePort();
+  const serverUrl = `http://127.0.0.1:${serverPort}`;
+  const clientUrl = `http://127.0.0.1:${clientPort}`;
+  const readings: Record<string, unknown> = { mode: 'single-user', buildSha: buildSha(), serverUrl, clientUrl };
+  let server: ChildProcess | undefined;
+  let vite: ChildProcess | undefined;
+  const contexts: BrowserContext[] = [];
+
+  try {
+    fs.mkdirSync(path.join(dataDir, 'home'), { recursive: true });
+
+    const serverLog: string[] = [];
+    server = spawn(process.execPath, [TSX_CLI, '--tsconfig', 'server/tsconfig.json', 'server/index.ts'], {
+      cwd: REPO_ROOT,
+      env: childEnv(dataDir, {
+        DATABASE_PATH: dbPath,
+        HOST: '127.0.0.1',
+        SERVER_PORT: String(serverPort),
+        JWT_SECRET: 'single-user-e2e-jwt-secret',
+      }),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    });
+    server.stdout?.on('data', (chunk) => serverLog.push(String(chunk)));
+    server.stderr?.on('data', (chunk) => serverLog.push(String(chunk)));
+    await waitForHttp(`${serverUrl}/health`, () => serverLog.join(''));
+
+    // Create the one single-user account and commit onboarding through the shipped API.
+    const apiContext = await playwrightRequest.newContext();
+    let token = '';
+    try {
+      const registered = await apiContext.post(`${serverUrl}/api/auth/register`, {
+        data: { username: 'localuser', password: 'single-user-password' },
+        failOnStatusCode: false,
+      });
+      const registeredBody = await registered.json();
+      expect(registered.status(), `register single-user account: ${JSON.stringify(registeredBody)}`).toBe(200);
+      token = String(registeredBody?.token ?? '');
+      expect(token.length, 'register returns an auth token').toBeGreaterThan(20);
+      const onboarding = await apiContext.post(`${serverUrl}/api/user/complete-onboarding`, {
+        headers: { authorization: `Bearer ${token}` },
+        failOnStatusCode: false,
+      });
+      expect(onboarding.status(), 'onboarding is committed').toBe(200);
+    } finally {
+      await apiContext.dispose();
+    }
+
+    const viteLog: string[] = [];
+    vite = spawn(process.execPath, [VITE_BIN, '--host', '127.0.0.1', '--strictPort'], {
+      cwd: REPO_ROOT,
+      env: childEnv(dataDir, {
+        HOST: '127.0.0.1',
+        SERVER_PORT: String(serverPort),
+        VITE_PORT: String(clientPort),
+        VITE_CACHE_DIR: path.join(dataDir, 'vite-cache'),
+      }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      detached: true,
+    });
+    vite.stdout?.on('data', (chunk) => viteLog.push(String(chunk)));
+    vite.stderr?.on('data', (chunk) => viteLog.push(String(chunk)));
+    await waitForHttp(`${clientUrl}/`, () => viteLog.join(''));
+
+    const context = await browser.newContext();
+    contexts.push(context);
+    const page = await context.newPage();
+    await page.goto(clientUrl, { waitUntil: 'domcontentloaded' });
+    await page.evaluate((value) => localStorage.setItem('auth-token', value), token);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const settingsButton = page.locator('[data-testid="open-settings"]:visible');
+    await settingsButton.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+    await settingsButton.click();
+    await page.locator('[data-settings-tab]:visible').first().waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
+    await page.waitForTimeout(500);
+
+    const tabs = await page.locator('[data-settings-tab]').evaluateAll((elements) =>
+      elements
+        .filter((element) => (element as HTMLElement).offsetParent !== null)
+        .map((element) => element.getAttribute('data-settings-tab') ?? ''),
+    );
+    expect(tabs, 'single-user shows the full registry tab list').toEqual([
+      'agents', 'inference', 'voice', 'cockpit', 'appearance', 'thisDevice', 'notifications',
+      'account', 'git', 'api', 'remoteAccess', 'sharedInstanceUsers', 'browser', 'tasks',
+      'plugins', 'about', 'diagnostics',
+    ]);
+    const readerNotice = await page.locator('[data-settings-reader-layout]').count();
+    const roleLayout = await page.locator('[data-settings-role-layout]').count();
+    expect(readerNotice, 'single-user draws no reader notice').toBe(0);
+    expect(roleLayout, 'single-user draws no role layout').toBe(0);
+    readings.singleUserSettings = { tabs, readerNotice, roleLayout };
+    console.log(`__SINGLE_USER_SETTINGS_EVIDENCE__${JSON.stringify(readings)}`);
   } finally {
     for (const context of contexts) await context.close().catch(() => undefined);
     killGroup(vite);

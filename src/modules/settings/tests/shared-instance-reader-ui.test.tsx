@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 
-import { render } from '@testing-library/react';
+import { render, renderHook, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import React from 'react';
 import { initReactI18next } from 'react-i18next';
-import { beforeEach, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ChatInterface } from '@/modules/chat';
 import { WorkspaceHeader } from '@/modules/project-workspace';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
+import { useOAuthSettings } from '@/modules/settings/hooks/useOAuthSettings';
+import { api } from '@/shared/api';
 import enChat from '@/modules/i18n/locales/en/chat.json';
 import enCommon from '@/modules/i18n/locales/en/common.json';
 import enSettings from '@/modules/i18n/locales/en/settings.json';
@@ -34,6 +36,10 @@ import type { ChatMessage, Project, ProjectSession } from '@/shared/types';
  * server/modules/auth/shared-instance/gate.ts, mounted by MU-04/MU-05), whose
  * Reader-not-whitelisted decision is proven independently by
  * `shared-instance-default-deny.test.ts` and `shared-instance-roles.test.ts`.
+ *
+ * The settings sidebar test pins the ONE role-aware registry policy
+ * (`minRole`): a Reader keeps the six personal tabs, a Writer adds the project/model
+ * tabs, an Owner keeps every administration tab.
  *
  * The real `ChatInterface` and `SettingsSidebar` render; only their data sources are
  * doubled, the same way the sibling ChatInterface criteria do it.
@@ -107,6 +113,16 @@ vi.mock('@/shared/api', () => ({
   voiceConfigSignature: () => 'reader-ui-fixture',
   api: {
     commands: { list: async () => ({ ok: true, json: async () => ({ commands: [] }) }) },
+    settings: {
+      oauthGrants: vi.fn(async () => new Response(JSON.stringify({ grants: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })),
+      oauthClients: vi.fn(async () => new Response(JSON.stringify({ clients: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })),
+    },
     quayLanes: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, gantt: null, generatedAt: '' }) }),
     quaySessionMentions: async () => ({
       ok: true,
@@ -292,6 +308,7 @@ await i18next.use(initReactI18next).init({
 });
 
 beforeEach(() => {
+  vi.clearAllMocks();
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,
@@ -408,7 +425,7 @@ test('single-user mode renders the unchanged layout, with no role layout or read
   view.unmount();
 });
 
-test('a Reader settings sidebar offers only the read-only tabs; Writer/Owner keep every tab', () => {
+test('a Reader settings sidebar offers only the personal tabs; Writer and Owner keep their matrix', () => {
   const reader = render(
     <SharedInstanceAccessProvider access={READER}>
       <SettingsSidebar activeTab="about" onChange={() => undefined} />
@@ -418,26 +435,51 @@ test('a Reader settings sidebar offers only the read-only tabs; Writer/Owner kee
   assert.deepEqual(
     [...readerTabs].sort(),
     [...READER_SETTINGS_TABS].sort(),
-    `a Reader must see only the read-only settings tabs; got ${JSON.stringify(readerTabs)}`,
+    `a Reader must see only the personal settings tabs; got ${JSON.stringify(readerTabs)}`,
   );
-  assert.ok(!readerTabs.includes('api') && !readerTabs.includes('agents') && !readerTabs.includes('plugins'));
+  assert.ok(
+    !readerTabs.includes('agents') && !readerTabs.includes('plugins') && !readerTabs.includes('diagnostics'),
+    'a Reader must not see project or instance-administration tabs',
+  );
+  assert.ok(
+    readerTabs.includes('notifications') && readerTabs.includes('api'),
+    'a Reader keeps the personal Notifications and API & Tokens tabs',
+  );
   const layouts = Array.from(document.querySelectorAll('[data-settings-role-layout]'))
     .map((element) => element.getAttribute('data-settings-role-layout'));
   assert.deepEqual(layouts, ['reader', 'reader'], 'desktop and mobile navigation both carry the reader role layout');
   reader.unmount();
 
-  for (const access of [WRITER, OWNER]) {
-    render(
-      <SharedInstanceAccessProvider access={access}>
-        <SettingsSidebar activeTab="agents" onChange={() => undefined} />
-      </SharedInstanceAccessProvider>,
-    );
-    const tabs = settingsTabIds();
-    assert.ok(tabs.includes('api') && tabs.includes('agents') && tabs.includes('plugins'));
-    const role = document.querySelector('[data-settings-role-layout]')?.getAttribute('data-settings-role-layout');
-    assert.equal(role, access.role, `${access.role} must be named in the settings role layout`);
-    document.body.innerHTML = '';
-  }
+  const writer = render(
+    <SharedInstanceAccessProvider access={WRITER}>
+      <SettingsSidebar activeTab="agents" onChange={() => undefined} />
+    </SharedInstanceAccessProvider>,
+  );
+  const writerTabs = settingsTabIds();
+  assert.ok(writerTabs.includes('api') && writerTabs.includes('agents'), 'a Writer keeps the project and personal tabs');
+  assert.ok(!writerTabs.includes('plugins') && !writerTabs.includes('sharedInstanceUsers'), 'a Writer has no Owner administration tabs');
+  assert.equal(
+    document.querySelector('[data-settings-role-layout]')?.getAttribute('data-settings-role-layout'),
+    'writer',
+    'a Writer is named in the settings role layout',
+  );
+  writer.unmount();
+  document.body.innerHTML = '';
+
+  const owner = render(
+    <SharedInstanceAccessProvider access={OWNER}>
+      <SettingsSidebar activeTab="agents" onChange={() => undefined} />
+    </SharedInstanceAccessProvider>,
+  );
+  const ownerTabs = settingsTabIds();
+  assert.ok(ownerTabs.includes('plugins') && ownerTabs.includes('sharedInstanceUsers'), 'an Owner keeps every administration tab');
+  assert.equal(
+    document.querySelector('[data-settings-role-layout]')?.getAttribute('data-settings-role-layout'),
+    'owner',
+    'an Owner is named in the settings role layout',
+  );
+  owner.unmount();
+  document.body.innerHTML = '';
 });
 
 test('the access derivation narrows only a shared-instance reader (no ACL/workspace concept)', () => {
@@ -453,6 +495,27 @@ test('the access derivation narrows only a shared-instance reader (no ACL/worksp
   assert.equal(SINGLE_USER.mode, 'single-user');
   // No second, finer-grained authorization model: no ACL and no workspace partition.
   assert.doesNotMatch(JSON.stringify(READER), /acl|workspace|tenant|pitlane/i);
+});
+
+test('the API tab requests the OAuth client list only when the principal may administer clients', async () => {
+  const { rerender } = renderHook(
+    ({ canManageOAuthClients }: { canManageOAuthClients: boolean }) => useOAuthSettings({
+      confirmRevokeGrantText: 'Revoke?',
+      confirmDisableClientText: 'Disable?',
+      canManageOAuthClients,
+    }),
+    { initialProps: { canManageOAuthClients: false } },
+  );
+
+  // A Reader/Writer keeps their personal connected-app grants but never asks for the
+  // Owner-only client management list: a hidden surface makes no request.
+  await waitFor(() => expect(api.settings.oauthGrants).toHaveBeenCalledTimes(1));
+  expect(api.settings.oauthClients).not.toHaveBeenCalled();
+
+  // An Owner (or a single-user install) may administer clients, so the list is read.
+  rerender({ canManageOAuthClients: true });
+  await waitFor(() => expect(api.settings.oauthClients).toHaveBeenCalledTimes(1));
+  expect(api.settings.oauthGrants).toHaveBeenCalledTimes(2);
 });
 
 test('the workspace header keeps the project name but drops the views that run or install for a Reader', () => {

@@ -866,5 +866,8 @@
       "resetPasswordTooShort": "新密碼至少需要 6 個字元。",
       "resetPasswordMismatch": "兩次輸入的新密碼不一致。"
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "唯讀存取：僅可使用外觀、本裝置、通知、API 與權杖、帳戶與關於設定。"
   }
 }

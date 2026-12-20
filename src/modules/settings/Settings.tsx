@@ -6,7 +6,8 @@ import { ProviderLoginModal } from '@/modules/provider-auth';
 import SharedInstanceUsersSettingsTab from '@/modules/settings/tabs/SharedInstanceUsersSettingsTab';
 import { Button } from '@/shared/ui';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
-import { READER_SETTINGS_TABS, useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
+import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
+import { visibleSettingsTabs } from '@/shared/settingsTabRegistry';
 import AgentsSettingsTab from '@/modules/settings/tabs/agents-settings/AgentsSettingsTab';
 import AppearanceSettingsTab from '@/modules/settings/tabs/AppearanceSettingsTab';
 import AccountSettingsTab from '@/modules/settings/tabs/AccountSettingsTab';
@@ -37,11 +38,10 @@ type DesktopNotificationsState = { enabled: boolean; supported: boolean; connect
 /** Exported as the settings module's public entry point and rendered by the sidebar module as its settings dialog. */
 function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: SettingsProps) {
   const { t } = useTranslation('settings');
-  // The shared-instance access reading, not a second Owner derivation: `canManageAccounts`
-  // is the same value the sidebar and command palette use to decide visibility.
+  // The shared-instance access reading, not a second Owner derivation: the one registry
+  // policy (`visibleSettingsTabs`) derives this principal's tab set, and the Sidebar, the
+  // command palette and the deep-link clamp all read that same answer.
   const access = useSharedInstanceAccess();
-  // UI hiding is convenience, not authorization: the server gate still refuses a Writer/Reader with 403.
-  const canManageSharedInstanceUsers = access.canManageAccounts;
   const desktopNotificationsBridge = useMemo(() => (
     typeof window === 'undefined'
       ? null
@@ -83,13 +83,16 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     unsubscribe: pushUnsubscribe,
   } = useWebPush();
 
-  // A shared-instance Reader may only land on a tab that cannot write server state;
-  // the sidebar offers just those, and a deep-linked write tab is clamped here too.
+  // The one role-aware policy: a deep link (or persisted tab) outside this principal's visible
+  // set clamps to the first visible tab, derived in-render so a hidden tab's hooks never mount.
+  const visibleTabs = useMemo(() => visibleSettingsTabs(access), [access.mode, access.role]);
+  const effectiveTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : (visibleTabs[0]?.id ?? 'agents');
+
   useEffect(() => {
-    if (access.readOnly && !(READER_SETTINGS_TABS as readonly string[]).includes(activeTab)) {
-      setActiveTab('about');
+    if (effectiveTab !== activeTab) {
+      setActiveTab(effectiveTab);
     }
-  }, [access.readOnly, activeTab, setActiveTab]);
+  }, [effectiveTab, activeTab, setActiveTab]);
 
   const handleEnablePush = async () => {
     await pushSubscribe();
@@ -208,7 +211,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
           {access.readOnly && (
             <p data-settings-reader-layout="true" data-reader-role={access.role ?? ''} className="truncate text-xs text-muted-foreground">
               {t('sharedInstanceReader.readOnlyNotice', {
-                defaultValue: 'Read-only access: only appearance, device and about settings are available.',
+                defaultValue: 'Read-only access: only Appearance, This device, Notifications, API & tokens, Account and About settings are available.',
               })}
             </p>
           )}
@@ -229,12 +232,12 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
         {/* Body: sidebar + content */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} canManageSharedInstanceUsers={canManageSharedInstanceUsers} />
+          <SettingsSidebar activeTab={effectiveTab} onChange={setActiveTab} />
 
           {/* Content */}
           <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-            <div key={activeTab} className="settings-content-enter min-w-0 space-y-6 overflow-x-hidden p-4 pb-safe-area-inset-bottom md:space-y-8 md:p-6">
-              {activeTab === 'appearance' && (
+            <div key={effectiveTab} className="settings-content-enter min-w-0 space-y-6 overflow-x-hidden p-4 pb-safe-area-inset-bottom md:space-y-8 md:p-6">
+              {effectiveTab === 'appearance' && (
                 <AppearanceSettingsTab
                   projectSortOrder={projectSortOrder}
                   onProjectSortOrderChange={setProjectSortOrder}
@@ -246,11 +249,11 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'thisDevice' && <ThisDeviceSettingsTab />}
+              {effectiveTab === 'thisDevice' && <ThisDeviceSettingsTab />}
 
-              {activeTab === 'account' && <AccountSettingsTab />}
+              {effectiveTab === 'account' && <AccountSettingsTab />}
 
-              {activeTab === 'git' && <GitSettingsTab />}              {activeTab === 'remoteAccess' && <RemoteAccessSettingsTab />}              {activeTab === 'agents' && (
+              {effectiveTab === 'git' && <GitSettingsTab />}              {effectiveTab === 'remoteAccess' && <RemoteAccessSettingsTab />}              {effectiveTab === 'agents' && (
                 <AgentsSettingsTab
                   providerAuthStatus={providerAuthStatus}
                   onProviderLogin={openLoginForProvider}
@@ -264,13 +267,13 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'tasks' && <TasksSettingsTab />}
+              {effectiveTab === 'tasks' && <TasksSettingsTab />}
 
-              {activeTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{activeTab === 'inference' && <InferenceSettingsTab />}
+              {effectiveTab === 'cockpit' && <CockpitSessionStartSettingsTab />}{effectiveTab === 'inference' && <InferenceSettingsTab />}
 
-              {activeTab === 'browser' && <BrowserUseSettingsTab />}
+              {effectiveTab === 'browser' && <BrowserUseSettingsTab />}
 
-              {activeTab === 'notifications' && (
+              {effectiveTab === 'notifications' && (
                 <NotificationsSettingsTab
                   notificationPreferences={notificationPreferences}
                   onNotificationPreferencesChange={setNotificationPreferences}
@@ -286,19 +289,19 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'api' && <CredentialsSettingsTab />}
+              {effectiveTab === 'api' && <CredentialsSettingsTab />}
 
-              {activeTab === 'sharedInstanceUsers' && canManageSharedInstanceUsers && <SharedInstanceUsersSettingsTab />}
+              {effectiveTab === 'sharedInstanceUsers' && <SharedInstanceUsersSettingsTab />}
 
-              {activeTab === 'voice' && <VoiceSettingsTab />}
+              {effectiveTab === 'voice' && <VoiceSettingsTab />}
 
-              {activeTab === 'plugins' && <PluginSettingsTab />}
+              {effectiveTab === 'plugins' && <PluginSettingsTab />}
 
-              {activeTab === 'about' && <AboutTab />}
+              {effectiveTab === 'about' && <AboutTab />}
 
               {/* Operator entry: feature health, recent failures and the copyable
                   diagnostics bundle. Deliberately the last tab, not first-level navigation. */}
-              {activeTab === 'diagnostics' && <DiagnosticsSettingsTab />}
+              {effectiveTab === 'diagnostics' && <DiagnosticsSettingsTab />}
             </div>
           </main>
         </div>

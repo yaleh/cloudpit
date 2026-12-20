@@ -1,8 +1,10 @@
 # Operating a Shared Instance
 
-This is the operator runbook for the **opt-in** Shared Instance mode. The security model, role
-matrix and audit ledger are described in [the Shared Instance security page](../security/shared-instance.md);
-single-user installs do not need any of it.
+This is the operator runbook for Shared Instance mode. Per ADR-008, a **shared multi-user
+workspace is the default** and `SHARED_INSTANCE=0` is a one-release single-user escape hatch; the
+running code still treats an unset value as single-user until the GOAL-070 default-flip task lands.
+The security model, role matrix and audit ledger are described in
+[the Shared Instance security page](../security/shared-instance.md).
 
 > The task that introduced this runbook did not restart the running production server. Every step
 > below is a deployment-time action for whoever operates the instance.
@@ -11,13 +13,18 @@ single-user installs do not need any of it.
 
 - Put the service behind a reverse proxy with TLS before exposing it. The browser cookie is
   `Secure` only when the server runs with `NODE_ENV=production`; plain HTTP is for local testing.
-- Back up `auth.db` (path given to the server as `DATABASE_PATH`). Shared Instance adds columns to
-  `users` and creates `shared_instance_approval_ledger`; both are additive and idempotent, but a
-  backup is still the normal rollback.
+- Back up `auth.db` (path given to the server as `DATABASE_PATH`) **together with its `-wal` and
+  `-shm` siblings**. Shared Instance adds columns to `users` and creates
+  `shared_instance_approval_ledger`; both are additive and idempotent, but a main-file-only copy can
+  miss writes still in the WAL.
+- Set an explicit `SHARED_INSTANCE_SESSION_SECRET`. Multi-user cookies and browser-session tickets
+  are signed with it; the flip removes the legacy `JWT_SECRET` fallback, and an unset secret is a
+  startup error.
 - Decide who will be the first Owner. That account is created out of band (next section); there is
-  deliberately no public "first user becomes Owner" route in shared-instance mode.
+  deliberately no public "first user becomes Owner" route. Multi-user startup fails closed unless
+  the database is readable and at least one active Owner exists.
 
-## Enable shared instance
+## Boot in multi-user mode
 
 1. Stop the server.
 2. Provision the first Owner (and any initial Writer/Reader accounts) against the same database:
@@ -32,24 +39,63 @@ single-user installs do not need any of it.
    The command is idempotent per username and prints one `__PROVISION__<json>` summary line with
    the account ids. It never prints the password.
 
-3. Start the server with the mode explicitly on:
+3. Start the server with the explicit session secret and database:
 
    ```bash
-   SHARED_INSTANCE=1 DATABASE_PATH=/path/to/auth.db npm run server
+   SHARED_INSTANCE_SESSION_SECRET='<random secret>' \
+   DATABASE_PATH=/path/to/auth.db npm run server
    ```
 
-   `SHARED_INSTANCE` accepts `1` or `true` (trimmed, case-insensitive). Anything else — including
-   an empty value — is off.
+   Under the ADR-008 default, an unset `SHARED_INSTANCE` means multi-user; `1`/`true` is the same
+   mode. `0`/`false` selects the single-user escape hatch. (Until the flip task lands, the running
+   code still needs `SHARED_INSTANCE=1` to mount the shared router.)
 
-4. Verify the mount:
+4. Verify the mount. A `GET` is not a reliable discriminator: the SPA static layer answers unmatched
+   GETs with `index.html`, so use a POST that only the shared router handles, or the shared
+   session route:
 
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3001/api/shared-instance/session
+   # 401 = shared router mounted; bare 404 = not mounted.
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+     -H 'content-type: application/json' -d '{}' \
+     http://127.0.0.1:3001/api/shared-instance/login
    ```
 
-   `401` means the shared-instance identity router is mounted. A `404` means the server did not
-   boot with the mode on (single-user installs never mount that path). Then open the UI, sign in
-   with the Owner, and confirm the account-management surface is present.
+   Then open the UI, sign in with the Owner, and confirm the account-management surface is present.
+
+## Roll out the default flip
+
+Use this checklist when GOAL-070's default-flip task lands and multi-user becomes the default.
+Nothing here is reversible without the backup in step 1.
+
+1. **Back up the database, including the WAL.** Stop the server (or use SQLite's online backup) and
+   copy `auth.db`, `auth.db-wal` and `auth.db-shm` together. A main-file-only copy can lose the
+   latest writes.
+2. **Build and pin the artifacts.** Run `npm run build` and confirm `dist-server/build-info.json`
+   and `dist/build-info.json` name the source commit you intend to run. Do not roll out a build that
+   is older than the source you reviewed.
+3. **Restart in a maintenance window.** `cloudpit-server` and every child session share one process
+   group (one PGID), so restarting the server **terminates those child sessions**. Announce the
+   window, drain or accept the lost turns, then stop and start the service.
+4. **Verify each role and each surface, not just the login:**
+   - Owner, Writer and Reader each sign in and get their own role's UI.
+   - WebSocket: each role's session connects (the upgrade and the first frame are both authorized).
+   - MCP: a token minted for each role resolves to that account and role.
+   - OAuth consent: a role can read/decide its own consent and revoke its own grants; client
+     administration is Owner-only.
+   - Settings: personal tabs work for every role, provider tabs for Writer/Owner, instance tabs for
+     Owner; a hidden tab must not still send requests.
+   - Reader write attempts are refused **server-side**, not merely hidden.
+5. **Rehearse rollback before you need it.** Start the same database with `SHARED_INSTANCE=0` in an
+   isolated instance and confirm the shared router is unmounted and the legacy single-user auth path
+   is active. Record the readings; the rehearsal for this task is in
+   `docs/evidence/shared-instance-default-migration/rollback-exercise.json`:
+   - shared boot (`SHARED_INSTANCE=1`): `GET /api/shared-instance/session` = 401 and
+     `POST /api/shared-instance/login` = 401;
+   - rollback boot (`SHARED_INSTANCE=0`): `POST /api/shared-instance/login` = 404 (not mounted),
+     `GET /api/auth/status` = 200, `GET /health` = 200 in both boots.
+6. **Keep the escape hatch for at least one release.** Do not delete the `SHARED_INSTANCE=0` path,
+   the legacy JWT escape routes or the additive columns in the same change.
 
 ## Day-2 account operations
 
@@ -246,11 +292,18 @@ node scripts/shared-instance/security-audit.mjs --check --write-doc docs/securit
 
 ## Roll back to single-user
 
+After the default flips, rollback means selecting the escape hatch **explicitly**; an unset
+`SHARED_INSTANCE` is multi-user and is no longer a single-user rollback.
+
 1. Stop the server.
-2. Start it with `SHARED_INSTANCE` unset/`0`.
+2. Start it with `SHARED_INSTANCE=0` (or `false`).
 3. The shared-instance router and REST gate are not mounted; the existing JWT single-user flow is
    active again. The added columns and the audit table remain in the database and are simply not
    read by the single-user path.
+4. Check the escape hatch with the same POST probe: `POST /api/shared-instance/login` answers a bare
+   `404` while `GET /api/auth/status` answers `200`. An unmatched `GET` is served by the SPA layer,
+   so it does not tell you whether the router is mounted.
 
-Do not delete the audit table to "roll back": it is append-only by design and leaving it in place
-is harmless.
+Do not delete the audit table or the added columns to "roll back": they are additive and leaving
+them in place is harmless. The escape hatch is kept for at least one release; schedule its removal
+as an explicit later decision, not as part of an incident rollback.

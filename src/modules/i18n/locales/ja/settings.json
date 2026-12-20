@@ -865,5 +865,8 @@
       "resetPasswordTooShort": "新しいパスワードは6文字以上にしてください。",
       "resetPasswordMismatch": "新しいパスワードが一致しません。"
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "読み取り専用アクセス：利用できるのは、外観、このデバイス、通知、API とトークン、アカウント、情報の設定のみです。"
   }
 }

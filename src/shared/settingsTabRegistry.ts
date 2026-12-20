@@ -32,6 +32,20 @@ import type { SettingsMainTab } from '@/shared/types';
 /** The five groups a settings tab belongs to. The sidebar owns their labels and draw order. */
 export type SettingsTabGroup = 'models' | 'personal' | 'access' | 'tools' | 'system';
 
+/**
+ * The three local roles of a shared instance, from the narrowest to the broadest.
+ * The registry owns their ORDER so the visibility policy is one table, not a set of
+ * hand-maintained `readerAllowed`/`ownerOnly` booleans that can disagree.
+ */
+export const SETTINGS_TAB_ROLES = ['reader', 'writer', 'owner'] as const;
+export type SettingsTabRole = (typeof SETTINGS_TAB_ROLES)[number];
+
+/** The access reading the visibility policy needs: single-user, or a shared-instance principal. */
+export type SettingsTabAccess = {
+  readonly mode: 'single-user' | 'shared-instance';
+  readonly role: SettingsTabRole | null;
+};
+
 /** Shape of one entry in `SETTINGS_MAIN_TABS`. */
 export type SettingsMainTabMeta = {
   id: SettingsMainTab;
@@ -42,30 +56,38 @@ export type SettingsMainTabMeta = {
   keywords: string;
   icon: ComponentType<{ className?: string }>;
   group: SettingsTabGroup;
-  /** A shared-instance Reader may open this tab: it cannot change server state. */
-  readerAllowed: boolean;
-  /** Only an Owner of a shared instance may open this tab. */
-  ownerOnly: boolean;
+  /**
+   * The narrowest shared-instance role that may see this tab. Single-user mode has no
+   * roles and sees every tab. This is the ONE role-aware visibility policy: the
+   * sidebar, the command palette, the deep-link whitelist and the Reader's allowed set
+   * all derive from it.
+   */
+  minRole: SettingsTabRole;
 };
 
+/**
+ * The role-aware settings matrix. Personal state (appearance, device, notifications,
+ * credentials/API, own account) is visible to every authenticated role; project/model
+ * surfaces need Writer; instance administration needs Owner.
+ */
 export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
-  { id: 'agents', labelKey: 'mainTabs.agents', defaultLabel: 'Agents', keywords: 'agents subagents claude code', icon: Bot, group: 'models', readerAllowed: false, ownerOnly: false },
-  { id: 'inference', labelKey: 'mainTabs.inference', defaultLabel: 'Inference', keywords: 'inference llm profiles gateway model api key', icon: BrainCircuit, group: 'models', readerAllowed: false, ownerOnly: false },
-  { id: 'voice', labelKey: 'mainTabs.voice', defaultLabel: 'Voice', keywords: 'voice microphone vad realtime speech', icon: Mic, group: 'models', readerAllowed: false, ownerOnly: false },
-  { id: 'cockpit', labelKey: 'mainTabs.cockpit', defaultLabel: 'Cockpit', keywords: 'cockpit operators fleet', icon: Rocket, group: 'models', readerAllowed: false, ownerOnly: false },
-  { id: 'appearance', labelKey: 'mainTabs.appearance', defaultLabel: 'Appearance', keywords: 'appearance theme dark light language', icon: Palette, group: 'personal', readerAllowed: true, ownerOnly: false },
-  { id: 'thisDevice', labelKey: 'mainTabs.thisDevice', defaultLabel: 'This device', keywords: 'this device theme send key voice shortcuts local', icon: Laptop, group: 'personal', readerAllowed: true, ownerOnly: false },
-  { id: 'notifications', labelKey: 'mainTabs.notifications', defaultLabel: 'Notifications', keywords: 'notifications alerts push', icon: Bell, group: 'personal', readerAllowed: false, ownerOnly: false },
-  { id: 'account', labelKey: 'mainTabs.account', defaultLabel: 'Account', keywords: 'account username role password identity', icon: User, group: 'access', readerAllowed: true, ownerOnly: false },
-  { id: 'git', labelKey: 'mainTabs.git', defaultLabel: 'Git', keywords: 'git github commits', icon: GitBranch, group: 'access', readerAllowed: false, ownerOnly: false },
-  { id: 'api', labelKey: 'mainTabs.apiTokens', defaultLabel: 'API & Tokens', keywords: 'api tokens auth keys', icon: KeyRound, group: 'access', readerAllowed: false, ownerOnly: false },
-  { id: 'remoteAccess', labelKey: 'mainTabs.remoteAccess', defaultLabel: 'Remote Access', keywords: 'remote access tunnel host network share', icon: Globe, group: 'access', readerAllowed: false, ownerOnly: false },
-  { id: 'sharedInstanceUsers', labelKey: 'mainTabs.sharedInstanceUsers', defaultLabel: 'Users & Roles', keywords: 'users roles accounts shared instance owner', icon: Users, group: 'access', readerAllowed: false, ownerOnly: true },
-  { id: 'browser', labelKey: 'mainTabs.browser', defaultLabel: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay, group: 'tools', readerAllowed: false, ownerOnly: false },
-  { id: 'tasks', labelKey: 'mainTabs.tasks', defaultLabel: 'Tasks', keywords: 'tasks taskmaster', icon: ListChecks, group: 'tools', readerAllowed: false, ownerOnly: false },
-  { id: 'plugins', labelKey: 'mainTabs.plugins', defaultLabel: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug, group: 'tools', readerAllowed: false, ownerOnly: false },
-  { id: 'about', labelKey: 'mainTabs.about', defaultLabel: 'About', keywords: 'about version info', icon: Info, group: 'system', readerAllowed: true, ownerOnly: false },
-  { id: 'diagnostics', labelKey: 'mainTabs.diagnostics', defaultLabel: 'Diagnostics', keywords: 'diagnostics logs health debug', icon: Activity, group: 'system', readerAllowed: false, ownerOnly: false },
+  { id: 'agents', labelKey: 'mainTabs.agents', defaultLabel: 'Agents', keywords: 'agents subagents claude code', icon: Bot, group: 'models', minRole: 'writer' },
+  { id: 'inference', labelKey: 'mainTabs.inference', defaultLabel: 'Inference', keywords: 'inference llm profiles gateway model api key', icon: BrainCircuit, group: 'models', minRole: 'writer' },
+  { id: 'voice', labelKey: 'mainTabs.voice', defaultLabel: 'Voice', keywords: 'voice microphone vad realtime speech', icon: Mic, group: 'models', minRole: 'writer' },
+  { id: 'cockpit', labelKey: 'mainTabs.cockpit', defaultLabel: 'Cockpit', keywords: 'cockpit operators fleet', icon: Rocket, group: 'models', minRole: 'owner' },
+  { id: 'appearance', labelKey: 'mainTabs.appearance', defaultLabel: 'Appearance', keywords: 'appearance theme dark light language', icon: Palette, group: 'personal', minRole: 'reader' },
+  { id: 'thisDevice', labelKey: 'mainTabs.thisDevice', defaultLabel: 'This device', keywords: 'this device theme send key voice shortcuts local', icon: Laptop, group: 'personal', minRole: 'reader' },
+  { id: 'notifications', labelKey: 'mainTabs.notifications', defaultLabel: 'Notifications', keywords: 'notifications alerts push', icon: Bell, group: 'personal', minRole: 'reader' },
+  { id: 'account', labelKey: 'mainTabs.account', defaultLabel: 'Account', keywords: 'account username role password identity', icon: User, group: 'access', minRole: 'reader' },
+  { id: 'git', labelKey: 'mainTabs.git', defaultLabel: 'Git', keywords: 'git github commits', icon: GitBranch, group: 'access', minRole: 'writer' },
+  { id: 'api', labelKey: 'mainTabs.apiTokens', defaultLabel: 'API & Tokens', keywords: 'api tokens auth keys', icon: KeyRound, group: 'access', minRole: 'reader' },
+  { id: 'remoteAccess', labelKey: 'mainTabs.remoteAccess', defaultLabel: 'Remote Access', keywords: 'remote access tunnel host network share', icon: Globe, group: 'access', minRole: 'owner' },
+  { id: 'sharedInstanceUsers', labelKey: 'mainTabs.sharedInstanceUsers', defaultLabel: 'Users & Roles', keywords: 'users roles accounts shared instance owner', icon: Users, group: 'access', minRole: 'owner' },
+  { id: 'browser', labelKey: 'mainTabs.browser', defaultLabel: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay, group: 'tools', minRole: 'owner' },
+  { id: 'tasks', labelKey: 'mainTabs.tasks', defaultLabel: 'Tasks', keywords: 'tasks taskmaster', icon: ListChecks, group: 'tools', minRole: 'writer' },
+  { id: 'plugins', labelKey: 'mainTabs.plugins', defaultLabel: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug, group: 'tools', minRole: 'owner' },
+  { id: 'about', labelKey: 'mainTabs.about', defaultLabel: 'About', keywords: 'about version info', icon: Info, group: 'system', minRole: 'reader' },
+  { id: 'diagnostics', labelKey: 'mainTabs.diagnostics', defaultLabel: 'Diagnostics', keywords: 'diagnostics logs health debug', icon: Activity, group: 'system', minRole: 'owner' },
 ];
 
 /** @returns true when `value` names one of the registered settings tabs. */
@@ -73,21 +95,20 @@ export function isSettingsMainTab(value: unknown): value is SettingsMainTab {
   return typeof value === 'string' && SETTINGS_MAIN_TABS.some((tab) => tab.id === value);
 }
 
+const ROLE_RANK: Record<SettingsTabRole, number> = { reader: 0, writer: 1, owner: 2 };
+
 /**
- * The tabs a principal may see: a Reader keeps only `readerAllowed` tabs, and an
- * owner-only tab is dropped unless the current principal can manage accounts.
- * This is visibility, never authorization — the server gate still refuses a write.
+ * The tabs a principal may see. Single-user mode sees the full registry (no roles
+ * apply). A shared-instance principal sees every tab whose `minRole` is at or below
+ * its own role; an unresolved role in shared-instance mode is treated as Reader
+ * (least privilege). This is visibility, never authorization — the server gate
+ * still refuses a write.
  */
-export function visibleSettingsTabs({
-  readOnly,
-  canManageAccounts,
-}: {
-  readOnly: boolean;
-  canManageAccounts: boolean;
-}): SettingsMainTabMeta[] {
-  if (readOnly) {
-    return SETTINGS_MAIN_TABS.filter((tab) => tab.readerAllowed);
+export function visibleSettingsTabs({ mode, role }: SettingsTabAccess): SettingsMainTabMeta[] {
+  if (mode !== 'shared-instance') {
+    return [...SETTINGS_MAIN_TABS];
   }
 
-  return SETTINGS_MAIN_TABS.filter((tab) => !tab.ownerOnly || canManageAccounts);
+  const rank = ROLE_RANK[role ?? 'reader'];
+  return SETTINGS_MAIN_TABS.filter((tab) => ROLE_RANK[tab.minRole] <= rank);
 }

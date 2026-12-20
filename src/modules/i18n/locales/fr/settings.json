@@ -923,5 +923,8 @@
       "resetPasswordTooShort": "Le nouveau mot de passe doit contenir au moins 6 caractères.",
       "resetPasswordMismatch": "Les nouveaux mots de passe ne correspondent pas."
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Accès en lecture seule : seuls les réglages Apparence, Cet appareil, Notifications, API et jetons, Compte et À propos sont disponibles."
   }
 }

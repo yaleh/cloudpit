@@ -1165,5 +1165,8 @@
       "resetPasswordTooShort": "Kata sandi baru minimal 6 karakter.",
       "resetPasswordMismatch": "Kata sandi baru tidak cocok."
     }
+  },
+  "sharedInstanceReader": {
+    "readOnlyNotice": "Akses hanya-baca: hanya pengaturan Tampilan, Perangkat ini, Notifikasi, API & token, Akun, dan Tentang yang tersedia."
   }
 }

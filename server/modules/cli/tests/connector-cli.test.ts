@@ -553,8 +553,13 @@ test('AC3: fake cloudflared starts with token in env, forwards registration, and
       assert.ok(!argvText.includes(INSTANCE_SECRET), 'instance secret must never reach argv');
     }
 
+    // The fake binary writes stdout then stderr; the connector redacts each chunk on its own
+    // 'data' tick, so wait for the redaction instead of racing the stdout line the test awaited.
+    const stderr = await waitFor('redacted connector stderr', () => {
+      const text = errors.join('\n');
+      return text.includes('[REDACTED]') ? text : null;
+    });
     const stdout = logs.join('\n');
-    const stderr = errors.join('\n');
     assert.ok(!stdout.includes(TUNNEL_TOKEN) && !stderr.includes(TUNNEL_TOKEN), 'raw token is redacted');
     assert.ok(!stdout.includes(INSTANCE_SECRET) && !stderr.includes(INSTANCE_SECRET));
     assert.match(stderr, /\[REDACTED\]/, 'the fake binary echoed the token and the connector redacted it');
