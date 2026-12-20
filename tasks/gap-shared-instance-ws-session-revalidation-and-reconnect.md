@@ -2,7 +2,7 @@
 id: gap-shared-instance-ws-session-revalidation-and-reconnect
 title: Recover shared-instance WebSockets after session lapse or transport loss
   without replaying sends
-status: todo
+status: ready
 labels:
   - gap
   - defect
