@@ -21,7 +21,10 @@
  *    first Writer's saved switches or draft scope, and the first still reads its own;
  *  · an unlisted shape beside each touched mount (`GET /api/taskmaster/tasks`,
  *    `GET /api/settings/notification-preferences/extra`) still reaches the mount's
- *    default-deny row and answers `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`.
+ *    default-deny row and answers `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`;
+ *  · the write-scope step-up binds the session user: a Writer posting the Owner's
+ *    username + valid password is refused 401 with no code, while the same body
+ *    with the Writer's own password succeeds (the body field is ignored).
  *
  * One file spawns its own stack (server + Vite) on kernel-assigned private ports, so it is
  * self-sufficient and coexists with the config's own webServer pair.
@@ -46,6 +49,12 @@ const VITE_BIN = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const PROVISION_SCRIPT = path.join(REPO_ROOT, 'scripts', 'shared-instance', 'provision-accounts.mjs');
 
 const PASSWORD = 'ui-rest-residuals-password';
+/**
+ * The Owner's password deliberately DIFFERS from every other account's: the
+ * cross-account step-up leg must submit an otherwise-valid credential that is
+ * not the session user's, which is only discriminable when the passwords differ.
+ */
+const OWNER_PASSWORD = 'ui-rest-residuals-owner-password';
 /** The state-changing scope this run ticks for the write-consent leg; the 3.0 wire spelling. */
 const WRITE_SCOPE = 'cloudpit:navigate';
 const CHILD_READY_TIMEOUT_MS = 120_000;
@@ -173,14 +182,19 @@ function childEnv(dataDir: string, overrides: Record<string, string>): Record<st
 }
 
 /** Signs one real browser context in through the shipped shared-instance login form. */
-async function signIn(browser: Browser, clientUrl: string, username: Role): Promise<{ context: BrowserContext; page: Page }> {
+async function signIn(
+  browser: Browser,
+  clientUrl: string,
+  username: Role,
+  password: string,
+): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(clientUrl, { waitUntil: 'domcontentloaded' });
   const form = page.getByTestId('shared-instance-login-form');
   await form.waitFor({ state: 'visible', timeout: CHILD_READY_TIMEOUT_MS });
   await page.locator('#username').fill(username);
-  await page.locator('#password').fill(PASSWORD);
+  await page.locator('#password').fill(password);
   const answered = page.waitForResponse(
     (response) => response.url().includes('/api/shared-instance/login')
       && response.request().method() === 'POST',
@@ -284,28 +298,34 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
     fs.mkdirSync(path.join(dataDir, 'home'), { recursive: true });
 
     // 1. Provision the four local accounts through the SHIPPED account service.
-    const provision = await new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
-      const child = spawn(
-        process.execPath,
-        [
-          PROVISION_SCRIPT,
-          '--database', dbPath,
-          '--password', PASSWORD,
-          '--account', 'owner:owner',
-          '--account', 'writer:writer-a',
-          '--account', 'writer:writer-b',
-          '--account', 'reader:reader',
-        ],
-        { cwd: REPO_ROOT, env: childEnv(dataDir, {}), stdio: ['ignore', 'pipe', 'pipe'] },
-      );
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (chunk) => { stdout += String(chunk); });
-      child.stderr.on('data', (chunk) => { stderr += String(chunk); });
-      child.once('close', (status) => resolve({ status, stdout, stderr }));
-    });
-    logs.provision = `${provision.stdout}\n${provision.stderr}`;
-    expect(provision.status, `provision-accounts failed:\n${logs.provision.split('\n').slice(-20).join('\n')}`).toBe(0);
+    //    The Owner gets a DIFFERENT password so the cross-account step-up leg can
+    //    submit an otherwise-valid credential that is not the Writer's own.
+    const provision = (
+      password: string,
+      accounts: string[],
+    ): Promise<{ status: number | null; stdout: string; stderr: string }> =>
+      new Promise((resolve) => {
+        const child = spawn(
+          process.execPath,
+          [
+            PROVISION_SCRIPT,
+            '--database', dbPath,
+            '--password', password,
+            ...accounts.flatMap((account) => ['--account', account]),
+          ],
+          { cwd: REPO_ROOT, env: childEnv(dataDir, {}), stdio: ['ignore', 'pipe', 'pipe'] },
+        );
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk) => { stdout += String(chunk); });
+        child.stderr.on('data', (chunk) => { stderr += String(chunk); });
+        child.once('close', (status) => resolve({ status, stdout, stderr }));
+      });
+    const ownerProvision = await provision(OWNER_PASSWORD, ['owner:owner']);
+    const othersProvision = await provision(PASSWORD, ['writer:writer-a', 'writer:writer-b', 'reader:reader']);
+    logs.provision = `${ownerProvision.stdout}\n${ownerProvision.stderr}\n${othersProvision.stdout}\n${othersProvision.stderr}`;
+    expect(ownerProvision.status, `provision-accounts (owner) failed:\n${logs.provision.split('\n').slice(-20).join('\n')}`).toBe(0);
+    expect(othersProvision.status, `provision-accounts (writers/reader) failed:\n${logs.provision.split('\n').slice(-20).join('\n')}`).toBe(0);
 
     // 2. Boot the SHIPPED server composition in shared-instance mode.
     const serverLog: string[] = [];
@@ -354,7 +374,7 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
 
     // 4. Four real sessions sign in through the shipped form.
     for (const role of ['owner', 'writer-a', 'writer-b', 'reader'] as const) {
-      sessions[role] = await signIn(browser, clientUrl, role);
+      sessions[role] = await signIn(browser, clientUrl, role, role === 'owner' ? OWNER_PASSWORD : PASSWORD);
     }
 
     // 5. For every role, the five observed calls must be HANDLED — never the gate's
@@ -499,13 +519,14 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
     expect(clientId.length, 'DCR returned a client id').toBeGreaterThan(0);
 
     const codeVerifier = base64url(crypto.randomBytes(32));
+    const codeChallenge = base64url(crypto.createHash('sha256').update(codeVerifier).digest());
     const state = 'shared-instance-consent-state';
     const authorizeQuery = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: 'code',
       state,
-      code_challenge: base64url(crypto.createHash('sha256').update(codeVerifier).digest()),
+      code_challenge: codeChallenge,
       code_challenge_method: 'S256',
     }).toString();
 
@@ -620,6 +641,50 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
     expect(emptyPasswordBody).toContain('invalid_credentials');
     expect(countAuthorizationCodes(), 'a refused confirmation mints no code').toBe(codesBefore);
 
+    // (AC3) The step-up binds the SESSION user. The Writer submits the Owner's
+    // username plus the Owner's otherwise-valid password: refused 401, no code.
+    // The same Writer posting the same `username` with its OWN password succeeds —
+    // proving the body field is ignored rather than authoritative. Real HTTP
+    // against the shipped shared-instance server; the Writer's own cookie + tab
+    // CSRF are the ones the shipped request helper uses. `provider.authorize`
+    // inserts the code row, so a zero row delta is zero authorize calls.
+    const postWriteDecision = async (
+      credentials: { username: string; password: string },
+    ): Promise<{ status: number; text: string }> => {
+      const response = await fetch(`${serverUrl}/api/oauth/authorize/decision`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: writerCookie,
+          ...(writerCsrf === null ? {} : { 'x-csrf-token': writerCsrf }),
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          state,
+          action: 'allow',
+          scopes: [WRITE_SCOPE],
+          code_challenge: codeChallenge,
+          code_challenge_method: 'S256',
+          ...credentials,
+        }),
+      });
+      return { status: response.status, text: await response.text() };
+    };
+
+    const crossCodesBefore = countAuthorizationCodes();
+    const crossAccount = await postWriteDecision({ username: 'owner', password: OWNER_PASSWORD });
+    const crossCodeRows = countAuthorizationCodes() - crossCodesBefore;
+    expect(crossAccount.status, "the Owner's valid password under the Writer's session must be refused").toBe(401);
+    expect(crossAccount.text).toContain('invalid_credentials');
+    expect(crossCodeRows, 'a refused cross-account step-up mints no authorization code').toBe(0);
+
+    const ownCodesBefore = countAuthorizationCodes();
+    const ownWrite = await postWriteDecision({ username: 'owner', password: PASSWORD });
+    const ownCodeRows = countAuthorizationCodes() - ownCodesBefore;
+    expect(ownWrite.status, "the Writer's own password under the same body must be admitted").toBe(200);
+    expect(ownCodeRows, 'the admitted Writer step-up mints exactly one authorization code').toBe(1);
+
     // (AC4) None of these paths was ever refused as UNCLASSIFIED in the server log.
     const unclassified = logs.server
       .split('\n')
@@ -640,6 +705,21 @@ test('the five observed shared-instance UI REST shapes are handled without UNCLA
       emptyPasswordStatus: emptyPassword.status,
       authorizationCodesDelta: countAuthorizationCodes() - codesBefore,
       unclassifiedLines: unclassified,
+    };
+
+    // (AC3) Cross-account step-up readings. `authorizeCalls` is the code-row delta:
+    // the provider inserts a row only from an admitted `authorize`, and a refused
+    // identity never reaches it.
+    readings.stepUp = {
+      crossAccountStatus: crossAccount.status,
+      crossAccountAuthorizeCalls: crossCodeRows,
+      crossAccountCodeRowsDelta: crossCodeRows,
+      ownPasswordStatus: ownWrite.status,
+      ownAuthorizeCalls: ownCodeRows,
+      ownCodeRowsDelta: ownCodeRows,
+      submittedBodyUsername: 'owner',
+      ownerPasswordDistinct: OWNER_PASSWORD !== PASSWORD,
+      writerUserId,
     };
 
     readings.perRole = perRole;

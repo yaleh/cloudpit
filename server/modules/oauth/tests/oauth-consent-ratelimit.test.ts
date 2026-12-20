@@ -48,6 +48,10 @@
  * Legs (a)–(e) POST a state-changing scope (`cloudcli:session:send`) so they
  * exercise the password branch this file is about; a read-only body would now
  * bypass it entirely and never reach the limiter.
+ *
+ * gap-shared-instance-consent-step-up-binds-session-user adds the identity leg:
+ * the step-up verifies ONLY the session user — a body-selected `username` is
+ * ignored, and a verifier that resolves a different account is a 401 with no code.
  */
 
 import assert from 'node:assert/strict';
@@ -78,7 +82,7 @@ const MAX_ATTEMPTS = 10;
 /** An arbitrary fixed epoch the injected clock starts at. */
 const START_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 const CORRECT_PASSWORD = 'correct-horse';
-/** The signed-in principal the harness attaches; the route reads its username as the fallback. */
+/** The signed-in principal the harness attaches; the route verifies this username. */
 const OWNER = 'owner';
 
 /** The fake client row the consent routes validate the request against. */
@@ -106,19 +110,35 @@ type Harness = {
   authorizeCalls: () => number;
   /** Advances the injected clock; the criterion never sleeps real time. */
   advance: (deltaMs: number) => void;
+  /** Every credential the fake verifier was asked to check, in call order. */
+  observed: () => Array<{ username: string; password: string }>;
+};
+
+/** Per-test overrides of the two seams the identity legs need to vary. */
+type HarnessSeams = {
+  /** The credential check the route injects; defaults to {@link verifyCredentials}. */
+  verifier?: CredentialVerifier;
+  /** The signed-in principal `req.user` carries; defaults to user 1 named {@link OWNER}. */
+  sessionUser?: { id: number; username: string };
 };
 
 /**
  * Runs `run` against a freshly mounted consent JSON API on a bare app, over real
  * HTTP. `trustProxy` is injected into the limiter directly — never read from the
- * ambient environment — so the unproxied legs are deterministic.
+ * ambient environment — so the unproxied legs are deterministic. Every credential
+ * the verifier is handed is recorded first, so a leg can read the exact username
+ * the route chose.
  */
 async function withRateLimitServer(
   trustProxy: boolean,
-  run: (harness: Harness) => Promise<void>
+  run: (harness: Harness) => Promise<void>,
+  seams: HarnessSeams = {}
 ): Promise<void> {
   let nowMs = START_MS;
   let authorizeCount = 0;
+  const observed: Array<{ username: string; password: string }> = [];
+  const verifier = seams.verifier ?? verifyCredentials;
+  const sessionUser = seams.sessionUser ?? { id: 1, username: OWNER };
   const provider = {
     authorize: (): { ok: true; code: string } => {
       authorizeCount += 1;
@@ -128,12 +148,9 @@ async function withRateLimitServer(
 
   const app = express();
   // The JWT middleware is out of scope here (AC-268's leg covers it); the route
-  // only needs `req.user` for the username fallback, so a pass-through stands in.
+  // needs `req.user` as the ONLY identity a step-up may verify, so this stands in.
   app.use((req, _res, next) => {
-    (req as express.Request & { user?: { id: number; username: string } }).user = {
-      id: 1,
-      username: OWNER,
-    };
+    (req as express.Request & { user?: { id: number; username: string } }).user = sessionUser;
     next();
   });
   app.use(
@@ -141,7 +158,10 @@ async function withRateLimitServer(
     createOAuthAuthorizeApiRouter({
       provider,
       clients,
-      verifyCredentials,
+      verifyCredentials: async (username, password) => {
+        observed.push({ username, password });
+        return verifier(username, password);
+      },
       rateLimiter: createConsentPasswordRateLimiter({
         now: () => new Date(nowMs),
         windowMs: WINDOW_MS,
@@ -161,6 +181,7 @@ async function withRateLimitServer(
       advance: (deltaMs: number) => {
         nowMs += deltaMs;
       },
+      observed: () => observed,
     });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -198,6 +219,59 @@ async function postDecision(
 }
 
 const WRONG = 'wrong-horse';
+
+/**
+ * gap-shared-instance-consent-step-up-binds-session-user: the write-scope step-up
+ * authenticates the SESSION user only. A body-selected `username` must never pick
+ * the verified account, and a verifier that resolves a DIFFERENT account (even
+ * from valid credentials) must be refused before any code is minted. The session
+ * is user 1 named `writer-a`; the fake verifier maps one password to that user and
+ * another to user 2, modelling "the Owner's otherwise-valid credentials".
+ */
+test('(identity) the step-up verifies the session user only: body.username is ignored, another account is refused', async () => {
+  const SESSION_USER = { id: 1, username: 'writer-a' };
+  const OWNER_PASSWORD = 'owner-valid-password';
+  const OWN_PASSWORD = 'writer-valid-password';
+  const verifier: CredentialVerifier = async (_username, password) => {
+    if (password === OWN_PASSWORD) return { ok: true, userId: SESSION_USER.id };
+    if (password === OWNER_PASSWORD) return { ok: true, userId: 2 };
+    return { ok: false };
+  };
+  await withRateLimitServer(false, async (harness) => {
+    // Another account's valid credential, submitted under the owner's name.
+    const mixed = await postDecision(harness, OWNER_PASSWORD, {}, {
+      scopes: [WRITE_SCOPE],
+      extraBody: { username: 'owner' },
+    });
+    const afterMixed = harness.authorizeCalls();
+    // The session user's own credential.
+    const own = await postDecision(harness, OWN_PASSWORD, {}, { scopes: [WRITE_SCOPE] });
+    // A body-selected username paired with the session user's own password.
+    const dressed = await postDecision(harness, OWN_PASSWORD, {}, {
+      scopes: [WRITE_SCOPE],
+      extraBody: { username: 'owner' },
+    });
+    const beforeEmpty = harness.observed().length;
+    const empty = await postDecision(harness, '', {}, { scopes: [WRITE_SCOPE] });
+    const usernames = harness.observed().map((entry) => entry.username);
+    console.log(
+      `(identity) mixed(owner creds)=${mixed.status}; own=${own.status}; body.username=owner + own password=${dressed.status}; `
+      + `empty=${empty.status}; verifier saw usernames=${JSON.stringify(usernames)}; authorizeCalls=${harness.authorizeCalls()}`
+    );
+    assert.equal(mixed.status, 401, "another account's valid credential must be refused");
+    assert.equal(afterMixed, 0, 'a refused identity must not mint a code');
+    assert.equal(own.status, 200, "the session user's own credential must be admitted");
+    assert.ok(own.redirectTo !== null, 'the admitted step-up must hand back a redirectTo');
+    assert.equal(dressed.status, 200, 'body.username must not change which account is verified');
+    assert.equal(harness.observed().length, beforeEmpty, 'an empty password must not reach the verifier');
+    assert.ok(
+      usernames.every((name) => name === SESSION_USER.username),
+      `the verifier must only ever receive the session username, saw ${JSON.stringify(usernames)}`
+    );
+    assert.equal(harness.authorizeCalls(), 2, 'exactly the two own-credential allows mint a code');
+    assert.equal(empty.status, 401, 'an absent password is a failed confirmation');
+  }, { verifier, sessionUser: SESSION_USER });
+});
 
 test('(a)+(b) ten failures block the source; the eleventh is 429 even with the right password; the next window admits it', async () => {
   await withRateLimitServer(false, async (harness) => {
