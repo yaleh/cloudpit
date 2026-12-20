@@ -83,16 +83,10 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     unsubscribe: pushUnsubscribe,
   } = useWebPush();
 
-  // The one role-aware policy: a deep link (or a persisted tab) outside this principal's
-  // visible set is clamped to the first visible tab. Deriving it in the same render — not
-  // in an effect — means a hidden tab's component never mounts, so its data hooks never
-  // fire a request the role is not authorized for.
-  const visibleTabs = useMemo(
-    () => visibleSettingsTabs(access),
-    [access.mode, access.role],
-  );
-  const visibleTabIds = useMemo(() => new Set(visibleTabs.map((tab) => tab.id)), [visibleTabs]);
-  const effectiveTab = visibleTabIds.has(activeTab) ? activeTab : (visibleTabs[0]?.id ?? 'agents');
+  // The one role-aware policy: a deep link (or persisted tab) outside this principal's visible
+  // set clamps to the first visible tab, derived in-render so a hidden tab's hooks never mount.
+  const visibleTabs = useMemo(() => visibleSettingsTabs(access), [access.mode, access.role]);
+  const effectiveTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : (visibleTabs[0]?.id ?? 'agents');
 
   useEffect(() => {
     if (effectiveTab !== activeTab) {
