@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "task": "gap-shared-instance-headless-browser-session",
-  "generatedAt": "2026-12-20T10:57:34.032Z",
-  "buildSha": "a350457a5d9568f08a29e35fc6c51c83d1db1ec8",
+  "generatedAt": "2026-12-20T11:49:18.054Z",
+  "buildSha": "0e2f00b6b400c4fdb6cc674dd472ee0e47afe816",
   "probe": "isolated-headless-mcp",
   "database": {
     "throwaway": true,
@@ -112,7 +112,7 @@
         "wsOpened": false,
         "unusedGrantExchange": 401
       },
-      "grantExpiresAt": 1797765145351
+      "grantExpiresAt": 1797768249393
     },
     {
       "session": {
@@ -161,7 +161,7 @@
         "writeStatus": 403,
         "wsFrameCode": "AUTHORIZATION_DENIED"
       },
-      "grantExpiresAt": 1797765148867
+      "grantExpiresAt": 1797768252982
     },
     {
       "session": {
@@ -206,7 +206,7 @@
         "frameCode": null
       },
       "role": "owner",
-      "grantExpiresAt": 1797765152282
+      "grantExpiresAt": 1797768256295
     }
   ],
   "grants": {

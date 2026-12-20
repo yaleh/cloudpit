@@ -191,7 +191,9 @@ export const OPERATION_CATALOG: Readonly<Record<string, OperationDefinition>> = 
 
 /** Capabilities each role holds; Reader derives from READER_WHITELIST + own-account writes. */
 function defineRoleCapabilities(): Readonly<Record<Role, readonly Capability[]>> {
-  const reader: Capability[] = [...selfServiceCapabilities()];
+  // The self-service table lists two operations behind ONE capability; a role holds the
+  // capability set, so repeated contributions collapse instead of appearing twice.
+  const reader: Capability[] = [...new Set(selfServiceCapabilities())];
   for (const entry of Object.values(READER_WHITELIST)) {
     if (!reader.includes(entry.capability)) reader.push(entry.capability);
   }

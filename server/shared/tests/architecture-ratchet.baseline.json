@@ -194,7 +194,7 @@
   "lineBudget": {
     "newFileLimit": 260,
     "burnDownPerRound": 1000,
-    "totalLines": 312783,
+    "totalLines": 312782,
     "grandfathered": {
       "server/http-routes-wiring.ts": 436,
       "server/knowledge-facts-wiring.ts": 842,
@@ -239,7 +239,7 @@
       "server/modules/database/repositories/sessions/projects.db.ts": 275,
       "server/modules/database/repositories/sessions/session-binding.db.ts": 693,
       "server/modules/database/repositories/sessions/sessions.db.ts": 1764,
-      "server/modules/database/schema.ts": 767,
+      "server/modules/database/schema.ts": 766,
       "server/modules/debug-agent/debug-agent.engine.ts": 1090,
       "server/modules/debug-agent/debug-agent.host-driver.ts": 929,
       "server/modules/debug-agent/debug-agent.provider.ts": 912,
