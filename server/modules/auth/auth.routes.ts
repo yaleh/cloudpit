@@ -8,6 +8,7 @@ import type { Principal } from './shared-instance/contract.js';
 import type { createAccountService } from './shared-instance/accounts.js';
 import type { PasswordChangeService } from './shared-instance/password-change.service.js';
 import type { createSessionService } from './shared-instance/sessions.js';
+import { buildSessionBootstrap } from './shared-instance/session-bootstrap.js';
 import { SHARED_SESSION_COOKIE, clearSessionCookie, parseCookies } from './shared-instance/sessions.js';
 import type { createTokenService } from './shared-instance/tokens.js';
 import { createSharedInstanceBrowserSessionRouter } from './shared-instance-browser-session.routes.js';
@@ -178,7 +179,9 @@ export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRoute
   }));
 
   router.get('/shared-instance/session', auth.authenticate, handle((req, res) => {
-    res.json({ success: true, principal: req.sharedInstancePrincipal });
+    const principal = req.sharedInstancePrincipal as Principal;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(buildSessionBootstrap(principal, req.sharedInstanceCsrf ?? null, accounts.getAccount(Number(principal.userId))));
   }));
 
   // ── short-lived browser-session handoff (gap-shared-instance-headless-browser-session) ──

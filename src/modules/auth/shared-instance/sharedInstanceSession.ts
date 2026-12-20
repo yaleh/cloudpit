@@ -157,20 +157,15 @@ export function useSharedInstanceSession(options: {
     void (async () => {
       const result = await detectSharedInstanceSession();
       if (cancelled) return;
-      if (result === 'single-user') {
-        setMode(false);
-        return;
-      }
-      setMode(true);
-      if (result === 'shared-authenticated') {
-        const identity = readStoredSharedIdentity();
-        const storedCsrf = readSessionValue(SHARED_INSTANCE_CSRF_STORAGE_KEY);
-        // A cookie from another tab has no matching per-tab CSRF copy. Asking for the
-        // password again is the honest state: without the token no unsafe action can
-        // pass the server's CSRF check.
-        if (identity !== null && storedCsrf !== null) {
-          adopt(identity, storedCsrf);
-        }
+      setMode(result.kind !== 'single-user');
+      if (result.kind === 'authenticated') {
+        // The server re-issued this cookie's public identity and CSRF token, so a tab
+        // that lost sessionStorage (a new tab, an evicted mobile tab, a reload) adopts
+        // the session without the password. An older server omits the bootstrap; this
+        // tab's own copies are then the fallback.
+        const identity = result.bootstrap ?? readStoredSharedIdentity();
+        const storedCsrf = result.bootstrap?.csrfToken ?? readSessionValue(SHARED_INSTANCE_CSRF_STORAGE_KEY);
+        if (identity !== null && storedCsrf !== null) adopt(identity, storedCsrf);
       }
     })();
     return () => {

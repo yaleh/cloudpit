@@ -32,6 +32,12 @@ import { createSessionStore, type SessionStore } from '@/modules/chat-session/st
 import { subscribeTargetFor } from '@/modules/chat-session/utils/session/delivery/replayCursor';
 import { createSessionFrameIngest } from '@/modules/chat-session/store/workspace/sessionWorkspaceFrames';
 import { createSessionStreamBuffers } from '@/modules/chat-session/store/workspace/sessionWorkspaceStreams';
+import {
+  createTranscriptSourceAccessLedger,
+  type TranscriptSourceApplication,
+  type TranscriptSourceEntry,
+  type TranscriptSourcePageInput,
+} from '@/modules/chat-session/store/core/sessionSourceAccess';
 
 type Ref<T> = { current: T };
 
@@ -86,6 +92,17 @@ export type SessionWorkspace = SessionStore & {
   ingestFrame(event: ServerEvent): boolean;
   /** The transcript reading; a viewport command can never change its identity. */
   getTranscriptSnapshot(sessionId: string): NormalizedMessage[];
+  /**
+   * Opens a source read chain for this session (first open / explicit retry).
+   * A response is only applied while its chain is still the newest one.
+   */
+  beginSourceRead(sessionId: string): number;
+  /** A reload / reactivation re-read; the rows on screen survive until it lands. */
+  reloadSourceRead(sessionId: string): number;
+  /** Applies one history page's source reading + rows; stale chains are refused. */
+  acceptSourcePage(sessionId: string, chain: number, page: TranscriptSourcePageInput): TranscriptSourceApplication;
+  /** The pane's current source reading + the rows it must keep, or null. */
+  getSourceAccess(sessionId: string): TranscriptSourceEntry | null;
   bindRuntime(runtime: SessionWorkspaceRuntime): void;
 };
 
@@ -147,6 +164,12 @@ export function createSessionWorkspace(options: { store?: SessionStore } = {}): 
   // ── live stream buffers: one bucket per session (and per block) ────────────
   const streams = createSessionStreamBuffers(store);
   const flushStreams = (sessionId?: string) => streams.flush(sessionId);
+
+  // ── transcript source access: the pane's availability reading ──────────────
+  // The page's `sourceAvailability` decides whether an empty page is a success
+  // and whether a failed refresh may replace what the reader is looking at. The
+  // ledger owns that rule; the viewport owner stays the only scroll writer.
+  const sourceAccess = createTranscriptSourceAccessLedger();
 
   // ── the one app-scoped connection ─────────────────────────────────────────
   const frameListeners = new Set<SessionWorkspaceFrameListener>();
@@ -215,6 +238,11 @@ export function createSessionWorkspace(options: { store?: SessionStore } = {}): 
     },
     ingestFrame,
     getTranscriptSnapshot: (sessionId: string) => store.getMessages(sessionId),
+    beginSourceRead: (sessionId: string) => sourceAccess.begin(sessionId),
+    reloadSourceRead: (sessionId: string) => sourceAccess.reload(sessionId),
+    acceptSourcePage: (sessionId: string, chain: number, page: TranscriptSourcePageInput) =>
+      sourceAccess.accept(sessionId, chain, page),
+    getSourceAccess: (sessionId: string) => sourceAccess.get(sessionId),
     bindRuntime: (next: SessionWorkspaceRuntime) => {
       runtime = next;
       streams.bindSinks({
