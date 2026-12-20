@@ -57,14 +57,16 @@ Commands, all exit 0 at `d8a76b711`:
 - `npm run typecheck`.
 - `git diff --check`.
 
+### Ratchet repair (after developing merge, 2026-12-20)
+
+The first fan-in ran `server/shared/tests/architecture-ratchet.test.ts` against the branch and red on the 260-line new-file ceiling for two non-grandfathered files: `contract.ts` 264 and `rest-inventory.ts` 270. This round compacted the `Row` tuple type and the `compile()` row mapper (`rest-inventory.ts` 270→258) and folded the `notificationPreferences.write` entry comment plus the `OPERATION_CATALOG` assignment (`contract.ts` 264→260). No behaviour change: routes, operations and capability checks are identical.
+
+- `npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts` → 10 pass / 0 fail (post-merge re-run).
+- focused shared-instance tests → 35 pass / 0 fail.
+- `npm run typecheck` → exit 0.
+- `git diff --check` → exit 0.
+- `registry-bare-filename-scan --check` → exit 1 with `known-sample supervisor-bus-identity.sh not found by scan`; this is the scanner's own delta canary, absent on this non-quay-shaped tree (no `plugin/scripts/quay-deliver.ts` carrier). Pre-existing/environmental; fan-in records `dead-set-check: not-applicable`.
+
 ## ADR-007 dark-axis record
 
 该轴仍暗,理由:本任务只给现有 REST 库存补分类行与一个窄写操作，未新增模块或依赖边，架构图未重跑。
-
-## Blocker
-
-**2026-12-20T10:10:13.582Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet.test.ts:   AssertionError [ERR_ASSERTION]: ratchet: lineBudget server/modules/auth/shared-instance/contract.ts 基线外→264 — 新文件不得超过 260 行 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：d719bdf2-38ca-4e30-9c8a-5779ad228c0e
