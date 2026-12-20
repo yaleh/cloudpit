@@ -143,19 +143,20 @@ export function resolveTranscriptSourceAvailability(
 ): TranscriptSourceAvailability {
   const { identity, capability, file, read, running, stale } = reading;
 
-  if (capability === 'missing') {
-    return availability(reading, 'unavailable', [{
-      category: 'provider-capability-missing',
-      code: 'capability-missing',
-      detail: `provider "${identity.provider}" exposes no transcript history capability`,
-    }]);
-  }
-
+  // No source bound yet — "unknown", not "the provider cannot read a transcript".
   if (identity.providerSessionId === null) {
     return availability(reading, 'unknown', [{
       category: 'transcript-not-bound',
       code: 'not-bound',
       detail: 'the app session has no provider session bound yet',
+    }]);
+  }
+
+  if (capability === 'missing') {
+    return availability(reading, 'unavailable', [{
+      category: 'provider-capability-missing',
+      code: 'capability-missing',
+      detail: `provider "${identity.provider}" exposes no transcript history capability`,
     }]);
   }
 
