@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-ui-rest-access
 title: Classify active shared-instance UI REST routes instead of default-denying them
-status: todo
+status: ready
 labels:
   - gap
   - defect
