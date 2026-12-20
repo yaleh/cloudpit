@@ -200,6 +200,21 @@ export {
   ENGINEERING_CASE_STATES,
   ENGINEERING_CASE_SUMMARY_MAX_CHARS,
 } from './core/index.js';
+// consumer: the benchmark and any read surface that queries the case index (GOAL-073 / AC-556).
+// Deterministic exact/prefix/substring + structured filters; every hit carries its source refs,
+// evidence refs and CURRENT source availability, and only a currently-readable, evidenced case
+// can report `verified`.
+export { createEngineeringCaseIndex } from './engineering-cases.js';
+export { ENGINEERING_CASE_QUERY_MODES, queryEngineeringCases } from './engineering-case-query.js';
+export type {
+  EngineeringCaseQuery,
+  EngineeringCaseQueryContext,
+  EngineeringCaseQueryHit,
+  EngineeringCaseQueryMode,
+  EngineeringCaseQueryVerification,
+  EngineeringCaseSourceAvailability,
+  EngineeringCaseSourceReading,
+} from './engineering-case-query.js';
 export type {
   EngineeringCase,
   EngineeringCaseDraft,

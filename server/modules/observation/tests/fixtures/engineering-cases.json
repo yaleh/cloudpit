@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "fixture": "engineering-cases-sanitized",
+  "note": "Sanitized structured case SOURCES and three retrieval scenarios ingested through the production engineering case index. No provider transcript, message body, credential or machine-local path is stored: every entry is a bounded structured summary plus source/evidence ADDRESSES.",
+  "observedAt": 1797000000000,
+  "sources": [
+    {
+      "source": { "kind": "quay-task", "ref": "gap-durable-command-receipt" },
+      "kind": "verified_solution",
+      "title": "Durable command receipt control wiring",
+      "revision": "task:done:1797000000000",
+      "observedAt": 1797000000000,
+      "availability": "available",
+      "summary": { "taskId": "gap-durable-command-receipt", "status": "done", "labels": ["control", "durable", "receipt"], "goalAc": "AC-512" },
+      "evidenceRefs": [{ "kind": "task", "ref": "gap-durable-command-receipt" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-transcript-source-access" },
+      "kind": "verified_solution",
+      "title": "Transcript source access regression",
+      "revision": "task:done:1797000000100",
+      "observedAt": 1797000000100,
+      "availability": "available",
+      "summary": { "taskId": "gap-transcript-source-access", "status": "done", "labels": ["access", "source", "transcript"], "goalAc": "AC-520" },
+      "evidenceRefs": [{ "kind": "task", "ref": "gap-transcript-source-access" }]
+    },
+    {
+      "source": { "kind": "observation", "ref": "cloudpit://session/transcript-fixture" },
+      "kind": "verified_solution",
+      "title": "Transcript browsing acceptance run",
+      "revision": "observation:3",
+      "observedAt": 1797000000200,
+      "availability": "available",
+      "summary": {
+        "activity": "idle",
+        "turnCount": 3,
+        "changedFiles": ["src/modules/chat-session/Transcript.tsx"],
+        "commands": ["npm run test:client"],
+        "tests": { "state": "evaluated", "passed": 12, "failed": 0 },
+        "askingYou": { "isAsking": false }
+      },
+      "evidenceRefs": [{ "kind": "observation", "ref": "cloudpit://session/transcript-fixture" }]
+    },
+    {
+      "source": { "kind": "goal", "ref": "GOAL-061" },
+      "kind": "engineering_decision",
+      "title": "Task-history replayable snapshot",
+      "revision": "goal:achieved:1797000000300",
+      "observedAt": 1797000000300,
+      "availability": "available",
+      "summary": { "goalId": "GOAL-061", "status": "achieved" },
+      "evidenceRefs": [{ "kind": "goal", "ref": "GOAL-061" }]
+    },
+    {
+      "source": { "kind": "goal", "ref": "GOAL-073" },
+      "kind": "engineering_decision",
+      "title": "Engineering case index query and benchmark",
+      "revision": "goal:active:1797000000400",
+      "observedAt": 1797000000400,
+      "availability": "available",
+      "summary": { "goalId": "GOAL-073", "status": "active" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-embedding-case-index" },
+      "kind": "failed_experiment",
+      "title": "Embedding-backed case index experiment",
+      "revision": "task:needs-human:1797000000500",
+      "observedAt": 1797000000500,
+      "availability": "available",
+      "summary": { "taskId": "gap-embedding-case-index", "status": "needs-human", "labels": ["case-index", "embedding"], "goalAc": "AC-556", "reason": "vector index is not reproducible from a committed fixture" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-case-query-large-ui" },
+      "kind": "failed_experiment",
+      "title": "Engineering case retrieval large UI experiment",
+      "revision": "task:exited-not-landed:1797000000600",
+      "observedAt": 1797000000600,
+      "availability": "available",
+      "summary": { "taskId": "gap-case-query-large-ui", "status": "exited-not-landed", "labels": ["retrieval", "ui"], "goalAc": "AC-556" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "knowledge-fact", "ref": "sessions.db#ask#1" },
+      "kind": "engineering_decision",
+      "title": "Goal evidence trace across session, commit and test",
+      "revision": "knowledge-fact:1797000000700",
+      "observedAt": 1797000000700,
+      "availability": "available",
+      "summary": {
+        "goalId": "GOAL-073",
+        "commit": "bd89496fa",
+        "tests": "server/modules/observation/tests/engineering-case-query.test.ts",
+        "session": "cloudpit://session/transcript-fixture",
+        "status": "recorded"
+      },
+      "evidenceRefs": [
+        { "kind": "commit", "ref": "bd89496fa" },
+        { "kind": "test", "ref": "server/modules/observation/tests/engineering-case-query.test.ts" },
+        { "kind": "observation", "ref": "cloudpit://session/transcript-fixture" },
+        { "kind": "goal", "ref": "GOAL-073" }
+      ]
+    },
+    {
+      "source": { "kind": "observation", "ref": "cloudpit://session/unreadable" },
+      "kind": "engineering_decision",
+      "title": "Unreadable transcript source",
+      "revision": "observation:0",
+      "observedAt": 1797000000800,
+      "availability": "read-error",
+      "readErrors": [{ "source": "transcript", "message": "EACCES reading the provider transcript" }],
+      "summary": { "activity": "unknown" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "commit", "ref": "bd89496fa" },
+      "kind": "verified_solution",
+      "title": "Merged develop into author for the engineering case query",
+      "revision": "commit:bd89496fa",
+      "observedAt": 1797000000900,
+      "availability": "available",
+      "summary": { "commit": "bd89496fa", "subject": "Merge branch develop into author" },
+      "evidenceRefs": [{ "kind": "commit", "ref": "bd89496fa" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-suite-home-isolation" },
+      "kind": "verified_solution",
+      "title": "Suite home isolation compatibility",
+      "revision": "task:done:1797000001000",
+      "observedAt": 1797000001000,
+      "availability": "available",
+      "summary": { "taskId": "gap-suite-home-isolation", "status": "done", "labels": ["home", "isolation", "suite"], "goalAc": "AC-530" },
+      "evidenceRefs": [{ "kind": "task", "ref": "gap-suite-home-isolation" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-voice-validation-scoring" },
+      "kind": "failed_experiment",
+      "title": "Voice validation scoring experiment",
+      "revision": "task:needs-human:1797000001100",
+      "observedAt": 1797000001100,
+      "availability": "available",
+      "summary": { "taskId": "gap-voice-validation-scoring", "status": "needs-human", "labels": ["scoring", "voice"], "goalAc": "AC-540" },
+      "evidenceRefs": []
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "historical_verified_solution",
+      "queries": [
+        { "id": "q-historical-substring", "k": 3, "query": { "text": "durable command receipt", "mode": "substring", "kind": "verified_solution" }, "expectedSources": ["quay-task:gap-durable-command-receipt"] },
+        { "id": "q-historical-prefix", "k": 3, "query": { "text": "Transcript browsing", "mode": "prefix", "kind": "verified_solution" }, "expectedSources": ["observation:cloudpit://session/transcript-fixture"] },
+        { "id": "q-historical-exact", "k": 2, "query": { "text": "Transcript source access regression", "mode": "exact", "kind": "verified_solution" }, "expectedSources": ["quay-task:gap-transcript-source-access"] }
+      ]
+    },
+    {
+      "scenario": "goal_evidence_trace",
+      "queries": [
+        { "id": "q-goal-id", "k": 5, "query": { "goal": "GOAL-073" }, "expectedSources": ["goal:GOAL-073", "knowledge-fact:sessions.db#ask#1"] },
+        { "id": "q-goal-ac", "k": 5, "query": { "goal": "AC-556" }, "expectedSources": ["quay-task:gap-embedding-case-index", "quay-task:gap-case-query-large-ui"] },
+        { "id": "q-commit", "k": 5, "query": { "commit": "bd89496fa" }, "expectedSources": ["commit:bd89496fa", "knowledge-fact:sessions.db#ask#1"] },
+        { "id": "q-session-source", "k": 3, "query": { "source": "observation:cloudpit://session/transcript-fixture" }, "expectedSources": ["observation:cloudpit://session/transcript-fixture"] },
+        { "id": "q-unreadable-source", "k": 5, "query": { "text": "unreadable transcript", "mode": "substring" }, "expectedSources": ["observation:cloudpit://session/unreadable"] }
+      ]
+    },
+    {
+      "scenario": "failed_experiment_dedup",
+      "queries": [
+        { "id": "q-dedup-embedding", "k": 3, "query": { "text": "case index", "mode": "substring", "kind": "failed_experiment" }, "expectedSources": ["quay-task:gap-embedding-case-index"] },
+        { "id": "q-dedup-all-failed", "k": 5, "query": { "kind": "failed_experiment" }, "expectedSources": ["quay-task:gap-embedding-case-index", "quay-task:gap-case-query-large-ui"] },
+        { "id": "q-dedup-parked-task", "k": 2, "query": { "task": "gap-embedding-case-index", "status": "candidate" }, "expectedSources": ["quay-task:gap-embedding-case-index"] }
+      ]
+    }
+  ],
+  "incrementalChanges": {
+    "historical_verified_solution": { "source": "quay-task:gap-durable-command-receipt" },
+    "goal_evidence_trace": { "source": "knowledge-fact:sessions.db#ask#1" },
+    "failed_experiment_dedup": { "source": "quay-task:gap-embedding-case-index" }
+  }
+}
