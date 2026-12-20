@@ -1,6 +1,6 @@
 ---
 id: AC-553
-status: draft
+status: active
 kind: criterion
 goal: GOAL-072
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -11,4 +11,15 @@ expect: The access regression exits 0 over the real session history/read
   availability and readErrors without copying provider transcript content.
 origin: GOAL-072 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:10:10.690Z
+statusLog:
+  - at: 2026-12-20T16:10:10.690Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:10:10.690Z
 ---
