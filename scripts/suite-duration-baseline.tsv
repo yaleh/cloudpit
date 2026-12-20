@@ -1083,3 +1083,8 @@
 # (gap-shared-instance-settings-rest-parity, added 2026-12-21: a new criterion file; no green ledger round
 # contains it yet). 4200 ms keeps it out of the top-8 slowest probe.
 4200	server/modules/settings/tests/shared-instance-settings-route-coverage.test.ts
+# APPENDED AFTER ROUND 1924: server/modules/auth/tests/shared-instance-app-ui-route-coverage.test.ts
+# (gap-shared-instance-app-ui-rest-parity, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms≈2630 on an isolated run, tsx startup included; the file is new, so no
+# green ledger round contains it yet).
+2630	server/modules/auth/tests/shared-instance-app-ui-route-coverage.test.ts

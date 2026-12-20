@@ -133,7 +133,11 @@ test('every catalogued operation is classified with declared values', () => {
   // config, gateway/audit reads): 64 catalogued operations. The personal rows are
   // write-capable for every role but their subject is always the caller's OWN account,
   // so they live in the self-service table and never in the browse whitelist.
-  assert.equal(names.length, 64);
+  // gap-shared-instance-app-ui-rest-parity moves `viewEvents.record` into that same
+  // own-account table (+0) and adds three named operations: the cockpit card action
+  // (`cockpit.cards.act`) and the observation seen cursor/watch pins
+  // (`personal.observation.seen`/`.watch`): 67 catalogued operations.
+  assert.equal(names.length, 67);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

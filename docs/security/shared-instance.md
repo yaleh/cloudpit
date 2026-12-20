@@ -144,26 +144,56 @@ as `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`.
 
 - **Personal, every role (`personal.manage`, own account only).** Access tokens
   (list/issue/revoke), GitHub credentials (list/create/delete/toggle), the public push key and
-  the caller's own push subscription, user preferences, onboarding completion, git identity and
-  the Settings → Notifications switches (`notificationPreferences.write`, moved here from
+  the caller's own push subscription, user preferences, onboarding completion, git identity, the
+  Settings → Notifications switches (`notificationPreferences.write`, moved here from
+  `message.write`) and — with the app-UI parity pass below — the observation seen cursor, watch
+  pins and view-event batch (`personal.observation.*`, `viewEvents.record`, all moved here from
   `message.write`). The gateway status and the tool-call audit are `metadata.read`. Every handler
   derives its subject from the authenticated principal; no request carries another account's id.
-  Composer drafts and view-event batches stay `message.write` (Writer+) because they are shared
-  session state, not account state.
+  Composer drafts stay `message.write` (Writer+) because a draft is shared session state.
 - **Provider, Writer+Owner.** Codex model-provider import/save/test, the agy custom endpoint,
   agy service profiles, dsh profiles, inference profiles and every registered generic provider
   surface (today CodeBuddy's `models` panel). Settings reads are `metadata.read`; writes and the
   real connection probes are `providers.manage`.
 - **Instance, Owner (`settings.manage`).** Cockpit session-start GET/PUT/PATCH, remote access
   status/config/config-test/connect/poll/disconnect, diagnostics features/recent-failures/bundle/
-  logs-sources/logs, system update and deploy, plugin install/update/enable/uninstall and the
-  browser-use settings/runtime install. The deploy-readiness and browser-use status reads are
-  server metadata (`metadata.read`); a read that would reveal a configured secret stays Owner-only.
+  logs-sources/logs, system update and deploy, plugin management and the browser-use
+  settings/runtime install. The deploy-readiness read is server metadata, as are the browser-use
+  status/settings/sessions reads (the app-UI parity pass below re-decided the settings read from
+  Owner-only to metadata); a read that would reveal a configured secret stays Owner-only.
 
 The real `createSettingsRouter` stack is walked by
 `server/modules/settings/tests/shared-instance-settings-route-coverage.test.ts`: every enumerated
 route (including the generically mounted provider surface) must name a catalogued operation, and a
 fixture surface with an unlisted `mountPath` reds the criterion.
+
+## App UI surfaces (architecture, cockpit cards, git, worktrees, observation, plugins, browser-use)
+
+The remaining non-settings UI was default-denied. `rest-inventory-app.ts` (composed by
+`rest-inventory.groups.ts` BEFORE the settings family, so its browser-use re-decision wins) names
+every shape those routers serve, one row per method + path:
+
+- **Reader browse reads.** The architecture `POST /graph`, `/mentions` and `/search` are reads
+  (`projects.detail`) despite the method; `GET /refresh/status` is `metadata.read`. The worktrees
+  list is `projects.detail`; the observation wall, plugin manifest/asset bytes and the
+  browser-use status/settings/sessions reads are `metadata.read`.
+- **Writer (`project.write`, `message.write`, `session.write`).** Architecture refresh, every git
+  panel mutation (init/initial-commit/commit/stage/unstage/revert-local-commit/checkout/
+  create-branch/delete-branch/generate-commit-message/fetch/pull/push/publish/discard/
+  delete-untracked) and worktree create/open/merge/remove are `projects.update`. Cockpit
+  `POST /confirm` is `approvals.decide.rest`; `POST /dismiss` and `/feedback/resend` are the
+  narrow `cockpit.cards.act`. Browser-use session stop/delete is `sessions.update`.
+- **Owner (`settings.manage`).** Plugin install/update/enable/uninstall and browser-use
+  `PUT /settings` + `POST /runtime/install`.
+- **Explicitly denied.** `/:name/rpc/*` proxies arbitrary plugin server code, so a named
+  catch-all row keeps every method refused (`operation: null`) instead of widening the mount.
+  `/api/browser-use-mcp` is untouched, and `GET /api/notifications/*` has no SPA caller in the
+  client endpoint census, so that mount keeps its default-deny fallback (`operation: null`) —
+  recorded here rather than guessed into a row.
+
+The real router walk (`server/modules/auth/tests/shared-instance-app-ui-route-coverage.test.ts`)
+mounts the shipped factories for all seven mounts and requires every actual `method + path` to be
+classified or explicitly denied; a fixture unlisted route reds the criterion.
 
 ## Browser sessions, CSRF and tokens
 
