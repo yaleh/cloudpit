@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-incremental-rebuild
 title: 实现 engineering case 增量 ingest、重建等价与 source loss 语义
-status: ready
+status: done
 labels:
   - gap
 parent: null
