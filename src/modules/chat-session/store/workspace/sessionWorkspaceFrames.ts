@@ -11,7 +11,7 @@
  */
 
 import type { ChatReplayCursor, CommandLifecycleState, DeliveryView, LLMProvider, NormalizedMessage, ServerEvent } from '@/shared/types';
-import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
+import type { SessionStore } from '@/modules/chat-session/store/session/sessionStore';
 import {
   reconcileReplayCursorOnAck,
   recordReplayCursor,

@@ -11,7 +11,7 @@
  * what lets the store import the command groups without closing a cycle.
  */
 
-import type { SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
+import type { SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
 import type {
   OlderPageFailureCode,
   OlderPageFailureSource,

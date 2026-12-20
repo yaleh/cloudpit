@@ -11,7 +11,7 @@ import {
   isOptimisticUserTurnRow,
   isResidentPendingRow,
   readMessageTime,
-} from '@/modules/chat-session/store/sessionStoreSlot';
+} from '@/modules/chat-session/store/core/sessionStoreSlot';
 
 // ─── Pending deliveries, as the activity snapshot states them ────────────────
 

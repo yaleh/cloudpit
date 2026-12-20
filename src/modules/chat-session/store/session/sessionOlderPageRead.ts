@@ -7,13 +7,13 @@
  * inside it so the store file does not grow every time the read gains a
  * failure arm.
  */
-import type { SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
+import type { SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
 import {
   classifySessionHistoryError,
   readOlderPageWithRetry,
   requestSessionHistoryPage,
   type SessionHistoryFailure,
-} from '@/modules/chat-session/store/sessionHistoryPage';
+} from '@/modules/chat-session/store/core/sessionHistoryPage';
 import {
   mergeOlderServerPage,
   SESSION_MESSAGES_PAGE_SIZE,
@@ -28,7 +28,7 @@ import {
   trimWindowToCap,
   unionWindowFront,
   windowIdOf,
-} from '@/modules/chat-session/store/sessionStoreWindow';
+} from '@/modules/chat-session/store/session/sessionStoreWindow';
 
 /**
  * What an older-page read reports back to the controller.

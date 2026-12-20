@@ -9,9 +9,9 @@
 
 import type { LLMProvider, NormalizedMessage } from '@/shared/types';
 import { createLiveRowId, isLiveRowId } from '@/modules/chat-transcript';
-import { residentPendingRow } from '@/modules/chat-session/store/sessionStoreTokenUsage';
-import { recomputeMergedIfNeeded } from '@/modules/chat-session/store/sessionStoreWindow';
-import type { SessionStoreContext } from '@/modules/chat-session/store/sessionStoreContext';
+import { residentPendingRow } from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
+import { recomputeMergedIfNeeded } from '@/modules/chat-session/store/session/sessionStoreWindow';
+import type { SessionStoreContext } from '@/modules/chat-session/store/core/sessionStoreContext';
 
 export function createStreamCommands(context: SessionStoreContext) {
   const { getSlot, findSlot, notify } = context;

@@ -7,10 +7,10 @@
 import type { NormalizedMessage } from '@/shared/types';
 import { groupThinkingBursts, isLiveRowId } from '@/modules/chat-transcript';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
-import { blockIdentityOf, breaksThoughtSegment, joinTranscriptRows, rejectDuplicateServerRowIds, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
+import { blockIdentityOf, breaksThoughtSegment, joinTranscriptRows, rejectDuplicateServerRowIds, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/core/sessionStoreJoin';
 import { serverHasLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
-import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
-import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/store/sessionStoreDelivery';
+import { readMessageTime, retireDeliveredResidentPending } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import { withoutDeliveryRowsRepresentedByOptimisticTurn } from '@/modules/chat-session/store/core/sessionStoreDelivery';
 
 /**
  * The time a row sorts by, which is its own except for one case.

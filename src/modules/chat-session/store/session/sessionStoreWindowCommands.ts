@@ -6,12 +6,12 @@
  * supplies it), so an extension always sees a settled window.
  */
 
-import { readOlderWindow, type OlderWindowReadResult } from '@/modules/chat-session/store/sessionOlderPageRead';
+import { readOlderWindow, type OlderWindowReadResult } from '@/modules/chat-session/store/session/sessionOlderPageRead';
 import {
   runOlderPageOperation,
   type OlderPageOperationLedgerStore,
   type OlderPageOperationOrigin,
-} from '@/modules/chat-session/store/sessionHistoryOperation';
+} from '@/modules/chat-session/store/session/sessionHistoryOperation';
 import {
   applyWindowPage,
   clampIndex,
@@ -21,12 +21,12 @@ import {
   unionWindowBack,
   windowIdOf,
   type ScrubWindowPage,
-} from '@/modules/chat-session/store/sessionStoreWindow';
+} from '@/modules/chat-session/store/session/sessionStoreWindow';
 import {
   enqueueHistoryMutation,
   type CanRequestHistory,
   type SessionStoreContext,
-} from '@/modules/chat-session/store/sessionStoreContext';
+} from '@/modules/chat-session/store/core/sessionStoreContext';
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 
 export function createWindowCommands(

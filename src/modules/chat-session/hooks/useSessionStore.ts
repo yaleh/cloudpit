@@ -16,24 +16,24 @@ import {
   residentPendingRow,
   createSessionStore,
   type SessionStore,
-} from '@/modules/chat-session/store/sessionStore';
+} from '@/modules/chat-session/store/session/sessionStore';
 import {
   createSessionWorkspace,
   isSessionWorkspace,
   type SessionWorkspace,
-} from '@/modules/chat-session/store/sessionWorkspaceStore';
+} from '@/modules/chat-session/store/workspace/sessionWorkspaceStore';
 
 export { applyCommandLifecycleToRows, mergeSessionRows, residentPendingRow };
 export { createSessionWorkspace, isSessionWorkspace };
 export type { SessionStore };
 export type { SessionWorkspace };
-export type { SessionSlot, SessionStatus, ScrubWindowPage } from '@/modules/chat-session/store/sessionStore';
+export type { SessionSlot, SessionStatus, ScrubWindowPage } from '@/modules/chat-session/store/session/sessionStore';
 export type {
   SessionWorkspaceActivityInput,
   SessionWorkspaceConnection,
   SessionWorkspaceFrameListener,
   SessionWorkspaceRuntime,
-} from '@/modules/chat-session/store/sessionWorkspaceStore';
+} from '@/modules/chat-session/store/workspace/sessionWorkspaceStore';
 
 export function useSessionStore(): SessionWorkspace {
   const [workspace] = useState(createSessionWorkspace);

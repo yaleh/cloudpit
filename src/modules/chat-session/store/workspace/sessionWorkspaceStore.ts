@@ -28,10 +28,10 @@ import type {
   ServerEvent,
   SessionActivity,
 } from '@/shared/types';
-import { createSessionStore, type SessionStore } from '@/modules/chat-session/store/sessionStore';
+import { createSessionStore, type SessionStore } from '@/modules/chat-session/store/session/sessionStore';
 import { subscribeTargetFor } from '@/modules/chat-session/utils/session/delivery/replayCursor';
-import { createSessionFrameIngest } from '@/modules/chat-session/store/sessionWorkspaceFrames';
-import { createSessionStreamBuffers } from '@/modules/chat-session/store/sessionWorkspaceStreams';
+import { createSessionFrameIngest } from '@/modules/chat-session/store/workspace/sessionWorkspaceFrames';
+import { createSessionStreamBuffers } from '@/modules/chat-session/store/workspace/sessionWorkspaceStreams';
 
 type Ref<T> = { current: T };
 

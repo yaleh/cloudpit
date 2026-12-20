@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
 import type { NormalizedMessage } from '@/shared/types';
-import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
-import { pruneRealtimeSupersededByServer } from '@/modules/chat-session/store/sessionStoreTokenUsage';
-import { createSessionStreamBuffers } from '@/modules/chat-session/store/sessionWorkspaceStreams';
-import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
+import { computeMerged } from '@/modules/chat-session/store/core/sessionStoreRows';
+import { pruneRealtimeSupersededByServer } from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
+import { createSessionStreamBuffers } from '@/modules/chat-session/store/workspace/sessionWorkspaceStreams';
+import type { SessionStore } from '@/modules/chat-session/store/session/sessionStore';
 
 /**
  * WHERE A REPLIED TWICE COMES FROM (agy + claude).

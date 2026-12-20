@@ -11,13 +11,13 @@ import type { DeliveryView } from '@/shared/types';
 import {
   deliveryRowsFromSnapshot,
   withoutRowsSupersededBySnapshot,
-} from '@/modules/chat-session/store/sessionStoreDelivery';
+} from '@/modules/chat-session/store/core/sessionStoreDelivery';
 import {
   applyCommandLifecycleToRows,
   sameDeliveryRows,
-} from '@/modules/chat-session/store/sessionStoreTokenUsage';
-import { recomputeMergedIfNeeded } from '@/modules/chat-session/store/sessionStoreWindow';
-import type { SessionStoreContext } from '@/modules/chat-session/store/sessionStoreContext';
+} from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
+import { recomputeMergedIfNeeded } from '@/modules/chat-session/store/session/sessionStoreWindow';
+import type { SessionStoreContext } from '@/modules/chat-session/store/core/sessionStoreContext';
 
 export function createDeliveryCommands(context: SessionStoreContext) {
   const { getSlot, findSlot, notify } = context;

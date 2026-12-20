@@ -8,18 +8,18 @@
  */
 
 import type { NormalizedMessage } from '@/shared/types';
-import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
+import { requestSessionHistoryPage } from '@/modules/chat-session/store/core/sessionHistoryPage';
 import {
   applyTurnInterrupted,
   olderPagePrecedesCachedHistory,
   recomputeMergedIfNeeded,
-} from '@/modules/chat-session/store/sessionStoreWindow';
+} from '@/modules/chat-session/store/session/sessionStoreWindow';
 import {
   hasEquivalentTokenUsage,
   pruneRealtimeSupersededByServer,
-} from '@/modules/chat-session/store/sessionStoreTokenUsage';
-import type { SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
-import type { CanRequestHistory } from '@/modules/chat-session/store/sessionStoreContext';
+} from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
+import type { SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import type { CanRequestHistory } from '@/modules/chat-session/store/core/sessionStoreContext';
 import {
   hasReachedCachedTailTimeBoundary,
   mergeLatestServerPage,

@@ -7,24 +7,24 @@
  */
 
 import type { NormalizedMessage } from '@/shared/types';
-import { requestSessionHistoryPage } from '@/modules/chat-session/store/sessionHistoryPage';
-import { readOlderPage, type OlderPageFetchResult } from '@/modules/chat-session/store/sessionOlderPageRead';
+import { requestSessionHistoryPage } from '@/modules/chat-session/store/core/sessionHistoryPage';
+import { readOlderPage, type OlderPageFetchResult } from '@/modules/chat-session/store/session/sessionOlderPageRead';
 import {
   runOlderPageOperation,
   type OlderPageOperationLedgerStore,
   type OlderPageOperationOrigin,
-} from '@/modules/chat-session/store/sessionHistoryOperation';
+} from '@/modules/chat-session/store/session/sessionHistoryOperation';
 import {
   applyTurnInterrupted,
   recomputeMergedIfNeeded,
-} from '@/modules/chat-session/store/sessionStoreWindow';
-import { pruneRealtimeSupersededByServer } from '@/modules/chat-session/store/sessionStoreTokenUsage';
+} from '@/modules/chat-session/store/session/sessionStoreWindow';
+import { pruneRealtimeSupersededByServer } from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
 import {
   enqueueHistoryMutation,
   type CanRequestHistory,
   type SessionStoreContext,
-} from '@/modules/chat-session/store/sessionStoreContext';
-import { refreshLatestSlotFromServer } from '@/modules/chat-session/store/sessionStoreHistoryRead';
+} from '@/modules/chat-session/store/core/sessionStoreContext';
+import { refreshLatestSlotFromServer } from '@/modules/chat-session/store/session/sessionStoreHistoryRead';
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 import { pickFresherTokenUsage } from '@/modules/chat-session/utils/session/freshness/tokenUsageFreshness';
 

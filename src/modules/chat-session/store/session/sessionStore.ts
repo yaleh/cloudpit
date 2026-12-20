@@ -30,31 +30,31 @@ import {
   ensureSessionOutline,
   requestSessionOutline,
   type EnsureOutlineOptions,
-} from '@/modules/chat-session/store/sessionOutline';
+} from '@/modules/chat-session/store/core/sessionOutline';
 import { createSessionStoreSelectors } from '@/modules/chat-session/utils/session/history/sessionStoreSelectors';
 import {
   createEmptySlot,
   type SessionSlot,
-} from '@/modules/chat-session/store/sessionStoreSlot';
+} from '@/modules/chat-session/store/core/sessionStoreSlot';
 import type {
   OlderPageFailureCode,
   OlderPageFailureSource,
 } from '@/modules/chat-session/utils/session/history/olderHistoryState';
-import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
-import type { SessionStoreContext } from '@/modules/chat-session/store/sessionStoreContext';
-import { createHistoryCommands } from '@/modules/chat-session/store/sessionStoreHistoryCommands';
-import { createStreamCommands } from '@/modules/chat-session/store/sessionStoreStreamCommands';
-import { createRealtimeCommands } from '@/modules/chat-session/store/sessionStoreRealtimeCommands';
-import { createDeliveryCommands } from '@/modules/chat-session/store/sessionStoreDeliveryCommands';
-import { createWindowCommands } from '@/modules/chat-session/store/sessionStoreWindowCommands';
+import { computeMerged } from '@/modules/chat-session/store/core/sessionStoreRows';
+import type { SessionStoreContext } from '@/modules/chat-session/store/core/sessionStoreContext';
+import { createHistoryCommands } from '@/modules/chat-session/store/session/sessionStoreHistoryCommands';
+import { createStreamCommands } from '@/modules/chat-session/store/session/sessionStoreStreamCommands';
+import { createRealtimeCommands } from '@/modules/chat-session/store/session/sessionStoreRealtimeCommands';
+import { createDeliveryCommands } from '@/modules/chat-session/store/session/sessionStoreDeliveryCommands';
+import { createWindowCommands } from '@/modules/chat-session/store/session/sessionStoreWindowCommands';
 import {
   createOlderPageOperationLedgerStore,
   isOlderPageReadLatched,
-} from '@/modules/chat-session/store/sessionHistoryOperation';
+} from '@/modules/chat-session/store/session/sessionHistoryOperation';
 
-export type { SessionStatus, SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
-export type { ScrubWindowPage } from '@/modules/chat-session/store/sessionStoreWindow';
-export { applyCommandLifecycleToRows, residentPendingRow } from '@/modules/chat-session/store/sessionStoreTokenUsage';
+export type { SessionStatus, SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
+export type { ScrubWindowPage } from '@/modules/chat-session/store/session/sessionStoreWindow';
+export { applyCommandLifecycleToRows, residentPendingRow } from '@/modules/chat-session/store/session/sessionStoreTokenUsage';
 
 // ─── Stale threshold ─────────────────────────────────────────────────────────
 

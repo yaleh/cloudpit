@@ -12,8 +12,8 @@
  * Invariant 6 of `docs/proposals/proposal-transcript-browsing-operation-coordination.md`.
  */
 
-import type { SessionSlot } from '@/modules/chat-session/store/sessionStoreSlot';
-import type { SessionHistoryFailure } from '@/modules/chat-session/store/sessionHistoryPage';
+import type { SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import type { SessionHistoryFailure } from '@/modules/chat-session/store/core/sessionHistoryPage';
 
 /** Which read a failure was latched for. */
 export type OlderPageReadStrategy = 'older' | 'window' | 'all';

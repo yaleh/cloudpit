@@ -17,7 +17,7 @@
  */
 
 import type { LLMProvider } from '@/shared/types';
-import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
+import type { SessionStore } from '@/modules/chat-session/store/session/sessionStore';
 
 /** A render budget for coalescing delta frames, not a correctness knob. */
 const STREAM_FLUSH_INTERVAL_MS = 100;

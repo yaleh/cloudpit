@@ -7,10 +7,10 @@
  */
 
 import type { NormalizedMessage } from '@/shared/types';
-import { liveThoughtRowToExtend } from '@/modules/chat-session/store/sessionStoreRows';
-import { EMPTY } from '@/modules/chat-session/store/sessionStoreSlot';
-import { clampIndex, recomputeMergedIfNeeded } from '@/modules/chat-session/store/sessionStoreWindow';
-import type { SessionStoreContext } from '@/modules/chat-session/store/sessionStoreContext';
+import { liveThoughtRowToExtend } from '@/modules/chat-session/store/core/sessionStoreRows';
+import { EMPTY } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import { clampIndex, recomputeMergedIfNeeded } from '@/modules/chat-session/store/session/sessionStoreWindow';
+import type { SessionStoreContext } from '@/modules/chat-session/store/core/sessionStoreContext';
 import { upsertLiveToolRow } from '@/modules/chat-session/utils/session/liveToolRowUpsert';
 
 const MAX_REALTIME_MESSAGES = 500;

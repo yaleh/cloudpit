@@ -13,9 +13,9 @@ import {
   isThinkingEchoedInSameTurnOnServer,
 } from '@/modules/chat-session/utils/session/history/turnEchoMembership';
 import { removeOptimisticUserEchoes } from '@/modules/chat-session/utils/session/history/sessionMessageReconciliation';
-import { retireDeliveredResidentPending } from '@/modules/chat-session/store/sessionStoreSlot';
-import { withBlockKeysCarriedOntoServer } from '@/modules/chat-session/store/sessionStoreWindow';
-import { blockIdentityOf, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
+import { retireDeliveredResidentPending } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import { withBlockKeysCarriedOntoServer } from '@/modules/chat-session/store/session/sessionStoreWindow';
+import { blockIdentityOf, type TranscriptMergeTelemetry } from '@/modules/chat-session/store/core/sessionStoreJoin';
 
 // Token usage is JSON response data, so compare its serialized value instead
 // of treating each freshly parsed response object as a state change.
