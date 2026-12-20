@@ -88,7 +88,10 @@ function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
-/** Runs the real harness under tsx and returns its exit status. */
+/**
+ * Runs the real harness under tsx and returns its exit status.
+ * @param {string} reportPath
+ */
 function runHarness(reportPath) {
   let cli;
   try {
@@ -169,7 +172,7 @@ function verifyReport(report) {
     'the page availability carries identity + errors, never the transcript',
     mirror.availabilityHasMessages === false
       && Array.isArray(mirror.availabilityKeys)
-      && mirror.availabilityKeys.every((key) => ['state', 'identity', 'readErrors', 'emptyIsAuthoritative'].includes(key)),
+      && mirror.availabilityKeys.every((/** @type {string} */ key) => ['state', 'identity', 'readErrors', 'emptyIsAuthoritative'].includes(key)),
     JSON.stringify(mirror.availabilityKeys ?? null),
   );
   check(
