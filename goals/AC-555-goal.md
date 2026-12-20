@@ -1,6 +1,6 @@
 ---
 id: AC-555
-status: draft
+status: active
 kind: criterion
 goal: GOAL-073
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -12,4 +12,15 @@ expect: The rebuild test exits 0 and proves deterministic source adapters,
   rather than inventing content.
 origin: GOAL-073 design approved in the 2026-12-20 Cloudpit architecture
   discussion; red-first carrier to be implemented by its task.
+activatedAt: 2026-12-20T16:12:07.887Z
+statusLog:
+  - at: 2026-12-20T16:12:07.887Z
+    from: draft
+    to: active
+    actor: goal-driver
+    reason: "triage: activate"
+fidelity:
+  verdict: faithful
+  reason: "fidelity judge: faithful"
+  at: 2026-12-20T16:12:07.887Z
 ---
