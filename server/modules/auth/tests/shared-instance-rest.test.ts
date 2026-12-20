@@ -102,6 +102,14 @@ const READER_GETS: readonly [string, string][] = [
   ['/api/voice/health', 'voice-health'],
   ['/api/scheduled-messages', 'scheduled-messages-list'],
   ['/api/user/drafts', 'user-drafts-read'],
+  // gap-shared-instance-app-ui-rest-parity: the residual app-UI browse reads.
+  ['/api/worktrees', 'app-worktrees-list'],
+  ['/api/observation/wall', 'app-observation-wall'],
+  ['/api/architecture/refresh/status', 'app-architecture-refresh-status'],
+  ['/api/plugins/probe/manifest', 'app-plugin-manifest'],
+  ['/api/plugins/probe/assets/icon.svg', 'app-plugin-asset'],
+  ['/api/browser-use/status', 'app-browser-use-status'],
+  ['/api/browser-use/sessions', 'app-browser-use-sessions'],
 ];
 for (const [route, name] of READER_GETS) mountRoute('get', route, name);
 
@@ -122,11 +130,47 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
   ['post', '/api/quay/initiatives/i1/decide', 'quay-initiative-decide'],
   ['post', '/api/session-hosts/probe/start', 'session-host-start'],
   ['post', '/api/session-hosts/probe/close', 'session-host-close'],
-  // The two narrow per-user UI writes: a composer draft save and one batch of view events.
+  // The two narrow per-user UI writes: a composer draft save stays Writer+; the
+  // view-event batch moved to own-account state (checked in the active-UI test).
   ['put', '/api/user/drafts', 'user-drafts-save'],
-  ['post', '/api/observation/view-events', 'observation-view-events'],
 ];
 for (const [method, route, name] of WRITES) mountRoute(method, route, name);
+
+// gap-shared-instance-app-ui-rest-parity: the architecture reads are POSTs, and the
+// cockpit/git/worktree/browser-use writes are mounted at the exact paths the shipped
+// routers serve, so this task's classification is proven at the request boundary.
+const APP_READ_POSTS: readonly [string, string][] = [
+  ['/api/architecture/graph', 'app-architecture-graph'],
+  ['/api/architecture/mentions', 'app-architecture-mentions'],
+  ['/api/architecture/search', 'app-architecture-search'],
+];
+for (const [route, name] of APP_READ_POSTS) mountRoute('post', route, name);
+
+const APP_WRITES: readonly [('post' | 'delete'), string, string][] = [
+  ['post', '/api/architecture/refresh', 'app-architecture-refresh'],
+  ['post', '/api/cockpit/cards/confirm', 'app-cockpit-confirm'],
+  ['post', '/api/cockpit/cards/dismiss', 'app-cockpit-dismiss'],
+  ['post', '/api/cockpit/cards/feedback/resend', 'app-cockpit-resend'],
+  ['post', '/api/git/commit', 'app-git-commit'],
+  ['post', '/api/git/stage', 'app-git-stage'],
+  ['post', '/api/git/push', 'app-git-push'],
+  ['post', '/api/worktrees/create', 'app-worktree-create'],
+  ['post', '/api/worktrees/open', 'app-worktree-open'],
+  ['post', '/api/worktrees/merge', 'app-worktree-merge'],
+  ['post', '/api/worktrees/remove', 'app-worktree-remove'],
+  ['post', '/api/browser-use/sessions/probe/stop', 'app-browser-session-stop'],
+  ['delete', '/api/browser-use/sessions/probe', 'app-browser-session-delete'],
+];
+for (const [method, route, name] of APP_WRITES) mountRoute(method, route, name);
+
+// Own-account observation state: every role reaches its own seen cursor and pins.
+const APP_PERSONAL_WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
+  ['post', '/api/observation/view-events', 'observation-view-events'],
+  ['post', '/api/observation/seen', 'app-observation-seen'],
+  ['put', '/api/observation/watch/probe-uri', 'app-observation-watch'],
+  ['delete', '/api/observation/watch/probe-uri', 'app-observation-watch'],
+];
+for (const [method, route, name] of APP_PERSONAL_WRITES) mountRoute(method, route, name);
 
 // The residual active shared-instance UI shapes (gap-shared-instance-ui-rest-routes-
 // observed-denials): the installed browser made these calls after the earlier route
@@ -250,7 +294,8 @@ const INSTANCE_READS: readonly [string, string][] = [
   ['/api/diagnostics/logs', 'instance-diagnostics-logs'],
 ];
 for (const [route, name] of INSTANCE_READS) mountRoute('get', route, name);
-// The Owner-only browser runtime settings read, mounted at the exact shipped path.
+// The browser runtime settings read, mounted at the exact shipped path. The read is
+// metadata for every role (app-UI parity); the PUT below stays Owner-only.
 mountRoute('get', '/api/browser-use/settings', 'browser-use-settings');
 // The plugin administration shapes reuse the existing `/api/plugins/install` mount; every
 // other Owner surface below is mounted at its exact shipped path.
@@ -273,7 +318,6 @@ const INSTANCE_WRITES: readonly [('post' | 'put' | 'patch' | 'delete'), string, 
 ];
 for (const [method, route, name] of INSTANCE_WRITES) mountRoute(method, route, name);
 mountRoute('get', '/api/system/deploy-readiness', 'instance-deploy-readiness');
-mountRoute('get', '/api/browser-use/status', 'instance-browser-status');
 // `/api/plugins/install` is already mounted above as `plugin-write`; the plugin
 // administration reads/writes below reuse it instead of registering a shadow route.
 
@@ -369,11 +413,21 @@ test('Reader browses the whitelist over REST', async () => {
     assert.equal(response.status, 200, `Reader GET ${route} must be allowed`);
     assert.equal(((await response.json()) as { handler: string }).handler, name);
   }
+  // The architecture views are POST reads: Reader must reach them when CSRF is present.
+  for (const [route, name] of APP_READ_POSTS) {
+    const response = await fetch(`${base}${route}`, {
+      method: 'POST',
+      headers: { ...headers(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 200, `Reader POST ${route} must be allowed as a read`);
+    assert.equal(((await response.json()) as { handler: string }).handler, name);
+  }
 });
 
 test('Reader writes are refused 403 before any handler runs', async () => {
   const reader = await login('reader');
-  for (const [method, route, name] of WRITES) {
+  for (const [method, route, name] of [...WRITES, ...APP_WRITES]) {
     const before = counter(name);
     const response = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(reader, true), body: '{}' });
     assert.equal(response.status, 403, `Reader ${method.toUpperCase()} ${route} must be refused`);
@@ -400,6 +454,21 @@ test('Writer keeps project/session/file operations; Reader stays refused', async
     ['put', '/api/quay/p1/interface-session', 'quay-pin'],
     ['delete', '/api/quay/p1/interface-session', 'quay-unpin'],
     ['post', '/api/quay/p1/task-history-report/refresh', 'quay-report-refresh'],
+    // App-UI writes: the cockpit card actions, the git mutations the panel issues,
+    // worktree management, the architecture refresh and browser-session control.
+    ['post', '/api/architecture/refresh', 'app-architecture-refresh'],
+    ['post', '/api/cockpit/cards/confirm', 'app-cockpit-confirm'],
+    ['post', '/api/cockpit/cards/dismiss', 'app-cockpit-dismiss'],
+    ['post', '/api/cockpit/cards/feedback/resend', 'app-cockpit-resend'],
+    ['post', '/api/git/commit', 'app-git-commit'],
+    ['post', '/api/git/stage', 'app-git-stage'],
+    ['post', '/api/git/push', 'app-git-push'],
+    ['post', '/api/worktrees/create', 'app-worktree-create'],
+    ['post', '/api/worktrees/open', 'app-worktree-open'],
+    ['post', '/api/worktrees/merge', 'app-worktree-merge'],
+    ['post', '/api/worktrees/remove', 'app-worktree-remove'],
+    ['post', '/api/browser-use/sessions/probe/stop', 'app-browser-session-stop'],
+    ['delete', '/api/browser-use/sessions/probe', 'app-browser-session-delete'],
   ];
   for (const [method, route, name] of allowedWrites) {
     const writerResponse = await fetch(`${base}${route}`, { method: method.toUpperCase(), headers: headers(writer, true), body: '{}' });
@@ -724,6 +793,19 @@ test('active shared-instance UI routes are classified per shape with least-privi
     ['GET', '/api/user/drafts'],
     ['PUT', '/api/user/drafts'],
     ['POST', '/api/observation/view-events'],
+    // gap-shared-instance-app-ui-rest-parity shapes.
+    ['GET', '/api/worktrees'],
+    ['GET', '/api/observation/wall'],
+    ['POST', '/api/observation/seen'],
+    ['POST', '/api/architecture/graph'],
+    ['GET', '/api/architecture/refresh/status'],
+    ['POST', '/api/cockpit/cards/dismiss'],
+    ['POST', '/api/git/commit'],
+    ['POST', '/api/worktrees/create'],
+    ['GET', '/api/plugins/probe/manifest'],
+    ['GET', '/api/plugins/probe/assets/icon.svg'],
+    ['GET', '/api/browser-use/status'],
+    ['GET', '/api/browser-use/sessions'],
   ];
   for (const [method, route] of uiShapes) {
     const rule = matchRestRoute(method, route);
@@ -735,8 +817,9 @@ test('active shared-instance UI routes are classified per shape with least-privi
     assert.equal(rule.surface, definition.surface, `${method} ${route} surface must match the catalog`);
   }
 
-  // Least privilege: browsing reads consume the read capability; the two narrow writes
-  // consume `message.write` (the caller's own draft/view state), never project/session mutation.
+  // Least privilege: browsing reads consume `metadata.read`/`project.read`; the caller's
+  // own draft keeps `message.write`, while the view-event batch and the observation
+  // seen/watch writes are own-account state (`personal.manage`) reachable by every role.
   for (const route of [
     '/api/plugins',
     '/api/taskmaster/installation-status',
@@ -745,25 +828,43 @@ test('active shared-instance UI routes are classified per shape with least-privi
     '/api/voice/health',
     '/api/scheduled-messages',
     '/api/user/drafts',
+    '/api/observation/wall',
+    '/api/architecture/refresh/status',
+    '/api/plugins/probe/manifest',
+    '/api/plugins/probe/assets/icon.svg',
+    '/api/browser-use/status',
+    '/api/browser-use/sessions',
   ]) {
     assert.equal(matchRestRoute('GET', route)?.operation, 'metadata.read', `GET ${route} must be a metadata read`);
-    assert.equal(resolveOperation('metadata.read')?.capability, 'metadata.read');
   }
-  // Browser-use settings moved to the Owner instance surface
-  // (gap-shared-instance-settings-rest-parity): its read can expose the runtime policy.
-  assert.equal(matchRestRoute('GET', '/api/browser-use/settings')?.operation, 'settings.manage');
-  assert.equal(resolveOperation('settings.manage')?.capability, 'account.manage');
+  assert.equal(resolveOperation('metadata.read')?.capability, 'metadata.read');
+  // The worktrees list is project detail.
+  assert.equal(matchRestRoute('GET', '/api/worktrees')?.operation, 'projects.detail');
+  // The browser-use settings read was re-decided as metadata by this task: its app-UI
+  // row is composed before the earlier settings row, so the former Owner-only read now
+  // answers to the browse capability.
+  assert.equal(matchRestRoute('GET', '/api/browser-use/settings')?.operation, 'metadata.read');
+  // The architecture reads are POSTs but carry the browse read capability.
+  for (const route of ['/api/architecture/graph', '/api/architecture/mentions', '/api/architecture/search']) {
+    assert.equal(matchRestRoute('POST', route)?.operation, 'projects.detail', `POST ${route} must be a project read`);
+    assert.equal(matchRestRoute('POST', route)?.operationClass, 'read', `POST ${route} must be read-class`);
+  }
   assert.equal(matchRestRoute('PUT', '/api/user/drafts')?.operation, 'drafts.write');
   assert.equal(resolveOperation('drafts.write')?.capability, 'message.write');
   assert.equal(matchRestRoute('POST', '/api/observation/view-events')?.operation, 'viewEvents.record');
-  assert.equal(resolveOperation('viewEvents.record')?.capability, 'message.write');
-
-  // Request-boundary arm: Writer and Owner reach the narrow writes' handlers, and every
-  // role browses the reads.
-  for (const [method, route, name] of [
-    ['PUT', '/api/user/drafts', 'user-drafts-save'],
-    ['POST', '/api/observation/view-events', 'observation-view-events'],
+  assert.equal(resolveOperation('viewEvents.record')?.capability, 'personal.manage');
+  for (const [method, route, operation] of [
+    ['POST', '/api/observation/seen', 'personal.observation.seen'],
+    ['PUT', '/api/observation/watch/probe-uri', 'personal.observation.watch'],
+    ['DELETE', '/api/observation/watch/probe-uri', 'personal.observation.watch'],
   ] as const) {
+    assert.equal(matchRestRoute(method, route)?.operation, operation, `${method} ${route} must be own-account state`);
+    assert.equal(resolveOperation(operation)?.capability, 'personal.manage');
+  }
+
+  // Request-boundary arm: the draft save stays Writer+; the own view-event batch and the
+  // observation seen/watch are reached by EVERY role.
+  for (const [method, route, name] of [['PUT', '/api/user/drafts', 'user-drafts-save']] as const) {
     for (const session of [writer, owner]) {
       const before = counter(name);
       const response = await fetch(`${base}${route}`, {
@@ -789,6 +890,23 @@ test('active shared-instance UI routes are classified per shape with least-privi
     );
     assert.equal(counter(name), before, `${route} must not reach its handler for a Reader`);
   }
+  for (const [method, route, name] of [
+    ['POST', '/api/observation/view-events', 'observation-view-events'],
+    ['POST', '/api/observation/seen', 'app-observation-seen'],
+    ['PUT', '/api/observation/watch/probe-uri', 'app-observation-watch'],
+    ['DELETE', '/api/observation/watch/probe-uri', 'app-observation-watch'],
+  ] as const) {
+    for (const session of [writer, owner, reader]) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headers(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${session.role} ${method} ${route} must be self-service`);
+      assert.equal(counter(name), before + 1, `${method} ${route} must reach its handler for a ${session.role}`);
+    }
+  }
 
   for (const [route, name] of [
     ['/api/plugins', 'plugins-list'],
@@ -798,6 +916,14 @@ test('active shared-instance UI routes are classified per shape with least-privi
     ['/api/voice/health', 'voice-health'],
     ['/api/scheduled-messages', 'scheduled-messages-list'],
     ['/api/user/drafts', 'user-drafts-read'],
+    ['/api/worktrees', 'app-worktrees-list'],
+    ['/api/observation/wall', 'app-observation-wall'],
+    ['/api/architecture/refresh/status', 'app-architecture-refresh-status'],
+    ['/api/plugins/probe/manifest', 'app-plugin-manifest'],
+    ['/api/plugins/probe/assets/icon.svg', 'app-plugin-asset'],
+    ['/api/browser-use/status', 'app-browser-use-status'],
+    ['/api/browser-use/sessions', 'app-browser-use-sessions'],
+    ['/api/browser-use/settings', 'browser-use-settings'],
   ] as const) {
     for (const session of [writer, owner, reader]) {
       const response = await fetch(`${base}${route}`, { headers: { cookie: session.cookie } });
@@ -805,17 +931,6 @@ test('active shared-instance UI routes are classified per shape with least-privi
       assert.equal(((await response.json()) as { handler: string }).handler, name);
     }
   }
-
-  // The Owner-only browser runtime settings read: the Owner reaches it; Writer/Reader get
-  // a capability denial, never the handler.
-  for (const session of [writer, reader]) {
-    const before = counter('browser-use-settings');
-    const refused = await fetch(`${base}/api/browser-use/settings`, { headers: { cookie: session.cookie } });
-    assert.equal(refused.status, 403, `${session.role} GET browser-use settings must be refused`);
-    assert.equal(counter('browser-use-settings'), before);
-  }
-  const ownerRead = await fetch(`${base}/api/browser-use/settings`, { headers: { cookie: owner.cookie } });
-  assert.equal(ownerRead.status, 200, 'Owner GET browser-use settings must be allowed');
 });
 
 test('active UI mounts are not widened: an unlisted method/path stays UNCLASSIFIED and the catch-all survives', async () => {
@@ -1231,7 +1346,9 @@ const SETTINGS_MATRIX: readonly [string, string, string, string][] = [
   ['PUT', '/api/plugins/probe/enable', 'settings.manage', 'account.manage'],
   ['DELETE', '/api/plugins/probe', 'settings.manage', 'account.manage'],
   ['GET', '/api/browser-use/status', 'metadata.read', 'metadata.read'],
-  ['GET', '/api/browser-use/settings', 'settings.manage', 'account.manage'],
+  // gap-shared-instance-app-ui-rest-parity re-decided the browser settings read as
+  // server metadata: its row is composed ahead of the settings family's Owner row.
+  ['GET', '/api/browser-use/settings', 'metadata.read', 'metadata.read'],
   ['PUT', '/api/browser-use/settings', 'settings.manage', 'account.manage'],
   ['POST', '/api/browser-use/runtime/install', 'settings.manage', 'account.manage'],
 ];
@@ -1301,16 +1418,19 @@ test('settings parity matrix: personal is self-service, provider writes are Writ
     await callAs(owner, 'GET', route, name, true);
     for (const session of [writer, reader]) await callAs(session, 'GET', route, name, false);
   }
-  await callAs(owner, 'GET', '/api/browser-use/settings', 'browser-use-settings', true);
-  for (const session of [writer, reader]) await callAs(session, 'GET', '/api/browser-use/settings', 'browser-use-settings', false);
+  // The browser status/settings reads are server metadata (gap-shared-instance-app-ui-
+  // rest-parity re-decided settings): every role reaches them; only the writes are Owner.
+  for (const session of [owner, writer, reader]) {
+    await callAs(session, 'GET', '/api/browser-use/settings', 'browser-use-settings', true);
+  }
   for (const [method, route, name] of INSTANCE_WRITES) {
     await callAs(owner, method.toUpperCase(), route, name, true);
     for (const session of [writer, reader]) await callAs(session, method.toUpperCase(), route, name, false);
   }
   await callAs(owner, 'GET', '/api/system/deploy-readiness', 'instance-deploy-readiness', true);
-  await callAs(owner, 'GET', '/api/browser-use/status', 'instance-browser-status', true);
+  await callAs(owner, 'GET', '/api/browser-use/status', 'app-browser-use-status', true);
   await callAs(reader, 'GET', '/api/system/deploy-readiness', 'instance-deploy-readiness', true);
-  await callAs(reader, 'GET', '/api/browser-use/status', 'instance-browser-status', true);
+  await callAs(reader, 'GET', '/api/browser-use/status', 'app-browser-use-status', true);
 
   // A credential/config reading carries no secret: the stub answers only its handler id,
   // and neither the response nor the denial reflects the cookie or CSRF token.

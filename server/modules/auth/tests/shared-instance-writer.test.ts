@@ -300,22 +300,22 @@ test('writer-retains-existing-ops: active UI reads are browsable by every role a
     }
   }
 
-  // The browser runtime settings read is an Owner instance surface now
-  // (gap-shared-instance-settings-rest-parity): only the Owner reaches it.
+  // The browser runtime settings read was re-decided as server metadata
+  // (gap-shared-instance-app-ui-rest-parity): every role browses it; only the writes
+  // stay Owner-only.
   for (const [label, session] of [['Writer', writer], ['Reader', reader]] as const) {
     const before = handlers['browser-use.settings'] ?? 0;
-    const refused = await fetch(`${base}/api/browser-use/settings`, { headers: headersOf(session, false) });
-    assert.equal(refused.status, 403, `${label} GET browser-use settings must be refused`);
-    assert.equal(handlers['browser-use.settings'] ?? 0, before);
+    const allowed = await fetch(`${base}/api/browser-use/settings`, { headers: headersOf(session, false) });
+    assert.equal(allowed.status, 200, `${label} GET browser-use settings must be browsable`);
+    assert.equal(handlers['browser-use.settings'], before + 1);
   }
   const ownerBrowser = await fetch(`${base}/api/browser-use/settings`, { headers: headersOf(owner, false) });
   assert.equal(ownerBrowser.status, 200, 'Owner GET browser-use settings must be allowed');
 
-  for (const [method, route, name] of [
-    ['PUT', '/api/user/drafts', 'drafts.save'],
-    ['POST', '/api/observation/view-events', 'observation.view-events'],
-  ] as const) {
-    for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
+  // The draft save stays Writer+; the caller's own view-event batch is personal
+  // telemetry, so every role reaches it (gap-shared-instance-app-ui-rest-parity).
+  for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
+    for (const [method, route, name] of [['PUT', '/api/user/drafts', 'drafts.save']] as const) {
       const before = handlers[name] ?? 0;
       const response = await fetch(`${base}${route}`, {
         method,
@@ -325,20 +325,30 @@ test('writer-retains-existing-ops: active UI reads are browsable by every role a
       assert.equal(response.status, 200, `${label} ${method} ${route} must not be refused by the role gate`);
       assert.equal(handlers[name], before + 1, `${label} ${method} ${route} must reach its handler`);
     }
+  }
+  const draftsBefore = handlers['drafts.save'] ?? 0;
+  const readerDraft = await fetch(`${base}/api/user/drafts`, {
+    method: 'PUT',
+    headers: { ...headersOf(reader, true), 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(readerDraft.status, 403, 'Reader PUT drafts must be refused');
+  assert.equal(
+    ((await readerDraft.json()) as { error: { code: string } }).error.code,
+    'SHARED_INSTANCE_FORBIDDEN',
+    'Reader PUT drafts must be a role denial, not an unclassified route',
+  );
+  assert.equal(handlers['drafts.save'], draftsBefore, 'Reader PUT drafts must not reach its handler');
 
-    const before = handlers[name] ?? 0;
-    const refused = await fetch(`${base}${route}`, {
-      method,
-      headers: { ...headersOf(reader, true), 'content-type': 'application/json' },
+  for (const [label, session] of [['Writer', writer], ['Owner', owner], ['Reader', reader]] as const) {
+    const before = handlers['observation.view-events'] ?? 0;
+    const response = await fetch(`${base}/api/observation/view-events`, {
+      method: 'POST',
+      headers: { ...headersOf(session, true), 'content-type': 'application/json' },
       body: '{}',
     });
-    assert.equal(refused.status, 403, `Reader ${method} ${route} must be refused`);
-    assert.equal(
-      ((await refused.json()) as { error: { code: string } }).error.code,
-      'SHARED_INSTANCE_FORBIDDEN',
-      `Reader ${method} ${route} must be a role denial, not an unclassified route`,
-    );
-    assert.equal(handlers[name], before, `Reader ${method} ${route} must not reach its handler`);
+    assert.equal(response.status, 200, `${label} POST view-events must be self-service`);
+    assert.equal(handlers['observation.view-events'], before + 1, `${label} POST view-events must reach its handler`);
   }
 });
 

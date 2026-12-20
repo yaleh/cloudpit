@@ -152,7 +152,7 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
   'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
-  'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
+  'cockpit.cards.act': { capability: 'message.write', surface: 'rest' }, // dismiss/resend
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {

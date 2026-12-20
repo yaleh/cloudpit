@@ -5,8 +5,46 @@ import { browserUseService } from '@/modules/browser-use/browser-use.service.js'
 import { createSharedInstanceSurfaceGate } from '@/modules/auth/index.js';
 
 const router = express.Router();
-// MU-06: browser-use can drive a browser and install a runtime; Reader is refused every entry.
-router.use(createSharedInstanceSurfaceGate(() => ({ operation: 'proxy.request', operationClass: 'write' })));
+
+/**
+ * Shared-instance entry classification for this surface
+ * (gap-shared-instance-app-ui-rest-parity).
+ *
+ * The browser-use panel reads status, settings and the session list with GET; the
+ * runtime settings and install are INSTANCE administration, while stopping or
+ * deleting a session is the Writer session surface. Any other shape returns `null`,
+ * which the shared-instance surface gate turns into a refusal (default deny) — the
+ * mount is classified per shape, never opened wholesale.
+ */
+function classifyBrowserUseRequest(request: express.Request): {
+  operation: string;
+  operationClass: 'read' | 'write';
+} | null {
+  const method = typeof request.method === 'string' ? request.method.toUpperCase() : '';
+  const pathname = String(request.originalUrl ?? request.url ?? '/').split('?')[0];
+  const relative = pathname.startsWith('/api/browser-use')
+    ? pathname.slice('/api/browser-use'.length) || '/'
+    : pathname;
+  if (method === 'GET' || method === 'HEAD') {
+    if (relative === '/status' || relative === '/settings' || relative === '/sessions') {
+      return { operation: 'metadata.read', operationClass: 'read' };
+    }
+    return null;
+  }
+  if (method === 'PUT' && relative === '/settings') return { operation: 'settings.manage', operationClass: 'write' };
+  if (method === 'POST' && relative === '/runtime/install') return { operation: 'settings.manage', operationClass: 'write' };
+  if (
+    (method === 'POST' && /^\/sessions\/[^/]+\/stop$/.test(relative))
+    || (method === 'DELETE' && /^\/sessions\/[^/]+$/.test(relative))
+  ) {
+    return { operation: 'sessions.update', operationClass: 'write' };
+  }
+  return null;
+}
+
+// MU-06 left the whole mount write-class. It now classifies per shape: Reader browses
+// the reads, Writer stops/deletes its sessions, Owner manages the runtime settings.
+router.use(createSharedInstanceSurfaceGate(classifyBrowserUseRequest));
 
 /**
  * Stable machine-readable error codes for the browser-use API.

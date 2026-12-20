@@ -6,7 +6,8 @@
  * non-null operation; anything else needs a backlog entry naming its owning parity task or a
  * `hide`/`deny` disposition, and an entry reds as soon as its shape becomes classified or stops
  * being called. Negative controls: `SHARED_INSTANCE_CLIENT_COVERAGE_FIXTURE=omit-oauth-consent`
- * names the missing consent row; `=stale-backlog` names a now-classified backlog shape.
+ * names the missing consent row; `=stale-backlog` names a now-classified backlog shape
+ * (`GET /api/voice/capture`, kept in the deny backlog but synthetically classified).
  */
 
 import assert from 'node:assert/strict';
@@ -96,22 +97,15 @@ function collectClientEndpoints(directory: string): { endpoints: ClientEndpoint[
 
 const APP_UI = 'gap-shared-instance-app-ui-rest-parity';
 const SETTINGS = 'gap-shared-instance-settings-rest-parity';
-const APP_UI_BACKLOG = [
-  'DELETE /api/browser-use/sessions/:param',
-  'GET /api/browser-use/sessions',
-  'GET /api/plugins/:param/assets/:param', 'GET /api/plugins/:param/rpc/:param',
-  'GET /api/worktrees', 'POST /api/architecture/graph', 'POST /api/architecture/mentions',
-  'POST /api/architecture/refresh', 'POST /api/architecture/search',
-  'POST /api/browser-use/sessions/:param/stop', 'POST /api/cockpit/cards/confirm', 'POST /api/cockpit/cards/dismiss',
-  'POST /api/cockpit/cards/feedback/resend', 'POST /api/git/checkout', 'POST /api/git/commit',
-  'POST /api/git/create-branch', 'POST /api/git/delete-branch', 'POST /api/git/delete-untracked',
-  'POST /api/git/discard', 'POST /api/git/fetch', 'POST /api/git/generate-commit-message',
-  'POST /api/git/init', 'POST /api/git/initial-commit', 'POST /api/git/publish',
-  'POST /api/git/pull', 'POST /api/git/push', 'POST /api/git/revert-local-commit',
-  'POST /api/git/stage', 'POST /api/git/unstage',
-  'POST /api/worktrees/create', 'POST /api/worktrees/merge',
-  'POST /api/worktrees/open', 'POST /api/worktrees/remove',
-];
+/**
+ * Unclassified client shapes owned by the app-UI parity task. gap-shared-instance-app-ui-
+ * rest-parity classified every one (architecture reads/refresh, cockpit confirm/dismiss/
+ * resend, the git mutations, worktree create/open/merge/remove, worktree list, plugin
+ * manifest/assets, browser-use sessions/status and the worktree/browser reads), so the
+ * list is empty on purpose: a shape that becomes unclassified again reds as
+ * `unclassified client endpoint` instead of hiding behind an old backlog entry.
+ */
+const APP_UI_BACKLOG: string[] = [];
 /**
  * Unclassified client shapes owned by the settings parity task. gap-shared-instance-
  * settings-rest-parity classified every Settings → API / provider / instance shape, so
@@ -122,7 +116,7 @@ const SETTINGS_BACKLOG: string[] = [];
 /** Shapes no parity task claims yet: the explicit decision is to keep the mount's fallback refusal. */
 const DENY_BACKLOG = [
   'DELETE /api/scheduled-messages/:param', 'DELETE /api/voice/data', 'GET /api/maintenance/projects/jobs/:param',
-  'GET /api/maintenance/projects/summary', 'GET /api/providers/model-env-status', 'GET /api/taskmaster/prd/:param',
+  'GET /api/maintenance/projects/summary', 'GET /api/plugins/:param/rpc/:param', 'GET /api/providers/model-env-status', 'GET /api/taskmaster/prd/:param',
   'GET /api/taskmaster/prd/:param/:param', 'GET /api/voice-realtime/speaker-model', 'GET /api/voice/capture',
   'GET /api/voice/client-assets', 'PATCH /api/voice/data/:param', 'POST /api/assets/files',
   'POST /api/maintenance/projects/jobs', 'POST /api/maintenance/projects/jobs/:param/cancel', 'POST /api/maintenance/projects/preview',
@@ -170,9 +164,14 @@ function findClientEndpointViolations(
 
 /** The negative-control seams: real red runs, not only the synthetic pure-function check below. */
 const FIXTURE = process.env.SHARED_INSTANCE_CLIENT_COVERAGE_FIXTURE ?? '';
+/**
+ * A now-classified shape that is still listed as a deliberate default-deny, so the
+ * stale-backlog arm stays exercisable with the app-UI backlog emptied by this task.
+ */
 const STALE_BACKLOG_RULE: RestRouteRule = {
-  mount: '/api/git', method: 'POST', pattern: /^\/commit\/?$/, operationClass: 'write', operation: 'projects.update', surface: 'rest', guard: 'authorize',
+  mount: '/api/voice', method: 'GET', pattern: /^\/capture\/?$/, operationClass: 'read', operation: 'metadata.read', surface: 'rest', guard: 'authorize',
 };
+const STALE_BACKLOG = [{ method: 'GET', path: '/api/voice/capture', owner: 'deny' }] as const;
 const fixtureRules: readonly RestRouteRule[] = FIXTURE === 'omit-oauth-consent'
   ? REST_ROUTE_RULES.filter((rule) => rule.mount !== '/api/oauth/authorize')
   : FIXTURE === 'stale-backlog' ? [STALE_BACKLOG_RULE, ...REST_ROUTE_RULES] : REST_ROUTE_RULES;
@@ -203,7 +202,10 @@ test('AC1: dynamic call sites are listed with file:line and a reason, never sile
 test('AC2/AC3 non-vacuity: the checker names a missing consent row and a stale backlog entry', () => {
   const withoutConsent = REST_ROUTE_RULES.filter((rule) => rule.mount !== '/api/oauth/authorize');
   assert.ok(findClientEndpointViolations(endpoints, withoutConsent).some((violation) => violation.includes('GET /api/oauth/authorize/context')));
-  assert.ok(findClientEndpointViolations(endpoints, [STALE_BACKLOG_RULE, ...REST_ROUTE_RULES]).some((violation) => violation.includes('stale backlog entry POST /api/git/commit')));
+  assert.ok(
+    findClientEndpointViolations(endpoints, [STALE_BACKLOG_RULE, ...REST_ROUTE_RULES], STALE_BACKLOG)
+      .some((violation) => violation.includes('stale backlog entry GET /api/voice/capture')),
+  );
 });
 type FakeResponse = { statusCode: number; body: { error?: { code?: string } }; status(code: number): FakeResponse; json(body: unknown): FakeResponse };
 function makeGate(principal: unknown): RequestHandler {

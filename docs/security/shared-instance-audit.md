@@ -5,7 +5,7 @@
 
 ## Verdict
 
-- Inventory coverage: **117/117** entries mapped (bypass-filed=0, default-deny=10, enforced=93, middleware=4, own-auth=1, public=8, service=1).
+- Inventory coverage: **117/117** entries mapped (bypass-filed=0, default-deny=9, enforced=94, middleware=4, own-auth=1, public=8, service=1).
 - Static gates: entry-audit=ok, permission-ratchet=ok, rest-gate-ordering=ok, mcp-gate-wiring=ok, surface-gate-wiring=ok, ws-gate-wiring=ok, no-acl=ok, secret-scan=ok.
 - WebSocket production wiring: **6 production reference(s)** — F1 is fixed (the fix is present).
 - Negative controls executed: **14** files, 120 tests passed, 0 file(s) red.
@@ -32,11 +32,11 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | Entry | Policy | Actual production gate | Conclusion | Note |
 | --- | --- | --- | --- | --- |
 | `rest:/api` | class=middleware reader=n/a | apiNoStoreMiddleware (server/http-routes-wiring.ts:141) | middleware |  |
-| `rest:/api/architecture` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 1 row(s) default-deny | enforced |  |
+| `rest:/api/architecture` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 5 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/assets` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/auth` | class=middleware reader=n/a | public identity/protocol surface handed over by the REST gate (rest-inventory.ts guard=public) | public |  |
 | `rest:/api/auth#147` | class=write reader=n/a | public identity/protocol surface handed over by the REST gate (rest-inventory.ts guard=public) | public |  |
-| `rest:/api/browser-use` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 2 read row(s) allowed; 1 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
+| `rest:/api/browser-use` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 5 read row(s) allowed; 1 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
 | `rest:/api/browser-use-mcp` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — every row has operation=null ⇒ refused for every role | default-deny |  |
 | `rest:/api/cockpit/cards` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/commands` | class=read reader=allow | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 0 row(s) default-deny | enforced |  |
@@ -52,8 +52,8 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | `rest:/api/oauth` | class=read reader=allow | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 public identity row(s); 1 row(s) default-deny | public |  |
 | `rest:/api/oauth/authorize` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 0 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
 | `rest:/api/oauth/clients` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 write row(s) (Reader refused); 1 row(s) default-deny | enforced |  |
-| `rest:/api/observation` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 write row(s) (Reader refused); 1 row(s) default-deny | enforced | stricter than the MU-01 policy: the implemented gate denies every role (no classified read row) |
-| `rest:/api/plugins` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 1 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
+| `rest:/api/observation` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 1 row(s) default-deny | enforced |  |
+| `rest:/api/plugins` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 3 read row(s) allowed; 2 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
 | `rest:/api/projects` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 4 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/providers` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — every row has operation=null ⇒ refused for every role | default-deny | stricter than the MU-01 policy: the implemented gate denies every role (no classified read row) |
 | `rest:/api/quay` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 14 read row(s) allowed; 1 row(s) default-deny | enforced |  |
@@ -70,7 +70,7 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | `rest:/api/user` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 4 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/voice` | class=mixed reader=allow-read-only | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 3 read row(s) allowed; 1 row(s) default-deny | enforced |  |
 | `rest:/api/voice-realtime` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — every row has operation=null ⇒ refused for every role | default-deny |  |
-| `rest:/api/worktrees` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — every row has operation=null ⇒ refused for every role | default-deny |  |
+| `rest:/api/worktrees` | class=write reader=deny | createRestGate + rest-inventory.ts (server/modules/auth/shared-instance-rest-wiring.ts:55) — 1 read row(s) allowed; 2 row(s) default-deny | enforced | mount-level policy says deny; the REST inventory has a Reader-reachable read/public row under this mount |
 | `rest:/api#139` | class=middleware reader=n/a | validateApiKey (server/http-routes-wiring.ts:144; no-op unless API_KEY is set) | middleware |  |
 | `rest:/api#shared-instance-gate` | class=middleware reader=n/a | createSharedInstanceAuthRouter + createRestGate (server/modules/auth/shared-instance-rest-wiring.ts:55) | enforced |  |
 | `rest:/health` | class=read reader=allow | public /health route (server/http-routes-wiring.ts:122) | public |  |
