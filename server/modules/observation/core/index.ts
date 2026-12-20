@@ -17,3 +17,4 @@ export * from './producer-liveness.js';
 export * from './session-digest.js';
 export * from './session-digest-llm-settings.js';
 export * from './blind-spots.js';
+export * from './engineering-case.js';
