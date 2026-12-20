@@ -40,7 +40,7 @@ await initializeDatabase();
 
 const { AppError } = await import('@/shared/utils.js');
 const { mountSharedInstanceRestGate } = await import('../shared-instance-rest-wiring.js');
-const { REST_ROUTE_RULES, findUninventoriedMounts } = await import('../shared-instance/rest-inventory.js');
+const { REST_ROUTE_RULES, findUninventoriedMounts, matchRestRoute } = await import('../shared-instance/rest-inventory.js');
 const { resolveOperation } = await import('../shared-instance/contract.js');
 const { authorize } = await import('../shared-instance/gate.js');
 
@@ -93,6 +93,16 @@ const READER_GETS: readonly [string, string][] = [
   ['/api/quay/p1/interface-session', 'quay-interface-session'],
   ['/api/session-hosts', 'session-hosts-list'],
   ['/api/session-hosts/probe', 'session-hosts-show'],
+  // The active shared-instance UI reads the incident named (plugin list, TaskMaster
+  // status, browser-use settings, voice config/health, scheduled messages, drafts).
+  ['/api/plugins', 'plugins-list'],
+  ['/api/taskmaster/installation-status', 'taskmaster-installation-status'],
+  ['/api/browser-use/settings', 'browser-use-settings'],
+  ['/api/voice/config', 'voice-config'],
+  ['/api/voice/runtime-config', 'voice-runtime-config'],
+  ['/api/voice/health', 'voice-health'],
+  ['/api/scheduled-messages', 'scheduled-messages-list'],
+  ['/api/user/drafts', 'user-drafts-read'],
 ];
 for (const [route, name] of READER_GETS) mountRoute('get', route, name);
 
@@ -113,8 +123,21 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
   ['post', '/api/quay/initiatives/i1/decide', 'quay-initiative-decide'],
   ['post', '/api/session-hosts/probe/start', 'session-host-start'],
   ['post', '/api/session-hosts/probe/close', 'session-host-close'],
+  // The two narrow per-user UI writes: a composer draft save and one batch of view events.
+  ['put', '/api/user/drafts', 'user-drafts-save'],
+  ['post', '/api/observation/view-events', 'observation-view-events'],
 ];
 for (const [method, route, name] of WRITES) mountRoute(method, route, name);
+
+// The residual active shared-instance UI shapes (gap-shared-instance-ui-rest-routes-
+// observed-denials): the installed browser made these calls after the earlier route
+// inventory pass and was refused as UNCLASSIFIED. They are mounted as stubs at the
+// exact paths the shipped routers serve so the gate is exercised at the boundary.
+mountRoute('delete', '/api/user/drafts', 'user-drafts-delete');
+mountRoute('get', '/api/taskmaster/mcp-status', 'taskmaster-mcp-status');
+mountRoute('get', '/api/taskmaster/tasks/p1', 'taskmaster-tasks');
+mountRoute('get', '/api/settings/notification-preferences', 'notification-preferences-read');
+mountRoute('put', '/api/settings/notification-preferences', 'notification-preferences-write');
 
 mountRoute('post', '/api/fixture-unclassified', 'fixture-unclassified');
 mountRoute('get', '/api/oauth/token-info', 'pat-self-check');
@@ -418,6 +441,281 @@ test('session-hosts is not widened: an unnamed shape on the mount stays UNCLASSI
     'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
   );
   assert.equal(counter('session-hosts-list'), before, 'the listing handler must not run for an unnamed shape');
+});
+
+test('active shared-instance UI routes are classified per shape with least-privilege operations', async () => {
+  const owner = await login('owner');
+  const writer = await login('writer');
+  const reader = await login('reader');
+
+  // Every active UI shape resolves to a catalogued operation whose class and surface
+  // agree with the contract — a row cannot relabel an administrative write as a read.
+  const uiShapes: readonly [string, string][] = [
+    ['GET', '/api/plugins'],
+    ['GET', '/api/taskmaster/installation-status'],
+    ['GET', '/api/browser-use/settings'],
+    ['GET', '/api/voice/config'],
+    ['GET', '/api/voice/runtime-config'],
+    ['GET', '/api/voice/health'],
+    ['GET', '/api/scheduled-messages'],
+    ['GET', '/api/user/drafts'],
+    ['PUT', '/api/user/drafts'],
+    ['POST', '/api/observation/view-events'],
+  ];
+  for (const [method, route] of uiShapes) {
+    const rule = matchRestRoute(method, route);
+    assert.ok(rule !== null, `${method} ${route} must have an inventory row`);
+    assert.notEqual(rule.operation, null, `${method} ${route} must name an operation`);
+    const definition = resolveOperation(rule.operation);
+    assert.ok(definition !== null, `${method} ${route} names a catalogued operation`);
+    assert.equal(rule.operationClass, definition.operationClass, `${method} ${route} class must match the catalog`);
+    assert.equal(rule.surface, definition.surface, `${method} ${route} surface must match the catalog`);
+  }
+
+  // Least privilege: browsing reads consume the read capability; the two narrow writes
+  // consume `message.write` (the caller's own draft/view state), never project/session mutation.
+  for (const route of [
+    '/api/plugins',
+    '/api/taskmaster/installation-status',
+    '/api/browser-use/settings',
+    '/api/voice/config',
+    '/api/voice/runtime-config',
+    '/api/voice/health',
+    '/api/scheduled-messages',
+    '/api/user/drafts',
+  ]) {
+    assert.equal(matchRestRoute('GET', route)?.operation, 'metadata.read', `GET ${route} must be a metadata read`);
+    assert.equal(resolveOperation('metadata.read')?.capability, 'metadata.read');
+  }
+  assert.equal(matchRestRoute('PUT', '/api/user/drafts')?.operation, 'drafts.write');
+  assert.equal(resolveOperation('drafts.write')?.capability, 'message.write');
+  assert.equal(matchRestRoute('POST', '/api/observation/view-events')?.operation, 'viewEvents.record');
+  assert.equal(resolveOperation('viewEvents.record')?.capability, 'message.write');
+
+  // Request-boundary arm: Writer and Owner reach the narrow writes' handlers, and every
+  // role browses the reads.
+  for (const [method, route, name] of [
+    ['PUT', '/api/user/drafts', 'user-drafts-save'],
+    ['POST', '/api/observation/view-events', 'observation-view-events'],
+  ] as const) {
+    for (const session of [writer, owner]) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headers(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${session.role} ${method} ${route} must be allowed`);
+      assert.equal(counter(name), before + 1, `${route} must reach its handler for a ${session.role}`);
+    }
+
+    const before = counter(name);
+    const refused = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(refused.status, 403, `Reader ${method} ${route} must be refused`);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_FORBIDDEN',
+      `${route} must be a role denial, not an unclassified route`,
+    );
+    assert.equal(counter(name), before, `${route} must not reach its handler for a Reader`);
+  }
+
+  for (const [route, name] of [
+    ['/api/plugins', 'plugins-list'],
+    ['/api/taskmaster/installation-status', 'taskmaster-installation-status'],
+    ['/api/browser-use/settings', 'browser-use-settings'],
+    ['/api/voice/config', 'voice-config'],
+    ['/api/voice/runtime-config', 'voice-runtime-config'],
+    ['/api/voice/health', 'voice-health'],
+    ['/api/scheduled-messages', 'scheduled-messages-list'],
+    ['/api/user/drafts', 'user-drafts-read'],
+  ] as const) {
+    for (const session of [writer, owner, reader]) {
+      const response = await fetch(`${base}${route}`, { headers: { cookie: session.cookie } });
+      assert.equal(response.status, 200, `${session.role} GET ${route} must be browsable`);
+      assert.equal(((await response.json()) as { handler: string }).handler, name);
+    }
+  }
+});
+
+test('active UI mounts are not widened: an unlisted method/path stays UNCLASSIFIED and the catch-all survives', async () => {
+  const owner = await login('owner');
+  const unlisted: readonly [string, string][] = [
+    ['GET', '/api/plugins/unknown-shape'],
+    ['POST', '/api/plugins'],
+    ['GET', '/api/taskmaster/unknown-shape'],
+    ['POST', '/api/taskmaster/installation-status'],
+    ['PATCH', '/api/browser-use/settings'],
+    ['GET', '/api/voice/unknown-shape'],
+    ['POST', '/api/scheduled-messages'],
+    ['POST', '/api/user/drafts'],
+    ['GET', '/api/observation/view-events'],
+  ];
+  for (const [method, route] of unlisted) {
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(owner, true), 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
+    assert.equal(response.status, 403, `${method} ${route} must stay refused even for the Owner`);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+      `${method} ${route} must reach its mount's default-deny row`,
+    );
+  }
+
+  // The default-deny tail row stays in every touched mount, so classification is per
+  // shape and never a wholesale allow.
+  for (const mount of [
+    '/api/plugins',
+    '/api/taskmaster',
+    '/api/browser-use',
+    '/api/voice',
+    '/api/scheduled-messages',
+    '/api/user',
+    '/api/observation',
+  ]) {
+    assert.ok(
+      REST_ROUTE_RULES.some(
+        (rule) =>
+          rule.mount === mount &&
+          rule.method === '*' &&
+          rule.guard === 'authorize' &&
+          rule.operation === null &&
+          rule.pattern.test('/any-unlisted-shape'),
+      ),
+      `${mount} must keep its default-deny catch-all row`,
+    );
+  }
+});
+
+test('residual observed UI routes are classified per shape with least-privilege operations', async () => {
+  // The installed UI's own `[shared-instance] route-unclassified` log named these five
+  // calls. Each must resolve to a catalogued operation whose capability is the narrow
+  // one the request actually needs — never a mount-wide allow.
+  const shapes: readonly [string, string, string, string][] = [
+    ['DELETE', '/api/user/drafts', 'drafts.write', 'message.write'],
+    ['GET', '/api/taskmaster/mcp-status', 'metadata.read', 'metadata.read'],
+    ['GET', '/api/taskmaster/tasks/p1', 'projects.detail', 'project.read'],
+    ['GET', '/api/settings/notification-preferences', 'metadata.read', 'metadata.read'],
+    ['PUT', '/api/settings/notification-preferences', 'notificationPreferences.write', 'message.write'],
+  ];
+  for (const [method, route, operation, capability] of shapes) {
+    const rule = matchRestRoute(method, route);
+    assert.ok(rule !== null, `${method} ${route} must have an inventory row`);
+    assert.equal(rule.operation, operation, `${method} ${route} must name ${operation}`);
+    const definition = resolveOperation(operation);
+    assert.ok(definition !== null, `${operation} must be catalogued`);
+    assert.equal(definition.capability, capability, `${operation} must consume ${capability}`);
+    assert.equal(rule.operationClass, definition.operationClass, `${method} ${route} class must agree with the catalog`);
+    assert.equal(rule.surface, definition.surface, `${method} ${route} surface must agree with the catalog`);
+  }
+  // The two per-user writes (draft delete, notification-preference save) consume the
+  // caller's own message capability; they are never a project/session/admin write.
+  for (const operation of ['drafts.write', 'notificationPreferences.write']) {
+    assert.equal(resolveOperation(operation)?.capability, 'message.write');
+    assert.equal(resolveOperation(operation)?.surface, 'rest');
+  }
+
+  const owner = await login('owner');
+  const writer = await login('writer');
+  const reader = await login('reader');
+
+  // Authorized callers reach the handler: the browse reads are open to every role,
+  // and each per-user write reaches its handler for Writer and Owner.
+  for (const [route, name] of [
+    ['/api/taskmaster/mcp-status', 'taskmaster-mcp-status'],
+    ['/api/taskmaster/tasks/p1', 'taskmaster-tasks'],
+    ['/api/settings/notification-preferences', 'notification-preferences-read'],
+  ] as const) {
+    for (const session of [reader, writer, owner]) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, { headers: { cookie: session.cookie } });
+      assert.equal(response.status, 200, `${session.role} GET ${route} must be allowed`);
+      assert.equal(((await response.json()) as { handler: string }).handler, name);
+      assert.equal(counter(name), before + 1, `${route} must reach its handler for a ${session.role}`);
+    }
+  }
+
+  for (const [method, route, name] of [
+    ['DELETE', '/api/user/drafts', 'user-drafts-delete'],
+    ['PUT', '/api/settings/notification-preferences', 'notification-preferences-write'],
+  ] as const) {
+    for (const session of [writer, owner]) {
+      const before = counter(name);
+      const response = await fetch(`${base}${route}`, {
+        method,
+        headers: { ...headers(session, true), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(response.status, 200, `${session.role} ${method} ${route} must be allowed`);
+      assert.equal(counter(name), before + 1, `${route} must reach its handler for a ${session.role}`);
+    }
+
+    const before = counter(name);
+    const refused = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(reader, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(refused.status, 403, `Reader ${method} ${route} must be refused`);
+    assert.equal(
+      ((await refused.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_FORBIDDEN',
+      `${method} ${route} must be a capability denial, not an unclassified route`,
+    );
+    assert.equal(counter(name), before, `Reader ${method} ${route} must not reach its handler`);
+  }
+  // Per-user data isolation is exercised against the REAL Settings/User routers and
+  // SQLite stores in e2e/shared-instance-ui-rest-residuals.spec.ts: two Writer sessions
+  // cannot read or mutate each other's drafts or notification preferences.
+});
+
+test('residual UI mounts are not widened: an adjacent shape stays UNCLASSIFIED', async () => {
+  const owner = await login('owner');
+  // Adjacent method/path shapes under each touched mount still reach its default-deny
+  // row, so the new rows classify the observed shapes only — never the whole mount.
+  const unlisted: readonly [string, string][] = [
+    ['PATCH', '/api/user/drafts'],
+    ['DELETE', '/api/user/unknown-shape'],
+    ['GET', '/api/taskmaster/tasks'],
+    ['POST', '/api/taskmaster/mcp-status'],
+    ['PATCH', '/api/settings/notification-preferences'],
+    ['GET', '/api/settings/notification-preferences/extra'],
+    ['DELETE', '/api/settings/notification-preferences'],
+  ];
+  for (const [method, route] of unlisted) {
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: { ...headers(owner, true), 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
+    assert.equal(response.status, 403, `${method} ${route} must stay refused even for the Owner`);
+    assert.equal(
+      ((await response.json()) as { error: { code: string } }).error.code,
+      'SHARED_INSTANCE_ROUTE_UNCLASSIFIED',
+      `${method} ${route} must reach the mount's default-deny row`,
+    );
+  }
+
+  for (const mount of ['/api/user', '/api/taskmaster', '/api/settings']) {
+    assert.ok(
+      REST_ROUTE_RULES.some(
+        (rule) =>
+          rule.mount === mount &&
+          rule.method === '*' &&
+          rule.guard === 'authorize' &&
+          rule.operation === null &&
+          rule.pattern.test('/any-unlisted-shape'),
+      ),
+      `${mount} must keep its default-deny catch-all row`,
+    );
+  }
 });
 
 test('single-user mode mounts no gate', async () => {

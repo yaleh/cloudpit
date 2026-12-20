@@ -449,6 +449,35 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // the criterion's own gate deadline (AC-540, `timeoutMs: 1800000`) with room for a load-slowed
   // fan-in host, which is the same headroom the sibling resident/voice entries declare.
   'shared-instance-multi-browser.spec.ts': 300_000,
+  // The REST route-inventory residuals criterion (gap-shared-instance-ui-rest-routes-
+  // observed-denials): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`) and
+  // Vite client, provisions four accounts, signs FOUR real Chromium contexts (Owner, two
+  // Writers, Reader) in through the shipped login form, then reads the five previously
+  // denied UI shapes, two default-deny controls and a two-Writer per-user isolation probe.
+  // Same self-spawned-pair shape as the MU-12 entry above: the config's own webServers are
+  // unused, so the boot + cold pre-bundle belong to this budget. MEASURED 2026-12-20 on this
+  // worktree: `1 passed (24.3s)` for the whole invocation (22.3s case). 300_000 keeps ~12x
+  // over that reading for a load-slowed fan-in host, matching the sibling entries.
+  'shared-instance-ui-rest-residuals.spec.ts': 300_000,
+  // The WebSocket session revalidation/recovery criterion (gap-shared-instance-ws-session-
+  // revalidation-and-reconnect): ONE case spawns its own shipped server (`SHARED_INSTANCE=1`,
+  // provisioned Owner, a short activity heartbeat) and Vite client, signs in through the real
+  // login form, opens a seeded session, interrupts the transport (offline/online) and then has
+  // the server revoke the cookie session. Same self-spawned shape as the MU-12 entry above, so
+  // the config's own webServers are unused and this inherits the same boot + pre-bundle cost.
+  // 300_000 keeps the sibling value; the spec's own `test.setTimeout(240_000)` is the tighter
+  // case bound inside it.
+  'shared-instance-ws-session-recovery.spec.ts': 300_000,
+  // The settings-sidebar reachability criterion (gap-settings-tab-reorder-layout): ONE case spawns its
+  // own shipped server (`SHARED_INSTANCE=1`, provisioned Owner) and Vite client, signs in through the
+  // real login form, then reads two desktop viewports (17 tabs, 5 group headings, 17 trial clicks plus
+  // Diagnostics / Users & Roles state), the 390×844 trigger + dialog (two taps, Escape, backdrop, focus
+  // return), and the zh-CN switch. The same shape as the MU-12 entry above — a self-spawned pair, so
+  // the config's own webServers are unused — and its boot + pre-bundle costs get the same budget.
+  // MEASURED 2026-12-20 on this worktree: `1 passed (21.7s)` for the whole invocation. 300_000 keeps
+  // ~6x over that reading for a load-slowed fan-in host; the criterion's own gate has no separate
+  // deadline, so this is the run's ceiling.
+  'settings-sidebar-reachability.spec.ts': 300_000,
   // The architecture tab's geometry criterion: cases in one worker, each
   // driving a real page (two viewports of the main arm, the semantic-zoom
   // readings, and control arms that inject a defect style and re-read).
@@ -1050,6 +1079,18 @@ const SPEC_BUDGET_MS: Record<string, number> = {
   // launch, three real turns, two edits and three reloads). 240_000 is the sibling heavy-spec value
   // and clears the slower reading ~4x.
   'codebuddy-edit-resend.spec.ts': 240_000,
+  // The composer's UNAVAILABLE-SEND criterion (`gap-composer-unavailable-send-ghost-session`): TWO
+  // real-browser cases in one serial file. The first refuses the app's `/ws` for the page's whole
+  // life (onboarding, the project sidebar, the New Session composer, a submit that must allocate
+  // nothing). The second drives a connected first send to its correlated `chat.send.accepted`, then
+  // withholds one `chat.send` frame so the shipped 5 s acceptance deadline expires before the user's
+  // retry. Each case pays the client's cold load; the deadline alone is 6.5 s of waiting. The 55 s
+  // single-file default would not fit two sign-ins plus that wait, so the budget is declared here
+  // rather than shortening the shipped deadline (which is the production value this criterion reads).
+  // MEASURED 2026-12-20 on this worktree: `2 passed (27.6s)` for the whole invocation (boot, both
+  // servers and the browser launch included). 240_000 matches the sibling heavy-spec entries and
+  // clears that reading ~8.7x.
+  'chat-new-session-send-unavailable.spec.ts': 240_000,
 };
 
 /**

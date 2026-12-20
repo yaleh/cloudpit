@@ -6,19 +6,16 @@
  * revocation management. Every entry point (REST, WebSocket, MCP, proxy, file, terminal,
  * port-forward, implicit launch) reaches ONE decision table; an absent operation is denied.
  *
- * This file is the source of truth for that vocabulary, with no I/O: `gate.ts` makes the
- * decision, `route-definition.ts` names the operations per route, and the entry inventory
- * (`docs/security/shared-instance-entry-inventory.json`) classifies every entry with one of the
- * `OPERATION_CLASSES` declared here. `scripts/shared-instance/permission-ratchet.mjs` fails on
- * an undeclared class or a Reader decision outside the explicit whitelist.
+ * This file is the source of truth for that vocabulary, with no I/O: `gate.ts` decides,
+ * `route-definition.ts` names operations per route, and the entry inventory classifies
+ * every entry with an `OPERATION_CLASSES` value; the permission ratchet fails on drift.
  * DEFAULT DENY: `resolveOperation()` answers `null` for anything not in `OPERATION_CATALOG`, so a new surface stays refused until named here; `READER_WHITELIST` is the browse table.
  *
  * NON-GOALS, enforced by absence of such code: no project ACL, workspace, multi-tenant partition or Pitlane.
  */
-/** The three local roles. A service/timer principal carries writer or owner capability. */
+import { selfServiceCapabilities, selfServiceCatalogEntries } from './self-service-operations.js';
 export const ROLES = ['reader', 'writer', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
-
 /** How the request proved identity. `anonymous` never satisfies a role check. */
 export const AUTH_METHODS = ['session', 'token', 'service', 'anonymous'] as const;
 export type AuthMethod = (typeof AUTH_METHODS)[number];
@@ -42,6 +39,7 @@ export const CAPABILITIES = [
   'realtime.read',
   'metadata.read',
   'account.manage',
+  'session.handoff',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -151,6 +149,9 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.suggest': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.rewrite': { capability: 'message.write', surface: 'rest' },
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
+  'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
+  'notificationPreferences.write': { capability: 'message.write', surface: 'rest' }, // caller's own prefs
+  'viewEvents.record': { capability: 'message.write', surface: 'rest' }, // caller's own view batch
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {
@@ -175,6 +176,7 @@ function defineOperationCatalog(): Readonly<Record<string, OperationDefinition>>
   for (const [name, entry] of Object.entries(READER_WHITELIST)) {
     catalog[name] = { ...entry, operationClass: 'read', readerWhitelisted: true };
   }
+  for (const [name, definition] of selfServiceCatalogEntries()) catalog[name] = definition;
   for (const [name, entry] of Object.entries(WRITER_OPERATIONS)) {
     catalog[name] = { ...entry, operationClass: 'write', readerWhitelisted: false };
   }
@@ -185,15 +187,13 @@ function defineOperationCatalog(): Readonly<Record<string, OperationDefinition>>
 }
 
 /** The operation catalog shared by every gate. */
-export const OPERATION_CATALOG: Readonly<Record<string, OperationDefinition>> =
-  defineOperationCatalog();
+export const OPERATION_CATALOG: Readonly<Record<string, OperationDefinition>> = defineOperationCatalog();
 
-/**
- * Capabilities each role holds. Reader's row is DERIVED from `READER_WHITELIST` — there is
- * no second place that could widen it — and Writer/Owner extend it by name.
- */
+/** Capabilities each role holds; Reader derives from READER_WHITELIST + own-account writes. */
 function defineRoleCapabilities(): Readonly<Record<Role, readonly Capability[]>> {
-  const reader: Capability[] = [];
+  // The self-service table lists two operations behind ONE capability; a role holds the
+  // capability set, so repeated contributions collapse instead of appearing twice.
+  const reader: Capability[] = [...new Set(selfServiceCapabilities())];
   for (const entry of Object.values(READER_WHITELIST)) {
     if (!reader.includes(entry.capability)) reader.push(entry.capability);
   }

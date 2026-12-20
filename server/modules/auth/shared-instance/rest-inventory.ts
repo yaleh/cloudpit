@@ -32,13 +32,8 @@ export type RestRouteRule = {
 };
 
 type Row = [
-  mount: string,
-  method: string,
-  pattern: string,
-  operationClass: OperationClass,
-  operation: string | null,
-  guard?: RestRouteGuard,
-  surface?: Surface,
+  mount: string, method: string, pattern: string, operationClass: OperationClass,
+  operation: string | null, guard?: RestRouteGuard, surface?: Surface,
 ];
 
 /** `:param` is one segment, `*` is every path, everything else is a literal. */
@@ -53,15 +48,8 @@ function toRegExp(pattern: string): RegExp {
 
 /** Compiles the rows; the longest mount is tried first so a nested mount overrides its parent. */
 function compile(rows: readonly Row[]): readonly RestRouteRule[] {
-  const rules = rows.map(([mount, method, pattern, operationClass, operation, guard = 'authorize', surface = 'rest']) => ({
-    mount,
-    method,
-    pattern: toRegExp(pattern),
-    operationClass,
-    operation,
-    guard,
-    surface,
-  }));
+  const rules = rows.map(([mount, method, pattern, operationClass, operation, guard = 'authorize', surface = 'rest']) =>
+    ({ mount, method, pattern: toRegExp(pattern), operationClass, operation, guard, surface }));
   return Object.freeze(rules.sort((left, right) => right.mount.length - left.mount.length));
 }
 
@@ -128,19 +116,31 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/git', 'GET', '*', 'read', 'projects.detail'],
   ['/api/git', '*', '*', 'write', null],
 
-  // Worktrees, TaskMaster, notifications, plugins, browser bridges and connector
-  // surfaces: no shared-instance operation is declared yet, so every verb is denied.
+  // Worktrees, TaskMaster, notifications, plugins, browser bridges and connector surfaces:
+  // writes stay denied; the named reads below are Reader metadata, every other shape denied.
   ['/api/worktrees', 'GET', '*', 'read', null],
   ['/api/worktrees', '*', '*', 'write', null],
+  ['/api/taskmaster', 'GET', '/installation-status', 'read', 'metadata.read'],
+  // The active TaskMaster panel also probes the Claude MCP configuration and loads a
+  // project's `.taskmaster` task list. The probe is server metadata; the task list is
+  // project-scoped data, so it authorizes as project detail rather than a wider read.
+  ['/api/taskmaster', 'GET', '/mcp-status', 'read', 'metadata.read'],
+  ['/api/taskmaster', 'GET', '/tasks/:projectId', 'read', 'projects.detail'],
   ['/api/taskmaster', 'GET', '*', 'read', null],
   ['/api/taskmaster', '*', '*', 'write', null],
   ['/api/notifications', '*', '*', 'read', null],
+  ['/api/plugins', 'GET', '/', 'read', 'metadata.read'],
   ['/api/plugins', '*', '*', 'write', null],
   ['/api/browser-use-mcp', '*', '*', 'write', null],
+  ['/api/browser-use', 'GET', '/settings', 'read', 'metadata.read'],
   ['/api/browser-use', '*', '*', 'write', null],
   ['/api/liaison', '*', '*', 'write', null],
+  ['/api/scheduled-messages', 'GET', '/', 'read', 'metadata.read'],
   ['/api/scheduled-messages', '*', '*', 'write', null],
   ['/api/remote-access', '*', '*', 'write', null],
+  ['/api/voice', 'GET', '/config', 'read', 'metadata.read'],
+  ['/api/voice', 'GET', '/runtime-config', 'read', 'metadata.read'],
+  ['/api/voice', 'GET', '/health', 'read', 'metadata.read'],
   ['/api/voice', '*', '*', 'write', null],
   ['/api/voice-realtime', '*', '*', 'write', null],
   ['/api/oauth/clients', '*', '*', 'write', null],
@@ -150,10 +150,17 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/system', 'GET', '*', 'read', 'metadata.read'],
   ['/api/system', '*', '*', 'write', null],
   ['/api/user', 'GET', '*', 'read', 'metadata.read'],
+  ['/api/user', 'PUT', '/drafts', 'write', 'drafts.write'],
+  // Deleting one scope is the same capability as overwriting it: the caller's own draft.
+  ['/api/user', 'DELETE', '/drafts', 'write', 'drafts.write'],
   ['/api/user', '*', '*', 'write', null],
   ['/api/notices', 'GET', '*', 'read', 'metadata.read'],
   ['/api/notices', '*', '*', 'write', null],
   ['/api/settings', 'GET', '/features', 'read', 'metadata.read'],
+  // Settings → Notifications reads and writes only the caller's own per-user preferences
+  // (the handler is scoped by the authenticated principal, never a client-supplied id).
+  ['/api/settings', 'GET', '/notification-preferences', 'read', 'metadata.read'],
+  ['/api/settings', 'PUT', '/notification-preferences', 'write', 'notificationPreferences.write'],
   ['/api/settings', '*', '*', 'write', null],
   ['/api/cockpit/cards', 'GET', '*', 'read', 'metadata.read'],
   ['/api/cockpit/cards', '*', '*', 'write', null],
@@ -214,7 +221,8 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/session-hosts', 'POST', '/:sessionId/close', 'write', 'sessions.update'],
   ['/api/session-hosts', '*', '*', 'write', null],
 
-  // Composition-table mounts with no classified operation yet.
+  // Composition-table mounts: the view-event log is the only named write; the debug tools stay denied.
+  ['/api/observation', 'POST', '/view-events', 'write', 'viewEvents.record'],
   ['/api/observation', '*', '*', 'write', null],
   ['/api/debug-agent', '*', '*', 'write', null],
 ]);
@@ -240,11 +248,8 @@ export function isMountInventoried(mount: string, rules: readonly RestRouteRule[
   return rules.some((rule) => mount === rule.mount || mount.startsWith(`${rule.mount}/`));
 }
 
-/**
- * @returns the mounts no row classifies. The bare `/api` middleware mount is not a
- * route and is excluded; everything else must be named, so a newly mounted router
- * makes this list non-empty (the criterion's negative control).
- */
+/** @returns the mounts no row classifies; `/api` is excluded, so a newly mounted router
+ * makes this non-empty — the criterion's negative control. */
 export function findUninventoriedMounts(
   mounts: readonly string[],
   rules: readonly RestRouteRule[] = REST_ROUTE_RULES,

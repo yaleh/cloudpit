@@ -145,8 +145,8 @@ function detectRouterBasename() {
  * by `App`.
  */
 function AuthenticatedWebSocket({ children }: { children: ReactNode }) {
-  const { isLoading, token, user } = useAuth();
-  return <WebSocketProvider auth={{ isLoading, token, user }}>{children}</WebSocketProvider>;
+  const { isLoading, token, user, sharedInstance, revalidateSharedInstanceSession } = useAuth();
+  return <WebSocketProvider auth={{ isLoading, token, user, cookieAuth: sharedInstance, revalidateSession: revalidateSharedInstanceSession }}>{children}</WebSocketProvider>;
 }
 
 /**

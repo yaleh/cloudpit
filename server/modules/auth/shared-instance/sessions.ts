@@ -106,8 +106,9 @@ export function parseCookies(header: string | undefined): Record<string, string>
 }
 
 /** Builds the Set-Cookie value; `Secure` is added only in production. */
-export function buildSessionCookie(raw: string, options: { secure: boolean }): string {
-  const attributes = ['Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`];
+export function buildSessionCookie(raw: string, options: { secure: boolean; maxAgeSeconds?: number }): string {
+  const maxAge = options.maxAgeSeconds ?? Math.floor(SESSION_TTL_MS / 1000);
+  const attributes = ['Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`];
   if (options.secure) attributes.push('Secure');
   return `${SESSION_COOKIE}=${raw}; ${attributes.join('; ')}`;
 }
@@ -136,7 +137,10 @@ export type LoginResult = {
 };
 
 /** The issuance half of the session service: re-signs a browser after any identity change. */
-export type SessionIssuer = (account: PublicAccount, options: { secure: boolean }) => LoginResult;
+export type SessionIssuer = (
+  account: PublicAccount,
+  options: { secure: boolean; ttlMs?: number },
+) => LoginResult;
 
 export type SessionService = ReturnType<typeof createSessionService>;
 
@@ -156,21 +160,27 @@ export function createSessionService(dependencies: {
   /**
    * Mints a session for an already-resolved account. Shared by login and by a
    * password change (which re-signs the current browser after the version bump).
+   * `ttlMs` is the caller's lifetime override (the handoff exchange mints a shorter
+   * ordinary cookie); omitted it is the shipped seven-day browser session.
    */
-  function issue(account: PublicAccount, options: { secure: boolean }): LoginResult {
+  function issue(account: PublicAccount, options: { secure: boolean; ttlMs?: number }): LoginResult {
     const issuedAt = now();
+    const ttlMs = options.ttlMs ?? SESSION_TTL_MS;
     const claims: SessionClaims = {
       userId: account.id,
       version: account.sessionVersion,
       csrf: encode(randomBytes(32)),
       iat: issuedAt,
-      exp: issuedAt + SESSION_TTL_MS,
+      exp: issuedAt + ttlMs,
     };
     return {
       account,
       principal: principalFor(account),
       csrfToken: claims.csrf,
-      cookie: buildSessionCookie(signSession(claims, secret), options),
+      cookie: buildSessionCookie(signSession(claims, secret), {
+        secure: options.secure,
+        maxAgeSeconds: Math.floor(ttlMs / 1000),
+      }),
       expiresAt: claims.exp,
     };
   }

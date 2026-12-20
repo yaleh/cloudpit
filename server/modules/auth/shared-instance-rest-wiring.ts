@@ -22,14 +22,18 @@ import { createRequire } from 'node:module';
 
 import type { Express } from 'express';
 
-import { accessTokensDb, userDb } from '@/modules/database/index.js';
+import { accessTokensDb, githubIdentitiesDb, userDb } from '@/modules/database/index.js';
 
 import { createSharedInstanceAuth, JWT_SECRET } from './auth.middleware.js';
 import { createSharedInstanceAuthRouter } from './auth.routes.js';
 import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
+import { createBrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
 import { createAccountCredentials } from './shared-instance/credentials.js';
+import { createGithubOAuthService, createGithubUpstream } from './shared-instance/github-auth.js';
+import { createGithubOAuthConfigSource } from './shared-instance/github-oauth-config.js';
+import { createSharedInstanceGithubRouter } from './shared-instance/github-routes.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 import { createPasswordChangeService } from './shared-instance/password-change.service.js';
 import { createRestGate } from './shared-instance/rest-gate.js';
@@ -58,6 +62,12 @@ export type SharedInstanceRestWiring = {
   readonly sessions: ReturnType<typeof createSessionService>;
   readonly tokens: ReturnType<typeof createTokenService>;
   readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
+  readonly github: ReturnType<typeof createGithubOAuthService>;
+  /** The one-time browser-session grant issuer/exchanger the MCP handoff drives. */
+  readonly browserSession: ReturnType<typeof createBrowserSessionHandoff>;
+  readonly githubOAuthConfig: ReturnType<typeof createGithubOAuthConfigSource>;
+  /** The secret the Lax bind proof is signed with (shared with the session service). */
+  readonly sessionSecret: string;
 };
 
 /**
@@ -77,13 +87,30 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   const verifier = createProductionPasswordVerifier();
   const accounts = createAccountService({ accounts: userDb, verifier });
   const credentials = createAccountCredentials({ accounts, store: userDb, verifier });
-  const sessions = createSessionService({
-    accounts,
-    secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET,
-  });
+  const sessionSecret = process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET;
+  const sessions = createSessionService({ accounts, secret: sessionSecret });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
-  return { accounts, sessions, tokens, passwordChange };
+  const browserSession = createBrowserSessionHandoff({ accounts, sessions });
+  // The Owner-editable document (settings → env → none) is re-read on every OAuth
+  // start/callback, so a Web save is effective in this process without a restart.
+  const githubOAuthConfig = createGithubOAuthConfigSource();
+  const github = createGithubOAuthService({
+    identities: githubIdentitiesDb,
+    accounts,
+    configSource: () => githubOAuthConfig.effective(),
+    upstreamFactory: createGithubUpstream,
+  });
+  return {
+    accounts,
+    sessions,
+    tokens,
+    passwordChange,
+    github,
+    browserSession,
+    githubOAuthConfig,
+    sessionSecret,
+  };
 }
 
 /**
@@ -101,11 +128,19 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens, passwordChange } = resolved;
+  const { accounts, sessions, tokens, passwordChange, github, browserSession, githubOAuthConfig, sessionSecret } = resolved;
+  const githubRoutes = createSharedInstanceGithubRouter({
+    github,
+    sessions,
+    auth,
+    oauthConfig: githubOAuthConfig,
+    bindProofSecret: sessionSecret,
+    requireOwner: accounts.requireOwner,
+  });
 
   app.use(
     '/api',
-    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange }),
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, browserSession, githubRoutes }),
     createRestGate({ auth }),
   );
 

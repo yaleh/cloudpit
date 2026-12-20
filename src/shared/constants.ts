@@ -1,15 +1,3 @@
-import {
-  Bell, Bot, BrainCircuit,
-  GitBranch,
-  Info,
-  KeyRound,
-  ListChecks,
-  MonitorPlay,
-  Palette,
-  Plug,
-} from 'lucide-react';
-import type { ComponentType } from 'react';
-
 import type {
   ApprovalDecisionChannel,
   FileStatusCode,
@@ -18,7 +6,6 @@ import type {
   McpScope,
   McpTransport,
   QuayInFlightPhase,
-  SettingsMainTab,
 } from '@/shared/types';
 
 /**
@@ -87,34 +74,6 @@ export const BRAND = {
  * under the `tsx` test runner), where no build-time value is injected.
  */
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
-
-// ---------------------------
-//----------------- SETTINGS NAVIGATION ------------
-
-/** Shape of one entry in `SETTINGS_MAIN_TABS`; only that constant needs it. */
-type SettingsMainTabMeta = {
-  id: SettingsMainTab;
-  label: string;
-  keywords: string;
-  icon: ComponentType<{ className?: string }>;
-};
-
-/**
- * The ordered list of top-level settings tabs. The settings sidebar renders it directly and
- * the command palette turns each entry into an "open settings" command, so both stay in sync.
- */
-export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
-  { id: 'agents', label: 'Agents', keywords: 'agents subagents claude code', icon: Bot },
-  { id: 'appearance', label: 'Appearance', keywords: 'appearance theme dark light language', icon: Palette },
-  { id: 'git', label: 'Git', keywords: 'git github commits', icon: GitBranch },
-  { id: 'api', label: 'API Tokens', keywords: 'api tokens auth keys', icon: KeyRound },
-  { id: 'tasks', label: 'Tasks', keywords: 'tasks taskmaster', icon: ListChecks },
-  { id: 'inference', label: 'Inference', keywords: 'inference llm profiles gateway model api key', icon: BrainCircuit },
-  { id: 'browser', label: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay },
-  { id: 'notifications', label: 'Notifications', keywords: 'notifications alerts push', icon: Bell },
-  { id: 'plugins', label: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug },
-  { id: 'about', label: 'About', keywords: 'about version info', icon: Info },
-];
 
 // ---------------------------
 //----------------- CHAT REASONING EFFORT ------------

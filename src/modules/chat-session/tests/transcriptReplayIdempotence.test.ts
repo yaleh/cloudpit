@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { describe, it, vi } from 'vitest';
 
 import type { NormalizedMessage, ServerEvent } from '@/shared/types';
-import { computeMerged } from '@/modules/chat-session/store/sessionStoreRows';
-import { createTranscriptMergeTelemetry } from '@/modules/chat-session/store/sessionStoreJoin';
-import { unionWindowBack, unionWindowFront } from '@/modules/chat-session/store/sessionStoreWindow';
-import { createSessionWorkspace } from '@/modules/chat-session/store/sessionWorkspaceStore';
-import { createSessionStreamBuffers } from '@/modules/chat-session/store/sessionWorkspaceStreams';
-import type { SessionStore } from '@/modules/chat-session/store/sessionStore';
+import { computeMerged } from '@/modules/chat-session/store/core/sessionStoreRows';
+import { createTranscriptMergeTelemetry } from '@/modules/chat-session/store/core/sessionStoreJoin';
+import { unionWindowBack, unionWindowFront } from '@/modules/chat-session/store/session/sessionStoreWindow';
+import { createSessionWorkspace } from '@/modules/chat-session/store/workspace/sessionWorkspaceStore';
+import { createSessionStreamBuffers } from '@/modules/chat-session/store/workspace/sessionWorkspaceStreams';
+import type { SessionStore } from '@/modules/chat-session/store/session/sessionStore';
 
 /**
  * Idempotence at the two boundaries a replay crosses.

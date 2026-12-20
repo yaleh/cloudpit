@@ -1,0 +1,719 @@
+{
+  "mode": "after",
+  "commit": "25567c7c4c608fb80b7d7475afddd7a2de41cee7",
+  "capturedAt": "2026-12-20T02:58:24.425Z",
+  "viewport": {
+    "width": 1366,
+    "height": 768
+  },
+  "dialog": {
+    "x": 235,
+    "y": 38.40625,
+    "width": 896,
+    "height": 691.1875
+  },
+  "nav": {
+    "scrollHeight": 969,
+    "clientHeight": 624,
+    "scrollTop": 0,
+    "clientWidth": 223,
+    "rect": {
+      "x": 236,
+      "y": 104.40625,
+      "width": 223,
+      "height": 624.1875
+    }
+  },
+  "tabs": [
+    {
+      "id": "agents",
+      "label": "Agents",
+      "rect": {
+        "x": 248,
+        "y": 142.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "inference",
+      "label": "Inference",
+      "rect": {
+        "x": 248,
+        "y": 186.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "voice",
+      "label": "Voice",
+      "rect": {
+        "x": 248,
+        "y": 230.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "cockpit",
+      "label": "Cockpit",
+      "rect": {
+        "x": 248,
+        "y": 274.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "appearance",
+      "label": "Appearance",
+      "rect": {
+        "x": 248,
+        "y": 362.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "thisDevice",
+      "label": "This device",
+      "rect": {
+        "x": 248,
+        "y": 406.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "notifications",
+      "label": "Notifications",
+      "rect": {
+        "x": 248,
+        "y": 450.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "account",
+      "label": "Account",
+      "rect": {
+        "x": 248,
+        "y": 537.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "git",
+      "label": "Git",
+      "rect": {
+        "x": 248,
+        "y": 581.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "api",
+      "label": "API & Tokens",
+      "rect": {
+        "x": 248,
+        "y": 625.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "remoteAccess",
+      "label": "Remote Access",
+      "rect": {
+        "x": 248,
+        "y": 669.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "sharedInstanceUsers",
+      "label": "Users & Roles",
+      "rect": {
+        "x": 248,
+        "y": 713.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "browser",
+      "label": "Browser",
+      "rect": {
+        "x": 248,
+        "y": 801.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "tasks",
+      "label": "Tasks",
+      "rect": {
+        "x": 248,
+        "y": 845.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "plugins",
+      "label": "Plugins",
+      "rect": {
+        "x": 248,
+        "y": 889.40625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "about",
+      "label": "About",
+      "rect": {
+        "x": 248,
+        "y": 976.90625,
+        "width": 199,
+        "height": 40
+      }
+    },
+    {
+      "id": "diagnostics",
+      "label": "Diagnostics",
+      "rect": {
+        "x": 248,
+        "y": 1020.90625,
+        "width": 199,
+        "height": 40
+      }
+    }
+  ],
+  "lastTab": "diagnostics",
+  "lastTabFullyVisibleAtTop": false,
+  "clippedTabs": [
+    "sharedInstanceUsers",
+    "browser",
+    "tasks",
+    "plugins",
+    "about",
+    "diagnostics"
+  ],
+  "afterScroll": {
+    "lastTabRect": {
+      "x": 248,
+      "y": 675.90625,
+      "width": 199,
+      "height": 40
+    },
+    "lastTabInsideNav": true,
+    "lastTabInsideDialog": true,
+    "scrollTop": 345
+  },
+  "groupHeadings": [
+    "Agents & models",
+    "Personal",
+    "Identity & access",
+    "Tools & extensions",
+    "System"
+  ],
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "triggerText": "Agents",
+    "operationCount": 2,
+    "listedTabs": [
+      "agents",
+      "inference",
+      "voice",
+      "cockpit",
+      "appearance",
+      "thisDevice",
+      "notifications",
+      "account",
+      "git",
+      "api",
+      "remoteAccess",
+      "sharedInstanceUsers",
+      "browser",
+      "tasks",
+      "plugins",
+      "about",
+      "diagnostics"
+    ],
+    "activeAfterPick": "Diagnostics",
+    "escapeCloses": true,
+    "escapeReturnsFocusToTrigger": true,
+    "backdropCloses": true,
+    "backdropReturnsFocusToTrigger": true,
+    "groupHeadings": [
+      "Agents & models",
+      "Personal",
+      "Identity & access",
+      "Tools & extensions",
+      "System"
+    ]
+  },
+  "locale": {
+    "language": "zh-CN",
+    "thisDevice": "本设备",
+    "remoteAccess": "远程访问",
+    "accessGroup": "身份与访问",
+    "groups": [
+      "智能体与模型",
+      "个人",
+      "身份与访问",
+      "工具与扩展",
+      "系统"
+    ]
+  },
+  "viewports": {
+    "1366x768": {
+      "dialog": {
+        "x": 235,
+        "y": 38.40625,
+        "width": 896,
+        "height": 691.1875
+      },
+      "nav": {
+        "scrollHeight": 969,
+        "clientHeight": 624,
+        "scrollTop": 0,
+        "clientWidth": 223,
+        "rect": {
+          "x": 236,
+          "y": 104.40625,
+          "width": 223,
+          "height": 624.1875
+        }
+      },
+      "tabs": [
+        {
+          "id": "agents",
+          "label": "Agents",
+          "rect": {
+            "x": 248,
+            "y": 142.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "inference",
+          "label": "Inference",
+          "rect": {
+            "x": 248,
+            "y": 186.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "voice",
+          "label": "Voice",
+          "rect": {
+            "x": 248,
+            "y": 230.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "cockpit",
+          "label": "Cockpit",
+          "rect": {
+            "x": 248,
+            "y": 274.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "appearance",
+          "label": "Appearance",
+          "rect": {
+            "x": 248,
+            "y": 362.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "thisDevice",
+          "label": "This device",
+          "rect": {
+            "x": 248,
+            "y": 406.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "notifications",
+          "label": "Notifications",
+          "rect": {
+            "x": 248,
+            "y": 450.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "account",
+          "label": "Account",
+          "rect": {
+            "x": 248,
+            "y": 537.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "rect": {
+            "x": 248,
+            "y": 581.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "api",
+          "label": "API & Tokens",
+          "rect": {
+            "x": 248,
+            "y": 625.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "remoteAccess",
+          "label": "Remote Access",
+          "rect": {
+            "x": 248,
+            "y": 669.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "sharedInstanceUsers",
+          "label": "Users & Roles",
+          "rect": {
+            "x": 248,
+            "y": 713.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "browser",
+          "label": "Browser",
+          "rect": {
+            "x": 248,
+            "y": 801.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "tasks",
+          "label": "Tasks",
+          "rect": {
+            "x": 248,
+            "y": 845.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "plugins",
+          "label": "Plugins",
+          "rect": {
+            "x": 248,
+            "y": 889.40625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "about",
+          "label": "About",
+          "rect": {
+            "x": 248,
+            "y": 976.90625,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "diagnostics",
+          "label": "Diagnostics",
+          "rect": {
+            "x": 248,
+            "y": 1020.90625,
+            "width": 199,
+            "height": 40
+          }
+        }
+      ],
+      "lastTab": "diagnostics",
+      "lastTabFullyVisibleAtTop": false,
+      "clippedTabs": [
+        "sharedInstanceUsers",
+        "browser",
+        "tasks",
+        "plugins",
+        "about",
+        "diagnostics"
+      ],
+      "afterScroll": {
+        "lastTabRect": {
+          "x": 248,
+          "y": 675.90625,
+          "width": 199,
+          "height": 40
+        },
+        "lastTabInsideNav": true,
+        "lastTabInsideDialog": true,
+        "scrollTop": 345
+      },
+      "groupHeadings": [
+        "Agents & models",
+        "Personal",
+        "Identity & access",
+        "Tools & extensions",
+        "System"
+      ]
+    },
+    "1600x900": {
+      "dialog": {
+        "x": 352,
+        "y": 45,
+        "width": 896,
+        "height": 810
+      },
+      "nav": {
+        "scrollHeight": 969,
+        "clientHeight": 743,
+        "scrollTop": 0,
+        "clientWidth": 223,
+        "rect": {
+          "x": 353,
+          "y": 111,
+          "width": 223,
+          "height": 743
+        }
+      },
+      "tabs": [
+        {
+          "id": "agents",
+          "label": "Agents",
+          "rect": {
+            "x": 365,
+            "y": 149.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "inference",
+          "label": "Inference",
+          "rect": {
+            "x": 365,
+            "y": 193.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "voice",
+          "label": "Voice",
+          "rect": {
+            "x": 365,
+            "y": 237.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "cockpit",
+          "label": "Cockpit",
+          "rect": {
+            "x": 365,
+            "y": 281.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "appearance",
+          "label": "Appearance",
+          "rect": {
+            "x": 365,
+            "y": 369,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "thisDevice",
+          "label": "This device",
+          "rect": {
+            "x": 365,
+            "y": 413,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "notifications",
+          "label": "Notifications",
+          "rect": {
+            "x": 365,
+            "y": 457,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "account",
+          "label": "Account",
+          "rect": {
+            "x": 365,
+            "y": 544.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "rect": {
+            "x": 365,
+            "y": 588.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "api",
+          "label": "API & Tokens",
+          "rect": {
+            "x": 365,
+            "y": 632.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "remoteAccess",
+          "label": "Remote Access",
+          "rect": {
+            "x": 365,
+            "y": 676.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "sharedInstanceUsers",
+          "label": "Users & Roles",
+          "rect": {
+            "x": 365,
+            "y": 720.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "browser",
+          "label": "Browser",
+          "rect": {
+            "x": 365,
+            "y": 808,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "tasks",
+          "label": "Tasks",
+          "rect": {
+            "x": 365,
+            "y": 852,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "plugins",
+          "label": "Plugins",
+          "rect": {
+            "x": 365,
+            "y": 896,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "about",
+          "label": "About",
+          "rect": {
+            "x": 365,
+            "y": 983.5,
+            "width": 199,
+            "height": 40
+          }
+        },
+        {
+          "id": "diagnostics",
+          "label": "Diagnostics",
+          "rect": {
+            "x": 365,
+            "y": 1027.5,
+            "width": 199,
+            "height": 40
+          }
+        }
+      ],
+      "lastTab": "diagnostics",
+      "lastTabFullyVisibleAtTop": false,
+      "clippedTabs": [
+        "tasks",
+        "plugins",
+        "about",
+        "diagnostics"
+      ],
+      "afterScroll": {
+        "lastTabRect": {
+          "x": 365,
+          "y": 801.5,
+          "width": 199,
+          "height": 40
+        },
+        "lastTabInsideNav": true,
+        "lastTabInsideDialog": true,
+        "scrollTop": 226
+      },
+      "groupHeadings": [
+        "Agents & models",
+        "Personal",
+        "Identity & access",
+        "Tools & extensions",
+        "System"
+      ]
+    }
+  }
+}

@@ -30,9 +30,10 @@ import {
   DialogTitle,
 } from '@/shared/ui';
 import { useTheme } from '@/shared/context/ThemeContext';
+import { useSharedInstanceAccess } from '@/shared/context/SharedInstanceAccessContext';
 import { useServerFeatures } from '@/shared/hooks/useServerFeatures';
 import { usePaletteOps } from '@/modules/command-palette/context/PaletteOpsContext';
-import { SETTINGS_MAIN_TABS } from '@/shared/constants';
+import { visibleSettingsTabs } from '@/shared/settingsTabRegistry';
 import type { AppTab, Project } from '@/shared/types';
 import { useSessionsSource } from '@/modules/command-palette/hooks/useSessionsSource';
 import { useFilesSource } from '@/modules/command-palette/hooks/useFilesSource';
@@ -92,6 +93,13 @@ function CommandPalette({
   const cockpitHref = useHref(COCKPIT_COMMAND_PATH);
 
   const page = pages.at(-1);
+  // The settings group is the same registry-derived list the sidebar renders, so a
+  // shared-instance Reader sees 4, a Writer 16 and an Owner 17 — never a mismatched set.
+  const access = useSharedInstanceAccess();
+  const settingsCommands = visibleSettingsTabs({
+    readOnly: access.readOnly,
+    canManageAccounts: access.canManageAccounts,
+  });
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -302,16 +310,23 @@ function CommandPalette({
 
             {showActions && (
               <CommandGroup heading={t('commandPalette.groupSettings')}>
-                {SETTINGS_MAIN_TABS.map(({ id, label, keywords, icon: Icon }) => (
-                  <CommandItem
-                    key={id}
-                    value={`Settings ${label} ${keywords}`}
-                    onSelect={() => run(() => onOpenSettings(id))}
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="flex-1">{t('commandPalette.settingsItem', { label })}</span>
-                  </CommandItem>
-                ))}
+                {settingsCommands.map(({ id, labelKey, defaultLabel, keywords, icon: Icon }) => {
+                  // The tab's label comes from the settings registry's key/default, so a
+                  // locale that has not translated a tab shows its English default instead
+                  // of the raw `mainTabs.*` key.
+                  const label = t(labelKey, { ns: 'settings', defaultValue: defaultLabel });
+                  return (
+                    <CommandItem
+                      key={id}
+                      value={`Settings ${label} ${keywords}`}
+                      data-settings-command={id}
+                      onSelect={() => run(() => onOpenSettings(id))}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                      <span className="flex-1">{t('commandPalette.settingsItem', { label })}</span>
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             )}
 

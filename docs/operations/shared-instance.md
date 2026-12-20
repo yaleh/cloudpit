@@ -80,6 +80,61 @@ frame, including closing its live WebSocket with code `4001`. No restart is need
 CLI/MCP clients authenticate with `Authorization: Bearer <token>`; the token is bound to the
 account and re-reads the live role/status on every use.
 
+## GitHub OAuth (Owner, Web-configured)
+
+GitHub sign-in and account linking are configured from the browser — no restart and no
+environment edit is needed. Sign in as the Owner, open **Settings → Account**, and fill in
+**GitHub OAuth**:
+
+- **Client ID** and **Client secret** from the GitHub OAuth App. The secret is write-only: the
+  reading returns only a mask, and leaving the field blank on a later save keeps the stored value.
+- **Public origin**: the exact origin users open Cloudpit from (for example
+  `https://cloudpit.example.com`). It must be a bare origin, with no path.
+- **Authorization callback URL**: derived from the public origin and shown read-only/copyable;
+  paste it into the GitHub OAuth App as the callback. It is
+  `<public origin>/api/shared-instance/github/callback`.
+
+Saving is version-checked (`409 VERSION_CONFLICT` means reload and save again) and
+Owner-authorized (`403 SHARED_INSTANCE_FORBIDDEN` for Reader/Writer). A successful save is
+effective on the **next** authorization in the running process — `startLogin` / `startBind`
+re-read the configuration every time.
+
+Precedence is **settings document → complete environment triple → none**, never a mix of the
+two. The environment fallback is for a headless first boot and is documented in `.env.example`:
+
+```bash
+SHARED_INSTANCE_GITHUB_CLIENT_ID=...
+SHARED_INSTANCE_GITHUB_CLIENT_SECRET=...
+SHARED_INSTANCE_PUBLIC_ORIGIN=https://cloudpit.example.com
+```
+
+The document is `~/.config/cloudpit/github-oauth.json` (`0600`) and the secret file is
+`~/.config/cloudpit/github.secrets/client-secret.key` (`0600`; a wider mode is reported as a
+warning, and a widened file can be fixed without a restart). A malformed document is reported
+with `corrupt: true` plus its version, so one Web save with that version repairs it. GitHub
+Enterprise upstream URLs are environment-only (`SHARED_INSTANCE_GITHUB_AUTHORIZE_URL`,
+`_TOKEN_URL`, `_API_BASE_URL`) so an Owner cannot send the client secret to an arbitrary host.
+
+### First authorization and `session_required`
+
+The browser session cookie stays `SameSite=Strict`. GitHub's first authorization shows its own
+consent page, so the return navigation is cross-site and a Strict session is not sent. Bind start
+therefore also sets a **Lax, HttpOnly proof cookie** scoped to the callback path and valid for at
+most ten minutes; the callback accepts it only when it proves the same account and state, and
+then clears it. The proof cookie is never sent to GitHub. If you still see `session_required`, the
+proof cookie was dropped (a privacy extension stripping `Set-Cookie`, or more than ten minutes
+spent on the consent page): start the link again.
+
+| Symptom | Meaning / action |
+| --- | --- |
+| Login start redirects to `/?github=error&reason=not_configured` | No complete settings document and no complete env triple. Save the OAuth App in Settings → Account (or set all three env values). |
+| `503 SHARED_INSTANCE_GITHUB_NOT_CONFIGURED` on bind start | Same as above: the flow is not configured in the running process. |
+| Bind callback returns `session_required` | The Strict session and the Lax proof were both absent; restart the link (see above). |
+| `session_mismatch` / `conflict` | The proof or session belongs to another account, or the GitHub subject is already bound elsewhere. Nothing is written. |
+| `409 VERSION_CONFLICT` on save | Another tab saved the document. Reload the page and save again. |
+| `403 SHARED_INSTANCE_CSRF_INVALID` | The save was sent without `x-csrf-token` from the login answer. |
+| `403 SHARED_INSTANCE_FORBIDDEN` | The caller is not the Owner (or lacks `settings.manage`). |
+
 ## Change a password / local recovery
 
 Web UI changes need a running server. `cloudpit passwd` writes directly through the same

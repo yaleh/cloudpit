@@ -71,7 +71,40 @@
       "sessionExpired": "会话已过期，请重新登录。",
       "network": "无法修改密码，请重试。",
       "unknown": "无法修改密码。"
-    }
+    },
+    "githubTitle": "GitHub 账户",
+    "githubDescription": "将您的 GitHub 账户绑定到此本地账户。",
+    "githubLoading": "正在加载绑定状态...",
+    "githubLinkedAs": "已绑定为 {{username}}",
+    "githubUnlink": "解除绑定",
+    "githubConnect": "绑定 GitHub",
+    "githubError": "GitHub 操作失败，请重试。",
+    "githubConnected": "GitHub 已连接。",
+    "githubNotConfigured": "此实例尚未配置 GitHub 登录。",
+    "githubNeedConfigurationOwner": "在下方配置你的 GitHub OAuth 应用以启用绑定。",
+    "githubNeedConfiguration": "此实例尚未配置 GitHub 登录。请联系 Owner 配置。",
+    "githubOriginMismatch": "此页面来自不同的源。请在 {{origin}} 打开应用以绑定 GitHub。",
+    "githubConfigTitle": "GitHub OAuth",
+    "githubConfigDescription": "配置用于登录和账户绑定的 GitHub OAuth 应用。更改会立即生效。",
+    "githubConfigLoading": "正在加载配置...",
+    "githubConfigLoadError": "无法加载 GitHub OAuth 配置。",
+    "githubConfigClientId": "Client ID",
+    "githubConfigClientSecret": "Client Secret",
+    "githubConfigClientSecretHint": "留空以保留已保存的 Secret",
+    "githubConfigPublicOrigin": "公开源",
+    "githubConfigPublicOriginHint": "用户打开应用的精确源；回调地址由此生成。",
+    "githubConfigCallbackUrl": "授权回调 URL",
+    "githubConfigCopy": "复制",
+    "githubConfigCopied": "已复制",
+    "githubConfigSource": "来源",
+    "githubConfigVersion": "版本",
+    "githubConfigSecret": "Secret",
+    "githubConfigSave": "保存",
+    "githubConfigSaving": "保存中...",
+    "githubConfigClearSecret": "清除 Secret 字段",
+    "githubConfigConflict": "加载后配置已更改。请重新加载并再次保存。",
+    "githubConfigForbidden": "只有 Owner 可以更改 GitHub OAuth 配置。",
+    "githubConfigSaveError": "无法保存 GitHub OAuth 配置。"
   },
   "mcp": {
     "title": "MCP 服务器",
@@ -221,7 +254,16 @@
     "inference": "推理配置",
     "diagnostics": "诊断与日志",
     "sharedInstanceUsers": "用户与角色",
-    "account": "Account"
+    "account": "Account",
+    "thisDevice": "本设备",
+    "remoteAccess": "远程访问"
+  },
+  "settingsGroups": {
+    "models": "智能体与模型",
+    "personal": "个人",
+    "access": "身份与访问",
+    "tools": "工具与扩展",
+    "system": "系统"
   },
   "notifications": {
     "title": "通知",
@@ -1023,7 +1065,7 @@
     }
   },
   "sharedInstanceReader": {
-    "readOnlyNotice": "只读访问：仅可使用外观、本设备与关于设置。",
+    "readOnlyNotice": "只读访问：仅可使用外观、本设备、Account 与关于设置。",
     "tabs": {
       "appearance": "外观",
       "thisDevice": "本设备",

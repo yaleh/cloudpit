@@ -1,0 +1,143 @@
+{
+  "task": "gap-settings-single-tab-registry",
+  "generatedAt": "2026-12-20T02:01:16.377Z",
+  "buildSha": "e67c07c9d2b246ae8499ddb22ab9d481aec42e3a",
+  "mode": "shared-instance",
+  "isolation": {
+    "runner": "isolated SQLite DB + isolated HOME + private kernel-assigned ports",
+    "ports": {
+      "server": 18331,
+      "client": 18797
+    },
+    "livePortsUsed": false
+  },
+  "expectedOrder": [
+    "agents",
+    "appearance",
+    "thisDevice",
+    "account",
+    "git",
+    "api",
+    "remoteAccess",
+    "voice",
+    "tasks",
+    "inference",
+    "cockpit",
+    "browser",
+    "plugins",
+    "notifications",
+    "about",
+    "diagnostics",
+    "sharedInstanceUsers"
+  ],
+  "roles": {
+    "owner": {
+      "sidebarCount": 17,
+      "paletteCount": 17,
+      "sidebarOrder": [
+        "agents",
+        "appearance",
+        "thisDevice",
+        "account",
+        "git",
+        "api",
+        "remoteAccess",
+        "voice",
+        "tasks",
+        "inference",
+        "cockpit",
+        "browser",
+        "plugins",
+        "notifications",
+        "about",
+        "diagnostics",
+        "sharedInstanceUsers"
+      ],
+      "clickedSelected": {
+        "agents": "agents",
+        "appearance": "appearance",
+        "thisDevice": "thisDevice",
+        "account": "account",
+        "git": "git",
+        "api": "api",
+        "remoteAccess": "remoteAccess",
+        "voice": "voice",
+        "tasks": "tasks",
+        "inference": "inference",
+        "cockpit": "cockpit",
+        "browser": "browser",
+        "plugins": "plugins",
+        "notifications": "notifications",
+        "about": "about",
+        "diagnostics": "diagnostics",
+        "sharedInstanceUsers": "sharedInstanceUsers"
+      },
+      "readerNotice": null,
+      "rawMainTabsKeyInDom": false
+    },
+    "writer": {
+      "sidebarCount": 16,
+      "paletteCount": 16,
+      "sidebarOrder": [
+        "agents",
+        "appearance",
+        "thisDevice",
+        "account",
+        "git",
+        "api",
+        "remoteAccess",
+        "voice",
+        "tasks",
+        "inference",
+        "cockpit",
+        "browser",
+        "plugins",
+        "notifications",
+        "about",
+        "diagnostics"
+      ],
+      "clickedSelected": {
+        "agents": "agents",
+        "appearance": "appearance",
+        "thisDevice": "thisDevice",
+        "account": "account",
+        "git": "git",
+        "api": "api",
+        "remoteAccess": "remoteAccess",
+        "voice": "voice",
+        "tasks": "tasks",
+        "inference": "inference",
+        "cockpit": "cockpit",
+        "browser": "browser",
+        "plugins": "plugins",
+        "notifications": "notifications",
+        "about": "about",
+        "diagnostics": "diagnostics"
+      },
+      "readerNotice": null,
+      "rawMainTabsKeyInDom": false
+    },
+    "reader": {
+      "sidebarCount": 4,
+      "paletteCount": 4,
+      "sidebarOrder": [
+        "appearance",
+        "thisDevice",
+        "account",
+        "about"
+      ],
+      "clickedSelected": {
+        "appearance": "appearance",
+        "thisDevice": "thisDevice",
+        "account": "account",
+        "about": "about"
+      },
+      "readerNotice": "Read-only access: only appearance, device, Account and about settings are available.",
+      "rawMainTabsKeyInDom": false
+    }
+  },
+  "screenshots": [
+    "owner-sidebar-palette.png",
+    "reader-notice.png"
+  ]
+}

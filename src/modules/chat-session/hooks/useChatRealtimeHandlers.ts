@@ -18,7 +18,7 @@ import type { SessionStore } from '@/modules/chat-session/hooks/useSessionStore'
 import {
   createSessionWorkspace,
   isSessionWorkspace,
-} from '@/modules/chat-session/store/sessionWorkspaceStore';
+} from '@/modules/chat-session/store/workspace/sessionWorkspaceStore';
 
 const isActionablePermissionRequest = (request: { toolName?: unknown } | null | undefined): boolean => {
   return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
