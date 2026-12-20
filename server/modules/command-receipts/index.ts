@@ -1,0 +1,40 @@
+/**
+ * Command receipts module — barrel.
+ *
+ * The ONE public surface of the durable command-fact contract. The later persistence
+ * (`durable-command-receipt-repository.ts`), control wiring (`control.send` / `run_get` /
+ * peer-delivery) and fault-matrix tasks consume THIS contract; none of them restates the state
+ * machine or mints a second delivery identity. The consumed identity is the context-events
+ * `SessionDeliveryCorrelation.deliveryId`, recorded here as the receipt's `deliveryId`.
+ */
+export {
+  COMMAND_RECEIPT_STATES,
+  LEGAL_TRANSITIONS,
+  PROVIDER_OBSERVED_STATES,
+  TERMINAL_COMMAND_STATES,
+  CommandReceiptContractError,
+  acceptCommand,
+  applyCommandTransition,
+  assertIdentifiersDistinct,
+  canAutoReplay,
+  classifyCommandOutcome,
+  isFailureState,
+  isLegalTransition,
+  isTerminalState,
+  replayPolicy,
+  requestAutoReplay,
+} from './durable-command-receipt.js';
+export type {
+  AcceptCommandInput,
+  CommandDeliveryBinding,
+  CommandEvidenceKind,
+  CommandIdentifiers,
+  CommandOutcome,
+  CommandReceipt,
+  CommandReceiptContractErrorCode,
+  CommandReceiptEvidence,
+  CommandReceiptState,
+  CommandReceiptTransition,
+  CommandReplayPolicy,
+  CommandTransitionInput,
+} from './durable-command-receipt.js';
