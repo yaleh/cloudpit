@@ -46,6 +46,7 @@ import type {
   Principal,
 } from '../shared-instance/contract.js';
 import { authorize } from '../shared-instance/gate.js';
+import { SELF_SERVICE_OPERATIONS } from '../shared-instance/self-service-operations.js';
 
 const OWNER: Principal = { userId: 'owner-1', role: 'owner', authMethod: 'token', tokenId: 'tok-1' };
 
@@ -88,14 +89,18 @@ test('the Reader whitelist is an explicit browse table with no write capability'
 
 test('reader capabilities are derived from the whitelist; writer/owner extend it explicitly', () => {
   const derived = [...new Set(Object.values(READER_WHITELIST).map((entry) => entry.capability))].sort();
-  assert.deepEqual([...ROLE_CAPABILITIES.reader].sort(), derived);
+  // The own-account handoff writes (gap-shared-instance-headless-browser-session) are NOT
+  // part of the browse whitelist: they are the one self-service write table every role
+  // holds, so `session.handoff` extends the derived set exactly once.
+  assert.deepEqual([...ROLE_CAPABILITIES.reader].sort(), [...derived, 'session.handoff'].sort());
+  assert.equal(ROLE_CAPABILITIES.reader.filter((c) => c === 'session.handoff').length, 1);
   assert.deepEqual(
     [...ROLE_CAPABILITIES.writer].sort(),
-    [...derived, 'message.write', 'project.write', 'session.write'].sort(),
+    [...derived, 'session.handoff', 'message.write', 'project.write', 'session.write'].sort(),
   );
   assert.deepEqual(
     [...ROLE_CAPABILITIES.owner].sort(),
-    [...derived, 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
+    [...derived, 'session.handoff', 'message.write', 'project.write', 'session.write', 'account.manage'].sort(),
   );
   assert.equal(ROLE_CAPABILITIES.reader.includes('account.manage'), false);
   assert.equal(ROLE_CAPABILITIES.writer.includes('account.manage'), false);
@@ -108,7 +113,12 @@ test('every catalogued operation is classified with declared values', () => {
   const names = Object.keys(OPERATION_CATALOG).sort();
   assert.deepEqual(
     names,
-    [...Object.keys(READER_WHITELIST), ...Object.keys(WRITER_OPERATIONS), ...Object.keys(OWNER_OPERATIONS)].sort(),
+    [
+      ...Object.keys(READER_WHITELIST),
+      ...Object.keys(SELF_SERVICE_OPERATIONS),
+      ...Object.keys(WRITER_OPERATIONS),
+      ...Object.keys(OWNER_OPERATIONS),
+    ].sort(),
   );
   // MU-02's 27, plus the two Reader rows (files.read / mcp.tool.read) that landed
   // after this branch forked, plus MU-09's three transport-scoped approval decisions
@@ -121,15 +131,26 @@ test('every catalogued operation is classified with declared values', () => {
   // composer draft save) and `viewEvents.record` (one batch of viewing episodes), both
   // `message.write`, plus gap-shared-instance-ui-rest-routes-observed-denials's
   // `notificationPreferences.write` (the caller's own Settings → Notifications switches,
-  // also `message.write` — a per-user mutation, not an admin settings change).
-  assert.equal(names.length, 41);
+  // also `message.write` — a per-user mutation, not an admin settings change), plus
+  // gap-shared-instance-headless-browser-session's two own-account handoff writes
+  // (`browserSession.handoff-issue|revoke`, `session.handoff`): they are write-class but
+  // the ONE explicit Reader-reachable write table, whose subject is the caller's own
+  // account — see `self-service-operations.ts`; never part of the browse whitelist.
+  assert.equal(names.length, 43);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);
     assert.ok(isCapability(definition.capability), `${name}: unknown capability`);
     assert.ok(isSurface(definition.surface), `${name}: unknown surface`);
     assert.equal(typeof definition.readerWhitelisted, 'boolean');
-    assert.equal(definition.operationClass === 'read', definition.readerWhitelisted, `${name}: only read operations are Reader-whitelisted`);
+    // Only read operations are Reader-whitelisted in the BROWSE table; the self-service
+    // handoff writes are the declared exception, and they are exactly that table.
+    const selfService = name in SELF_SERVICE_OPERATIONS;
+    assert.equal(
+      definition.readerWhitelisted,
+      definition.operationClass === 'read' || selfService,
+      `${name}: only read operations (plus the self-service handoff table) are Reader-whitelisted`,
+    );
   }
   for (const name of Object.keys(OWNER_OPERATIONS)) {
     assert.equal(OPERATION_CATALOG[name].capability, 'account.manage', `${name}: owner operations must consume account.manage`);

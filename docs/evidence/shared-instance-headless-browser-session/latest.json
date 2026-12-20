@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "task": "gap-shared-instance-headless-browser-session",
+  "generatedAt": "2026-12-20T11:49:18.054Z",
+  "buildSha": "0e2f00b6b400c4fdb6cc674dd472ee0e47afe816",
+  "probe": "isolated-headless-mcp",
+  "database": {
+    "throwaway": true,
+    "productionData": false,
+    "seededSessionId": "hbs-seeded-test-session"
+  },
+  "mcp": {
+    "transport": "stdio",
+    "serverName": "Playwright",
+    "serverVersion": "1.67.0-alpha-2026-12-17",
+    "toolNames": [
+      "browser_close",
+      "browser_resize",
+      "browser_console_messages",
+      "browser_handle_dialog",
+      "browser_emulate_media",
+      "browser_evaluate",
+      "browser_file_upload",
+      "browser_drop",
+      "browser_find",
+      "browser_fill_form",
+      "browser_press_key",
+      "browser_type",
+      "browser_navigate",
+      "browser_navigate_back",
+      "browser_network_requests",
+      "browser_network_request",
+      "browser_run_code_unsafe",
+      "browser_take_screenshot",
+      "browser_snapshot",
+      "browser_click",
+      "browser_drag",
+      "browser_hover",
+      "browser_select_option",
+      "browser_tabs",
+      "browser_wait_for"
+    ],
+    "calls": [
+      {
+        "name": "initialize",
+        "ok": true
+      },
+      {
+        "name": "tools/list",
+        "ok": true
+      },
+      {
+        "name": "browser_navigate",
+        "ok": true
+      },
+      {
+        "name": "browser_evaluate",
+        "ok": true
+      }
+    ]
+  },
+  "session": {
+    "path": "/session/hbs-seeded-test-session",
+    "status": 200
+  },
+  "roles": [
+    {
+      "session": {
+        "path": "/session/hbs-seeded-test-session",
+        "status": 200
+      },
+      "identity": {
+        "path": "/api/shared-instance/session",
+        "status": 200,
+        "role": "reader"
+      },
+      "reads": [
+        {
+          "path": "/api/projects",
+          "status": 200
+        }
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/projects/create-project",
+          "status": 403,
+          "reachedHandler": false
+        },
+        {
+          "method": "PUT",
+          "path": "/api/user/drafts",
+          "status": 403,
+          "reachedHandler": false
+        }
+      ],
+      "ownerPage": {
+        "path": "/api/shared-instance/accounts",
+        "status": 403
+      },
+      "ws": {
+        "opened": true,
+        "path": "/ws",
+        "status": 101,
+        "query": "none",
+        "frameKind": "protocol_error",
+        "frameCode": "AUTHORIZATION_DENIED"
+      },
+      "role": "reader",
+      "afterStatusChange": {
+        "readStatus": 401,
+        "wsOpened": false,
+        "unusedGrantExchange": 401
+      },
+      "grantExpiresAt": 1797768249393
+    },
+    {
+      "session": {
+        "path": "/session/hbs-seeded-test-session",
+        "status": 200
+      },
+      "identity": {
+        "path": "/api/shared-instance/session",
+        "status": 200,
+        "role": "writer"
+      },
+      "reads": [
+        {
+          "path": "/api/projects",
+          "status": 200
+        }
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/projects/create-project",
+          "status": 200,
+          "reachedHandler": true
+        },
+        {
+          "method": "PUT",
+          "path": "/api/user/drafts",
+          "status": 200,
+          "reachedHandler": true
+        }
+      ],
+      "ownerPage": {
+        "path": "/api/shared-instance/accounts",
+        "status": 403
+      },
+      "ws": {
+        "opened": true,
+        "path": "/ws",
+        "status": 101,
+        "query": "none",
+        "frameKind": "chat.send.accepted",
+        "frameCode": null
+      },
+      "role": "writer",
+      "afterRoleChange": {
+        "writeStatus": 403,
+        "wsFrameCode": "AUTHORIZATION_DENIED"
+      },
+      "grantExpiresAt": 1797768252982
+    },
+    {
+      "session": {
+        "path": "/session/hbs-seeded-test-session",
+        "status": 200
+      },
+      "identity": {
+        "path": "/api/shared-instance/session",
+        "status": 200,
+        "role": "owner"
+      },
+      "reads": [
+        {
+          "path": "/api/projects",
+          "status": 200
+        }
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/projects/create-project",
+          "status": 200,
+          "reachedHandler": true
+        },
+        {
+          "method": "PUT",
+          "path": "/api/user/drafts",
+          "status": 200,
+          "reachedHandler": true
+        }
+      ],
+      "ownerPage": {
+        "path": "/api/shared-instance/accounts",
+        "status": 200
+      },
+      "ws": {
+        "opened": true,
+        "path": "/ws",
+        "status": 101,
+        "query": "none",
+        "frameKind": "chat.send.accepted",
+        "frameCode": null
+      },
+      "role": "owner",
+      "grantExpiresAt": 1797768256295
+    }
+  ],
+  "grants": {
+    "expiresWithinMs": 900000,
+    "replayStatus": 401,
+    "revokedStatus": 401,
+    "expiredRefused": true,
+    "crossUserRevoke": false,
+    "revokeRouteStatus": 200
+  },
+  "invariants": {
+    "deniedWritesReachedHandlers": 0,
+    "foreignAccountsUnchanged": true,
+    "foreignSessionUnchanged": true
+  },
+  "privateGrantFile": {
+    "mode": "0600",
+    "deleted": true
+  },
+  "nodeProbes": {
+    "directSharedSessionWsOpened": true
+  }
+}
