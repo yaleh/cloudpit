@@ -18,8 +18,8 @@ goal_ac: AC-555
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/observation/tests/engineering-case-rebuild.test.ts` exits 0 and proves deterministic adapters, duplicate-ingest idempotency, successful-only cursor advancement, full/incremental equivalence, and source-loss preservation with explicit unavailable provenance.
-- [ ] `node scripts/verify-engineering-case-no-transcript-copy.mjs --check` exits 0 and proves case storage contains only structured projection/source references, no complete provider transcript payload, and no verified case can be produced from unknown/readErrors input.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/observation/tests/engineering-case-rebuild.test.ts` exits 0 and proves deterministic adapters, duplicate-ingest idempotency, successful-only cursor advancement, full/incremental equivalence, and source-loss preservation with explicit unavailable provenance.
+- [x] `node scripts/verify-engineering-case-no-transcript-copy.mjs --check` exits 0 and proves case storage contains only structured projection/source references, no complete provider transcript payload, and no verified case can be produced from unknown/readErrors input.
 
 ## DoD
 
@@ -35,3 +35,13 @@ A real fixture source is ingested through the selected production owner, read ba
 - server/modules/observation/tests/engineering-case-rebuild.test.ts (new)
 - scripts/verify-engineering-case-no-transcript-copy.mjs (new)
 - tasks/gap-engineering-case-incremental-rebuild.md
+
+## Evidence
+
+- AC1: 9/9 pass. Deterministic adapters (same snapshot -> same draft; key insertion order and observation time do not move the fingerprint; revision/source do). Duplicate ingest appends one row and preserves the original `ingestedAt`. Cursors advance only for clean reads: an unreadable source records an `unknown` case but keeps no cursor, so the next incremental pass re-reads it; a clean source is skipped. Full rebuild == clean incremental rebuild (fixed clock), and a changed source re-ingests only itself. Source removal preserves the exact structured summary/sourceRefs/evidenceRefs and marks the case `stale` with a reason; unreadable input yields `unknown`, never `verified`. A fresh index instance reads the same durable rows/cursors, and each persisted row is exactly the 13-field case projection.
+- AC2: `verdict=PASS`. 20 projected summary fields, 0 transcript-shaped (negative control rejects `transcript`/`messages`); the observation adapter's projection excludes the assistant `conclusion`; adapters import no `node:fs` and no `.jsonl`; the dynamic probe shows unknown/readError -> `unknown`, a clean evidenced source -> exactly one `verified` case, a transcript summary refused, and stored row keys == the persisted whitelist.
+- Static gates on the worktree: `tsc --noEmit` server DONE (0), scripts DONE (0); oxlint 0; `verify-engineering-case-placement.mjs --check` `verdict=PASS` (moduleDirectories 125 measured / 125 registered / 0 unregistered); `architecture-ratchet.test.ts` 10/10; `server-import-cycle-budget.test.ts` 16/16; `cloudpit-goal-exit-gate.test.ts` + `architecture-ratchet-pin-freshness.test.ts` 7/7; duration-baseline AC7 1/1; contract test 4/4.
+
+## Dark axis (ADR-007)
+
+- L_G server-import-cycle-budget: cycles=0 sccs=0 nodeCount=141 staticEdges=4255 files=1045
