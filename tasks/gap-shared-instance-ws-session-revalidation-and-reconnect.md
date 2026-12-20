@@ -47,6 +47,7 @@ Operate a real cookie-authenticated shared-instance browser session through a tr
 - src/modules/auth/tests/sharedInstanceSessionRecovery.test.tsx (new)
 - e2e/shared-instance-ws-session-recovery.spec.ts (new)
 - playwright.config.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 
 ## Verification
 
