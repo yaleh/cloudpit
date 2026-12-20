@@ -39,17 +39,21 @@ ROUTE COVERAGE: new server test `server/modules/settings/tests/shared-instance-s
 
 ## AC
 
-- [ ] AC1 contract: `personal.manage` is declared and held by all roles; the personal operations are catalogued; `notificationPreferences.write` is self-service/all roles (Reader PUT succeeds); `drafts.write` remains Writer. `contract.ts` <=260 and no ratchet baseline is raised.
-- [ ] AC2 rows: every personal route resolves to its named operation; every provider route resolves to `metadata.read`/`providers.manage`; every instance route resolves to `settings.manage`/`metadata.read`; all existing fallbacks remain and an adjacent unlisted route is still 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`.
-- [ ] AC3 role matrix over real HTTP (cookie + CSRF): Owner/Writer/Reader get 200 for personal reads and their own writes; Reader's notification-preferences PUT is 200; Writer's codex/agy provider writes are 200 and Reader's are 403; Owner's cockpit/remote-access/diagnostics/system/plugin/browser-use writes are 200 and Writer/Reader are 403. Config/credential responses contain no secret values.
-- [ ] AC4 generic settings coverage: the real settings router walk (including codebuddy/dsh/inference/service-profiles and current provider settings surfaces) reports zero unclassified routes; a fixture unclassified surface reds the test and restoring it greens. Record the enumerated route count and any explicitly denied shapes.
-- [ ] AC5 settings page smoke per role (isolated shared instance): the visible Settings surfaces from the sibling visibility task make their fetches and receive the role-appropriate status; personal lists are no longer silently empty for Owner/Writer/Reader. Record URLs/statuses; no `route-unclassified` for private personal/provider/Owner surfaces.
-- [ ] AC6 client-endpoint backlog: all settings entries are removed or carry an explicit hide/deny disposition; the client-endpoint coverage and structured deny logs stay green.
-- [ ] AC7 the new server test file is <=260 lines; the duration baseline row and quay-test-script count pin are updated; typecheck, lint and focused tests exit 0. Evidence from a newly built isolated shared instance; no production restart.
+- [x] AC1 contract: `personal.manage` is declared and held by all roles; the personal operations are catalogued; `notificationPreferences.write` is self-service/all roles (Reader PUT succeeds); `drafts.write` remains Writer. `contract.ts` <=260 and no ratchet baseline is raised.
+- [x] AC2 rows: every personal route resolves to its named operation; every provider route resolves to `metadata.read`/`providers.manage`; every instance route resolves to `settings.manage`/`metadata.read`; all existing fallbacks remain and an adjacent unlisted route is still 403 `SHARED_INSTANCE_ROUTE_UNCLASSIFIED`.
+- [x] AC3 role matrix over real HTTP (cookie + CSRF): Owner/Writer/Reader get 200 for personal reads and their own writes; Reader's notification-preferences PUT is 200; Writer's codex/agy provider writes are 200 and Reader's are 403; Owner's cockpit/remote-access/diagnostics/system/plugin/browser-use writes are 200 and Writer/Reader are 403. Config/credential responses contain no secret values.
+- [x] AC4 generic settings coverage: the real settings router walk (including codebuddy/dsh/inference/service-profiles and current provider settings surfaces) reports zero unclassified routes; a fixture unclassified surface reds the test and restoring it greens. Record the enumerated route count and any explicitly denied shapes.
+- [x] AC5 settings page smoke per role (isolated shared instance): the visible Settings surfaces from the sibling visibility task make their fetches and receive the role-appropriate status; personal lists are no longer silently empty for Owner/Writer/Reader. Record URLs/statuses; no `route-unclassified` for private personal/provider/Owner surfaces.
+- [x] AC6 client-endpoint backlog: all settings entries are removed or carry an explicit hide/deny disposition; the client-endpoint coverage and structured deny logs stay green.
+- [x] AC7 the new server test file is <=260 lines; the duration baseline row and quay-test-script count pin are updated; typecheck, lint and focused tests exit 0. Evidence from a newly built isolated shared instance; no production restart.
 
 ## DoD
 
 In shared-instance mode the Settings -> API personal page works for every role (own tokens, credentials, notifications, preferences, push), provider settings work for Writer/Owner, and instance/security settings work for Owner; no visible section silently 403s. The policy is enforced by per-route inventory rows and a real settings-router coverage criterion, with no mount-wide allow and no project/session isolation.
+
+## ADR-007
+
+该轴仍暗,理由:本任务是 REST 授权分级（capability/operation 行 + 路由遍历判据），未引入新的跨包运行时依赖或循环边，故没有新增的 L_D/L_G 结构读数可记；架构棘轮基线未改动。
 
 ## Touches
 
