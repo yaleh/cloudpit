@@ -48,6 +48,7 @@ extra:
 ## Touches
 
 - `tasks/gap-settings-single-tab-registry.md` (new, self-touch)
+- `src/shared/settingsTabRegistry.ts` (new, leaf registry module)
 - `src/shared/constants.ts`
 - `src/modules/settings/SettingsSidebar.tsx`
 - `src/modules/settings/Settings.tsx`
@@ -62,6 +63,7 @@ extra:
 - `src/modules/settings/tests/settingsControllerTabs.test.ts` (new)
 - `src/modules/settings/tests/shared-instance-reader-ui.test.tsx`
 - `src/modules/command-palette/tests/settingsTabCommands.test.tsx` (new)
+- `server/shared/tests/architecture-ratchet.baseline.json` (census re-record)
 - `docs/evidence/settings-single-registry/README.md` (new)
 - `docs/evidence/settings-single-registry/readings.json` (new)
 - `docs/evidence/settings-single-registry/owner-sidebar-palette.png` (new)
@@ -73,7 +75,17 @@ extra:
 - `docs/evidence/settings-single-registry/readings.json` — isolated shared-instance readings: Owner 17/17, Writer 16/16, Reader 4/4; every clicked command selected its own id; no raw `mainTabs.*` key in the DOM.
 - `docs/evidence/settings-single-registry/owner-sidebar-palette.png`, `docs/evidence/settings-single-registry/reader-notice.png` — real-browser screenshots.
 - Isolated capture buildSha: e67c07c9d2b246ae8499ddb22ab9d481aec42e3a (implementation commit).
+- 2026-12-20 census round (same values, no UI change): the 17-entry registry moved verbatim from `src/shared/constants.ts` into the leaf `src/shared/settingsTabRegistry.ts` because constants.ts measured 837 lines (over the 800-line fence). The ratchet's own scanners then measured `src/shared/constants.ts` 786→745, `CommandPalette.tsx` 416→431, `useSettingsController.ts` 371→376 and `lineBudget.totalLines` 313001→312980; `architecture-ratchet.baseline.json` carries the AC-394 RECORDED CHANGE paragraph and the only-shrinks rule is unmet nowhere (total falls). Re-run on the merged tree: `npx tsx --tsconfig server/tsconfig.json --test server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts` → tests 14 / pass 14 / fail 0; `server/shared/tests/provider-session-ownership-architecture.test.ts` plus the import-cycle/god-package/shared-domain/share-utils/cloudpit-goal-exit-gate files → tests 59 / pass 59 / fail 0. Acceptance tests re-run against the new module: `npx vitest run` on settingsTabs / settingsTabConsumers / settingsControllerTabs / settingsTabCommands → 4 files / 15 pass; `npx vitest run src/modules/settings/tests` → 34 files / 167 pass; `npm run typecheck` exit 0; `npx oxlint …` exit 0 (warnings only); `npm run docs:check -- --scope readme --json` → exit 0, `settings: 17`, and the negative control (delete the `diagnostics` row from the new module, then restore) → exit 1, `settings: 16`, `README.md: says 17 settings sections, code declares 16`.
+- Pre-exit `registry-bare-filename-scan.js --check` exits 1 with `known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`. This is the scanner's own delta canary, not a bare-pin finding: this repo's `plugin/scripts/` has no quay `quay-deliver.ts` carrier, so the sample cannot be found; the same exit 1 reproduces on the develop checkout before any task change. The mechanical fan-in runs the check only when `<worktree>/plugin/scripts/registry-bare-filename-scan.ts` exists (it does not here) and records `not-applicable`.
 
 ## ADR-007 暗轴
 
 该轴仍暗,理由:本任务只把 settings tab 清单收敛为单一数据注册表并改其消费方，未新增运行时模块依赖边；archguard L_G 轴本轮未测量。
+
+## Blocker
+
+**2026-12-20T02:11:02.260Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=313001 measured=313072 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts,server/shared/tests/provider-session-ownership-architecture.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：cbe446a5-df93-4a8a-b51e-6b7ba15f568d
