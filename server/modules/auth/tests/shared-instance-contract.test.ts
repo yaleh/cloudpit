@@ -119,8 +119,10 @@ test('every catalogued operation is classified with declared values', () => {
   // (account.manage, Owner-only — the reply-suggestions debug-log switch), plus
   // gap-shared-instance-ui-rest-access's two per-user UI writes: `drafts.write` (the
   // composer draft save) and `viewEvents.record` (one batch of viewing episodes), both
-  // `message.write`.
-  assert.equal(names.length, 40);
+  // `message.write`, plus gap-shared-instance-ui-rest-routes-observed-denials's
+  // `notificationPreferences.write` (the caller's own Settings → Notifications switches,
+  // also `message.write` — a per-user mutation, not an admin settings change).
+  assert.equal(names.length, 41);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

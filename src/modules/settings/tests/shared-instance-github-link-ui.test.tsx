@@ -143,3 +143,13 @@ test('the helpers refuse to call when there is no CSRF token', async () => {
   // server answers 403; the point is that no header is invented client-side.
   assert.ok(calls.every((call) => call.csrf === null));
 });
+
+test('an unconfigured server hides the connect control and explains who configures it', async () => {
+  installFetch({
+    [SHARED_INSTANCE_GITHUB_PATHS.link]: () =>
+      jsonResponse(200, { success: true, linked: false, username: null, configured: false, publicOrigin: null }),
+  });
+  const view = render(<AccountGithubLinkSection csrfToken="csrf-test" navigate={vi.fn()} />);
+  await waitFor(() => assert.ok(view.getByTestId('account-github-unconfigured')));
+  assert.equal(view.queryByTestId('account-github-connect'), null, 'no connect control exists while unconfigured');
+});

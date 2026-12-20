@@ -76,6 +76,14 @@ test('a failed GitHub callback renders a recoverable alert and keeps password lo
   assert.ok(view.getByRole('button', { name: 'login.submit' }));
 });
 
+test('an unconfigured deployment tells the user to ask the Owner', () => {
+  window.history.replaceState({}, '', '/?github=error&reason=not_configured');
+  const view = render(<LoginForm />);
+  assert.equal(view.getByTestId('github-login-error').textContent, 'login.githubNotConfigured');
+  assert.ok(view.getByTestId('shared-instance-github-login'), 'the GitHub entry stays visible to retry');
+  assert.ok(view.getByRole('button', { name: 'login.submit' }), 'password login remains available');
+});
+
 test('a single-user install shows no GitHub entry', () => {
   authState.sharedInstance = false;
   const view = render(<LoginForm />);
