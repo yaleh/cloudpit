@@ -1,12 +1,18 @@
 ---
 id: GOAL-073
 title: Engineering Case Index：基于 digest、knowledge facts 与 Quay evidence 的增量可重建工程索引
-status: active
+status: achieved
 kind: goal
 origin: 用户在 2026-12-20 的 Cloudpit 架构讨论中确认：需要工程 case index，但 transcript
   可损失且不应复制；本目标复用 observation/session digest、knowledge_facts、Quay evidence 与
   GOAL-061 的 replayable snapshot 经验，建立结构化、可追溯、可重建的事实投影。
 activatedAt: 2026-12-20T15:55:22.341Z
+statusLog:
+  - at: 2026-12-20T18:48:55.110Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: all ACs achieved + sufficiency covered"
 ---
 ## 背景
 
