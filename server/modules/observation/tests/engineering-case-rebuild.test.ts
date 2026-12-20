@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -34,9 +34,17 @@ const FIXED_NOW = 1_797_000_000_000;
 const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'session-transcript.jsonl');
 const TRANSCRIPT_LINES = fs.readFileSync(FIXTURE, 'utf8').trim().split('\n');
 
+const CREATED_DIRECTORIES: string[] = [];
+
 function tempDirectory(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'engcase-rebuild-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'engcase-rebuild-'));
+  CREATED_DIRECTORIES.push(directory);
+  return directory;
 }
+
+after(() => {
+  for (const directory of CREATED_DIRECTORIES) fs.rmSync(directory, { recursive: true, force: true });
+});
 
 function makeSnapshot(overrides: Partial<EngineeringCaseSourceSnapshot> = {}): EngineeringCaseSourceSnapshot {
   return {
