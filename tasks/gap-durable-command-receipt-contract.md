@@ -16,12 +16,16 @@ GOAL-045 已完成进程内 delivery/turn 语义；本任务只冻结其跨重�
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-contract.test.ts` exits 0 and proves the five identifiers are distinct, legal transitions are explicit, duplicate terminal transitions are idempotent, and unknown is not failed or auto-replayable.
-- [ ] `node scripts/verify-durable-command-receipt-contract.mjs --negative-controls` exits 0 and demonstrates that collapsing client correlation into execution id, inventing provider queue evidence, and replaying unknown each fail closed.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/command-receipts/tests/durable-command-receipt-contract.test.ts` exits 0 and proves the five identifiers are distinct, legal transitions are explicit, duplicate terminal transitions are idempotent, and unknown is not failed or auto-replayable.
+- [x] `node scripts/verify-durable-command-receipt-contract.mjs --negative-controls` exits 0 and demonstrates that collapsing client correlation into execution id, inventing provider queue evidence, and replaying unknown each fail closed.
 
 ## DoD
 
 The repository contains one production contract/state-machine surface consumed by the later persistence and wiring tasks, with real tests exercising both positive transitions and negative controls; no second session delivery ledger or transcript copy is introduced.
+
+## ADR-007
+
+- L_G import-cycle-budget: cycles=0
 
 ## Touches
 
