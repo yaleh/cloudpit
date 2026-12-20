@@ -1063,3 +1063,6 @@
 # GitHub auth criterion (tsx startup included).
 1	server/modules/database/tests/shared-instance-github-identities.test.ts
 1	server/modules/auth/tests/shared-instance-github-auth.test.ts
+# APPENDED AFTER ROUND 1924 (gap-shared-instance-headless-browser-session, added 2026-12-20): a new
+# server criterion file; no green ledger round contains it yet. 1 ms keeps it out of the top-8 slowest probe.
+1	server/modules/auth/tests/shared-instance-browser-session.test.ts

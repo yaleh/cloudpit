@@ -10,6 +10,8 @@ import type { PasswordChangeService } from './shared-instance/password-change.se
 import type { createSessionService } from './shared-instance/sessions.js';
 import { SHARED_SESSION_COOKIE, clearSessionCookie, parseCookies } from './shared-instance/sessions.js';
 import type { createTokenService } from './shared-instance/tokens.js';
+import { createSharedInstanceBrowserSessionRouter } from './shared-instance-browser-session.routes.js';
+import type { BrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
 
 type AuthenticatedRequest = express.Request & { user?: unknown };
 type SharedInstanceRequest = express.Request & {
@@ -113,6 +115,14 @@ type SharedInstanceRouterDependencies = {
   tokens: ReturnType<typeof createTokenService>;
   auth: ReturnType<typeof createSharedInstanceAuth>;
   /**
+   * The short-lived browser-session handoff. Any authenticated role may issue a grant
+   * for its OWN account; the exchange is the only route that proves identity by a
+   * one-time ticket instead of a cookie/token. Injected by the shared-instance
+   * composition; absent only in a bare identity-surface harness, which then has no
+   * handoff routes at all rather than a differently-decided one.
+   */
+  browserSession?: BrowserSessionHandoff;
+  /**
    * Injected by the composition root; when absent the two password routes are not
    * mounted, so a test can build the older identity surface without them.
    */
@@ -134,7 +144,7 @@ type SharedInstanceRouterDependencies = {
  * thrown `AppError` reaches the app's existing error envelope.
  */
 export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRouterDependencies): express.Router {
-  const { accounts, sessions, tokens, auth, passwordChange, githubRoutes } = dependencies;
+  const { accounts, sessions, tokens, auth, browserSession, passwordChange, githubRoutes } = dependencies;
   const router = express.Router();
   const secure = process.env.NODE_ENV === 'production';
 
@@ -167,6 +177,13 @@ export function createSharedInstanceAuthRouter(dependencies: SharedInstanceRoute
   router.get('/shared-instance/session', auth.authenticate, handle((req, res) => {
     res.json({ success: true, principal: req.sharedInstancePrincipal });
   }));
+
+  // ── short-lived browser-session handoff (gap-shared-instance-headless-browser-session) ──
+  // Mounted only when the composition injects the handoff; a bare identity-surface harness
+  // has no handoff routes at all rather than a differently-decided one.
+  if (browserSession !== undefined) {
+    router.use(createSharedInstanceBrowserSessionRouter({ browserSession, auth, secure }));
+  }
 
   router.get('/shared-instance/accounts', auth.authenticate, auth.requireCsrf, handle((req, res) => {
     res.json({ success: true, accounts: accounts.listAccounts(req.sharedInstancePrincipal) });

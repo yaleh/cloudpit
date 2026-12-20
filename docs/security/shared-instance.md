@@ -160,6 +160,37 @@ Semantics:
   (`SHARED_INSTANCE` unset) leaves the added columns and the audit table in place; the single-user
   path ignores them.
 
+## Isolated headless MCP browser handoff
+
+A headless MCP browser in an isolated profile does not inherit the user's live browser session, and
+a legacy JWT is not a shared-instance credential. The handoff lets a user authorize such a browser
+as their **own current account and role** without copying a long-lived cookie/JWT into the MCP
+profile, adding a persistent test account, or elevating a Reader/Writer to Owner.
+
+- `POST /api/shared-instance/browser-session/grant` (session cookie + CSRF) returns a one-time
+  ticket. The account and role are derived server-side from the resolved principal; the request
+  body cannot name another user or select a role.
+- The ticket is random, returned once, stored only as a SHA-256 hash, single-use, expiring in at
+  most **15 minutes**, and revocable through
+  `DELETE /api/shared-instance/browser-session/grants/:grantId` (the caller's own unused grants
+  only). Nothing logs the ticket.
+- `POST /api/shared-instance/browser-session/exchange` carries the ticket in the
+  `x-browser-session-ticket` header (never a URL query), re-reads the live account
+  status/role/`session_version`, refuses an account disabled or changed since issue, consumes the
+  row exactly once (a replay or two racing exchanges yield one cookie at most), and mints an
+  ordinary shared-instance cookie with a 15-minute lifetime. That cookie resolves through the same
+  live account/role checks as a login cookie for REST and WebSocket; the handoff is not a second
+  authorization path and cannot bypass the gate.
+- `scripts/shared-instance/mcp-browser-session.mjs --acceptance` builds the shipped composition
+  over a throwaway SQLite DB and a seeded test session, writes each grant to a private `0600` file,
+  exchanges it, and drives a fresh isolated Playwright MCP profile over stdio with only the
+  resulting HttpOnly cookie and the tab's CSRF copy in the throwaway profile's storage state. The
+  profile, storage state and ticket files are deleted afterwards.
+  `node scripts/shared-instance/mcp-browser-session.mjs --check-evidence docs/evidence/shared-instance-headless-browser-session/latest.json`
+  exits 0 only when the artifact shows the MCP/Playwright handshake, the Reader/Writer/Owner
+  matrix, the 101 WebSocket handshake and the grant lifecycle, and contains no ticket, cookie,
+  CSRF value, JWT, password or user-specific content.
+
 ## Audit ledger
 
 `shared_instance_approval_ledger` is an append-only SQLite table. Its `BEFORE UPDATE` and

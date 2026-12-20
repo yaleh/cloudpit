@@ -29,6 +29,7 @@ import { createSharedInstanceAuthRouter } from './auth.routes.js';
 import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
+import { createBrowserSessionHandoff } from './shared-instance/browser-session-handoff.js';
 import { createAccountCredentials } from './shared-instance/credentials.js';
 import {
   createGithubOAuthService,
@@ -65,6 +66,8 @@ export type SharedInstanceRestWiring = {
   readonly tokens: ReturnType<typeof createTokenService>;
   readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
   readonly github: ReturnType<typeof createGithubOAuthService>;
+  /** The one-time browser-session grant issuer/exchanger the MCP handoff drives. */
+  readonly browserSession: ReturnType<typeof createBrowserSessionHandoff>;
 };
 
 /**
@@ -90,6 +93,7 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
+  const browserSession = createBrowserSessionHandoff({ accounts, sessions });
   const githubConfig = resolveGithubOAuthConfig();
   // The upstream is only exercised when configured; a null config leaves a stub so
   // the routes still exist and refuse cleanly rather than 404.
@@ -101,7 +105,7 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
       : createGithubUpstream(githubConfig),
     config: githubConfig,
   });
-  return { accounts, sessions, tokens, passwordChange, github };
+  return { accounts, sessions, tokens, passwordChange, github, browserSession };
 }
 
 /**
@@ -119,12 +123,12 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens, passwordChange, github } = resolved;
+  const { accounts, sessions, tokens, passwordChange, github, browserSession } = resolved;
   const githubRoutes = createSharedInstanceGithubRouter({ github, sessions, auth });
 
   app.use(
     '/api',
-    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, githubRoutes }),
+    createSharedInstanceAuthRouter({ accounts, sessions, tokens, auth, passwordChange, browserSession, githubRoutes }),
     createRestGate({ auth }),
   );
 
