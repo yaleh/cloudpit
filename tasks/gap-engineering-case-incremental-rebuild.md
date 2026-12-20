@@ -29,7 +29,9 @@ A real fixture source is ingested through the selected production owner, read ba
 
 - server/modules/observation/core/observation-store.ts
 - server/modules/observation/core/index.ts
-- server/modules/observation/engineering-cases (new)
+- server/modules/observation/engineering-cases.ts (new)
+- server/modules/observation/engineering-case-store.ts (new)
+- server/modules/observation/engineering-case-adapters.ts (new)
 - server/modules/observation/tests/engineering-case-rebuild.test.ts (new)
 - scripts/verify-engineering-case-no-transcript-copy.mjs (new)
 - tasks/gap-engineering-case-incremental-rebuild.md
