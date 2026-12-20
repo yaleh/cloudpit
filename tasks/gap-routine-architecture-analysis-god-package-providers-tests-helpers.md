@@ -3,7 +3,7 @@ id: gap-routine-architecture-analysis-god-package-providers-tests-helpers
 title: "architecture-analysis: fresh scope bcc56acf (2026-12-20T06:48:17Z,
   staleness=fresh): 5 files / 54 entities / fanIn 0 / fanOut 75, the only
   package under providers/tests flagged too"
-status: ready
+status: done
 labels:
   - gap
   - routine-filed
