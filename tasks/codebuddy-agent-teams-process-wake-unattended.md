@@ -66,3 +66,11 @@ depends_on:
 - 缺的是：上游 codebuddy build 发出进程自发 wake 帧（`codebuddy.ai/turn` phase started 或等价）。当前 2.190.0 不发出；2.191.0 运行时复测被账号 429 阻断（`Quota exceeded ... 2026-12-13 12:06:31 UTC+8 重置`），静态 bundle 对比未见 team/turn 发射路径变化。
 - 结构依赖：`depends_on: codebuddy-agent-teams-observation-unattended`（本任务的 turn-fence/unattended 路径由父任务先落地）。
 - 处置：满足上述两个条件前不晋升 ready、不派发 worker；满足后由人/调度器重新 triage。
+
+## 2.191.3 wake probe（2026-12-20；未得出 wake 读数——codebuddy 登录已失效）
+
+- **build**：`codebuddy --version` → `2.191.3`（`/home/yale/.nvm/versions/node/v24.21.0/bin/codebuddy`）。相对立案时的 2.190.0 已前进，quota 重置日（2026-12-13）也已过去。
+- **探针**：`tmp/probe-codebuddy-wake-2193.mjs`（tmp 为 gitignored，未提交）。它真实 spawn `codebuddy --acp`，`initialize → session/new → session/set_mode(fullAccess)` 均成功，然后发一条 `session/prompt`：创建 team、spawn 一个 `sleep 25` 后向 lead 发 `CB_WAKE_*` 标记的 teammate，并让 lead 立即结束本轮；prompt resolve 后继续监听 90s，按 host router 的三类唤醒信号计数（`codebuddy.ai/turn` phase started / `agentPhase != idle` / `memberEvent` 活动帧）。
+- **读数**：`session/prompt` 在模型轮开始前即返回 `Error: Authentication required`；两次隔离 HOME（复制 auth + device-id + security/local_storage）与一次 `PROBE_HOME_MODE=inherit` 均相同。独立复核 `codebuddy -p "Reply with exactly OK"`：exit 0、stdout 为空、stderr 逐字为 `401 Authentication required. Please use /login command to sign in to your account (auth-type:cli-external-link, token-type:Bearer, token-length:1662) (target: https://copilot.tencent.com)`。
+- **结论**：这次不是 wake 读数，也不能反证 wake——授权在模型请求前就失败。`teamUnattendedWake` 保持 `false` + not-evaluated。
+- **缺的外部条件**：一个有效的 codebuddy 登录会话（需人执行交互式 `/login` 重新登录；token 文件存在且 Bearer 长度 1662，但服务端 401）。登录恢复后复跑：`PROBE_HOME_MODE=inherit node tmp/probe-codebuddy-wake-2193.mjs`，读 `wakeFramesCount` / `firstWakeFrame` / `markerFramesAfterResolve`；若仍为 0，再按任务正文结论保持 false。
