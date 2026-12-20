@@ -30,11 +30,8 @@ import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
 import { createAccountService } from './shared-instance/accounts.js';
 import { createAccountCredentials } from './shared-instance/credentials.js';
-import {
-  createGithubOAuthService,
-  createGithubUpstream,
-  resolveGithubOAuthConfig,
-} from './shared-instance/github-auth.js';
+import { createGithubOAuthService, createGithubUpstream } from './shared-instance/github-auth.js';
+import { createGithubOAuthConfigSource } from './shared-instance/github-oauth-config.js';
 import { createSharedInstanceGithubRouter } from './shared-instance/github-routes.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 import { createPasswordChangeService } from './shared-instance/password-change.service.js';
@@ -65,6 +62,9 @@ export type SharedInstanceRestWiring = {
   readonly tokens: ReturnType<typeof createTokenService>;
   readonly passwordChange: ReturnType<typeof createPasswordChangeService>;
   readonly github: ReturnType<typeof createGithubOAuthService>;
+  readonly githubOAuthConfig: ReturnType<typeof createGithubOAuthConfigSource>;
+  /** The secret the Lax bind proof is signed with (shared with the session service). */
+  readonly sessionSecret: string;
 };
 
 /**
@@ -84,24 +84,20 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   const verifier = createProductionPasswordVerifier();
   const accounts = createAccountService({ accounts: userDb, verifier });
   const credentials = createAccountCredentials({ accounts, store: userDb, verifier });
-  const sessions = createSessionService({
-    accounts,
-    secret: process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET,
-  });
+  const sessionSecret = process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET;
+  const sessions = createSessionService({ accounts, secret: sessionSecret });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });
-  const githubConfig = resolveGithubOAuthConfig();
-  // The upstream is only exercised when configured; a null config leaves a stub so
-  // the routes still exist and refuse cleanly rather than 404.
+  // The Owner-editable document (settings → env → none) is re-read on every OAuth
+  // start/callback, so a Web save is effective in this process without a restart.
+  const githubOAuthConfig = createGithubOAuthConfigSource();
   const github = createGithubOAuthService({
     identities: githubIdentitiesDb,
     accounts,
-    upstream: githubConfig === null
-      ? { exchangeCode: async () => null, fetchUser: async () => null }
-      : createGithubUpstream(githubConfig),
-    config: githubConfig,
+    configSource: () => githubOAuthConfig.effective(),
+    upstreamFactory: createGithubUpstream,
   });
-  return { accounts, sessions, tokens, passwordChange, github };
+  return { accounts, sessions, tokens, passwordChange, github, githubOAuthConfig, sessionSecret };
 }
 
 /**
@@ -119,8 +115,15 @@ export function mountSharedInstanceRestGate(app: Express): SharedInstanceRestWir
   if (resolved === null) return null;
 
   const auth = createSharedInstanceAuth({ sessions: resolved.sessions, tokens: resolved.tokens });
-  const { accounts, sessions, tokens, passwordChange, github } = resolved;
-  const githubRoutes = createSharedInstanceGithubRouter({ github, sessions, auth });
+  const { accounts, sessions, tokens, passwordChange, github, githubOAuthConfig, sessionSecret } = resolved;
+  const githubRoutes = createSharedInstanceGithubRouter({
+    github,
+    sessions,
+    auth,
+    oauthConfig: githubOAuthConfig,
+    bindProofSecret: sessionSecret,
+    requireOwner: accounts.requireOwner,
+  });
 
   app.use(
     '/api',

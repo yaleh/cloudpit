@@ -9,10 +9,18 @@
  * State + PKCE, one short-lived attempt per authorization (the store owns the
  * atomic single consumption). The GitHub access token lives only in memory across
  * the exchange + `/user` read and is never persisted. HTTP is an injected port.
+ *
+ * CONFIG IS RE-READ PER CALL. A caller passes either a static `config`/`upstream`
+ * pair (the original test seam) or a `configSource`/`upstreamFactory` pair (the
+ * Owner-editable document): the latter is consulted on every start/callback, so a
+ * save in the Web UI is effective on the NEXT authorization without a restart.
  */
+
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { AccountService, PublicAccount } from './accounts.js';
+import type { GithubOAuthConfig, GithubUpstream } from './github-oauth-config.js';
+
 /** The only identity provider implemented in phase 1. */
 export const GITHUB_PROVIDER = 'github';
 /** The two attempt purposes; an attempt outside this set is refused as `purpose`. */
@@ -28,22 +36,8 @@ const STATE_BYTES = 32;
 const VERIFIER_BYTES = 48;
 const ATTEMPT_TTL_MS = 10 * 60 * 1000;
 
-export type GithubOAuthConfig = {
-  readonly clientId: string;
-  readonly clientSecret: string;
-  /** Absolute callback URL derived from the trusted public origin, never a request Host. */
-  readonly callbackUrl: string;
-  readonly authorizeUrl: string;
-  readonly tokenUrl: string;
-  readonly apiBaseUrl: string;
-};
-/** The GitHub user identity the callback needs; `subject` is the numeric id. */
-export type GithubUser = { readonly subject: string; readonly username: string };
-/** Injected GitHub HTTP: exchange a code (PKCE) and read the current user. */
-export type GithubUpstream = {
-  exchangeCode(input: { code: string; redirectUri: string; codeVerifier: string }): Promise<string | null>;
-  fetchUser(accessToken: string): Promise<GithubUser | null>;
-};
+export type { GithubOAuthConfig, GithubUpstream, GithubUser } from './github-oauth-config.js';
+export { createGithubUpstream, resolveGithubOAuthConfig } from './github-oauth-config.js';
 
 /** The narrow persistence port this service needs; `githubIdentitiesDb` implements it. */
 export type GithubIdentityStore = {
@@ -73,63 +67,13 @@ export type GithubCallbackOutcome =
   | { kind: 'bind'; account: PublicAccount; username: string }
   | { kind: 'error'; reason: GithubErrorReason };
 
+/** A bind proof the callback may accept when the Strict session cookie is absent. */
+export type GithubBindProof = { readonly userId: number; readonly stateHash: string };
+
 const sha256Hex = (value: string): string => createHash('sha256').update(value).digest('hex');
 const sha256Base64Url = (value: string): string => createHash('sha256').update(value).digest('base64url');
 const randomToken = (bytes: number): string => randomBytes(bytes).toString('base64url');
-
-/** Reads the GitHub OAuth config from the environment; null when any required value is absent. */
-export function resolveGithubOAuthConfig(env: NodeJS.ProcessEnv = process.env): GithubOAuthConfig | null {
-  const clientId = env.SHARED_INSTANCE_GITHUB_CLIENT_ID?.trim();
-  const clientSecret = env.SHARED_INSTANCE_GITHUB_CLIENT_SECRET?.trim();
-  const origin = env.SHARED_INSTANCE_PUBLIC_ORIGIN?.trim().replace(/\/+$/, '');
-  if (!clientId || !clientSecret || !origin) return null;
-  return {
-    clientId,
-    clientSecret,
-    callbackUrl: `${origin}/api/shared-instance/github/callback`,
-    authorizeUrl: env.SHARED_INSTANCE_GITHUB_AUTHORIZE_URL?.trim() || 'https://github.com/login/oauth/authorize',
-    tokenUrl: env.SHARED_INSTANCE_GITHUB_TOKEN_URL?.trim() || 'https://github.com/login/oauth/access_token',
-    apiBaseUrl: (env.SHARED_INSTANCE_GITHUB_API_BASE_URL?.trim() || 'https://api.github.com').replace(/\/+$/, ''),
-  };
-}
-
-/** The production GitHub HTTP client; a criterion injects a fake instead. */
-export function createGithubUpstream(config: GithubOAuthConfig): GithubUpstream {
-  return {
-    async exchangeCode({ code, redirectUri, codeVerifier }) {
-      try {
-        const response = await fetch(config.tokenUrl, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            client_id: config.clientId,
-            client_secret: config.clientSecret,
-            code,
-            redirect_uri: redirectUri,
-            code_verifier: codeVerifier,
-          }),
-        });
-        const body = (await response.json()) as { access_token?: unknown };
-        return typeof body.access_token === 'string' && body.access_token.length > 0 ? body.access_token : null;
-      } catch {
-        return null;
-      }
-    },
-    async fetchUser(accessToken) {
-      try {
-        const response = await fetch(`${config.apiBaseUrl}/user`, {
-          headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${accessToken}`, 'User-Agent': 'cloudpit' },
-        });
-        const body = (await response.json()) as { id?: unknown; login?: unknown };
-        if (typeof body.id !== 'number' && typeof body.id !== 'string') return null;
-        if (typeof body.login !== 'string' || body.login.length === 0) return null;
-        return { subject: String(body.id), username: body.login };
-      } catch {
-        return null;
-      }
-    },
-  };
-}
+const STUB_UPSTREAM: GithubUpstream = { exchangeCode: async () => null, fetchUser: async () => null };
 
 export type GithubOAuthService = ReturnType<typeof createGithubOAuthService>;
 
@@ -137,17 +81,27 @@ export type GithubOAuthService = ReturnType<typeof createGithubOAuthService>;
 export function createGithubOAuthService(dependencies: {
   identities: GithubIdentityStore;
   accounts: AccountService;
-  upstream: GithubUpstream;
-  config: GithubOAuthConfig | null;
+  /** Static seam: used when no `configSource` is supplied. */
+  upstream?: GithubUpstream;
+  config?: GithubOAuthConfig | null;
+  /** Re-read seam: consulted on every start/callback so a save is effective immediately. */
+  configSource?: () => GithubOAuthConfig | null;
+  upstreamFactory?: (config: GithubOAuthConfig) => GithubUpstream;
   now?: () => number;
   ttlMs?: number;
 }) {
-  const { identities, accounts, upstream, config } = dependencies;
+  const { identities, accounts } = dependencies;
   const now = dependencies.now ?? Date.now;
   const ttlMs = dependencies.ttlMs ?? ATTEMPT_TTL_MS;
 
-  function authorizeUrl(state: string, challenge: string): string {
-    if (config === null) throw new Error('GitHub OAuth is not configured');
+  const currentConfig = (): GithubOAuthConfig | null =>
+    dependencies.configSource !== undefined ? dependencies.configSource() : dependencies.config ?? null;
+  const currentUpstream = (config: GithubOAuthConfig): GithubUpstream =>
+    dependencies.upstreamFactory !== undefined
+      ? dependencies.upstreamFactory(config)
+      : dependencies.upstream ?? STUB_UPSTREAM;
+
+  function authorizeUrl(config: GithubOAuthConfig, state: string, challenge: string): string {
     const url = new URL(config.authorizeUrl);
     url.searchParams.set('client_id', config.clientId);
     url.searchParams.set('redirect_uri', config.callbackUrl);
@@ -158,32 +112,40 @@ export function createGithubOAuthService(dependencies: {
     return url.toString();
   }
 
-  function start(purpose: GithubAttemptPurpose, userId: number | null): string | null {
+  function start(purpose: GithubAttemptPurpose, userId: number | null): { authorizationUrl: string; stateHash: string } | null {
+    const config = currentConfig();
     if (config === null) return null;
     const state = randomToken(STATE_BYTES);
     const verifier = randomToken(VERIFIER_BYTES);
+    const stateHash = sha256Hex(state);
     identities.createAttempt({
-      stateHash: sha256Hex(state),
+      stateHash,
       purpose,
       userId,
       pkceVerifier: verifier,
       expiresAt: new Date(now() + ttlMs).toISOString(),
     });
-    return authorizeUrl(state, sha256Base64Url(verifier));
+    return { authorizationUrl: authorizeUrl(config, state, sha256Base64Url(verifier)), stateHash };
   }
 
   return {
+    /** The current effective configuration is complete. */
     isConfigured(): boolean {
-      return config !== null;
+      return currentConfig() !== null;
     },
 
     /** Starts an anonymous GitHub login attempt; the URL to redirect the browser to. */
     startLogin(): string | null {
-      return start('login', null);
+      return start('login', null)?.authorizationUrl ?? null;
     },
 
     /** Starts a bind attempt for the authenticated local account. */
     startBind(userId: number): string | null {
+      return start('bind', userId)?.authorizationUrl ?? null;
+    },
+
+    /** Bind start plus the state hash the proof cookie must carry. */
+    startBindAttempt(userId: number): { authorizationUrl: string; stateHash: string } | null {
       return start('bind', userId);
     },
 
@@ -206,29 +168,44 @@ export function createGithubOAuthService(dependencies: {
     },
 
     /**
-     * Redeems one callback. `sessionUserId` is the currently resolved local session,
-     * used only for a bind (whose attempt must belong to that same active account).
-     * Every refusal is an `error` outcome; nothing here creates a user or a session.
+     * Redeems one callback. `sessionUserId` is the currently resolved local session;
+     * `bindProof` is the Lax proof cookie redeemed only when that session is absent
+     * (GitHub's own consent page makes the return navigation cross-site). Every
+     * refusal is an `error` outcome; nothing here creates a user or a session.
      */
-    async callback(input: { code: unknown; state: unknown; sessionUserId: number | null }): Promise<GithubCallbackOutcome> {
+    async callback(input: {
+      code: unknown;
+      state: unknown;
+      sessionUserId: number | null;
+      bindProof?: GithubBindProof | null;
+    }): Promise<GithubCallbackOutcome> {
       if (typeof input.state !== 'string' || input.state.length === 0) return { kind: 'error', reason: 'invalid_state' };
-      const attempt = identities.consumeAttempt(sha256Hex(input.state), new Date(now()).toISOString());
+      const stateHash = sha256Hex(input.state);
+      const attempt = identities.consumeAttempt(stateHash, new Date(now()).toISOString());
       if (attempt === null) return { kind: 'error', reason: 'invalid_state' };
       if (attempt.purpose !== 'login' && attempt.purpose !== 'bind') return { kind: 'error', reason: 'purpose' };
       if (attempt.purpose === 'bind') {
         if (attempt.user_id === null) return { kind: 'error', reason: 'purpose' };
-        if (input.sessionUserId === null) return { kind: 'error', reason: 'session_required' };
-        if (input.sessionUserId !== attempt.user_id) return { kind: 'error', reason: 'session_mismatch' };
+        if (input.sessionUserId !== null) {
+          if (input.sessionUserId !== attempt.user_id) return { kind: 'error', reason: 'session_mismatch' };
+        } else {
+          const proof = input.bindProof;
+          if (proof === undefined || proof === null) return { kind: 'error', reason: 'session_required' };
+          if (proof.userId !== attempt.user_id || proof.stateHash !== stateHash) {
+            return { kind: 'error', reason: 'session_mismatch' };
+          }
+        }
       }
+      const config = currentConfig();
       if (config === null) return { kind: 'error', reason: 'not_configured' };
       if (typeof input.code !== 'string' || input.code.length === 0) return { kind: 'error', reason: 'exchange_failed' };
-      const token = await upstream.exchangeCode({
+      const token = await currentUpstream(config).exchangeCode({
         code: input.code,
         redirectUri: config.callbackUrl,
         codeVerifier: attempt.pkce_verifier,
       });
       if (token === null) return { kind: 'error', reason: 'exchange_failed' };
-      const githubUser = await upstream.fetchUser(token);
+      const githubUser = await currentUpstream(config).fetchUser(token);
       if (githubUser === null) return { kind: 'error', reason: 'upstream_failed' };
 
       const bound = identities.findByIdentity(GITHUB_PROVIDER, githubUser.subject);

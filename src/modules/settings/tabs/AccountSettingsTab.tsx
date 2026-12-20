@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/modules/auth';
 import type { PasswordChangeFailureCode } from '@/modules/auth';
 import AccountGithubLinkSection from '@/modules/settings/tabs/AccountGithubLinkSection';
+import GithubOAuthConfigSection from '@/modules/settings/tabs/GithubOAuthConfigSection';
 
 /** The same floor account creation and the server-side policy use. */
 const PASSWORD_MIN_LENGTH = 6;
@@ -51,6 +52,8 @@ export default function AccountSettingsTab() {
   const [error, setError] = useState<InlineError | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // A saved OAuth configuration must be visible to the Link block immediately.
+  const [githubRevision, setGithubRevision] = useState(0);
 
   const username = user?.username ?? '';
 
@@ -127,7 +130,20 @@ export default function AccountSettingsTab() {
         </button>
       </div>
 
-      {sharedInstance && <AccountGithubLinkSection csrfToken={sharedInstanceCsrfToken} />}
+      {sharedInstance && (
+        <AccountGithubLinkSection
+          csrfToken={sharedInstanceCsrfToken}
+          isOwner={sharedInstanceRole === 'owner'}
+          revision={githubRevision}
+        />
+      )}
+
+      {sharedInstance && sharedInstanceRole === 'owner' && (
+        <GithubOAuthConfigSection
+          csrfToken={sharedInstanceCsrfToken}
+          onSaved={() => setGithubRevision((value) => value + 1)}
+        />
+      )}
 
       {error !== null && (
         <div

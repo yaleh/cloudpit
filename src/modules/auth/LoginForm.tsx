@@ -45,6 +45,12 @@ export default function LoginForm() {
   // retry, not a dead end. Username/password login remains available beside it.
   const githubFailed =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('github') === 'error';
+  // An unconfigured deployment is recoverable and actionable (an Owner must save
+  // the OAuth App in Settings → Account), so it gets its own message instead of
+  // the generic "GitHub sign-in failed".
+  const githubNotConfigured = typeof window !== 'undefined' &&
+    githubFailed &&
+    new URLSearchParams(window.location.search).get('reason') === 'not_configured';
 
   const updateField = useCallback((field: keyof LoginFormState, value: string) => {
     setFormState((previous) => ({ ...previous, [field]: value }));
@@ -117,7 +123,7 @@ export default function LoginForm() {
 
         {sharedInstance && githubFailed && (
           <p role="alert" data-testid="github-login-error" className="text-sm text-destructive">
-            {t('login.githubError')}
+            {githubNotConfigured ? t('login.githubNotConfigured') : t('login.githubError')}
           </p>
         )}
 

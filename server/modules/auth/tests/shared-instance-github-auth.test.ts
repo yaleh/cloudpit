@@ -49,6 +49,7 @@ const { createTokenService } = await import('../shared-instance/tokens.js');
 const { createSharedInstanceAuth } = await import('../auth.middleware.js');
 const { createSharedInstanceAuthRouter } = await import('../auth.routes.js');
 const { createGithubOAuthService } = await import('../shared-instance/github-auth.js');
+const { createGithubOAuthConfigSource } = await import('../shared-instance/github-oauth-config.js');
 const { createSharedInstanceGithubRouter } = await import('../shared-instance/github-routes.js');
 
 const SECRET = 'shared-instance-github-auth-criterion-secret';
@@ -86,7 +87,29 @@ const config = {
   apiBaseUrl: 'https://api.github.example',
 };
 const github = createGithubOAuthService({ identities: githubIdentitiesDb, accounts: accountService, upstream, config });
-const githubRoutes = createSharedInstanceGithubRouter({ github, sessions: sessionService, auth });
+// The route-level configuration source is independent of the static config the
+// service uses here (AC-2 builds its own source-backed service below). It reports
+// the same environment triple so `/link` and the Owner GET/PUT agree with reality.
+const oauthConfig = createGithubOAuthConfigSource({
+  configPath: path.join(tempDirectory, 'github-oauth.json'),
+  env: {
+    SHARED_INSTANCE_GITHUB_CLIENT_ID: config.clientId,
+    SHARED_INSTANCE_GITHUB_CLIENT_SECRET: config.clientSecret,
+    SHARED_INSTANCE_PUBLIC_ORIGIN: 'https://cp.example',
+    SHARED_INSTANCE_GITHUB_AUTHORIZE_URL: config.authorizeUrl,
+    SHARED_INSTANCE_GITHUB_TOKEN_URL: config.tokenUrl,
+    SHARED_INSTANCE_GITHUB_API_BASE_URL: config.apiBaseUrl,
+  },
+});
+const BIND_PROOF_SECRET = 'shared-instance-github-bind-proof-criterion-secret';
+const githubRoutes = createSharedInstanceGithubRouter({
+  github,
+  sessions: sessionService,
+  auth,
+  oauthConfig,
+  bindProofSecret: BIND_PROOF_SECRET,
+  requireOwner: accountService.requireOwner,
+});
 const sharedAuthRouter = createSharedInstanceAuthRouter({
   accounts: accountService,
   sessions: sessionService,
@@ -356,7 +379,11 @@ test('AC-3/AC-5: link reports own binding; unlink removes only the caller identi
 
   const link = await fetch(`${base}/api/shared-instance/github/link`, { headers: { cookie: binder.cookie } });
   assert.equal(link.status, 200);
-  assert.deepEqual(await link.json(), { success: true, linked: true, username: 'gh-reader-bind' });
+  const linkBody = (await link.json()) as { success: boolean; linked: boolean; username: string | null; configured: boolean };
+  assert.equal(linkBody.success, true);
+  assert.equal(linkBody.linked, true);
+  assert.equal(linkBody.username, 'gh-reader-bind');
+  assert.equal(linkBody.configured, true, 'the link reading reports the OAuth flow is configured');
 
   // Unlink carries a forged target, but only the caller's own identity is removed.
   const unlink = await fetch(`${base}/api/shared-instance/github/unlink`, {
@@ -387,6 +414,8 @@ test('AC-7: every GitHub route is mounted and carries its own guard', async (t) 
     'POST /shared-instance/github/bind/start',
     'GET /shared-instance/github/link',
     'POST /shared-instance/github/unlink',
+    'GET /shared-instance/github/config',
+    'PUT /shared-instance/github/config',
   ]) {
     assert.ok(keys.has(expected), `the real router must mount ${expected} (saw ${[...keys].join(', ')})`);
   }
@@ -398,6 +427,8 @@ test('AC-7: every GitHub route is mounted and carries its own guard', async (t) 
     fetch(`${base}/api/shared-instance/github/bind/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }),
     fetch(`${base}/api/shared-instance/github/link`),
     fetch(`${base}/api/shared-instance/github/unlink`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }),
+    fetch(`${base}/api/shared-instance/github/config`),
+    fetch(`${base}/api/shared-instance/github/config`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' }),
   ]) {
     assert.equal((await request).status, 401, 'an anonymous session-protected GitHub route is 401');
   }
@@ -417,7 +448,100 @@ test('AC-7: every GitHub route is mounted and carries its own guard', async (t) 
   // With the session's own CSRF the safe/unlocked routes answer.
   assert.equal((await fetch(`${base}/api/shared-instance/github/link`, { headers: { cookie: reader.cookie } })).status, 200);
   assert.equal((await bindStart(reader.cookie, reader.csrf)).status, 200);
-  t.diagnostic(`routes mounted=${keys.size} anonymous=start/callback:302 bind/link/unlink:401 no-csrf=403`);
+
+  // Reader and Writer are refused the Owner-only configuration, GET and PUT alike.
+  const writer = await passwordLogin('writer', 'writer-password');
+  for (const session of [reader, writer]) {
+    const get = await fetch(`${base}/api/shared-instance/github/config`, { headers: { cookie: session.cookie } });
+    assert.equal(get.status, 403, 'a non-Owner configuration GET is refused');
+    const put = await fetch(`${base}/api/shared-instance/github/config`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie: session.cookie, 'x-csrf-token': session.csrf },
+      body: JSON.stringify({ clientId: 'x', publicOrigin: 'https://x.example', clientSecret: 'x', expectedVersion: 'missing' }),
+    });
+    assert.equal(put.status, 403, 'a non-Owner configuration PUT is refused');
+    assert.ok(!(await put.text()).includes('x-secret'), 'a refused response never carries a secret');
+  }
+
+  // The Owner can read, and a PUT without CSRF is refused before any write.
+  const owner = await passwordLogin('owner', 'owner-password');
+  const ownerGet = await fetch(`${base}/api/shared-instance/github/config`, { headers: { cookie: owner.cookie } });
+  assert.equal(ownerGet.status, 200);
+  const ownerReading = ((await ownerGet.json()) as { config: { configured: boolean; version: string } }).config;
+  assert.equal(ownerReading.configured, true);
+  const noCsrf = await fetch(`${base}/api/shared-instance/github/config`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie: owner.cookie },
+    body: JSON.stringify({ clientId: 'owner-saved', publicOrigin: 'https://cp.example', clientSecret: 'owner-secret', expectedVersion: ownerReading.version }),
+  });
+  assert.equal(noCsrf.status, 403);
+  assert.equal(((await noCsrf.json()) as { error: { code: string } }).error.code, 'SHARED_INSTANCE_CSRF_INVALID');
+
+  // A CSRF-guarded Owner PUT succeeds; neither response ever echoes the secret.
+  const ownerPut = await fetch(`${base}/api/shared-instance/github/config`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie: owner.cookie, 'x-csrf-token': owner.csrf },
+    body: JSON.stringify({ clientId: 'owner-saved', publicOrigin: 'https://cp.example', clientSecret: 'owner-secret', expectedVersion: ownerReading.version }),
+  });
+  const ownerPutText = await ownerPut.text();
+  assert.equal(ownerPut.status, 200);
+  assert.ok(!ownerPutText.includes('owner-secret'), 'a configuration response never carries the secret');
+  const saved = (JSON.parse(ownerPutText) as { config: { source: string; secret: { set: boolean; masked: string } } }).config;
+  assert.equal(saved.source, 'settings');
+  assert.equal(saved.secret.set, true);
+  assert.equal(saved.secret.masked, '********');
+  t.diagnostic(`routes mounted=${keys.size} anonymous=start/callback:302 protected:401 no-csrf=403 reader/writer-config=403 owner-config=200 source=settings secret=never-echoed`);
+});
+
+test('AC-2: an Owner save is effective on the NEXT start and callback without a rebuild', async (t) => {
+  const ownerId = (getConnection().prepare('SELECT id FROM users WHERE username = ?').get('owner') as { id: number }).id;
+  const liveConfig = createGithubOAuthConfigSource({
+    configPath: path.join(tempDirectory, 'live-github-oauth.json'),
+    env: {},
+  });
+  const seenConfigs: Array<{ clientId: string; clientSecret: string; callbackUrl: string }> = [];
+  const liveGithub = createGithubOAuthService({
+    identities: githubIdentitiesDb,
+    accounts: accountService,
+    configSource: () => liveConfig.effective(),
+    upstreamFactory: (live) => {
+      seenConfigs.push({ clientId: live.clientId, clientSecret: live.clientSecret, callbackUrl: live.callbackUrl });
+      return upstream;
+    },
+  });
+
+  // Not configured: no URL is issued, in either flow.
+  assert.equal(liveGithub.isConfigured(), false);
+  assert.equal(liveGithub.startBind(ownerId), null);
+  assert.equal(liveGithub.startLogin(), null);
+
+  // First save: the SAME service instance now issues URLs from it.
+  liveConfig.write({ clientId: 'first-client', publicOrigin: 'https://one.example', clientSecret: 'first-secret', expectedVersion: 'missing' });
+  assert.equal(liveGithub.isConfigured(), true);
+  const bindUrl = new URL(liveGithub.startBind(ownerId) ?? '');
+  assert.equal(bindUrl.searchParams.get('client_id'), 'first-client');
+  assert.equal(bindUrl.searchParams.get('redirect_uri'), 'https://one.example/api/shared-instance/github/callback');
+  const firstLogin = new URL(liveGithub.startLogin() ?? '');
+  assert.equal(firstLogin.searchParams.get('client_id'), 'first-client');
+  const firstOutcome = await liveGithub.callback({ code: 'code-owner', state: firstLogin.searchParams.get('state'), sessionUserId: null });
+  assert.equal(firstOutcome.kind, 'login');
+  assert.equal(seenConfigs.at(-1)?.clientSecret, 'first-secret', 'the callback exchange uses the saved secret');
+
+  // Second save with a different App: effective immediately, no restart.
+  liveConfig.write({
+    clientId: 'second-client',
+    publicOrigin: 'https://two.example',
+    clientSecret: 'second-secret',
+    expectedVersion: liveConfig.read().version,
+  });
+  const secondBind = new URL(liveGithub.startBind(ownerId) ?? '');
+  assert.equal(secondBind.searchParams.get('client_id'), 'second-client');
+  assert.equal(secondBind.searchParams.get('redirect_uri'), 'https://two.example/api/shared-instance/github/callback');
+  const secondLogin = new URL(liveGithub.startLogin() ?? '');
+  const secondOutcome = await liveGithub.callback({ code: 'code-owner', state: secondLogin.searchParams.get('state'), sessionUserId: null });
+  assert.equal(secondOutcome.kind, 'login');
+  assert.equal(seenConfigs.at(-1)?.clientSecret, 'second-secret', 'the second save is effective without a rebuild');
+  t.diagnostic(`live-config starts=null->first-client->second-client saved-secret-used=first-secret->second-secret`);
 });
 
 // --- real router walk (the coverage half of AC-7) --------------------------
