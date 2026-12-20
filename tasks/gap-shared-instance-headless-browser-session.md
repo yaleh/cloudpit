@@ -2,7 +2,7 @@
 id: gap-shared-instance-headless-browser-session
 title: Provide a short-lived role-bound session handoff for isolated headless
   MCP browsers
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -70,11 +70,3 @@ Merge-repair round (2026-12-20, after merging develop `62bdb5d97` into the task 
 - server/shared/tests/architecture-ratchet.baseline.json
 - docs/security/shared-instance.md
 - docs/evidence/shared-instance-headless-browser-session/latest.json (new)
-
-## Blocker
-
-**2026-12-20T11:11:51.882Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312783 measured=312782 — pin 高于实测（陈旧余量，须按实测下调） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=lint,server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/modules/auth/tests/shared-instance-contract.test.ts,static/lint changed=-]
-- run_id：wk-prod-anchor
-- session_id：66be2e36-95ab-4aa1-af6c-3069f83dbe64
