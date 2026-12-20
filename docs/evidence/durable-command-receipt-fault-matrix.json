@@ -1,0 +1,321 @@
+{
+  "schema": "durable-command-receipt-fault-matrix/v1",
+  "task": "gap-durable-command-receipt-fault-matrix",
+  "goal": "GOAL-071",
+  "criterion": "AC-550",
+  "generatedBy": "server/modules/command-receipts/tests/durable-command-receipt-fault-matrix.test.ts",
+  "database": "temporary SQLite file created by the shipped initializeDatabase(); restart = closeConnection() + initializeDatabase()",
+  "providerSeam": "controlled counted dispatch seam standing in for the provider runtime between the dispatch marker and the terminal fact",
+  "boundaries": [
+    {
+      "id": "R0",
+      "boundary": "insert-before",
+      "commandId": "fault-R0",
+      "deliveryId": "delivery-R0",
+      "expected": {
+        "state": null,
+        "providerDispatchCount": 0,
+        "unknown": [],
+        "kept": [],
+        "queryable": false
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": null,
+          "receiptState": null,
+          "historyLength": 0,
+          "terminal": false,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": false,
+          "durableReadByDeliveryId": false
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": null,
+          "receiptState": null,
+          "historyLength": 0,
+          "terminal": false,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": false,
+          "durableReadByDeliveryId": false
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    },
+    {
+      "id": "R1",
+      "boundary": "accepted-commit",
+      "commandId": "fault-R1",
+      "deliveryId": "delivery-R1",
+      "expected": {
+        "state": "accepted",
+        "providerDispatchCount": 0,
+        "unknown": [],
+        "kept": [
+          "fault-R1"
+        ],
+        "queryable": false
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": "accepted",
+          "receiptState": "accepted",
+          "historyLength": 1,
+          "terminal": false,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [],
+            "kept": [
+              "fault-R1"
+            ]
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": false
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": "accepted",
+          "receiptState": "accepted",
+          "historyLength": 1,
+          "terminal": false,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [],
+            "kept": [
+              "fault-R1"
+            ]
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": false
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    },
+    {
+      "id": "R2",
+      "boundary": "dispatch-marker",
+      "commandId": "fault-R2",
+      "deliveryId": "delivery-R2",
+      "expected": {
+        "state": "unknown",
+        "providerDispatchCount": 0,
+        "unknown": [
+          "fault-R2"
+        ],
+        "kept": [],
+        "queryable": true
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": "dispatching",
+          "receiptState": "unknown",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [
+              "fault-R2"
+            ],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": "dispatching",
+          "receiptState": "unknown",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 0,
+          "providerDispatchCountAfterReplay": 0,
+          "adjudication": {
+            "unknown": [
+              "fault-R2"
+            ],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    },
+    {
+      "id": "R3",
+      "boundary": "provider-call",
+      "commandId": "fault-R3",
+      "deliveryId": "delivery-R3",
+      "expected": {
+        "state": "unknown",
+        "providerDispatchCount": 1,
+        "unknown": [
+          "fault-R3"
+        ],
+        "kept": [],
+        "queryable": true
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": "dispatching",
+          "receiptState": "unknown",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [
+              "fault-R3"
+            ],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": "dispatching",
+          "receiptState": "unknown",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [
+              "fault-R3"
+            ],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    },
+    {
+      "id": "R4",
+      "boundary": "terminal-commit",
+      "commandId": "fault-R4",
+      "deliveryId": "delivery-R4",
+      "expected": {
+        "state": "succeeded",
+        "providerDispatchCount": 1,
+        "unknown": [],
+        "kept": [],
+        "queryable": true
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": "succeeded",
+          "receiptState": "succeeded",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": "succeeded",
+          "receiptState": "succeeded",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    },
+    {
+      "id": "R5",
+      "boundary": "client-ack",
+      "commandId": "fault-R5",
+      "deliveryId": "delivery-R5",
+      "expected": {
+        "state": "succeeded",
+        "providerDispatchCount": 1,
+        "unknown": [],
+        "kept": [],
+        "queryable": true
+      },
+      "variants": [
+        {
+          "transcriptAvailable": true,
+          "stateBeforeAdjudication": "succeeded",
+          "receiptState": "succeeded",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        },
+        {
+          "transcriptAvailable": false,
+          "stateBeforeAdjudication": "succeeded",
+          "receiptState": "succeeded",
+          "historyLength": 3,
+          "terminal": true,
+          "providerDispatchCount": 1,
+          "providerDispatchCountAfterReplay": 1,
+          "adjudication": {
+            "unknown": [],
+            "kept": []
+          },
+          "readableByCommandId": true,
+          "durableReadByDeliveryId": true
+        }
+      ],
+      "transcriptIndependent": true,
+      "noAutoReplay": true
+    }
+  ],
+  "claims": {
+    "r0NoAcceptedOrEffect": true,
+    "r1AcceptedWithoutProvenDispatch": true,
+    "r2Unknown": true,
+    "r3Unknown": true,
+    "r4Terminal": true,
+    "r5Queryable": true,
+    "noUnknownAutoReplayed": true,
+    "transcriptIndependent": true
+  }
+}
