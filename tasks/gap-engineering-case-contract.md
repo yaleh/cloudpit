@@ -46,11 +46,3 @@ One production case contract and placement decision are landed behind an existin
 
 - L_G archguard: cycles=0 sccs=0 nodeCount=140
 - 语义/重复组轴: 本任务未新增生产模块目录或重复实现，archguard duplicate snapshot 保持 committed 读数。
-
-## Blocker
-
-**2026-12-20T16:33:53.012Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=43913 typecheck passed=false end_ms=1797784026212 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
-- run_id：wk-prod-anchor
-- session_id：08ca20ea-6838-4124-8ce2-73cefbf69659
