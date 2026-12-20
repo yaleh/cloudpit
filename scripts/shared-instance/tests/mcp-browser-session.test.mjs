@@ -13,18 +13,50 @@
  *   · a raw ticket, cookie, CSRF value or other secret-shaped value reds it;
  *   · the CLI exit codes are 0 / 1 for a good / bad file;
  *   · the `### Result` parser reads the MCP browser_evaluate payload.
+ *
+ * The live-origin half (gap-shared-instance-live-mcp-browser-session) additionally pins:
+ *
+ *   · the `--live` CLI contract (exact https origin + /session/<id> validation,
+ *     unknown/untrusted-origin rejection, isolated profile, unchanged acceptance);
+ *   · the loopback intake binds 127.0.0.1 only and refuses a foreign Origin, a wrong
+ *     challenge, malformed tickets, replay and expiry;
+ *   · public inspection is read-only by default (safe methods proceed, every non-safe
+ *     request and mutating frame is refused before dispatch, zero live writes);
+ *   · a redacted live artifact passes while every corrupted variant reds;
+ *   · a real live-mode integration over an HTTPS throwaway-DB origin: Reader/Writer/
+ *     Owner each mint their own grant through the secure intake, exchange it, and
+ *     drive an actual Playwright MCP handshake + tool call against the selected
+ *     origin, matching the issuing role with no credential in the URL or evidence.
  */
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT_PATH = fileURLToPath(new URL('../mcp-browser-session.mjs', import.meta.url));
-const { checkEvidence, parseEvaluateResult } = await import(pathToFileURL(SCRIPT_PATH).href);
+const ROOT = path.resolve(path.dirname(SCRIPT_PATH), '../..');
+const PASSWORD = 'hbs-throwaway-password';
+const LIVE_SESSION_ID = 'hbs-live-seeded-session';
+const {
+  checkEvidence,
+  checkLiveEvidence,
+  parseEvaluateResult,
+  normalizeLiveOrigin,
+  normalizeSessionPath,
+  evaluateRequestPolicy,
+  evaluateFramePolicy,
+  createLiveIntake,
+  exchangeTicketFile,
+  runLiveSession,
+} = await import(pathToFileURL(SCRIPT_PATH).href);
 
 /** A complete artifact: every contract clause holds. */
 function validArtifact() {
@@ -171,12 +203,514 @@ test('the MCP browser_evaluate result block parses to the probe object', () => {
   assert.throws(() => parseEvaluateResult({ result: { content: [{ type: 'text', text: 'no block' }] } }));
 });
 
-test('the runner takes the ticket from a private file, never argv or the environment', () => {
-  const source = execFileSync('sed', ['-n', '1,80p', SCRIPT_PATH], { encoding: 'utf8' });
-  const whole = execFileSync('cat', [SCRIPT_PATH], { encoding: 'utf8' });
-  assert.match(source, /--grant-file|--acceptance/);
-  assert.match(whole, /mode: 0o600/);
-  assert.match(whole, /x-browser-session-ticket/);
-  assert.ok(!/console\.log\([^)]*(ticket|csrf)/i.test(whole), 'the runner must not print a ticket or CSRF value');
-  assert.ok(!/process\.stdout\.write\([^)]*(ticket|csrf)/i.test(whole), 'the runner must not write a ticket or CSRF value to stdout');
+// ───────────────────────────── live CLI contract ─────────────────────────────
+
+test('the exact https origin is validated and untrusted targets are rejected', () => {
+  assert.equal(normalizeLiveOrigin('https://cloudpit.example.com'), 'https://cloudpit.example.com');
+  assert.equal(normalizeLiveOrigin('https://127.0.0.1:8443'), 'https://127.0.0.1:8443');
+  assert.equal(normalizeLiveOrigin('https://localhost:8443/'), 'https://localhost:8443');
+  for (const bad of [
+    'http://cloudpit.example.com',
+    'https://user:pass@cloudpit.example.com',
+    'https://cloudpit.example.com/path',
+    'https://cloudpit.example.com?x=1',
+    'https://cloudpit.example.com#frag',
+    'https://intranet',
+    'https://0.0.0.0',
+    'ftp://cloudpit.example.com',
+    'not a url',
+    '',
+  ]) {
+    assert.throws(() => normalizeLiveOrigin(bad), `${JSON.stringify(bad)} must be rejected`);
+  }
+});
+
+test('the /session/<id> path is exact (no query, fragment or extra segment)', () => {
+  assert.equal(normalizeSessionPath('/session/abc-123_XYZ'), '/session/abc-123_XYZ');
+  for (const bad of ['/session/', '/session/a/b', '/session/a?x=1', '/session/a#y', 'session/a', '/', '', null]) {
+    assert.throws(() => normalizeSessionPath(bad), `${JSON.stringify(bad)} must be rejected`);
+  }
+});
+
+test('public inspection is read-only by default and opt-in is per exact method+path', () => {
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+    assert.deepEqual(evaluateRequestPolicy(method, '/api/projects', []), { allowed: true, readOnly: true });
+  }
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+    assert.deepEqual(evaluateRequestPolicy(method, '/api/projects', []), { allowed: false, reason: 'read-only-default' });
+  }
+  assert.deepEqual(evaluateRequestPolicy('POST', '/api/x', ['POST /api/x']), { allowed: true, readOnly: false, confirmed: true });
+  // A different path or a different method is still refused.
+  assert.equal(evaluateRequestPolicy('POST', '/api/y', ['POST /api/x']).allowed, false);
+  assert.equal(evaluateRequestPolicy('PUT', '/api/x', ['POST /api/x']).allowed, false);
+  assert.equal(evaluateRequestPolicy('POST /api/x', '/api/x', []).allowed, false);
+
+  assert.deepEqual(evaluateFramePolicy('chat.subscribe', []), { allowed: true, readOnly: true });
+  assert.deepEqual(evaluateFramePolicy('activity.subscribe', []), { allowed: true, readOnly: true });
+  assert.deepEqual(evaluateFramePolicy('chat.send', []), { allowed: false, reason: 'read-only-default' });
+  assert.deepEqual(evaluateFramePolicy('chat.send', ['chat.send']), { allowed: true, readOnly: false, confirmed: true });
+});
+
+test('the --live CLI needs an https origin and a /session/<id> path', () => {
+  assert.throws(
+    () => execFileSync(process.execPath, [SCRIPT_PATH, '--live'], { encoding: 'utf8' }),
+    (error) => error.status === 2 && /--origin/.test(String(error.stderr)),
+  );
+  assert.throws(
+    () => execFileSync(process.execPath, [SCRIPT_PATH, '--live', '--origin', 'https://example.com'], { encoding: 'utf8' }),
+    (error) => error.status === 2 && /--session-path/.test(String(error.stderr)),
+  );
+  assert.throws(
+    () => execFileSync(process.execPath, [SCRIPT_PATH, '--live', '--origin', 'http://example.com', '--session-path', '/session/a'], { encoding: 'utf8' }),
+    (error) => error.status === 1 && /https/.test(String(error.stderr)),
+  );
+  assert.throws(
+    () => execFileSync(process.execPath, [SCRIPT_PATH, '--live', '--origin', 'https://example.com', '--session-path', '/bad'], { encoding: 'utf8' }),
+    (error) => error.status === 1 && /session path/.test(String(error.stderr)),
+  );
+  const help = execFileSync(process.execPath, [SCRIPT_PATH, '--help'], { encoding: 'utf8' });
+  assert.match(help, /--acceptance/);
+  assert.match(help, /--check-evidence/);
+  assert.match(help, /--live/);
+});
+
+// ───────────────────────────── live evidence checker ─────────────────────────────
+
+function validLiveArtifact(role = 'writer') {
+  return {
+    schemaVersion: 1,
+    task: 'gap-shared-instance-live-mcp-browser-session',
+    probe: 'live-origin',
+    generatedAt: '2026-12-20T00:00:00.000Z',
+    buildSha: '4ce936de50efdb2afed03943990d01bd704ea693',
+    origin: 'https://127.0.0.1:8443',
+    database: { throwaway: true, productionData: false, seededSessionId: LIVE_SESSION_ID },
+    mcp: {
+      transport: 'stdio',
+      serverName: 'Playwright',
+      serverVersion: '1.67.0-alpha',
+      isolated: true,
+      flags: ['--headless', '--isolated', '--ignore-https-errors'],
+      toolNames: ['browser_navigate', 'browser_evaluate'],
+      calls: [
+        { name: 'initialize', ok: true },
+        { name: 'tools/list', ok: true },
+        { name: 'browser_navigate', ok: true },
+        { name: 'browser_evaluate', ok: true },
+      ],
+    },
+    session: { path: `/session/${LIVE_SESSION_ID}`, status: 200 },
+    identity: { path: '/api/shared-instance/session', status: 200, role },
+    grant: { role },
+    readOnly: {
+      default: true,
+      safe: [
+        { method: 'GET', path: '/api/projects', status: 200, blocked: false },
+        { method: 'HEAD', path: '/api/projects', status: 403, blocked: false },
+        { method: 'OPTIONS', path: '/api/projects', status: 403, blocked: false },
+      ],
+      blocked: [
+        { method: 'POST', path: '/api/projects/create-project', reason: 'read-only-default' },
+        { method: 'PUT', path: '/api/user/drafts', reason: 'read-only-default' },
+        { method: 'PATCH', path: '/api/shared-instance/accounts/1/role', reason: 'read-only-default' },
+        { method: 'DELETE', path: '/api/shared-instance/browser-session/grants/1', reason: 'read-only-default' },
+      ],
+      executedWrites: [],
+      writesReachedHandler: 0,
+    },
+    ws: {
+      path: '/ws',
+      status: 101,
+      query: 'none',
+      allowedFrameSent: true,
+      blockedFrames: [{ type: 'chat.send', reason: 'read-only-default' }],
+    },
+    intake: {
+      host: '127.0.0.1',
+      originAccepted: true,
+      foreignOriginRejected: true,
+      challengeRejected: true,
+      malformedRejected: true,
+      replayRejected: true,
+      closed: true,
+    },
+    credentialHygiene: {
+      argv: true,
+      env: true,
+      stdout: true,
+      stderr: true,
+      mcpCalls: true,
+      logs: true,
+      evidence: true,
+    },
+    privateFile: { mode: '0600', removed: true },
+    cleanup: { profileRemoved: true, tempRootRemoved: true },
+  };
+}
+
+function liveErrorsOf(mutate) {
+  const artifact = validLiveArtifact();
+  mutate?.(artifact);
+  return checkLiveEvidence(artifact);
+}
+
+test('a complete redacted live artifact passes', () => {
+  assert.deepEqual(liveErrorsOf(), []);
+});
+
+test('every live-origin invariant is required', () => {
+  const cases = {
+    'wrong task': (artifact) => { artifact.task = 'other'; },
+    'wrong probe': (artifact) => { artifact.probe = 'isolated-headless-mcp'; },
+    'non-throwaway database': (artifact) => { artifact.database.throwaway = false; },
+    'production data': (artifact) => { artifact.database.productionData = true; },
+    'non-https origin': (artifact) => { artifact.origin = 'http://127.0.0.1:8443'; },
+    'MCP not Playwright': (artifact) => { artifact.mcp.serverName = 'fake'; },
+    'MCP not isolated': (artifact) => { artifact.mcp.isolated = false; },
+    'MCP flags missing isolated': (artifact) => { artifact.mcp.flags = ['--headless']; },
+    'failed MCP call': (artifact) => { artifact.mcp.calls[0].ok = false; },
+    'missing browser tool': (artifact) => { artifact.mcp.calls = [{ name: 'initialize', ok: true }]; },
+    'session not 200': (artifact) => { artifact.session.status = 401; },
+    'identity not 200': (artifact) => { artifact.identity.status = 401; },
+    'role mismatch': (artifact) => { artifact.identity.role = 'reader'; },
+    'read-only disabled': (artifact) => { artifact.readOnly.default = false; },
+    'safe method blocked': (artifact) => { artifact.readOnly.safe[0].blocked = true; },
+    'safe GET not 200': (artifact) => { artifact.readOnly.safe[0].status = 403; },
+    'missing blocked method': (artifact) => { artifact.readOnly.blocked = artifact.readOnly.blocked.slice(0, 3); },
+    'write executed': (artifact) => { artifact.readOnly.executedWrites = [{ method: 'POST', path: '/api/projects/create-project', status: 200 }]; },
+    'write reached handler': (artifact) => { artifact.readOnly.writesReachedHandler = 1; },
+    'WS not 101': (artifact) => { artifact.ws.status = 0; },
+    'WS token in query': (artifact) => { artifact.ws.query = 'present'; },
+    'read frame not permitted': (artifact) => { artifact.ws.allowedFrameSent = false; },
+    'mutating frame not blocked': (artifact) => { artifact.ws.blockedFrames = []; },
+    'intake not loopback': (artifact) => { artifact.intake.host = '0.0.0.0'; },
+    'foreign origin accepted': (artifact) => { artifact.intake.foreignOriginRejected = false; },
+    'wrong challenge accepted': (artifact) => { artifact.intake.challengeRejected = false; },
+    'replay accepted': (artifact) => { artifact.intake.replayRejected = false; },
+    'intake left open': (artifact) => { artifact.intake.closed = false; },
+    'secret in argv': (artifact) => { artifact.credentialHygiene.argv = false; },
+    'private file not private': (artifact) => { artifact.privateFile.mode = '0644'; },
+    'private file not removed': (artifact) => { artifact.privateFile.removed = false; },
+    'profile not removed': (artifact) => { artifact.cleanup.profileRemoved = false; },
+    'temp root not removed': (artifact) => { artifact.cleanup.tempRootRemoved = false; },
+    'user-specific content': (artifact) => { artifact.username = 'alice'; },
+    'secret-shaped value': (artifact) => { artifact.note = 'cp_shared_session=abc.def'; },
+  };
+  for (const [name, mutate] of Object.entries(cases)) {
+    assert.ok(liveErrorsOf(mutate).length > 0, `${name} must red the live checker`);
+  }
+});
+
+test('--check-evidence exits 0 for a good live file and 1 for a corrupted one', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-evidence-test-'));
+  try {
+    const good = path.join(directory, 'good.json');
+    await writeFile(good, JSON.stringify(validLiveArtifact()));
+    const goodRun = execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', good], { encoding: 'utf8' });
+    assert.match(goodRun, /live evidence ok: origin=https:\/\/127\.0\.0\.1:8443 role=writer/);
+
+    const bad = path.join(directory, 'bad.json');
+    const broken = validLiveArtifact();
+    broken.readOnly.executedWrites = [{ method: 'POST', path: '/api/projects/create-project', status: 200 }];
+    await writeFile(bad, JSON.stringify(broken));
+    assert.throws(
+      () => execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', bad], { encoding: 'utf8' }),
+      (error) => error.status === 1 && /executedWrites/.test(String(error.stderr)),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+// ───────────────────────────── secure intake ─────────────────────────────
+
+const INTAKE_ORIGIN = 'https://127.0.0.1:8443';
+
+function postIntake(port, { origin, challenge, ticket }) {
+  return new Promise((resolve, reject) => {
+    const request = http.request(
+      { host: '127.0.0.1', port, path: '/intake', method: 'POST', headers: { origin, 'content-type': 'application/json' } },
+      (response) => {
+        let body = '';
+        response.on('data', (chunk) => { body += chunk; });
+        response.on('end', () => resolve({ status: response.statusCode, body }));
+      },
+    );
+    request.on('error', reject);
+    request.end(JSON.stringify({ challenge, ticket }));
+  });
+}
+
+test('the loopback intake binds 127.0.0.1 and refuses foreign Origin, wrong challenge and malformed tickets', async () => {
+  const challenge = 'c'.repeat(43);
+  const intake = await createLiveIntake({ origin: INTAKE_ORIGIN, challenge, ttlMs: 5_000 });
+  try {
+    assert.equal(intake.address, '127.0.0.1');
+    assert.equal(intake.host, '127.0.0.1');
+
+    // No OPTIONS preflight escapes CORS: the foreign Origin still cannot post.
+    const foreign = await postIntake(intake.port, { origin: 'https://evil.example', challenge, ticket: 'a'.repeat(43) });
+    assert.equal(foreign.status, 403);
+    const wrongChallenge = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge: 'wrong', ticket: 'a'.repeat(43) });
+    assert.equal(wrongChallenge.status, 403);
+    const malformed = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: 'short' });
+    assert.equal(malformed.status, 400);
+
+    // The self-test never consumes the real ticket.
+    const selfTest = await intake.selfTest();
+    assert.deepEqual(selfTest, { foreignOriginRejected: true, challengeRejected: true, malformedRejected: true });
+
+    // A valid ticket is accepted exactly once; a replay is refused.
+    const real = 't'.repeat(43);
+    const accepted = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: real });
+    assert.equal(accepted.status, 200);
+    assert.equal(await intake.ticket(), real);
+    const replay = await postIntake(intake.port, { origin: INTAKE_ORIGIN, challenge, ticket: 'r'.repeat(43) });
+    assert.equal(replay.status, 409);
+  } finally {
+    await intake.close();
+  }
+  assert.equal(intake.listening, false, 'the intake closes after one ticket');
+});
+
+test('an unused intake expires promptly', async () => {
+  const intake = await createLiveIntake({ origin: INTAKE_ORIGIN, challenge: 'e'.repeat(43), ttlMs: 40 });
+  try {
+    await assert.rejects(intake.ticket(), /expired/);
+  } finally {
+    await intake.close();
+  }
+});
+
+test('an untrusted target is refused before any exchange', () => {
+  assert.throws(() => normalizeLiveOrigin('https://intranet'));
+  assert.throws(() => normalizeLiveOrigin('http://127.0.0.1:8443'));
+});
+
+test('a 0600 ticket file is deleted even when the exchange refuses it', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'hbs-ticket-delete-'));
+  const server = http.createServer((_request, response) => {
+    response.writeHead(401, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ success: false }));
+  });
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const file = path.join(directory, 'ticket');
+    await writeFile(file, 'x'.repeat(43), { mode: 0o600 });
+    const result = await exchangeTicketFile(base, file);
+    assert.equal(result.status, 401);
+    assert.equal(result.mode, '0600');
+    assert.throws(() => readFileSync(file), /ENOENT/);
+  } finally {
+    server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+// ───────────────────────── live-mode integration (HTTPS + throwaway DB) ─────────────────────────
+
+function makeCert(directory) {
+  const key = path.join(directory, 'key.pem');
+  const cert = path.join(directory, 'cert.pem');
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', key, '-out', cert, '-days', '1',
+    '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1',
+  ], { stdio: 'ignore' });
+  return { key: readFileSync(key), cert: readFileSync(cert) };
+}
+
+/** The shipped composition over HTTPS with a throwaway DB and instrumented handlers. */
+async function buildHttpsOrigin() {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-origin-'));
+  process.env.NODE_ENV = 'test';
+  process.env.SHARED_INSTANCE = '1';
+  process.env.DATABASE_PATH = path.join(tempRoot, 'auth.db');
+  process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = 'false';
+  // The throwaway origin is HTTPS with a self-signed cert; every in-process fetch
+  // (the test's login/grant AND the runner's exchange) must trust it for this run.
+  const previousTls = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+  const { register } = await import('tsx/esm/api');
+  register({ tsconfig: path.join(ROOT, 'server/tsconfig.json') });
+  const express = (await import('express')).default;
+  const database = await import(pathToFileURL(path.join(ROOT, 'server/modules/database/index.js')).href);
+  await database.initializeDatabase();
+  const wiring = await import(pathToFileURL(path.join(ROOT, 'server/modules/auth/shared-instance-rest-wiring.js')).href);
+  const wsWiring = await import(pathToFileURL(path.join(ROOT, 'server/websocket-wiring.js')).href);
+
+  const counters = { safe: 0, createProject: 0, draftSave: 0, rolePatch: 0, grantDelete: 0, chatSend: 0 };
+  const app = express();
+  app.use((request, _response, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) counters.safe += 1;
+    next();
+  });
+  app.use(express.json());
+  const wires = wiring.mountSharedInstanceRestGate(app);
+  if (wires === null) throw new Error('shared-instance wiring did not mount');
+
+  const BOOTSTRAP = { userId: 'hbs-live-provisioner', role: 'owner', authMethod: 'session' };
+  for (const role of ['reader', 'writer', 'owner']) {
+    await wires.accounts.createAccount(BOOTSTRAP, { username: role, password: PASSWORD, role });
+  }
+  const projectPath = path.join(tempRoot, 'project');
+  await mkdir(projectPath, { recursive: true });
+  const nowIso = new Date().toISOString();
+  database.sessionsDb.createSession(LIVE_SESSION_ID, 'claude', projectPath, 'Live seeded session', nowIso, nowIso, null);
+
+  app.get('/api/projects', (_request, response) => response.json({ success: true }));
+  app.post('/api/projects/create-project', (_request, response) => { counters.createProject += 1; response.json({ success: true }); });
+  app.put('/api/user/drafts', (_request, response) => { counters.draftSave += 1; response.json({ success: true }); });
+  app.patch('/api/shared-instance/accounts/:userId/role', (_request, response) => { counters.rolePatch += 1; response.json({ success: true }); });
+  app.delete('/api/shared-instance/browser-session/grants/:grantId', (_request, response) => { counters.grantDelete += 1; response.json({ success: true }); });
+  app.get('/session/:sessionId', (request, response) => {
+    const row = database.sessionsDb.getSessionById(request.params.sessionId);
+    if (row === null) { response.status(404).type('text/plain').send('no such session'); return; }
+    response.type('html').send(`<!doctype html><meta charset="utf-8"><title>session</title><main><h1>${row.session_id}</h1></main>`);
+  });
+
+  const { key, cert } = makeCert(tempRoot);
+  const server = https.createServer({ key, cert }, app);
+  const control = {
+    send: async () => {
+      counters.chatSend += 1;
+      return { ok: true, runId: 'hbs-live', queued: false, queuedMessageUuid: null, completion: Promise.resolve({ started: true, error: null }) };
+    },
+    abort: async () => ({ ok: true, aborted: true }),
+    cancelQueued: async () => 'withdrawn',
+  };
+  wsWiring.createWebsocketComposition({
+    server,
+    serverSettings: { cockpit: { enabled: false } },
+    chatControl: control,
+    uiNavigations: {},
+    cockpitHub: {},
+    voiceRealtime: () => {},
+    resolveSharedInstance: () => wires,
+  }).compose();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `https://127.0.0.1:${server.address().port}`;
+  return {
+    origin,
+    counters,
+    close: async () => {
+      await new Promise((resolve) => server.close(() => resolve()));
+      database.closeConnection();
+      if (previousTls === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+      else process.env.NODE_TLS_REJECT_UNAUTHORIZED = previousTls;
+      await rm(tempRoot, { recursive: true, force: true });
+    },
+  };
+}
+
+async function login(origin, username) {
+  const response = await fetch(`${origin}/api/shared-instance/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: PASSWORD }),
+  });
+  if (response.status !== 200) throw new Error(`login ${username} answered ${response.status}: ${await response.text()}`);
+  const body = await response.json();
+  const raw = response.headers.getSetCookie?.()[0] ?? response.headers.get('set-cookie') ?? '';
+  return { cookie: raw.split(';')[0], csrf: body.csrfToken, role: body.role };
+}
+
+async function issueGrant(origin, session) {
+  const response = await fetch(`${origin}/api/shared-instance/browser-session/grant`, {
+    method: 'POST',
+    headers: { cookie: session.cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (response.status !== 201) throw new Error(`grant ${session.role} answered ${response.status}`);
+  const body = await response.json();
+  return { ticket: body.ticket, role: body.role };
+}
+
+test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as each role', { timeout: 300_000 }, async (t) => {
+  const server = await buildHttpsOrigin();
+  let lastArtifact = null;
+  try {
+    for (const role of ['reader', 'writer', 'owner']) {
+      let loginSession = null;
+      const artifact = await runLiveSession({
+        origin: server.origin,
+        sessionPath: `/session/${LIVE_SESSION_ID}`,
+        quiet: true,
+        ignoreHttpsErrors: true,
+        onIntakeReady: async ({ url, challenge }) => {
+          loginSession = await login(server.origin, role);
+          const grant = await issueGrant(server.origin, loginSession);
+          const status = await new Promise((resolve, reject) => {
+            const target = new URL(url);
+            const request = http.request(
+              { host: target.hostname, port: target.port, path: target.pathname, method: 'POST', headers: { origin: server.origin, 'content-type': 'application/json' } },
+              (response) => { response.resume(); resolve(response.statusCode); },
+            );
+            request.on('error', reject);
+            request.end(JSON.stringify({ challenge, ticket: grant.ticket }));
+          });
+          assert.equal(status, 200, `${role}: the intake must accept the real ticket`);
+        },
+        onBeforeProbe: async () => {
+          // Reset the mutating-handler counters so the probe's read-only default is
+          // the only thing that could move them.
+          server.counters.createProject = 0;
+          server.counters.draftSave = 0;
+          server.counters.rolePatch = 0;
+          server.counters.grantDelete = 0;
+          server.counters.chatSend = 0;
+          server.counters.safe = 0;
+        },
+      });
+      t.diagnostic(`${role}: ${JSON.stringify({ origin: artifact.origin, role: artifact.grant.role, ws: artifact.ws.status, blocked: artifact.readOnly.blocked.map((entry) => entry.method), safe: artifact.readOnly.safe.map((entry) => `${entry.method}:${entry.status}`) })}`);
+
+      assert.equal(artifact.task, 'gap-shared-instance-live-mcp-browser-session');
+      assert.equal(artifact.grant.role, role);
+      assert.equal(artifact.identity.role, role, `${role}: identity must report the issuing role`);
+      assert.equal(artifact.session.path, `/session/${LIVE_SESSION_ID}`);
+      assert.equal(artifact.session.status, 200);
+      assert.equal(artifact.ws.status, 101, `${role}: /ws must upgrade 101`);
+      assert.equal(artifact.ws.query, 'none', `${role}: no credential may ride the URL`);
+      assert.equal(artifact.ws.allowedFrameSent, true);
+      assert.ok(artifact.ws.blockedFrames.some((frame) => frame.type === 'chat.send'), `${role}: a mutating frame must be refused client-side`);
+      assert.equal(artifact.readOnly.default, true);
+      assert.equal(artifact.readOnly.executedWrites.length, 0);
+      assert.equal(artifact.mcp.isolated, true);
+      assert.ok(artifact.mcp.flags.includes('--isolated'));
+      assert.ok(artifact.mcp.flags.includes('--headless'));
+
+      // Zero live writes: the mutating handlers never ran, and a safe read did.
+      assert.equal(server.counters.createProject, 0, `${role}: no project write may reach its handler`);
+      assert.equal(server.counters.draftSave, 0, `${role}: no draft write may reach its handler`);
+      assert.equal(server.counters.rolePatch, 0, `${role}: no role patch may reach its handler`);
+      assert.equal(server.counters.grantDelete, 0, `${role}: no grant delete may reach its handler`);
+      assert.equal(server.counters.chatSend, 0, `${role}: no mutating WS frame may reach its handler`);
+      assert.ok(server.counters.safe > 0, `${role}: safe reads must proceed`);
+
+      // No credential in the artifact, and no user-specific content.
+      const serialized = JSON.stringify(artifact);
+      assert.ok(!serialized.includes(loginSession.cookie.split('=').slice(1).join('=')), `${role}: the session cookie must not be in the artifact`);
+      assert.ok(!serialized.includes('cp_shared_session='), `${role}: no raw cookie pair in the artifact`);
+      for (const surface of ['argv', 'env', 'stdout', 'stderr', 'mcpCalls', 'logs', 'evidence']) {
+        assert.equal(artifact.credentialHygiene[surface], true, `${role}: credential hygiene must be clean on ${surface}`);
+      }
+      assert.equal(artifact.privateFile.mode, '0600');
+      assert.equal(artifact.privateFile.removed, true);
+      assert.equal(artifact.cleanup.profileRemoved, true);
+      assert.equal(artifact.cleanup.tempRootRemoved, true);
+      assert.equal(artifact.intake.host, '127.0.0.1');
+      assert.equal(artifact.intake.closed, true);
+      lastArtifact = artifact;
+    }
+    // A committed redacted artifact is regenerated from a real run when asked.
+    if (process.env.HBS_LIVE_ARTIFACT_OUT && lastArtifact !== null) {
+      await writeFile(process.env.HBS_LIVE_ARTIFACT_OUT, `${JSON.stringify(lastArtifact, null, 2)}\n`);
+    }
+  } finally {
+    await server.close();
+  }
 });

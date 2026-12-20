@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "task": "gap-shared-instance-live-mcp-browser-session",
+  "probe": "live-origin",
+  "generatedAt": "2026-12-20T14:42:11.348Z",
+  "buildSha": "da1b56deebdf14cbe26355262f245aff1bd0d74a",
+  "origin": "https://127.0.0.1:14429",
+  "database": {
+    "throwaway": true,
+    "productionData": false,
+    "seededSessionId": "hbs-live-seeded-session"
+  },
+  "mcp": {
+    "transport": "stdio",
+    "serverName": "Playwright",
+    "serverVersion": "1.67.0-alpha-2026-12-17",
+    "isolated": true,
+    "flags": [
+      "--headless",
+      "--isolated",
+      "--no-sandbox",
+      "--ignore-https-errors",
+      "--executable-path",
+      "--storage-state"
+    ],
+    "toolNames": [
+      "browser_close",
+      "browser_resize",
+      "browser_console_messages",
+      "browser_handle_dialog",
+      "browser_emulate_media",
+      "browser_evaluate",
+      "browser_file_upload",
+      "browser_drop",
+      "browser_find",
+      "browser_fill_form",
+      "browser_press_key",
+      "browser_type",
+      "browser_navigate",
+      "browser_navigate_back",
+      "browser_network_requests",
+      "browser_network_request",
+      "browser_run_code_unsafe",
+      "browser_take_screenshot",
+      "browser_snapshot",
+      "browser_click",
+      "browser_drag",
+      "browser_hover",
+      "browser_select_option",
+      "browser_tabs",
+      "browser_wait_for"
+    ],
+    "calls": [
+      {
+        "name": "initialize",
+        "ok": true
+      },
+      {
+        "name": "tools/list",
+        "ok": true
+      },
+      {
+        "name": "browser_navigate",
+        "ok": true
+      },
+      {
+        "name": "browser_evaluate",
+        "ok": true
+      }
+    ]
+  },
+  "session": {
+    "path": "/session/hbs-live-seeded-session",
+    "status": 200
+  },
+  "identity": {
+    "path": "/api/shared-instance/session",
+    "status": 200,
+    "role": "owner"
+  },
+  "grant": {
+    "role": "owner"
+  },
+  "readOnly": {
+    "default": true,
+    "safe": [
+      {
+        "method": "GET",
+        "path": "/api/projects",
+        "status": 200,
+        "blocked": false
+      },
+      {
+        "method": "HEAD",
+        "path": "/api/projects",
+        "status": 403,
+        "blocked": false
+      },
+      {
+        "method": "OPTIONS",
+        "path": "/api/projects",
+        "status": 403,
+        "blocked": false
+      }
+    ],
+    "blocked": [
+      {
+        "method": "POST",
+        "path": "/api/projects/create-project",
+        "reason": "read-only-default"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/user/drafts",
+        "reason": "read-only-default"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/shared-instance/accounts/1/role",
+        "reason": "read-only-default"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/shared-instance/browser-session/grants/1",
+        "reason": "read-only-default"
+      }
+    ],
+    "executedWrites": [],
+    "writesReachedHandler": 0
+  },
+  "ws": {
+    "path": "/ws",
+    "status": 101,
+    "query": "none",
+    "allowedFrameSent": true,
+    "blockedFrames": [
+      {
+        "type": "chat.send",
+        "reason": "read-only-default"
+      }
+    ]
+  },
+  "intake": {
+    "host": "127.0.0.1",
+    "originAccepted": true,
+    "foreignOriginRejected": true,
+    "challengeRejected": true,
+    "malformedRejected": true,
+    "replayRejected": true,
+    "closed": true
+  },
+  "credentialHygiene": {
+    "argv": true,
+    "env": true,
+    "stdout": true,
+    "stderr": true,
+    "mcpCalls": true,
+    "logs": true,
+    "evidence": true
+  },
+  "privateFile": {
+    "mode": "0600",
+    "removed": true
+  },
+  "cleanup": {
+    "profileRemoved": true,
+    "tempRootRemoved": true
+  }
+}

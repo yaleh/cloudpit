@@ -245,6 +245,59 @@ profile, adding a persistent test account, or elevating a Reader/Writer to Owner
   matrix, the 101 WebSocket handshake and the grant lifecycle, and contains no ticket, cookie,
   CSRF value, JWT, password or user-specific content.
 
+### Live-origin mode (`--live`)
+
+`--acceptance` builds a throwaway origin. `--live` connects the same isolated headless MCP
+browser to an **explicitly selected, live public shared-instance origin** as the operator's
+own current account and role, without copying a long-lived cookie/JWT into the MCP profile and
+without a persistent test account.
+
+```bash
+node scripts/shared-instance/mcp-browser-session.mjs --live \
+  --origin https://cloudpit.example.com \
+  --session-path /session/<current-session-id> \
+  --out docs/evidence/shared-instance-headless-browser-session/live-origin-latest.json
+```
+
+Operator flow:
+
+1. The runner normalizes the origin (exact `https://host[:port]`, no credentials, path, query
+   or fragment; loopback literals and dotted hostnames only) and starts a **loopback intake
+   bound to `127.0.0.1` only**. It prints a per-run challenge and a browser snippet; nothing
+   secret is printed.
+2. In the tab that is **already signed in** at that origin, the operator runs the printed
+   snippet. It mints a one-time grants ticket through the ordinary
+   `POST /api/shared-instance/browser-session/grant` route and POSTs `{challenge, ticket}` to
+   the loopback intake. The intake accepts the exact allowlisted browser `Origin` and the
+   per-run challenge **once**, then refuses a foreign Origin, a wrong challenge, a malformed
+   ticket, a replay and expiry.
+3. The runner writes the ticket to a private `0600` file, exchanges it **itself** at
+   `POST /api/shared-instance/browser-session/exchange` (so the ticket never enters MCP
+   JSON-RPC, a URL, argv, the environment or a log), deletes the file, and puts only the
+   short-lived HttpOnly cookie plus the tab's CSRF copy into the throwaway isolated profile.
+4. A fresh Playwright MCP profile navigates to `/session/<id>`, reads
+   `/api/shared-instance/session` (role must match the issuing grant), performs a real
+   `GET /api/projects` read, and opens the `/ws` handshake (HTTP 101, no token query).
+
+**Read-only by default.** Public inspection permits only `GET`/`HEAD`/`OPTIONS` and the
+`chat.subscribe`/`activity.subscribe` read frames. Every non-safe REST method and every
+mutating WS frame is refused **client-side before dispatch**, so the live origin sees zero
+writes regardless of the issuing role. A mutation is possible only when the exact
+`--allow-mutation METHOD:path` (or `--allow-frame <type>`) was confirmed for that run; there
+is no blanket write switch. The run records only role/path/status/handshake facts.
+
+Cleanup: the isolated profile, storage state and ticket file live under one temp root and are
+deleted on every exit path (success and error); the intake is closed after one ticket. The
+redacted artifact is validated by `--check-evidence`, which rejects any credential,
+user-specific content, non-throwaway database, role mismatch, failed MCP handshake, missing 101
+WebSocket, unexpected write or non-read-only default.
+
+The integration criterion `node --test scripts/shared-instance/tests/mcp-browser-session.test.mjs`
+drives this exact flow over an HTTPS test origin backed by a throwaway SQLite DB for Reader,
+Writer and Owner, using real Playwright MCP. A real run against the deployed public origin can
+only be initiated from the operator's own authenticated browser session; it is not reachable
+from an executor that does not hold that session.
+
 ## Audit ledger
 
 `shared_instance_approval_ledger` is an append-only SQLite table. Its `BEFORE UPDATE` and
