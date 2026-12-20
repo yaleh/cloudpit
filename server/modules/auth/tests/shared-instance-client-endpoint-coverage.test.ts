@@ -97,32 +97,28 @@ function collectClientEndpoints(directory: string): { endpoints: ClientEndpoint[
 const APP_UI = 'gap-shared-instance-app-ui-rest-parity';
 const SETTINGS = 'gap-shared-instance-settings-rest-parity';
 const APP_UI_BACKLOG = [
-  'DELETE /api/browser-use/sessions/:param', 'DELETE /api/plugins/:param', 'GET /api/browser-use/sessions',
-  'GET /api/browser-use/status', 'GET /api/plugins/:param/assets/:param', 'GET /api/plugins/:param/rpc/:param',
+  'DELETE /api/browser-use/sessions/:param',
+  'GET /api/browser-use/sessions',
+  'GET /api/plugins/:param/assets/:param', 'GET /api/plugins/:param/rpc/:param',
   'GET /api/worktrees', 'POST /api/architecture/graph', 'POST /api/architecture/mentions',
-  'POST /api/architecture/refresh', 'POST /api/architecture/search', 'POST /api/browser-use/runtime/install',
+  'POST /api/architecture/refresh', 'POST /api/architecture/search',
   'POST /api/browser-use/sessions/:param/stop', 'POST /api/cockpit/cards/confirm', 'POST /api/cockpit/cards/dismiss',
   'POST /api/cockpit/cards/feedback/resend', 'POST /api/git/checkout', 'POST /api/git/commit',
   'POST /api/git/create-branch', 'POST /api/git/delete-branch', 'POST /api/git/delete-untracked',
   'POST /api/git/discard', 'POST /api/git/fetch', 'POST /api/git/generate-commit-message',
   'POST /api/git/init', 'POST /api/git/initial-commit', 'POST /api/git/publish',
   'POST /api/git/pull', 'POST /api/git/push', 'POST /api/git/revert-local-commit',
-  'POST /api/git/stage', 'POST /api/git/unstage', 'POST /api/plugins/:param/update',
-  'POST /api/plugins/install', 'POST /api/worktrees/create', 'POST /api/worktrees/merge',
-  'POST /api/worktrees/open', 'POST /api/worktrees/remove', 'PUT /api/browser-use/settings',
-  'PUT /api/plugins/:param/enable',
+  'POST /api/git/stage', 'POST /api/git/unstage',
+  'POST /api/worktrees/create', 'POST /api/worktrees/merge',
+  'POST /api/worktrees/open', 'POST /api/worktrees/remove',
 ];
-/** Unclassified client shapes owned by the settings parity task (personal, provider, Owner instance). */
-const SETTINGS_BACKLOG = [
-  'DELETE /api/settings/access-tokens/:param', 'DELETE /api/settings/credentials/:param', 'GET /api/diagnostics/bundle',
-  'GET /api/diagnostics/features', 'GET /api/diagnostics/logs', 'GET /api/diagnostics/logs/sources',
-  'GET /api/diagnostics/recent-failures', 'GET /api/settings/access-tokens', 'GET /api/settings/cockpit/session-start',
-  'GET /api/settings/credentials', 'GET /api/settings/mcp-gateway', 'GET /api/settings/push/vapid-public-key',
-  'PATCH /api/settings/credentials/:param/toggle', 'PATCH /api/user/preferences', 'POST /api/settings/access-tokens',
-  'POST /api/settings/credentials', 'POST /api/settings/push/subscribe', 'POST /api/settings/push/unsubscribe',
-  'POST /api/system/deploy', 'POST /api/system/update', 'POST /api/user/complete-onboarding',
-  'POST /api/user/git-config', 'PUT /api/settings/cockpit/session-start',
-];
+/**
+ * Unclassified client shapes owned by the settings parity task. gap-shared-instance-
+ * settings-rest-parity classified every Settings → API / provider / instance shape, so
+ * the list is empty on purpose: a shape that becomes unclassified again (a removed row)
+ * reds as `unclassified client endpoint` instead of hiding behind an old backlog entry.
+ */
+const SETTINGS_BACKLOG: string[] = [];
 /** Shapes no parity task claims yet: the explicit decision is to keep the mount's fallback refusal. */
 const DENY_BACKLOG = [
   'DELETE /api/scheduled-messages/:param', 'DELETE /api/voice/data', 'GET /api/maintenance/projects/jobs/:param',

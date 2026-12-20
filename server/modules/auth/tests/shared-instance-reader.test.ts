@@ -129,7 +129,7 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string, string][] =
   ['put', '/api/file-tree/projects/p1/file', 'file-write', 'SHARED_INSTANCE_FORBIDDEN'],
   ['post', '/api/file-tree/projects/p1/files/upload', 'file-upload', 'SHARED_INSTANCE_FORBIDDEN'],
   ['put', '/api/settings/credentials', 'settings-write', 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED'],
-  ['post', '/api/plugins/install', 'plugin-write', 'SHARED_INSTANCE_ROUTE_UNCLASSIFIED'],
+  ['post', '/api/plugins/install', 'plugin-write', 'SHARED_INSTANCE_FORBIDDEN'],
 ];
 for (const [method, route, name] of WRITES) mountRoute(method, route, name);
 

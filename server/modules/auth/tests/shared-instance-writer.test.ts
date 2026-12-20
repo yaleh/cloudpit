@@ -285,7 +285,6 @@ test('writer-retains-existing-ops: active UI reads are browsable by every role a
   for (const [route, name] of [
     ['/api/plugins', 'plugins.list'],
     ['/api/taskmaster/installation-status', 'taskmaster.installation'],
-    ['/api/browser-use/settings', 'browser-use.settings'],
     ['/api/voice/config', 'voice.config'],
     ['/api/voice/runtime-config', 'voice.runtime-config'],
     ['/api/voice/health', 'voice.health'],
@@ -300,6 +299,17 @@ test('writer-retains-existing-ops: active UI reads are browsable by every role a
       assert.equal(handlers[name], before + 1, `${route} must reach its handler for a ${label}`);
     }
   }
+
+  // The browser runtime settings read is an Owner instance surface now
+  // (gap-shared-instance-settings-rest-parity): only the Owner reaches it.
+  for (const [label, session] of [['Writer', writer], ['Reader', reader]] as const) {
+    const before = handlers['browser-use.settings'] ?? 0;
+    const refused = await fetch(`${base}/api/browser-use/settings`, { headers: headersOf(session, false) });
+    assert.equal(refused.status, 403, `${label} GET browser-use settings must be refused`);
+    assert.equal(handlers['browser-use.settings'] ?? 0, before);
+  }
+  const ownerBrowser = await fetch(`${base}/api/browser-use/settings`, { headers: headersOf(owner, false) });
+  assert.equal(ownerBrowser.status, 200, 'Owner GET browser-use settings must be allowed');
 
   for (const [method, route, name] of [
     ['PUT', '/api/user/drafts', 'drafts.save'],
@@ -351,8 +361,20 @@ test('writer-retains-existing-ops: residual UI reads are browsable and the per-u
     }
   }
 
+  // The caller's own notification switches are personal self-service for every role
+  // (gap-shared-instance-settings-rest-parity); a composer draft delete stays Writer+.
+  for (const [label, session] of [['Writer', writer], ['Owner', owner], ['Reader', reader]] as const) {
+    const before = handlers['notification-preferences.write'] ?? 0;
+    const response = await fetch(`${base}/api/settings/notification-preferences`, {
+      method: 'PUT',
+      headers: { ...headersOf(session, true), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 200, `${label} PUT notification preferences must be self-service`);
+    assert.equal(handlers['notification-preferences.write'], before + 1, `the ${label} save must reach its handler`);
+  }
+
   for (const [method, route, name] of [
-    ['PUT', '/api/settings/notification-preferences', 'notification-preferences.write'],
     ['DELETE', '/api/user/drafts', 'drafts.delete'],
   ] as const) {
     for (const [label, session] of [['Writer', writer], ['Owner', owner]] as const) {
