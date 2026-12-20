@@ -67,7 +67,11 @@ function parseArgs(argv) {
   }
 }
 
-/** Runs the real harness under tsx and returns its exit status. */
+/**
+ * Runs the real harness under tsx and returns its exit status.
+ *
+ * @param {string} reportPath
+ */
 function runMatrix(reportPath) {
   let cli;
   try {
