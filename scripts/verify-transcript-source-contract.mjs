@@ -36,12 +36,20 @@ const MODULE_PATH = join(
   'server/modules/providers/services/sessions/transcript-source-availability.ts',
 );
 
+/** @type {Array<{ label: string, ok: boolean }>} */
 const results = [];
+
+/**
+ * @param {string} label
+ * @param {boolean} ok
+ * @param {string} [detail]
+ */
 function check(label, ok, detail = '') {
   results.push({ label, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${detail ? ` — ${detail}` : ''}`);
 }
 
+/** @param {string[]} argv */
 function parseArgs(argv) {
   let negativeControls = false;
   for (const arg of argv) {
@@ -51,12 +59,20 @@ function parseArgs(argv) {
   return { negativeControls };
 }
 
-/** State plus the sorted error categories: the identity a client actually sees. */
+/**
+ * State plus the sorted error categories: the identity a client actually sees.
+ * @param {any} availability
+ * @returns {string}
+ */
 function signature(availability) {
-  const categories = availability.readErrors.map((error) => error.category).sort().join(',');
+  const categories = availability.readErrors
+    .map((/** @type {{ category: string }} */ error) => error.category)
+    .sort()
+    .join(',');
   return `${availability.state}:${categories}`;
 }
 
+/** @param {Record<string, unknown>} [overrides] */
 function reading(overrides = {}) {
   return {
     identity: {
