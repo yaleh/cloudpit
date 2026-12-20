@@ -75,7 +75,7 @@ function authenticatedUserId(req: express.Request): number {
   return Number((req as AuthenticatedRequest).user?.id);
 }
 
-/** The signed-in user's own login name, the fallback identity for a password confirmation. */
+/** The signed-in user's own login name — the only identity a password confirmation may check. */
 function authenticatedUsername(req: express.Request): string {
   const username = (req as AuthenticatedRequest).user?.username;
   return typeof username === 'string' ? username : '';
@@ -329,11 +329,11 @@ export function createOAuthAuthorizeApiRouter(options: OAuthAuthorizeApiOptions)
         return;
       }
       const password = firstString(body.password) ?? '';
-      const username = firstString(body.username) ?? authenticatedUsername(req);
-      // An absent password is a failed confirmation, not a bypass: record it so it
-      // counts toward the source's budget like any other wrong credential.
+      // Verify ONLY the session user (never `body.username`, which the SPA does not
+      // send) and require the verifier to resolve that same account.
+      const username = authenticatedUsername(req);
       const verified = password === '' ? { ok: false as const } : await options.verifyCredentials(username, password);
-      if (!verified.ok) {
+      if (!verified.ok || verified.userId !== authenticatedUserId(req)) {
         rateLimiter.recordFailure(source);
         sendJsonError(res, 401, 'invalid_credentials', 'Incorrect username or password');
         return;
