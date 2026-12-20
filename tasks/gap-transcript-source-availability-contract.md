@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-source-availability-contract
 title: 建立 transcript source availability 与空页区分 contract
-status: ready
+status: done
 labels:
   - gap
 parent: null
