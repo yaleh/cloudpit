@@ -45,3 +45,11 @@ A deterministic harness drives the real history/read composition and leaves a fa
 - 页请求链/页面应用规则在 harness 中以 request-chain + source-identity 模型表达；浏览器 store 的真实接线属于 AC-553（`gap-transcript-source-access-regression`），本任务不改 GOAL-069 viewport writer。
 - `npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint` 对 5 个改动文件 exit 0；architecture-ratchet、server-import-cycle-budget、session-history-cache/incremental-cache 回归测试均绿（新叶子 252 行 ≤260；`sessions.service.ts` 与 `session-conversations-search.service.ts` 未改、pinned 行数不变）。
 该轴仍暗,理由:本任务为 transcript source 故障矩阵与读取证据，未产生 L_D/L_G 架构读数
+
+## Blocker
+
+**2026-12-20T17:09:33.526Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=37975 typecheck passed=false end_ms=1797786186220 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
+- run_id：wk-prod-anchor
+- session_id：f14239f1-27fd-49bb-ad6d-88c365c85e87
