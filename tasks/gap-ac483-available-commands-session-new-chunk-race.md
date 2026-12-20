@@ -178,6 +178,17 @@ run=20 exit=0 ℹ pass 12 ℹ fail 0
 - `registry-bare-filename-scan --check`：`exit=1`，输出为 `known-sample supervisor-bus-identity.sh not found` 的扫描器自检——该已知样本 `plugin/scripts/quay-deliver.ts` 在 develop 树也不存在（`git ls-tree develop plugin/scripts/quay-deliver.ts` 空），属非 quay-shaped 根上的已知 not-applicable，不是本任务钉死的裸文件名；
 - 工作树 `git status` 干净；`pgrep -af fake-agy` 无输出。
 
+### 10. 续做轮复验（2026-12-20，merge develop `6909697e0` 后）
+
+- 合并 `develop`（1101 commits）；唯一冲突在 `provider-runtime-contract.test.ts` 的两段 RECORDED CHANGE：按语义并集两段都保留，并在合并树上重测语料后重钉 `107,854 → 107,952 (+98)`——实测 `MEASURED=107952`（helper `measureProviderTestLoc`，排除本棘轮文件自身），与 develop 侧 `107,854` + 本分支 `+98` 的并集读数一致。
+- 判据稳定性（合并树）：20/20 `exit=0`，每次 `tests 12 / pass 12 / fail 0`，`TOTAL_FAILED_RUNS=0`。
+- 单 chunk 臂（`FAKE_AGY_COALESCE_SESSION_NEW_COMMANDS=1`）：`exit=0`，`pass 12 / fail 0`，读回 `[agy-resident] availableCommands=goal,swarm,quay:execute`。
+- 负控（同一 worktree 把 `resolveAgyUpdateSession` 临时短路为精确匹配）：单 chunk 臂 `exit=1`，`pass 10 / fail 2`——(g) `timed out waiting for the driver to store the advertised commands`（10053ms）、(j) 失败；`git checkout -- server/modules/providers/list/agy/host/resident/agy-update-attribution.ts` 恢复后同一臂 `exit=0`，`pass 12 / fail 0`，读回同一命令集。
+- 回归（合并树）：`agy-contract.test.ts` exit=0（12/12）；`npm run typecheck` exit=0；`architecture-ratchet.test.ts` exit=0（10/10，`lineBudget total=312782 pinned=312782 newFileLimit=260`）；`server-import-cycle-budget.test.ts` exit=0（16/16）。
+- `anti-drift-touches-check --merge-target develop`：`ANTI-DRIFT OK`（5 actual files，全在 9 条 Touches 内）。
+- `registry-bare-filename-scan --check`：exit 1，输出 `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`；`git ls-tree develop plugin/scripts/quay-deliver.ts` 与 worktree 均为空 ⇒ 非 quay-shaped 根上的已知 canary 自检缺失（not-applicable），不是本任务钉死的裸文件名。
+- 残留：`pgrep -af fake-agy` 无输出；本段写入前工作树 `git status` 干净。
+
 ## Touches
 
 - tasks/gap-ac483-available-commands-session-new-chunk-race.md (self)
