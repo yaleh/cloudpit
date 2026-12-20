@@ -738,6 +738,10 @@ test('the shipped codebuddy row states the team readings it measured', () => {
   // `codebuddy-resident-features.test.ts` arm (a); this arm pins the two team
   // facts so a flag flipped without a reading reds in the team criterion too.
   assert.equal(row.residentFeatures?.teamObservation, true);
-  assert.equal(row.residentFeatures?.teamUnattendedWake, false, 'the real wake-up run is not measured yet');
+  assert.equal(
+    row.residentFeatures?.teamUnattendedWake,
+    true,
+    'the real 2.191.3 wake-up run is measured: agentPhase leaves idle after the lead turn resolves',
+  );
   assert.equal(row.residentFeatures?.unattendedTurns, false, 'a generic self-initiated turn is still not measured');
 });

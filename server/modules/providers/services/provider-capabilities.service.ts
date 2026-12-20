@@ -337,10 +337,10 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
       // attribution, teammate-message envelopes and member permission meta all
       // reach the driver readings and the transcript projection.
       teamObservation: true,
-      // Phase 2: the turn fence is consumed and opens an unattended run, but
-      // the real-agent reading (lead woken by a teammate) is still pending;
-      // keep the conservative false until that run is measured.
-      teamUnattendedWake: false,
+      // Phase 2 (2026-12-20, real 2.191.3): after the lead turn resolved, a
+      // teammate delivery left `agentPhase` idle in 3/3 runtime runs and the
+      // route opened one unattended run (no `codebuddy.ai/turn` fence emitted).
+      teamUnattendedWake: true,
     },
   },
   dsh: {

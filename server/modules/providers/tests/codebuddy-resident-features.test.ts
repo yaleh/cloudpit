@@ -192,9 +192,9 @@ export const RESIDENT_FEATURE_MEASUREMENTS = {
     reading: 'teamUpdate roster/memberEvent/member permission meta are consumed; measured from the shipped 2.190.0 AcpTeamBridge and reproduced by the committed fake',
   },
   teamUnattendedWake: {
-    value: false,
-    experiment: 'Agent Teams Phase 2 (not-evaluated)',
-    reading: 'the turn fence opens an unattended run in the fake arm; a real lead woken by a teammate has not been measured yet, so the value stays false',
+    value: true,
+    experiment: 'Agent Teams Phase 2 (CB-E8, 2.191.3)',
+    reading: 'after the lead turn resolved end_turn, a teammate delivery produced a process-started turn: codebuddy.ai/agentPhase left idle (model_requesting/model_streaming/model_done) 6–56 ms after the resolve with no codebuddy.ai/turn fence on the wire; 3/3 runs (2 inherited HOME, 1 isolated HOME) reproduced it and the route opened exactly one unattended run',
   },
 } as const;
 
