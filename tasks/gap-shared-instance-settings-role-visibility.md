@@ -36,12 +36,12 @@ This task defines the policy the sibling settings REST task implements; its brow
 
 ## AC
 
-- [ ] AC1 `settingsTabRegistry` exposes one role-aware visibility policy (no second hand-maintained list); `visibleSettingsTabs` returns the matrix for reader/writer/owner; single-user mode (no `SharedInstanceAccessProvider` / mode `single-user`) returns the unchanged full registry list.
-- [ ] AC2 `Settings`/`SettingsSidebar` render the matrix: Reader sees appearance, thisDevice, notifications, api, account, about; Writer sees those plus agents, inference, voice, git, tasks; Owner sees all plus cockpit, browser, remoteAccess, plugins, diagnostics, sharedInstanceUsers. The OAuth clients section renders only for Owner inside the API tab.
-- [ ] AC3 hidden surfaces make no request: in a real browser, Writer/Reader opening Settings produce zero requests to `/api/settings/oauth-clients`, `/api/remote-access/*`, `/api/diagnostics/*`, `/api/browser-use/settings|runtime`, `/api/plugins` management, `/api/settings/cockpit/session-start`; the Owner does request the Owner surfaces. Record the network URLs per role.
-- [ ] AC4 single-user mode unchanged: existing settings sidebar/order/deep-link tests and a browser reading show the full tab list and no role notice.
-- [ ] AC5 component tests cover the matrix and no-fetch behavior; `shared-instance-reader-ui`, `settingsSidebarOrder` and `settingsControllerTabs` tests are updated; all 12 settings locales carry the revised reader notice; the i18n completeness test is green.
-- [ ] AC6 `npm run test:client`, typecheck and lint exit 0. Evidence from an isolated shared instance with Owner/Writer/Reader browser contexts; no production restart.
+- [x] AC1 `settingsTabRegistry` exposes one role-aware visibility policy (no second hand-maintained list); `visibleSettingsTabs` returns the matrix for reader/writer/owner; single-user mode (no `SharedInstanceAccessProvider` / mode `single-user`) returns the unchanged full registry list.
+- [x] AC2 `Settings`/`SettingsSidebar` render the matrix: Reader sees appearance, thisDevice, notifications, api, account, about; Writer sees those plus agents, inference, voice, git, tasks; Owner sees all plus cockpit, browser, remoteAccess, plugins, diagnostics, sharedInstanceUsers. The OAuth clients section renders only for Owner inside the API tab.
+- [x] AC3 hidden surfaces make no request: in a real browser, Writer/Reader opening Settings produce zero requests to `/api/settings/oauth-clients`, `/api/remote-access/*`, `/api/diagnostics/*`, `/api/browser-use/settings|runtime`, `/api/plugins` management, `/api/settings/cockpit/session-start`; the Owner does request the Owner surfaces. Record the network URLs per role.
+- [x] AC4 single-user mode unchanged: existing settings sidebar/order/deep-link tests and a browser reading show the full tab list and no role notice.
+- [x] AC5 component tests cover the matrix and no-fetch behavior; `shared-instance-reader-ui`, `settingsSidebarOrder` and `settingsControllerTabs` tests are updated; all 12 settings locales carry the revised reader notice; the i18n completeness test is green.
+- [x] AC6 `npm run test:client`, typecheck and lint exit 0. Evidence from an isolated shared instance with Owner/Writer/Reader browser contexts; no production restart.
 
 ## DoD
 
@@ -59,5 +59,22 @@ In shared-instance mode each role sees exactly its settings surfaces, hidden sur
 - src/modules/settings/tests/shared-instance-reader-ui.test.tsx
 - src/modules/settings/tests/settingsSidebarOrder.test.tsx
 - src/modules/settings/tests/settingsControllerTabs.test.ts
+- src/modules/settings/tests/settingsSidebarLocales.test.tsx
+- src/shared/tests/settingsTabs.test.ts
+- src/modules/command-palette/CommandPalette.tsx
+- src/modules/command-palette/tests/settingsTabCommands.test.tsx
 - src/modules/i18n/locales/*/settings.json
 - e2e/shared-instance-multi-browser.spec.ts
+
+## Evidence
+
+- AC1: `SETTINGS_MAIN_TABS` entries now carry one `minRole` (`reader|writer|owner`) and `visibleSettingsTabs({mode, role})` is the single policy; `minRole==='reader'` = 6 personal ids, `minRole==='owner'` = 6 administration ids. Visible counts: single-user 17, writer 11, owner 17, reader 6 (`src/shared/tests/settingsTabs.test.ts`, 8/8 green; an unresolved shared-instance role resolves to the least-privileged reader set).
+- AC2: sidebar renders the matrix — Reader `appearance,thisDevice,notifications,account,api,about`; Writer adds `agents,inference,voice,git,tasks`; Owner all 17. `Settings` derives `effectiveTab` in the same render (not an effect), so a deep-linked hidden tab never mounts. `CredentialsSettingsTab` renders `OAuthClientsSection`/`NewOAuthClientAlert` only when `canManageOAuthClients` (single-user or Owner). `settingsSidebarOrder` + `shared-instance-reader-ui` green.
+- AC3 (real Chromium, isolated SHARED_INSTANCE server + Vite, build SHA `9502f2b10d3cdcf5ea393415755a9974440856a2`): Reader requests = `GET /api/settings/notification-preferences`, seven provider `auth/status` reads, `PUT /api/settings/notification-preferences`; forbidden = []. Writer requests = the same personal reads plus provider status; forbidden = []. Owner requests include `GET /api/settings/oauth-clients`, `GET /api/remote-access/status`, `GET /api/remote-access/config`, `GET /api/diagnostics/features`, `GET /api/diagnostics/recent-failures?limit=50`, `GET /api/browser-use/settings`, `GET /api/browser-use/status`, `GET /api/settings/cockpit/session-start` (positive control). Full per-role URL lists are in the `__MU12_EVIDENCE__` line.
+- AC4 (same run, single-user server with no `SHARED_INSTANCE`): settings tabs = all 17 in registry order; `[data-settings-reader-layout]` count 0; `[data-settings-role-layout]` count 0 (`__SINGLE_USER_SETTINGS_EVIDENCE__`).
+- AC5: `shared-instance-reader-ui.test.tsx` adds the API-tab no-fetch hook test (`oauthGrants` read; `oauthClients` NOT called for writer, called for owner); `settingsSidebarOrder`/`settingsControllerTabs`/`settingsTabCommands` counts updated to 17/11/17/6; all 12 locales carry a translated `sharedInstanceReader.readOnlyNotice`; `npm run test:client` 502 files / 4570 passed / 1 skipped.
+- AC6: `npm run test:client` exit 0; `npm run typecheck` exit 0; `npm run lint` exit 0 (no `: error `); `npx playwright test e2e/shared-instance-multi-browser.spec.ts` 2/2 passed (isolated self-spawned servers; no production restart).
+
+## 验证记录
+
+该轴仍暗,理由:本任务只改前端设置可见性、请求门控与测试，未新增 server 模块依赖边，无 L_D/L_G 读数可录。
