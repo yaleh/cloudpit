@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-tse-model-comparison
 title: 目标说话人提取新模型同冻结语料比较：WeSep、USEF 与条件准入 MeanFlow-TSE
-status: todo
+status: ready
 labels:
   - gap
 parent: null
