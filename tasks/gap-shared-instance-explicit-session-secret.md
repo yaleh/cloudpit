@@ -51,10 +51,10 @@ An operator cannot run multi-user on the legacy JWT key, and a missing SHARED_IN
 
 ## Blocker
 
-**2026-12-21T08:37:39.566Z — worker 未落地（exited-not-landed）**
+**2026-12-21T08:43:07.257Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging tasks/gap-shared-instance-explicit-session-secret.md
-CONFLICT (content): Merge conflict in tasks/gap-shared-instance-explicit-session-secret.md
-Automatic merge failed; fix conflicts and then commit the result.
+- 未落地原因：step=ff: fan-in-ff-merge: validated-candidate CAS OK — develop still at base 088329ec04c648bbb0f5d91f1dff915ec470763c; fast-forwarding to the verified candidate a516c81342e146b5a8ad6739ee5854ebf5132c61
+fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
+fan-in-ff-merge: measure ff_only_locked=false
 - run_id：wk-prod-anchor
-- session_id：34333ef4-2d83-47cb-ba50-d2f5f0fe42cb
+- session_id：ff23a796-ede4-469d-b76c-3910b1aeec40
