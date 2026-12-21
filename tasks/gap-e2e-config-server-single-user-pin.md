@@ -2,7 +2,7 @@
 id: gap-e2e-config-server-single-user-pin
 title: e2e 的 config 自有 webServer 未命名单用户逃生闸：SHARED_INSTANCE 缺省翻成多用户后整批 e2e 判据死在
   boot（AC-106 判据复绿）
-status: todo
+status: ready
 labels:
   - gap
   - defect
