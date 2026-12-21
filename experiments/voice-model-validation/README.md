@@ -79,3 +79,17 @@ sha256，`bytes`、license、runtime、仓库外目标路径）；`status` 一�
 
 本目录不 import `server/`、`src/`、`shared/`，不改 `package.json`；`server/ src/ shared/ package.json`
 的 diff 必须为空。模型输入只用仓库外音频，不向云端重发音频（除非用户另行授权并计费）。
+
+### 生产/媒体边界读数（`production-boundary.mjs`）
+
+边界读数分两面，判定不同：
+
+- **已提交面（真闸）**：`git diff --name-only develop HEAD -- server src shared package.json`
+  与媒体路径集（`*.wav` / `*.mp3` / `*.gguf` / `*.safetensors` / `*.bin`）必须为空。非空即
+  `check-goal` 以具名原因失败——这是本 goal 的**提交**真的改了生产路径或媒体权重。
+- **未提交面（披露）**：`git diff --name-only HEAD -- …` 与未跟踪文件逐条列出，只作为 ok 行的
+  具名披露（`; uncommitted changes outside this goal: <paths>`），**不失败**。共享检出可能被并发
+  会话的未提交工作树弄脏，那不属于本 goal，也不应把 AC-531 判据打红。
+
+两个方向都由 `tests/production-boundary.test.mjs` 的合成 git 仓库覆盖（不读真实音频或外部产物）。
+
