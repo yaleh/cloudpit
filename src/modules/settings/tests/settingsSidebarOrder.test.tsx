@@ -22,12 +22,13 @@ import {
  * The desktop sidebar's grouped rendering, read from the real component.
  *
  * WHAT THIS PINS. The dialog's left column draws FIVE group headings in
- * the sidebar's declared order and the registry's tabs under them: an Owner and a
- * single-user install see all 17, a Writer sees 11 (the project/model tabs plus the
- * personal set, with every instance-administration entry absent), and a Reader sees
- * the 6 personal tabs under the three groups that own them. `settingsTabs.test.ts`
- * pins the registry itself; this file pins what the sidebar does with it, including
- * that an empty group is not drawn.
+ * the sidebar's declared order and the registry's tabs under them: an Owner sees all
+ * 17, a single-user install sees 16 (the shared-instance-only `Users & Roles` entry is
+ * absent, because single-user mode mounts no shared-instance routes), a Writer sees 11
+ * (the project/model tabs plus the personal set, with every instance-administration
+ * entry absent), and a Reader sees the 6 personal tabs under the three groups that own
+ * them. `settingsTabs.test.ts` pins the registry itself; this file pins what the
+ * sidebar does with it, including that an empty group is not drawn.
  */
 
 const SINGLE_USER = resolveSharedInstanceAccess('single-user', null);
@@ -78,7 +79,7 @@ test('an Owner sees all five group headings and the registry\'s 17 tabs', () => 
   view.unmount();
 });
 
-test('a Writer sees 11 tabs under the same five groups; a single-user install sees all 17', () => {
+test('a Writer sees 11 tabs under the same five groups; a single-user install sees 16', () => {
   const writer = renderSidebar(WRITER);
   assert.deepEqual(writer.groupHeadings, GROUP_IDS, 'shared-instance/writer');
   assert.equal(writer.tabIds.length, 11, 'shared-instance/writer tab count');
@@ -91,8 +92,12 @@ test('a Writer sees 11 tabs under the same five groups; a single-user install se
 
   const singleUser = renderSidebar(SINGLE_USER);
   assert.deepEqual(singleUser.groupHeadings, GROUP_IDS, 'single-user');
-  assert.equal(singleUser.tabIds.length, 17, 'single-user sees the full registry list');
+  assert.equal(singleUser.tabIds.length, 16, 'single-user sees the registry minus the shared-instance-only tab');
   assert.deepEqual(singleUser.tabIds, visibleSettingsTabs(SINGLE_USER).map((tab) => tab.id));
+  assert.ok(
+    !singleUser.view.container.querySelector('[data-settings-tab="sharedInstanceUsers"]'),
+    'single-user must not draw the shared-instance Users & Roles tab',
+  );
   singleUser.view.unmount();
 });
 
