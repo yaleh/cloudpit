@@ -271,7 +271,7 @@ function ChatInterface({
    */
   const sourceAccessSessionId = selectedSession?.id ?? currentSessionId ?? null;
   const sourceAccess: TranscriptSourceAccessReading | null = sourceAccessSessionId
-    ? sessionStore.getSourceAccess(sourceAccessSessionId)?.reading ?? null
+    ? sessionStore.getSourceAccess?.(sourceAccessSessionId)?.reading ?? null
     : null;
   const retrySourceAvailability = useCallback(() => {
     if (sourceAccessSessionId) void requestLatestMessages(sourceAccessSessionId);
