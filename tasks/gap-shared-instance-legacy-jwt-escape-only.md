@@ -53,6 +53,7 @@ In multi-user mode the only authentication surfaces are the shared-instance cook
 - tasks/gap-shared-instance-legacy-jwt-escape-only.md
 - server/modules/auth/auth.module.ts
 - server/modules/auth/auth.routes.ts
+- server/modules/auth/legacy-auth.routes.ts (new)
 - server/http-routes-wiring.ts
 - server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts (new)
 - server/modules/auth/tests/shared-instance-single-user.test.ts
@@ -65,3 +66,11 @@ In multi-user mode the only authentication surfaces are the shared-instance cook
 - scripts/session-activity-restart-check.mjs
 - docs/security/shared-instance.md
 - scripts/suite-duration-baseline.tsv
+
+## Blocker
+
+**2026-12-21T11:01:16.217Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312785 measured=312788 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/shared/tests/architecture-ratchet-pin-freshness.test.ts,server/shared/tests/architecture-ratchet.test.ts changed=-]
+- run_id：wk-prod-anchor
+- session_id：604de215-1470-4d59-9188-176e7d5b5f97
