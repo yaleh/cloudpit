@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-ac540-develop-reds
-title: "AC-540: fix the two develop-side reds blocking the final acceptance (MCP
-  inventory + ASR shipping closure)"
+title: "AC-540: fix the three develop-side reds blocking the final acceptance
+  (MCP inventory + ASR shipping closure + docs capture merge)"
 status: done
 labels:
   - gap
@@ -10,6 +10,7 @@ labels:
   - mcp
   - typecheck
   - ac540
+  - docs
 parent: null
 children: []
 extra:
@@ -26,16 +27,19 @@ The AC-540 final-acceptance criterion (`node scripts/shared-instance/final-accep
 
 Fix both in one change. Add the inventory row and update every count/pin/doc that mirrors it; add the shipping file to the ASR fixture. No runtime code changes. This task unblocks AC-540 AC2/AC4; it does not edit the WIP from `screenshots.md 真实使用场景 [df7b92]`.
 
+The WIP that originally reddened AC-540 (`scripts/docs/capture-screenshots.mjs` TS7006) has since been committed as `8887ab093 docs: publish live product screenshots`, but merge `552dbd5e7 Merge branch 'develop' into author` re-resolved the four docs-capture files as a union instead of a merge: `SENSITIVE_PATTERNS` was dropped while both `FORBIDDEN_PATTERNS` declarations survived; `capture-plan.mjs`'s `CaptureEntry` reverted without `manual`/`origin`; `capture-screenshots.mjs` lost the `origin`/`patterns` locals and duplicated `const wanted`; `docs-check.test.mjs` imports `scanForbiddenText` twice. Current reading: `npx tsc --noEmit -p scripts/tsconfig.json` exits 2 with 17 errors across those four files. The feature parent `8887ab093` is correct; the merge resolution is the bug. Re-resolve the four files to the feature parent's design (preserving any develop-side change), then run the scripts typecheck and docs tests.
+
 ## AC
 
 - [x] AC1 MCP inventory parity: `docs/security/shared-instance-entry-inventory.json` contains the `mcp:engineering_case_search` row (`kind=mcp-tool`, `transport=mcp`, `surface=engineering_case_search`, `operationClass=read`, `readerDecision=allow`, `writerOwner=writer`, `file=server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts`, `line=42`, anchor `ENGINEERING_CASE_SEARCH_TOOL_NAME = 'engineering_case_search'`); counts are `mcpTools=39`, `total=118`, `byCategory.mcp=40`; `node scripts/shared-instance/entry-audit.mjs --check` exits 0; `entry-audit.test.mjs`, `permission-ratchet.test.mjs` and `security-audit.test.mjs` exit 0.
 - [x] AC2 Mirrored pins/docs updated: `scripts/shared-instance/tests/security-audit.test.mjs` pins 118 entries / `mcp: 39` / `Inventory coverage: **118/118**`; `docs/security/shared-instance-entry-audit.md` counts and MCP table row updated (117→118, 38→39, `/mcp` rows and maintenance paragraph); `docs/security/shared-instance-audit.md` regenerated (or hand-updated) so its coverage counts and `### mcp (39)` section agree; `npm run docs:check` exits 0.
 - [x] AC3 ASR fixture closure: `scripts/asr-proxy-only-ssrf-check.test.mjs`'s `SHIPPING_FILES` includes `src/shared/websocketCredential.ts`; `node --test scripts/asr-proxy-only-ssrf-check.test.mjs` exits 0 with no `PROBE_THREW: Cannot find package '@/shared'`.
 - [x] AC4 No runtime code: `git diff --name-only` for the task contains only `tasks/`, `docs/security/`, and `scripts/` test files — no `server/` or `src/` runtime file; `npx tsc --noEmit -p scripts/tsconfig.json` exits 0.
+- [ ] AC5 Docs capture merge re-resolved: `scripts/docs/manifest.mjs` declares `SENSITIVE_PATTERNS` once and `FORBIDDEN_PATTERNS = [...SENSITIVE_PATTERNS, live...]` once; `scripts/docs/capture-screenshots.mjs` defines `const origin = entry.origin ?? 'isolated-demo'`, `const patterns = patternsForOrigin(origin)`, calls `scanForbiddenText(text, origin)`, and declares `const wanted = requested` once; `scripts/docs/capture-plan.mjs`'s `CaptureEntry` carries `manual?: boolean` and `origin?: string`; `scripts/docs-check.test.mjs` imports `scanForbiddenText` once. `npx tsc --noEmit -p scripts/tsconfig.json` exits 0; `node --test scripts/docs-check.test.mjs` exits 0; no duplicate-declaration or undefined-identifier diagnostics remain.
 
 ## DoD
 
-A clean tree at the then-current develop runs the four previously-red script tests green, the inventory and the two audit documents agree on 118 entries / 39 MCP tools, and AC-540's clean-tree `final-acceptance.mjs` can proceed past typecheck and suite. The WIP owner's files are untouched.
+A clean tree at the then-current develop runs the four previously-red script tests green, the inventory and the two audit documents agree on 118 entries / 39 MCP tools, the docs capture scripts typecheck with no duplicate declarations, and AC-540's clean-tree `final-acceptance.mjs` can proceed past typecheck and suite. The WIP owner's feature commit `8887ab093` is preserved; only the merge resolution is corrected.
 
 ## Touches
 
@@ -48,6 +52,10 @@ A clean tree at the then-current develop runs the four previously-red script tes
 - scripts/shared-instance/tests/permission-ratchet.test.mjs
 - scripts/shared-instance/security-audit.mjs
 - scripts/asr-proxy-only-ssrf-check.test.mjs
+- scripts/docs/manifest.mjs
+- scripts/docs/capture-screenshots.mjs
+- scripts/docs/capture-plan.mjs
+- scripts/docs-check.test.mjs
 
 ## Evidence
 
