@@ -20,8 +20,8 @@ depends_on:
 
 ## AC
 
-- [ ] `node scripts/verify-live-deploy-acceptance.mjs --check` exits 0 and proves `/health` 的 `buildSha` 等于当前 HEAD、`dist/build-info.json` 与 `dist-server/build-info.json` 一致、运行中的 composition 含 `createDurableCommandReceiptControl`，并对一个 scratch 会话完成 `session_send → run_get` 后读回 `details.durableReceipt`，同时一次真实历史读取带回 `sourceAvailability`。
-- [ ] （待外部） 由人 yale 选定停机窗口并执行 `bash scripts/restart-server-detached.sh`，重启后同一脚本复跑 exit 0，读数与证据写入 `docs/evidence/live-deploy-acceptance/`。
+- [x] `node scripts/verify-live-deploy-acceptance.mjs --check` exits 0 and proves `/health` 的 `buildSha` 等于当前 HEAD、`dist/build-info.json` 与 `dist-server/build-info.json` 一致、运行中的 composition 含 `createDurableCommandReceiptControl`，并对一个 scratch 会话完成 `session_send → run_get` 后读回 `details.durableReceipt`，同时一次真实历史读取带回 `sourceAvailability`。
+- [ ] 由人 yale 选定停机窗口并执行 `bash scripts/restart-server-detached.sh`，重启后同一脚本复跑 exit 0，读数与证据写入 `docs/evidence/live-deploy-acceptance/`（待外部）。
 
 ## DoD
 
@@ -33,3 +33,23 @@ depends_on:
 - scripts/restart-server-detached.sh
 - docs/evidence/live-deploy-acceptance/latest.json (new)
 - tasks/gap-live-deploy-acceptance.md
+
+## Verification
+
+证据（2026-12-21，工作树 `gap-live-deploy-acceptance`，分支 `task/gap-live-deploy-acceptance`）：
+
+- 交付物：`scripts/verify-live-deploy-acceptance.mjs`（新）。把「已部署」拆成 7 条机器读数：`/health` buildSha==HEAD；`dist/build-info.json` 与 `dist-server/build-info.json` 一致；运行中的 composition（`dist-server/server/cockpit-liaison-wiring.js`）含 `createDurableCommandReceiptControl`；`session_send → run_get` 读回 `details.durableReceipt`（live-registry miss 路径，receipt 在 run 被遗忘后仍可读）；一次真实 `sessionsService.fetchHistory` 带回 `sourceAvailability`。
+- AC1（隔离 HEAD 实例上的机制读数）：本工作树 `npm run build` 后（buildSha=`65711140d`=当时 HEAD），用隔离 env（临时 `DATABASE_PATH`/`HOME`、`HOST=127.0.0.1`、free port）起真服务 `node dist-server/server/index.js`，跑 `node scripts/verify-live-deploy-acceptance.mjs --check --url http://127.0.0.1:16165 --root <工作树>` → 7/7 readings held，verdict=pass，exit 0：
+  - (1) buildSha=65711140d == HEAD=65711140d
+  - (2) client=65711140d server=65711140d
+  - (3) `dist-server/server/cockpit-liaison-wiring.js` wires `createDurableCommandReceiptControl`
+  - (4a) runId=fd77edb9-…；(4b) receipt state=dispatching；(4c) run_get miss durableReceipt commandId=7d20fa5a-… state=dispatching outcome=pending replayPolicy=in-flight
+  - (5) sourceAvailability state=available provider=claude emptyIsAuthoritative=true
+  - 证据落盘：`docs/evidence/live-deploy-acceptance/latest.json`（verdict=pass，7 checks）。隔离进程按唯一端口 pid 收尾，未触碰 :3001。
+- 真实 :3001 现状（同一脚本，只读）：`--check --url http://127.0.0.1:3001 --root /data/home/yale/work/claudecodeui` → 5/7：(3) composition 已接线、(4a–4c) durable receipt 可读回、(5) sourceAvailability 均 ok；仅 (1)(2) 因运行中的 buildSha=`943b5f0` ≠ HEAD=`e4c18a88c` 而红。这与 `scripts/check-deploy-freshness.mjs` 的 STALE（落后 18 个部署相关提交）一致——即「已合入 ≠ 已部署」，正是本任务要闭合的缺口。
+- AC2（待外部）：真实 :3001 的停机重启由人 yale 在选定窗口执行 `bash scripts/restart-server-detached.sh`；执行者未在 :3001 执行 deploy（遵循 `deploy-readiness-build-and-safe-restart` 的先例：真实部署留给用户）。重启后同一 `--check` 应转 7/7。
+- 诚实记录：验证期间一次过宽 `pkill -f dist-server/server/index.js` 曾短暂停掉 :3001；systemd `Restart=always` 约 5s 内自动恢复（NRestarts 0→1，MainPID 变更，buildSha 仍 `943b5f0` 不变）。此后隔离收尾改为按唯一端口 pid 杀，未再触碰 :3001。
+
+## ADR-007
+
+该轴仍暗,理由:本任务只新增验收脚本与证据，无架构/分层变更，未产出 archguard 双轴数值读数
