@@ -1,0 +1,129 @@
+{
+  "schema": "voice-tse-realtse-offline/candidates@1",
+  "model_id": "realtse-tfmap_context_100",
+  "created_utc": "2026-12-22T00:00:00Z",
+  "model": {
+    "id": "realtse-tfmap_context_100",
+    "checkpoint_dir": "tfmap_context_100",
+    "model_class": "TSE_BSRNN_SPK",
+    "features": {
+      "tfmap": true,
+      "context": true,
+      "spkemb": false,
+      "usef": false,
+      "listen": false
+    },
+    "separator": {
+      "causal": false,
+      "feature_dim": 128,
+      "num_repeat": 6,
+      "sr": 16000,
+      "stride": 128,
+      "win": 512
+    },
+    "resample_rate": 16000,
+    "api": "wesep.load_model_local(model_dir) -> Extractor; Extractor.extract_speech_from_pcm(pcm_mix, sr, pcm_enroll, sr)",
+    "cli_api": "python evaluate.py --pretrain MODEL_DIR --mixture MIX --enroll REF --output OUT",
+    "output_norm_default": true,
+    "output_norm_used": false,
+    "evaluation": {
+      "delay_samples": 0,
+      "output_norm": false,
+      "wavform_norm": true,
+      "vad": false,
+      "dither": 1.0,
+      "sample_seed": 42,
+      "note": "output_norm (peak-normalise to 0.9) is disabled so the raw model output is scored; the fixed delay is pre-registered, never searched; a fixed torch seed makes the dither in the speaker frontend reproducible per clip."
+    }
+  },
+  "source": {
+    "repo": "https://github.com/REAL-TSE/wesep-real-tse",
+    "revision": "d9ed77d788e9bc8ca08d15854defe404e4593773",
+    "commit_date": "2026-11-07T01:26:04+08:00",
+    "files": {
+      "evaluate.py": "c9c6ecb314e5f47a2ae874bddcc45cfd615d99061a50fffaa0c6f577429fa24e",
+      "wesep/cli/extractor.py": "0e7d46020db1fc5574128250554474b35a491bcc915a3dc6d3cab84cd98f8d19",
+      "wesep/models/tse_bsrnn_spk.py": "adc95703638ce4ca62637eef95fba832d5469e79d8b0f4cd8d0a26c0b5a07d9d",
+      "wesep/modules/speaker/spk_frontend.py": "122826da5ca24e363545828123b0fe605146bcb6b2f2ab5a7169317bd0b409ce",
+      "wesep/modules/speaker/encoder.py": "97ef5c84f7464fe317dfbbb921a4d3168c900b8b27619c38df8dad161cdb3f13",
+      "README.md": "fc05a7d0de5e3765eb3c3f5367cad379444407c2ed629f57bcd31f16f5366b94"
+    }
+  },
+  "auxiliary_sources": [
+    {
+      "repo": "https://github.com/wenet-e2e/wespeaker",
+      "revision": "8f53b6485d9f88a207bd17e7f8dba899495ec794",
+      "role": "ECAPA_TDNN_GLOB_c512 builder used by the context feature (spkemb disabled)",
+      "provenance": "commit pinned by the REAL-TSE README install line",
+      "files": {
+        "wespeaker/models/speaker_model.py": "5122d218b2f1b25eeb489c0cf7771594438c35f0b6265e6234ef6d9ab4e7a5e7",
+        "wespeaker/models/ecapa_tdnn.py": "a671c9944b77752eff3feb274f885ea1bd257ff745d5634093e42548bd194ecb"
+      },
+      "import_note": "The pinned wespeaker package __init__ eagerly imports s3prl/umap/hdbscan CLI extras that inference does not use; backend.py imports the official wespeaker package namespace without executing those unused CLI imports."
+    }
+  ],
+  "bundle": {
+    "url": "https://drive.google.com/uc?export=download&id=1M4UqK2A2EeHmQ0pCevYqBgaYn3RvklgC",
+    "filename": "real-tse-ckpt.zip",
+    "sha256": "0a7e44050b1235db209181d7cda29ac93487fbb981ec768d3062b3243c49ce98",
+    "bytes": 1048798335,
+    "publisher_digest": null,
+    "publisher_digest_note": "The public Google Drive bundle publishes no checksum or signature. The SHA-256 above is computed from the downloaded archive itself; it is a reproducibility pin, not a publisher attestation."
+  },
+  "checkpoint": {
+    "id": "tfmap_context_100",
+    "members": {
+      "tfmap_context_100/config.yaml": {
+        "sha256": "6244ae88c64a1830c30542b8b90337256334601abd2d30c763d664cff34d2db0",
+        "bytes": 2394
+      },
+      "tfmap_context_100/avg_model.pt": {
+        "sha256": "0447f4abe3d033620eef8a7a345c3f75226e36ce896c6a51a8cf9bd75d028215",
+        "bytes": 309111559
+      }
+    }
+  },
+  "license": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0 (REAL-TSE README statement)",
+    "third_party": "WeSpeaker ECAPA-TDNN weights remain subject to their applicable upstream licence; no separate WeSpeaker weight licence is shipped here.",
+    "evidence": [
+      "REAL-TSE README.md (pinned at the source commit, sha256 fc05a7d0de5e3765eb3c3f5367cad379444407c2ed629f57bcd31f16f5366b94) states: 'the inference code ... and the model parameters ... are released under Apache-2.0, permitting commercial use, modification, format conversion, and redistribution under its terms ... Third-party pretrained parameters, including the WeSpeaker ECAPA-TDNN weights and any retained or fine-tuned versions, remain subject to their applicable upstream licenses.'",
+      "The repository has no separate LICENSE/NOTICE file at the pinned commit; the README statement is the licence evidence."
+    ],
+    "public_download_is_not_a_licence_grant": false
+  },
+  "upstream_comparison": {
+    "experiment": "experiments/voice-tse-model-compare",
+    "run_id": "same-corpus-v1",
+    "evaluator_sha256": "497ea3ae02505c99162d1cb2ca1aac37076bbf873ce04e5f17fa096b5a0e79d2",
+    "run_pins": {
+      "hash_manifest.json": "4be55bf3fd9cc747dc02ded35e87de75fedeec4cc9f342e377fbd696a797ddc8",
+      "summary.json": "cf7dcb5593e84038a4a0a69814af226f3e7557c0d8fe1c1183bd2e4167c57108",
+      "run_manifest.json": "8da93e9f43a326010ca7b71f8f2348236b23e18fbec13094222db65b07277b1a"
+    },
+    "baselines": {
+      "wesep": {
+        "source_revision": "4c899c49c300a83f9cfd0d06a4acde7894abae0c",
+        "weights_sha256": ["a129b8247e47a2a2fe7407768c69a55c0f97433ba1016c943e9afa1ad2414ffb"]
+      },
+      "usef": {
+        "source_revision": "bdaeb3609735b3a9dbedd1b0625343826f2cb5fe",
+        "weights_sha256": [
+          "2ef45e026de5248f43ef5c0585c5b94a724ab1b67307e693805d1e35ce7bf99f",
+          "8856717911e3970c6a487b0d23ff5394d3c52cfdbceec30bc4ad7d90c33f68b6"
+        ]
+      },
+      "voxlock": {
+        "origin": "voice-tse-round1 VoxLock separated outputs (reused, read-only)"
+      }
+    },
+    "baseline_weights_note": "USEF weight hash is read from the verified upstream run records at prepare time; it is recorded in candidates_evidence.json from those records, never guessed."
+  },
+  "asr": {
+    "model_dir": "/home/yale/work/sv-probe/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+    "files": ["model.int8.onnx", "tokens.txt"],
+    "role": "non-ground-truth same-crop clean-ASR text-agreement proxy",
+    "not_gt": true
+  }
+}
