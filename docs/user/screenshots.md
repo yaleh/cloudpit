@@ -44,8 +44,7 @@ This capture demonstrates where polish starts; it does not show a model-generate
 The **Your inputs** outline for a real CodeBuddy session, loaded from its conversation history.
 This is transcript navigation, not a separate copy of the assistant conversation.
 
-Capture pending: the previous attempt produced a blank frame, so no image is committed until a
-successful capture exists.
+![Your inputs outline for a real CodeBuddy session](../screenshots/input-history.png)
 
 ## Multiple coding agents in one project
 
@@ -53,8 +52,7 @@ The conversation list is filtered to real CodeBuddy sessions in `claudecodeui`; 
 beside it shows current work across Claude, Quay and other projects. These are separate provider
 sessions, not a claim that one session switches agents mid-conversation.
 
-Capture pending: the previous attempt produced a blank frame, so no image is committed until a
-successful capture exists.
+![Provider sessions filtered to CodeBuddy in claudecodeui](../screenshots/provider-sessions.png)
 
 ## New session
 

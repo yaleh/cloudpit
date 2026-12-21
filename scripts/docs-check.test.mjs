@@ -14,8 +14,6 @@ import { CAPTURE_PLAN, waitForReady } from './docs/capture-plan.mjs';
 import { publishCaptures } from './docs/capture-screenshots.mjs';
 import { redactStatePaths, scanForbiddenText } from './docs/manifest.mjs';
 
-import { scanForbiddenText } from './docs/manifest.mjs';
-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'scripts', 'docs-check.mjs');
 
