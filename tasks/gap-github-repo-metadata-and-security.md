@@ -56,14 +56,14 @@ GitHub 仓库的公开元数据仍沿用上游或默认值，应用代码本身�
 
 ## AC
 
-- [ ] `node --test scripts/github-repo-metadata-check.test.mjs` 退出 0，正臂通过且每个 false-form 都让对应检查变红（缺失 SECURITY.md、Dependabot 缺 `github-actions`、PNG 非 1280×640、旧 description 各至少一条）。
-- [ ] `node scripts/github-repo-metadata-check.mjs --root . --check` 退出 0，输出 `security_md=true dependabot_ecosystems=2 social_preview=1280x640`。
-- [ ] `node scripts/github-repo-metadata-check.mjs --repo yaleh/cloudpit --check` 退出 0，输出逐项读数：`description=exact`、`homepage=exact`、`topics=18`、`vulnerability_alerts=enabled`。
-- [ ] `gh api repos/yaleh/cloudpit --jq '{description,homepage,topics}'` 与目标值逐字一致；`topics` 至少包含上述 18 个 slug，且没有旧品牌 topic。
-- [ ] `gh api -i repos/yaleh/cloudpit/vulnerability-alerts` 返回 HTTP 204；`.github/dependabot.yml` 的 `npm` 与 `github-actions` 均存在。
+- [x] `node --test scripts/github-repo-metadata-check.test.mjs` 退出 0，正臂通过且每个 false-form 都让对应检查变红（缺失 SECURITY.md、Dependabot 缺 `github-actions`、PNG 非 1280×640、旧 description 各至少一条）。
+- [x] `node scripts/github-repo-metadata-check.mjs --root . --check` 退出 0，输出 `security_md=true dependabot_ecosystems=2 social_preview=1280x640`。
+- [x] `node scripts/github-repo-metadata-check.mjs --repo yaleh/cloudpit --check` 退出 0，输出逐项读数：`description=exact`、`homepage=exact`、`topics=18`、`vulnerability_alerts=enabled`。
+- [x] `gh api repos/yaleh/cloudpit --jq '{description,homepage,topics}'` 与目标值逐字一致；`topics` 至少包含上述 18 个 slug，且没有旧品牌 topic。
+- [x] `gh api -i repos/yaleh/cloudpit/vulnerability-alerts` 返回 HTTP 204；`.github/dependabot.yml` 的 `npm` 与 `github-actions` 均存在。
 - [ ] 由人在 GitHub Settings → Social preview 上传 `docs/screenshots/social-preview.png`，`gh api repos/yaleh/cloudpit --jq '.usesCustomOpenGraphImage'` 读回 `true`（待外部）
 - [ ] `SECURITY.md` 合入默认分支后 `gh api repos/yaleh/cloudpit --jq '.isSecurityPolicyEnabled'` 读回 `true`（待外部）
-- [ ] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件；GitHub 元数据写入不在仓库 diff 内，由上面的 `gh api` 读回承载。
+- [x] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件；GitHub 元数据写入不在仓库 diff 内，由上面的 `gh api` 读回承载。
 
 ## DoD
 
@@ -79,4 +79,14 @@ GitHub 仓库的公开元数据仍沿用上游或默认值，应用代码本身�
 - docs/screenshots/social-preview.png (new)
 - scripts/github-repo-metadata-check.mjs (new)
 - scripts/github-repo-metadata-check.test.mjs (new)
+- scripts/docs/facts.mjs
+- scripts/brand-allowlist-check.mjs
 - tasks/gap-github-repo-metadata-and-security.md
+
+## 验证记录
+
+- 实现提交：`257a66752`（分支 `task/gap-github-repo-metadata-and-security`）。`node --test scripts/github-repo-metadata-check.test.mjs` → 11 pass / 0 fail；`node scripts/github-repo-metadata-check.mjs --root . --check` → `security_md=true dependabot_ecosystems=2 social_preview=1280x640`（exit 0）。
+- 写入后真实读回：`node scripts/github-repo-metadata-check.mjs --repo yaleh/cloudpit --check` → `description=exact homepage=exact topics=18 vulnerability_alerts=enabled`（exit 0）；`gh api repos/yaleh/cloudpit --jq '{description,homepage,topics}'` 与目标值逐字一致，topics 恰为 18 个且无旧品牌 topic；`gh api -i repos/yaleh/cloudpit/vulnerability-alerts` → `HTTP/2.0 204 No Content`。写入前同一检查器读回 `description=mismatch homepage=mismatch topics=0 vulnerability_alerts=disabled`（red-first）。
+- `npm run docs:check`、`node scripts/docs-check.mjs --self-test`、`npm run typecheck`、`node scripts/brand-allowlist-check.mjs` 与其 11 项 criterion 全绿。`social-preview.png` 为 1280x640，裁自 `chat-hero.png` 并叠加 Cloudpit 字标，不含 `/home/`、`yale` 或 live 项目名。
+- 待人工：Settings → Social preview 上传（REST 无接口），上传前 `usesCustomOpenGraphImage` 读回 `null`；`SECURITY.md` 需合入默认分支（`develop`）后 `isSecurityPolicyEnabled` 才会由 `null` 变 `true`。两项按 `（待外部）` 保持未勾。
+该轴仍暗,理由:本任务只新增 GitHub 元数据检查脚本、SECURITY.md、Dependabot 配置与社交预览图，未改 src/ 或 server/ 的模块关系与领域数据能力，L_D/L_G 无新读数。
