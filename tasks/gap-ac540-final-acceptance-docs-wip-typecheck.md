@@ -77,13 +77,33 @@ AC4（待外部）：WIP 所有者尚未提交/丢弃；且即使修好 TS7006�
 
 AC5（已满足）：在 worktree 上 `git diff develop -- scripts/docs/capture-plan.mjs scripts/docs/capture-screenshots.mjs scripts/docs/manifest.mjs` 为空；`git diff develop -- scripts/tsconfig.json` 为空且 `include` 仍为 `["**/*.mjs"]`；`package.json` 的 `typecheck` 仍含 `tsc --noEmit -p scripts/tsconfig.json`；本任务提交只含 `tasks/<id>.md`。
 
+### 本轮复验 2（2026-12-21T15:46Z–2026-12-22T00:06Z，worktree `gap-ac540-final-acceptance-docs-wip-typecheck`，HEAD 先 `a68e3c073`（合并 develop `ff6afc43e`）、merge develop 后 `69c9d80f1`（合并 develop `6dc670dd3`））
+
+AC1 复核（仍成立）：共享检出 HEAD `ff6afc43e`（branch `author`，`git status --porcelain scripts/docs` 为空）；`scripts/docs/capture-screenshots.mjs:273` 已是 `options.only.filter((/** @type {string} */ slug) => …)`——WIP 的修复（`8887ab093`/`75608dfee`）已落地，TS7006 不再可复现；`npx tsc --noEmit -p scripts/tsconfig.json` 在 worktree 上 exit 0（判据第一步 `__ACCEPTANCE_STEP__ typecheck exit=0 elapsed_ms=47751`）。
+
+AC2（未满足，红是新的 develop 继承红 + 宿主机负载，非本任务 delta）：
+
+- Run A（ambient 不设 `SHARED_INSTANCE`，HEAD `a68e3c073`）：`node scripts/shared-instance/final-acceptance.mjs` → `__ACCEPTANCE_STEP__ typecheck exit=0 elapsed_ms=47751`；`__ACCEPTANCE_STEP__ suite exit=1 elapsed_ms=675894`；`EXIT=1`，browser 步未执行（日志 `/tmp/ac540-worktree.log`）。server 相 `# tests 717 / # pass 717 / # fail 0`；scripts 相 `ℹ tests 944 / ℹ pass 940 / ℹ fail 4`。4 条 fail 全在 `scripts/voice-capture-process-check.false-forms.test.mjs`（`AC5 assembly-not-wired`、`AC5 startup-line-missing`、`AC-148 real-db attribution`、`AC-148 negative control`），子进程 stderr 逐字含 `Error: [ERROR] SHARED_INSTANCE_SESSION_SECRET_MISSING …`，栈 `resolveSharedInstanceSessionSecret ← createSharedInstanceServices ← mountSharedInstanceRestGate ← mountHttpRoutes ← server/main.ts`。根因：flip `f1b3e67b4` 把未设 `SHARED_INSTANCE` 解析成 multi-user；`scripts/voice-capture-process-check.mjs:497-512` 的 `childEnv` 与 `scripts/voice-capture-process-check.false-forms.test.mjs:355-376` 的 `baseEnv()` 全量透传 `process.env`、未清除也未写死 `SHARED_INSTANCE`，而 `package.json` 的 `test:scripts` 没有 `SHARED_INSTANCE=0`（flip 的 AC5 只钉了 `scripts/test.sh`、`scripts/server-suite.sh`）。A/B：`SHARED_INSTANCE=0 node --test scripts/voice-capture-process-check.false-forms.test.mjs` ⇒ `ℹ tests 5 / pass 5 / fail 0`，exit 0（日志 `/tmp/vc-with0.log`）。**已另立修复任务** `gap-ac540-scripts-lane-shared-instance-boot-death`（todo；Touches：两份 voice-capture 进程工装）。
+- Run B（`SHARED_INSTANCE=0`，HEAD `69c9d80f1`，验证 Run A 的确定性红是否仅为该键）：`__ACCEPTANCE_STEP__ typecheck exit=0 elapsed_ms=38639`；`__ACCEPTANCE_STEP__ suite exit=1 elapsed_ms=460384`；`EXIT=1`，browser 步未执行（日志 `/tmp/ac540-with0-full.log`）。server 相 `# tests 719 / # pass 719 / # fail 0`；scripts 相 `ℹ tests 944 / ℹ pass 940 / ℹ fail 4`，但换成另外 4 条：`scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `AC10: the criterion re-takes the seven contract readings and prints their codes`（`FAIL PROBE_TOO_SLOW: elapsed-ms=53330 is past the 15000 ms budget`），与 `scripts/undici-blocked-ports-preload.test.mjs` 的 3 条（`only 0 of the 18 ports were free to verify (<12 required); pre-occupied before this test: 1719:EADDRINUSE, … 10080:EADDRINUSE`）。归因：宿主机负载（`uptime` load average 28.87/38.50/36.71，90 users；同机并行 vitest/suite 进程十余个），非确定性代码红——复跑后那 18 个端口 `ss -ltnp` 全空。Run A 的 voice-capture 红在 Run B 消失，机制归因成立。
+
+AC3（仍成立）：WIP 所有者已落地修复（见 AC1 复核），本任务对 WIP 文件零编辑；`git show --name-only` 本任务提交只含 `tasks/<id>.md`。
+
+AC4（未满足，待外部）：WIP 的落地半边已满足（共享检出 `author` = develop `ff6afc43e`，`git status --porcelain scripts/docs` 为空，`capture-screenshots.mjs:273` 带 `/** @type {string} */` 注解）；但判据绿半边仍红——共享检出与 worktree 同一提交树，Run A/B 的两个 suite 红（确定性 voice-capture 引导死 + 宿主机负载 flake）同样成立，`node scripts/shared-instance/final-acceptance.mjs` 未 exit 0。
+
+AC5（仍成立）：本任务未编辑 WIP 文件、未把 `scripts/` 排除出 typecheck、未放宽 `scripts/tsconfig.json`；本轮新增的内容只有 `tasks/<id>.md` 与另立的任务文件。
+
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本任务只做验证、归因与跨会话通知，落地提交仅含任务文件，不改 server/src/shared 的模块边界或导入图，没有可读的 L_D/L_G 增删读数。
 
 ## Needs-Human
 
-AC2 不可满足：干净 develop（`b71bef384`；当前 `088329ec` 未改相关源码）的 AC-540 判据在 typecheck exit=0 后 suite exit=1（12 fails / 4 files），逐文件复跑仍红。两个确定性 develop 侧根因都不在本任务只读 Touches 内：(1) commit `0fe898358` 把 `engineering_case_search` 注册进 MCP 表却未更新 `docs/security/shared-instance-entry-inventory.json`（inventory `mcpTools=38`、源码 39，`grep engineering_case` 零命中）；(2) commit `083936c09` 给 `src/shared/api/requests.ts` 新增 `@/shared/websocketCredential` 导入，但 `scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `SHIPPING_FILES` 未列 `src/shared/websocketCredential.ts`。需另立修复任务后再复跑判据；AC4 仍待 WIP 所有者 `screenshots.md 真实使用场景 [df7b92]` 提交或丢弃 WIP。
+AC2/AC4 仍不可满足，当前有两个确定性/环境性阻塞，均不在本任务只读 Touches 内：
+
+1. **scripts 相自起服务器引导死（确定性，已另立任务）**：flip `f1b3e67b4` 后，`scripts/voice-capture-process-check.mjs` 的 `childEnv` 与 `scripts/voice-capture-process-check.false-forms.test.mjs` 的 `baseEnv()` 透传 ambient `SHARED_INSTANCE`，子服务器按 multi-user 默认缺 secret 退出（`SHARED_INSTANCE_SESSION_SECRET_MISSING`），4 条用例死在引导（Run A）。修复归属：`gap-ac540-scripts-lane-shared-instance-boot-death`（todo，Touches 两份 voice-capture 进程工装）。`SHARED_INSTANCE=0` 前缀下该文件 5/5 绿（A/B 已记录）。
+2. **宿主机负载 flake（环境性）**：同机 90 users、load average 28–38，Run B 的 4 条红是 `AC10` 的 15s probe 预算读到 53s、以及 `undici-blocked-ports-preload.test.mjs` 的 18 个固定端口被并行进程占满（`<12 required`）；这些端口在复跑后全空。需要一个安静宿主或重跑再判。
+
+WIP 半边已满足：共享检出 `scripts/docs` 干净、`capture-screenshots.mjs:273` 带 JSDoc 注解。待上述两项清掉后，在 dispatch-time develop HEAD 的干净 worktree 复跑完整判据，记录三步读数后再勾 AC2/AC4。
 
 ## Blocker
 
@@ -101,5 +121,6 @@ AC2 不可满足：干净 develop（`b71bef384`；当前 `088329ec` 未改相关
 - 本任务归因的 docs WIP 已落地并修好：`8887ab093`（发布截图）与 `75608dfee`（修复合并后的 capture pipeline）。当前 `git status --porcelain scripts/docs` 为空，`npx tsc --noEmit -p scripts/tsconfig.json` exit 0，`npm run lint` exit 0（`ed7802996`）。
 - 因此 AC2/AC4 可在干净树重跑：由 driver 在 worktree 跑完整 `node scripts/shared-instance/final-acceptance.mjs`（typecheck → 全量 suite → 三浏览器 E2E），记录 suite tests/pass/fail、E2E passed 与墙钟后再勾选。不得用本段读数代替完整判据。
 
-
 Recheck 2026-12-21: AC2 的 b71bef384 / dd3300092 是当时的 pin；本轮应在 dispatch-time develop HEAD 的干净 worktree 复跑完整 final-acceptance.mjs。
+
+Recheck 2026-12-22: 复跑已完成（见「本轮复验 2」）。三处旧红（inventory / ASR shipping closure / docs capture merge）确已消失；但暴露一处新的确定性 scripts 相引导死（已另立 `gap-ac540-scripts-lane-shared-instance-boot-death`）与宿主机负载 flake，判据仍未 exit 0，AC2/AC4 不勾。
