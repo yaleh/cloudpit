@@ -29,7 +29,10 @@ import {
   FIXTURE_MODEL_PATTERN,
   FIXTURE_SESSION_MODEL,
   buildIsolatedEnv,
+  canonicalJson,
   loadProviderEnvFile,
+  loadSettingsExtra,
+  mergeSettingsExtra,
   seedFixtureSessionModel,
 } from './acceptance-instance.mjs';
 
@@ -73,6 +76,16 @@ try {
       : null,
   }));
 } catch { /* the observation is best-effort; the ownership manifest is the primary reading */ }
+
+// The SERVER SETTINGS read is observed from INSIDE the unit: the file the launcher wrote before
+// boot (SERVER_SETTINGS_PATH) is dumped verbatim, so the criterion reads what the isolated server
+// itself would have read, not the launcher's own copy of the value it meant to write.
+try {
+  fs.writeFileSync(path.join(stateRoot, 'settings-dump.json'), JSON.stringify({
+    path: process.env.SERVER_SETTINGS_PATH ?? null,
+    settings: JSON.parse(fs.readFileSync(process.env.SERVER_SETTINGS_PATH, 'utf8')),
+  }));
+} catch { /* the ownership manifest + settings file remain the primary reading */ }
 
 // The product's scanner INSERTs the session row before the API exposes it. This stub reproduces
 // that shape with the real driver (resolved from the repository, not the snapshot — a snapshot
@@ -231,12 +244,17 @@ fs.writeFileSync(
     controlGroup: '/stub.slice/' + unit,
     execMainStartMonotonic: String(Date.now() * 1000),
     state: 'active',
+    // Recorded so the stub systemctl restart can re-run the SAME unit like systemd does.
+    command,
+    workingDirectory,
   }),
 );
 process.exit(0);
 `;
 
 const STUB_SYSTEMCTL_SOURCE = String.raw`#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -291,6 +309,47 @@ if (args[0] === 'stop') {
     if (alive(record.mainPid)) { try { process.kill(record.mainPid, 'SIGKILL'); } catch {} }
     fs.writeFileSync(path.join(unitDirectory, unit + '.json'), JSON.stringify({ ...record, state: 'stopped' }));
   }
+  process.exit(0);
+}
+
+if (args[0] === 'is-active') {
+  const unit = normalizeUnit(args[1]);
+  const record = readUnit(unit);
+  if (record && record.state === 'active' && alive(record.mainPid)) {
+    process.stdout.write('active\n');
+    process.exit(0);
+  }
+  process.stdout.write('inactive\n');
+  process.exit(3);
+}
+
+if (args[0] === 'restart') {
+  const unit = normalizeUnit(args[1]);
+  const record = readUnit(unit);
+  if (!record || !Array.isArray(record.command) || record.command.length === 0) {
+    console.error('stub systemctl restart: no such unit ' + unit);
+    process.exit(5);
+  }
+  if (alive(record.mainPid)) {
+    try { process.kill(record.mainPid, 'SIGTERM'); } catch {}
+    const deadline = Date.now() + 5000;
+    while (alive(record.mainPid) && Date.now() < deadline) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+    if (alive(record.mainPid)) { try { process.kill(record.mainPid, 'SIGKILL'); } catch {} }
+  }
+  const child = spawn(record.command[0], record.command.slice(1), {
+    cwd: record.workingDirectory,
+    env: process.env,
+    detached: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+  fs.writeFileSync(path.join(unitDirectory, unit + '.json'), JSON.stringify({
+    ...record,
+    invocationId: randomBytes(16).toString('hex'),
+    mainPid: child.pid,
+    execMainStartMonotonic: String(Date.now() * 1000),
+    state: 'active',
+  }));
   process.exit(0);
 }
 
@@ -510,7 +569,7 @@ test('start refuses an existing database without an ownership manifest', (t) => 
   assert.equal(fs.existsSync(path.join(fixture.systemdRoot, 'units')), false, 'nothing may be spawned');
 });
 
-test('stop refuses every identity mismatch without signalling or stopping a unit', (t) => {
+test('stop refuses a foreign unit name and a foreign state root without signalling anything', (t) => {
   const fixture = makeFixture();
   t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
 
@@ -523,14 +582,11 @@ test('stop refuses every identity mismatch without signalling or stopping a unit
   const stopsBefore = fs.readFileSync(fixture.systemctlLog, 'utf8').split('\n').filter((line) => / stop /.test(line)).length;
 
   /** @type {Array<[string, string, any]>} */
-  const mutations = [
-    ['invocationId', 'identity-mismatch', { invocationId: '0'.repeat(32) }],
-    ['procStart', 'identity-mismatch', { procStart: '99999999' }],
-    ['mainPid', 'identity-mismatch', { mainPid: 999999 }],
+  const refusals = [
     ['unit', 'unit-not-owned', { unit: 'cloudpit-server.service' }],
     ['stateRoot', 'manifest-invalid', { stateRoot: path.join(fixture.dir, 'elsewhere') }],
   ];
-  for (const [label, expectedCode, patch] of mutations) {
+  for (const [label, expectedCode, patch] of refusals) {
     fs.writeFileSync(manifestPath, JSON.stringify({ ...original, ...patch }, null, 2));
     const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
     assert.notEqual(stopped.status, 0, `${label} must be refused`);
@@ -538,7 +594,7 @@ test('stop refuses every identity mismatch without signalling or stopping a unit
     assert.equal(pidAlive(summary.mainPid), true, `${label} must not signal the running server`);
   }
   const stopsAfter = fs.readFileSync(fixture.systemctlLog, 'utf8').split('\n').filter((line) => / stop /.test(line)).length;
-  assert.equal(stopsAfter, stopsBefore, 'identityMismatchStopCalls=0: no systemctl stop may be issued');
+  assert.equal(stopsAfter, stopsBefore, 'foreignStopCalls=0: no systemctl stop may be issued');
 
   fs.writeFileSync(manifestPath, JSON.stringify(original, null, 2));
   const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
@@ -631,6 +687,166 @@ test('--help exits 0 and a missing command exits non-zero with a named error', (
   assert.equal(parseJson(missing.stdout).error, 'usage');
 });
 
+
+// ---------------------------- SETTINGS EXTRA + SAME-UNIT RESTART ----------------------------
+
+/** @param {any} fixture @param {string[]} args @returns {any} */
+function runSystemctl(fixture, args) {
+  return spawnSync(process.execPath, [fixture.env.ACCEPTANCE_SYSTEMCTL_BIN, '--user', ...args], {
+    env: fixture.env,
+    encoding: 'utf8',
+  });
+}
+
+/** @param {any} fixture @param {any} value @param {number} [mode] @returns {string} */
+function writeSettingsExtra(fixture, value, mode = 0o600) {
+  const file = path.join(fixture.dir, `settings-extra-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
+  fs.writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value, null, 2), { encoding: 'utf8', mode });
+  fs.chmodSync(file, mode);
+  return file;
+}
+
+test('--settings-extra merges before boot, the unit reads it, and its normalized hash + unit land in instance.json', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+
+  const extraSettings = {
+    cockpit: { enabled: true, fixtureCards: true },
+    quay: { entrypoints: { '/tmp/demo-project': '/opt/quay/bin/quay' } },
+  };
+  const extraFile = writeSettingsExtra(fixture, extraSettings);
+
+  const started = runScript(fixture, startArgs(fixture, ['--settings-extra', extraFile]));
+  assert.equal(started.status, 0, `start must accept --settings-extra\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+
+  // The file written before boot is the shallow merge of the isolation base and the extra.
+  const written = JSON.parse(fs.readFileSync(summary.settingsPath, 'utf8'));
+  assert.equal(written.residentRestore.enabled, false, 'the isolation base survives the merge');
+  assert.deepEqual(written.cockpit, { enabled: true, fixtureCards: true });
+  assert.deepEqual(written.quay, { entrypoints: { '/tmp/demo-project': '/opt/quay/bin/quay' } });
+  assert.equal(fs.statSync(summary.settingsPath).mode & 0o777, 0o600, 'the merged settings file stays private');
+
+  // The isolated unit itself parsed the same file from SERVER_SETTINGS_PATH.
+  const dump = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'settings-dump.json'), 'utf8'));
+  assert.equal(dump.path, summary.settingsPath);
+  assert.equal(dump.settings.residentRestore.enabled, false);
+  assert.equal(dump.settings.cockpit.fixtureCards, true);
+  assert.deepEqual(dump.settings.quay.entrypoints, { '/tmp/demo-project': '/opt/quay/bin/quay' });
+
+  // instance.json records the unit name and the NORMALIZED hash of the extra document.
+  const manifest = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'instance.json'), 'utf8'));
+  assert.equal(manifest.unit, summary.unit);
+  assert.equal(manifest.unit, `cloudpit-acceptance-${manifest.nonce}`);
+  assert.equal(manifest.settingsExtra.path, extraFile);
+  assert.deepEqual(manifest.settingsExtra.keys, ['cockpit', 'quay']);
+  assert.match(manifest.settingsExtra.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(manifest.settingsExtra.sha256, loadSettingsExtra(extraFile).sha256);
+
+  // The hash is over a CANONICAL encoding: key order and indentation do not change it.
+  const reorderedFile = writeSettingsExtra(fixture, {
+    quay: { entrypoints: { '/tmp/demo-project': '/opt/quay/bin/quay' } },
+    cockpit: { fixtureCards: true, enabled: true },
+  });
+  assert.equal(loadSettingsExtra(reorderedFile).sha256, manifest.settingsExtra.sha256);
+  assert.equal(canonicalJson({ b: 1, a: { d: 2, c: 3 } }), '{"a":{"c":3,"d":2},"b":1}');
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop must succeed: ${stopped.stdout}\n${stopped.stderr}`);
+});
+
+test('omitting --settings-extra writes byte-identical isolation settings (no extra field appears)', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+
+  const started = runScript(fixture, startArgs(fixture));
+  assert.equal(started.status, 0, `start must succeed\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+
+  const text = fs.readFileSync(summary.settingsPath, 'utf8');
+  assert.equal(
+    text,
+    `${JSON.stringify({ residentRestore: { enabled: false } }, null, 2)}\n`,
+    'the no-flag settings file must match the pre-flag implementation byte for byte',
+  );
+  assert.deepEqual(Object.keys(JSON.parse(text)), ['residentRestore']);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'instance.json'), 'utf8'));
+  assert.equal(manifest.settingsExtra, null, 'no extra document means no extra hash');
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop must succeed: ${stopped.stdout}\n${stopped.stderr}`);
+});
+
+test('a same-unit restart is stopped cleanly: stop exits 0 and the unit becomes inactive', (t) => {
+  const fixture = makeFixture();
+  t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+
+  const started = runScript(fixture, startArgs(fixture));
+  assert.equal(started.status, 0, `start must succeed\nstdout=${started.stdout}\nstderr=${started.stderr}`);
+  const summary = parseJson(started.stdout);
+
+  const restarted = runSystemctl(fixture, ['restart', summary.unit]);
+  assert.equal(restarted.status, 0, `systemctl restart must succeed: ${restarted.stderr}`);
+  const activeAfterRestart = runSystemctl(fixture, ['is-active', summary.unit]);
+  assert.equal(activeAfterRestart.status, 0, 'the restarted unit must be active');
+
+  // The restart changed the process identity; stop must still recognise the UNIT as its own.
+  const unitRecord = JSON.parse(fs.readFileSync(path.join(fixture.systemdRoot, 'units', `${summary.unit}.service.json`), 'utf8'));
+  assert.notEqual(unitRecord.mainPid, summary.mainPid, 'the restart must replace the process');
+  assert.notEqual(unitRecord.invocationId, summary.invocationId, 'the restart must replace the invocation');
+
+  const stopped = runScript(fixture, ['stop', '--state-dir', fixture.stateDir, '--json']);
+  assert.equal(stopped.status, 0, `stop after a same-unit restart must exit 0\nstdout=${stopped.stdout}\nstderr=${stopped.stderr}`);
+  const stopReading = parseJson(stopped.stdout);
+  assert.equal(stopReading.state, 'stopped');
+  assert.equal(stopReading.stopped, true);
+  assert.equal(stopReading.residuals.ownedResidualProcesses, 0);
+  assert.equal(stopReading.residuals.ownedResidualListeners, 0);
+
+  const inactive = runSystemctl(fixture, ['is-active', summary.unit]);
+  assert.notEqual(inactive.status, 0, 'the unit must be inactive after stop');
+
+  const manifestAfter = JSON.parse(fs.readFileSync(path.join(fixture.stateDir, 'instance.json'), 'utf8'));
+  assert.equal(manifestAfter.phase, 'stopped');
+  assert.ok(Array.isArray(manifestAfter.restartObserved.changed) && manifestAfter.restartObserved.changed.length > 0,
+    'the manifest records which identity fields drifted');
+  assert.ok(manifestAfter.restartObserved.changed.includes('invocationId'));
+});
+
+test('--settings-extra fails closed on every ambiguous shape and spawns nothing', (t) => {
+  /** @type {Array<{name: string, build: (fixture: any) => string, code: string}>} */
+  const cases = [
+    { name: 'relative path', build: () => 'relative-settings.json', code: 'settings-extra-not-absolute' },
+    { name: 'missing file', build: (fixture) => path.join(fixture.dir, 'absent.json'), code: 'settings-extra-missing' },
+    { name: 'invalid json', build: (fixture) => writeSettingsExtra(fixture, '{not json'), code: 'settings-extra-invalid-json' },
+    { name: 'array document', build: (fixture) => writeSettingsExtra(fixture, '[]'), code: 'settings-extra-not-object' },
+    { name: 'scalar block', build: (fixture) => writeSettingsExtra(fixture, { cockpit: true }), code: 'settings-extra-schema' },
+    { name: 'empty document', build: (fixture) => writeSettingsExtra(fixture, {}), code: 'settings-extra-empty' },
+    { name: 'world-readable mode', build: (fixture) => writeSettingsExtra(fixture, { cockpit: { enabled: true } }, 0o644), code: 'settings-extra-mode' },
+  ];
+  for (const entry of cases) {
+    const fixture = makeFixture();
+    t.after(() => fs.rmSync(fixture.dir, { recursive: true, force: true }));
+    const file = entry.build(fixture);
+    const started = runScript(fixture, startArgs(fixture, ['--settings-extra', file]));
+    assert.notEqual(started.status, 0, `${entry.name} must fail closed`);
+    assert.equal(parseJson(started.stdout).error, entry.code, `${entry.name} must name ${entry.code}`);
+    assert.equal(fs.existsSync(path.join(fixture.systemdRoot, 'units')), false, `${entry.name} must spawn nothing`);
+  }
+});
+
+test('mergeSettingsExtra keeps the isolation invariant and canonicalJson sorts keys at every depth', () => {
+  const merged = /** @type {any} */ (mergeSettingsExtra(
+    { residentRestore: { enabled: false } },
+    { residentRestore: { enabled: true, max: 3 }, cockpit: { fixtureCards: true } },
+  ));
+  assert.equal(merged.residentRestore.enabled, false, 'the extra cannot switch resident restore back on');
+  assert.equal(merged.residentRestore.max, 3, 'other residentRestore fields from the extra survive');
+  assert.deepEqual(merged.cockpit, { fixtureCards: true });
+
+  assert.equal(canonicalJson({ b: [2, 1], a: 'x' }), '{"a":"x","b":[2,1]}', 'arrays keep order, keys do not');
+});
 
 // ---------------------------- PROVIDER ENV INJECTION ----------------------------
 
