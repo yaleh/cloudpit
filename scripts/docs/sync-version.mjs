@@ -5,7 +5,7 @@
  * WHY IT EXISTS. `package.json` is bumped by release-it, while the `/health` JSON example in
  * `docs/admin/diagnostics.md` is a hand-written constant. `npm run docs:check --scope facts`
  * compares the two, so every version bump used to leave the documentation red until a human
- * edited the example. release-it now runs this synchronizer in its `after:version:bump` hook —
+ * edited the example. release-it now runs this synchronizer in its `after:bump` hook —
  * after the bump, before the release commit/tag/publish — so the example lands in the same
  * `chore(release)` commit. A failure here aborts the release before anything is published.
  *
