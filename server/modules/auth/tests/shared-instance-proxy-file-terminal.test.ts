@@ -289,7 +289,8 @@ test('terminal, port-forward and implicit launch deny Reader before the spy hand
 
 test('single-user mode leaves every surface untouched', async () => {
   const previous = process.env.SHARED_INSTANCE;
-  delete process.env.SHARED_INSTANCE;
+  // ADR-008: the UNSET default is multi-user, so the escape hatch is explicit.
+  process.env.SHARED_INSTANCE = '0';
   let writes = 0;
   try {
     const gate = createSurfaceGate(() => ({ operation: FILE_WRITE }), {
@@ -311,6 +312,7 @@ test('single-user mode leaves every surface untouched', async () => {
       },
     );
   } finally {
-    if (previous !== undefined) process.env.SHARED_INSTANCE = previous;
+    if (previous === undefined) delete process.env.SHARED_INSTANCE;
+    else process.env.SHARED_INSTANCE = previous;
   }
 });

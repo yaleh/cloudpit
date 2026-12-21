@@ -377,8 +377,9 @@ test('AC3 — /shell, /plugin-ws/* and /voice-realtime upgrades share the Princi
 });
 
 test('AC4 — with the mode off the composition injects nothing and the legacy path is unchanged', async () => {
-  // The mode resolver is read per call, so unsetting it here is observed.
-  delete process.env.SHARED_INSTANCE;
+  // The mode resolver is read per call. ADR-008 flips the UNSET default to
+  // multi-user, so the escape hatch is named explicitly instead of deleting.
+  process.env.SHARED_INSTANCE = '0';
   const none = createSharedInstanceServices();
   assert.equal(none, null, 'single-user mode must build no shared services');
 

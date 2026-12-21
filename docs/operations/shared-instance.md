@@ -1,8 +1,8 @@
 # Operating a Shared Instance
 
 This is the operator runbook for Shared Instance mode. Per ADR-008, a **shared multi-user
-workspace is the default** and `SHARED_INSTANCE=0` is a one-release single-user escape hatch; the
-running code still treats an unset value as single-user until the GOAL-070 default-flip task lands.
+workspace is the default** and `SHARED_INSTANCE=0` is a one-release single-user escape hatch. An
+unset `SHARED_INSTANCE` boots multi-user; the escape hatch must be named explicitly.
 The security model, role matrix and audit ledger are described in
 [the Shared Instance security page](../security/shared-instance.md).
 
@@ -18,8 +18,8 @@ The security model, role matrix and audit ledger are described in
   `shared_instance_approval_ledger`; both are additive and idempotent, but a main-file-only copy can
   miss writes still in the WAL.
 - Set an explicit `SHARED_INSTANCE_SESSION_SECRET`. Multi-user cookies and browser-session tickets
-  are signed with it; the flip removes the legacy `JWT_SECRET` fallback, and an unset secret is a
-  startup error.
+  are signed with it; there is no legacy `JWT_SECRET` fallback, and an unset secret is a startup
+  error.
 - Decide who will be the first Owner. That account is created out of band (next section); there is
   deliberately no public "first user becomes Owner" route. Multi-user startup fails closed unless
   the database is readable and at least one active Owner exists.
@@ -47,8 +47,7 @@ The security model, role matrix and audit ledger are described in
    ```
 
    Under the ADR-008 default, an unset `SHARED_INSTANCE` means multi-user; `1`/`true` is the same
-   mode. `0`/`false` selects the single-user escape hatch. (Until the flip task lands, the running
-   code still needs `SHARED_INSTANCE=1` to mount the shared router.)
+   mode. `0`/`false` selects the single-user escape hatch.
 
    **Startup preflight.** Right after the idempotent migration and before the server binds its
    port, multi-user boot proves the `users` table is readable and holds at least one
@@ -85,7 +84,7 @@ The security model, role matrix and audit ledger are described in
 
 ## Roll out the default flip
 
-Use this checklist when GOAL-070's default-flip task lands and multi-user becomes the default.
+Use this checklist when deploying a build that carries the ADR-008 multi-user default.
 Nothing here is reversible without the backup in step 1.
 
 1. **Back up the database, including the WAL.** Stop the server (or use SQLite's online backup) and
@@ -303,7 +302,7 @@ node scripts/shared-instance/security-audit.mjs --check --write-doc docs/securit
 
 | Symptom | Meaning / action |
 | --- | --- |
-| `404` on `/api/shared-instance/...` | The server is in single-user mode: `SHARED_INSTANCE` was absent/false at boot. Restart with the explicit value. |
+| `404` on `/api/shared-instance/...` | The server is in single-user mode: `SHARED_INSTANCE` was explicitly `0`/`false` at boot. Restart without it (or with `1`) to mount the shared surface. |
 | `401 SHARED_INSTANCE_UNAUTHENTICATED` | No/expired session cookie or revoked token. Sign in again. A disabled account keeps answering `401` until re-enabled. |
 | `403 SHARED_INSTANCE_CSRF_INVALID` | The cookie request is missing (or mistyping) `x-csrf-token` from the login answer. A bearer token needs none. |
 | `403 SHARED_INSTANCE_FORBIDDEN` | The role lacks the capability (e.g. Reader writing, Writer managing accounts). This is server-side authorization, not a hidden control. |
@@ -312,7 +311,7 @@ node scripts/shared-instance/security-audit.mjs --check --write-doc docs/securit
 
 ## Roll back to single-user
 
-After the default flips, rollback means selecting the escape hatch **explicitly**; an unset
+Under the ADR-008 default, rollback means selecting the escape hatch **explicitly**; an unset
 `SHARED_INSTANCE` is multi-user and is no longer a single-user rollback.
 
 1. Stop the server.

@@ -14,7 +14,7 @@ grouped list as a dialog. Settings that live on the account
 The dialog currently has **seventeen** sections. That is the live reading of the sidebar's
 `data-settings-tab` entries on the isolated demo instance (2026-12-20), and it is the list below.
 **Users & Roles** is multi-user only — a shared instance's Owner surface: a single-user install
-(the default, `SHARED_INSTANCE` unset or `0`) does not show it, so that dialog has 16 sections.
+(the escape hatch, an explicit `SHARED_INSTANCE=0`) does not show it, so that dialog has 16 sections.
 
 | Section | What it holds |
 | --- | --- |

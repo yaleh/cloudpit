@@ -126,6 +126,12 @@ cd "$ROOT_DIR" || exit 2
 # imports (see server/modules/providers/tests/dsh-real-app-acceptance.test.ts).
 unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE
 unset DATABASE_PATH
+# ADR-008 §1 flips the UNSET default to multi-user; the server corpus is written against the
+# single-user escape hatch, so name it explicitly here too. This keeps scripts/test.sh (the fan-in
+# harness) in step with scripts/server-suite.sh (`npm run test:server`), which runs this same file.
+# A test file that needs multi-user sets `SHARED_INSTANCE=1` at its own top, before its dynamic
+# imports.
+export SHARED_INSTANCE=0
 for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
 unset _host_env_name
 

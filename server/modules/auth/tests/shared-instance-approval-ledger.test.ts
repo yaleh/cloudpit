@@ -195,7 +195,9 @@ test('query and export carry no request payload or secret', async () => {
 
 test('single-user mode applies the decision without writing a ledger row', async () => {
   const before = rowCount();
-  process.env.SHARED_INSTANCE = '';
+  // `0` is the explicit one-release escape hatch; blank/unset now resolve to the
+  // multi-user default (ADR-008), so single-user must be named.
+  process.env.SHARED_INSTANCE = '0';
   let applied = 0;
   try {
     const outcome = await approvalLedger.decide(
