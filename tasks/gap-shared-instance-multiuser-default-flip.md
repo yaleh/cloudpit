@@ -2,7 +2,7 @@
 id: gap-shared-instance-multiuser-default-flip
 title: "Shared-instance: flip the default to multi-user (unset ⇒ multi-user;
   SHARED_INSTANCE=0 escape hatch)"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
