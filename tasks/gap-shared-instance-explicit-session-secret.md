@@ -48,3 +48,13 @@ An operator cannot run multi-user on the legacy JWT key, and a missing SHARED_IN
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本任务只改后端启动闸、共享实例测试与文档，没有可测的 UI/视觉轴变更。
+
+## Blocker
+
+**2026-12-21T08:29:08.291Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=ff: fan-in-ff-merge: validated-candidate CAS OK — develop still at base b71bef3847fb7d91a04a449316ebf480e1c5f684; fast-forwarding to the verified candidate 70c71b9416964dc6f14d3ce0c106f81dc77a78ef
+fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
+fan-in-ff-merge: measure ff_only_locked=false
+- run_id：wk-prod-anchor
+- session_id：0cd4db27-d0aa-4c59-980a-eea77f632365
