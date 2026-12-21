@@ -174,6 +174,8 @@ async function bootServer(input: { tempRoot: string; shorten: boolean }): Promis
     'HOST',
     'SERVER_PORT',
     'JWT_SECRET',
+    'SHARED_INSTANCE',
+    'SHARED_INSTANCE_SESSION_SECRET',
     'ANTHROPIC_AUTH_TOKEN',
     'ANTHROPIC_API_KEY',
     'ANTHROPIC_BASE_URL',
@@ -189,6 +191,10 @@ async function bootServer(input: { tempRoot: string; shorten: boolean }): Promis
     CLAUDE_CONFIG_DIR: path.join(input.tempRoot, 'claude-config'),
     HOST: '127.0.0.1',
     SERVER_PORT: String(port),
+    // Multi-user is the shared-instance default since f1b3e67b4; this criterion
+    // boots a legacy single-user server, so it must opt out explicitly instead
+    // of depending on whatever the gate's ambient environment happens to carry.
+    SHARED_INSTANCE: '0',
   });
   if (input.shorten) {
     env.ACTIVITY_HEARTBEAT_INTERVAL_MS = String(BEAT_MS);
