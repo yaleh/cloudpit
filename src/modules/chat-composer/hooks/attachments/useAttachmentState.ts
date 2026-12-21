@@ -39,8 +39,12 @@ export const uploadAttachmentFiles = async (files: File[]): Promise<unknown[]> =
   const response = await api.assets.uploadFiles(formData);
 
   if (!response.ok) {
+    // The shared-instance gate answers a structured `{ error: { code, message } }`;
+    // interpolating that object rendered the refusal as `[object Object]`.
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error || 'Failed to upload files');
+    const error = body?.error;
+    const message = typeof error === 'string' ? error : error?.message;
+    throw new Error(message || `Upload failed (HTTP ${response.status})`);
   }
 
   const result = await response.json();

@@ -110,10 +110,10 @@ export const REST_ROUTE_RULES: readonly RestRouteRule[] = compile([
   ['/api/file-tree', 'GET', '/projects/:projectId/files-search-index', 'read', 'projects.detail'],
   ['/api/file-tree', '*', '*', 'write', 'files.write', 'authorize', 'file'],
 
-  // Transcript attachments are history; uploads are not.
+  // Transcript attachments are history; the composer's upload is a Writer write.
   ['/api/assets', 'GET', '*', 'read', 'transcripts.read'],
+  ['/api/assets', 'POST', '/files', 'write', 'attachments.upload'],
   ['/api/assets', '*', '*', 'write', null],
-
   // Git reads are project reads; mutating git verbs remain unclassified.
   ['/api/git', 'GET', '*', 'read', 'projects.detail'],
   ['/api/git', '*', '*', 'write', null],

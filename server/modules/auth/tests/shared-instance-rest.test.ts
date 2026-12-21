@@ -122,6 +122,7 @@ const WRITES: readonly [('post' | 'put' | 'delete'), string, string][] = [
   ['post', '/api/providers/sessions/s1/messages', 'message-write'],
   ['put', '/api/file-tree/projects/p1/file', 'file-write'],
   ['post', '/api/file-tree/projects/p1/files/upload', 'file-upload'],
+  ['post', '/api/assets/files', 'asset-upload'],
   ['put', '/api/settings/credentials', 'settings-write'],
   ['post', '/api/plugins/install', 'plugin-write'],
   ['put', '/api/quay/p1/interface-session', 'quay-pin'],
@@ -451,6 +452,7 @@ test('Writer keeps project/session/file operations; Reader stays refused', async
     ['put', '/api/providers/sessions/s1', 'session-update'],
     ['delete', '/api/providers/sessions/s1', 'session-delete'],
     ['put', '/api/file-tree/projects/p1/file', 'file-write'],
+    ['post', '/api/assets/files', 'asset-upload'],
     ['put', '/api/quay/p1/interface-session', 'quay-pin'],
     ['delete', '/api/quay/p1/interface-session', 'quay-unpin'],
     ['post', '/api/quay/p1/task-history-report/refresh', 'quay-report-refresh'],
@@ -986,8 +988,8 @@ test('active UI mounts are not widened: an unlisted method/path stays UNCLASSIFI
 });
 
 test('residual observed UI routes are classified per shape with least-privilege operations', async () => {
-  // The installed UI's own `[shared-instance] route-unclassified` log named these five
-  // calls. Each must resolve to a catalogued operation whose capability is the narrow
+  // The installed UI's own `[shared-instance] route-unclassified` log named these calls.
+  // Each must resolve to a catalogued operation whose capability is the narrow
   // one the request actually needs — never a mount-wide allow.
   const shapes: readonly [string, string, string, string][] = [
     ['DELETE', '/api/user/drafts', 'drafts.write', 'message.write'],
@@ -997,6 +999,10 @@ test('residual observed UI routes are classified per shape with least-privilege 
     // gap-shared-instance-settings-rest-parity: the caller's own Settings → Notifications
     // switches are personal self-service for every role, not a Writer operation.
     ['PUT', '/api/settings/notification-preferences', 'notificationPreferences.write', 'personal.manage'],
+    // The 2026-12-21 composer attachment report: uploading a file before the first
+    // send is a Writer message operation, not a transcript read and not a route the
+    // inventory leaves unclassified.
+    ['POST', '/api/assets/files', 'attachments.upload', 'message.write'],
   ];
   for (const [method, route, operation, capability] of shapes) {
     const rule = matchRestRoute(method, route);

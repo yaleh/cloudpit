@@ -139,7 +139,9 @@ test('every catalogued operation is classified with declared values', () => {
   // (`personal.observation.seen`/`.watch`): 67 catalogued operations.
   // gap-shared-instance-mcp-device-flow adds the two device-authorization own-account
   // operations (`.device-read`/`.device-decide`): 69 catalogued operations.
-  assert.equal(names.length, 69);
+  // gap-shared-instance-asset-upload-rest-parity adds the composer attachment upload
+  // (`attachments.upload`, Writer/`message.write`): 70 catalogued operations.
+  assert.equal(names.length, 70);
   for (const name of names) {
     const definition = OPERATION_CATALOG[name];
     assert.ok(isOperationClass(definition.operationClass), `${name}: unknown class`);

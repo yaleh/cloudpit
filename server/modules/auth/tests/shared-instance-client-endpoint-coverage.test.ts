@@ -118,7 +118,7 @@ const DENY_BACKLOG = [
   'DELETE /api/scheduled-messages/:param', 'DELETE /api/voice/data', 'GET /api/maintenance/projects/jobs/:param',
   'GET /api/maintenance/projects/summary', 'GET /api/plugins/:param/rpc/:param', 'GET /api/providers/model-env-status', 'GET /api/taskmaster/prd/:param',
   'GET /api/taskmaster/prd/:param/:param', 'GET /api/voice-realtime/speaker-model', 'GET /api/voice/capture',
-  'GET /api/voice/client-assets', 'PATCH /api/voice/data/:param', 'POST /api/assets/files',
+  'GET /api/voice/client-assets', 'PATCH /api/voice/data/:param',
   'POST /api/maintenance/projects/jobs', 'POST /api/maintenance/projects/jobs/:param/cancel', 'POST /api/maintenance/projects/preview',
   'POST /api/notices/:param/dismiss', 'POST /api/scheduled-messages', 'POST /api/taskmaster/prd/:param',
   'POST /api/voice-realtime/speaker-model/download', 'POST /api/voice/capture/raw', 'POST /api/voice/transcribe',

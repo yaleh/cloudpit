@@ -126,7 +126,6 @@ export type OperationEntry = {
   readonly capability: Capability;
   readonly surface: Surface;
 };
-
 /** Writer operations: the project/session/message surface the single-user app already has. */
 export const WRITER_OPERATIONS = {
   'projects.create': { capability: 'project.write', surface: 'rest' },
@@ -153,6 +152,7 @@ export const WRITER_OPERATIONS = {
   'replySuggestions.event': { capability: 'message.write', surface: 'rest' },
   'drafts.write': { capability: 'message.write', surface: 'rest' }, // caller's own draft
   'cockpit.cards.act': { capability: 'message.write', surface: 'rest' }, // dismiss/resend
+  'attachments.upload': { capability: 'message.write', surface: 'rest' }, // composer file upload
 } as const satisfies Readonly<Record<string, OperationEntry>>;
 /** Owner operations: account creation, role changes, disabling and revocation. */
 export const OWNER_OPERATIONS = {
