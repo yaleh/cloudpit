@@ -48,10 +48,8 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 
 ## Blocker
 
-**2026-12-21T10:37:06.205Z — worker 未落地（exited-not-landed）**
+**2026-12-21T10:47:59.076Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
-CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
-Automatic merge failed; fix conflicts and then commit the result.
+- 未落地原因：step=suite: not ok - server/modules/auth/tests/shared-instance-default-rollback.test.ts:   AssertionError [ERR_ASSERTION]: human-supplied production rollout evidence absent: docs/evidence/shared-instance-default-migration/rollout-exercise.json has productionRollout: null; the maintenance-window record (backup, build, restart, Owner/Writer/Reader, WebSocket, MCP, OAuth consent, Settings)
 - run_id：wk-prod-anchor
-- session_id：d14f4f09-0457-4026-93c9-e44e233c9473
+- session_id：3bf65505-7049-4e73-bdca-ea7b21f437d0
