@@ -70,3 +70,11 @@ The multi-user default is rolled out with a rehearsed, evidenced rollback; an op
 - session_id：fca8765d-f933-4482-87d1-b606de833dcc
 - suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-shared-instance-default-flip-rollout~wk-prod-anchor~1797865588235-2bd1bc.log
 - fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-shared-instance-default-flip-rollout-wk-prod-anchor.log
+
+## Pre-window state (2026-12-21, read-only)
+
+- 待审源码 HEAD：`ed7802996`（lint 已绿）。
+- 生产 `/health`：buildSha `c137fbd5924208e333e83d22b34a36dfc9196a84`，builtAt `2026-12-21T07:32:12.126Z`。生产构建**早于**待审源码，维护窗前必须 `npm run build` 并确认 `dist-server/build-info.json` / `dist/build-info.json` 的 gitSha == 待审 HEAD。
+- 生产进程属主：`kit`（CLI 进程属主 `kai`）；本执行会话读不到其环境。维护窗与重启只能由该属主操作。
+- AC-562 读取的是 `docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `productionRollout`；不要把生产读数写进 `rollback-exercise.json`。
+- 本轮没有重启生产、没有勾 AC、没有改本任务 status。

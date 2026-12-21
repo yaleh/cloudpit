@@ -92,3 +92,11 @@ AC2 不可满足：干净 develop（`b71bef384`；当前 `088329ec` 未改相关
 - 未落地原因：AC 未全勾（checked 3/5，剩余未勾 2）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
 - session_id：3724cc6e-1d77-41ab-9e9a-c4ed63f39ac4
+
+## Recheck (2026-12-21)
+
+阻塞前提已过期，逐项复核：
+
+- 两处 develop 红已由兄弟任务 `gap-shared-instance-ac540-develop-reds`（done）修复：`docs/security/shared-instance-entry-inventory.json` 现有 118 条；`scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `SHIPPING_FILES` 已包含 `src/shared/websocketCredential.ts`。
+- 本任务归因的 docs WIP 已落地并修好：`8887ab093`（发布截图）与 `75608dfee`（修复合并后的 capture pipeline）。当前 `git status --porcelain scripts/docs` 为空，`npx tsc --noEmit -p scripts/tsconfig.json` exit 0，`npm run lint` exit 0（`ed7802996`）。
+- 因此 AC2/AC4 可在干净树重跑：由 driver 在 worktree 跑完整 `node scripts/shared-instance/final-acceptance.mjs`（typecheck → 全量 suite → 三浏览器 E2E），记录 suite tests/pass/fail、E2E passed 与墙钟后再勾选。不得用本段读数代替完整判据。
