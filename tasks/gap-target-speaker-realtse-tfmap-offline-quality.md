@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-realtse-tfmap-offline-quality
 title: REAL-TSE tfmap_context_100 CPU 离线同语料质量评估
-status: ready
+status: done
 labels:
   - gap
 parent: null
