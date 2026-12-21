@@ -32,12 +32,12 @@ AC-173 台账尾 2026-12-21T15:21:53.647Z 记 verdict=fail，reason 逐字为 `P
 
 ## AC
 
-- [ ] AC1 红先（应用修复前的净检出上逐字复现）：`npx playwright test e2e/resident-running-view.spec.ts` 非零退出，stderr 带 `Process from config.webServer was not able to start. Exit code: 1`；该轮 `<dataDir>/server.stderr.log` 带 `SHARED_INSTANCE_SESSION_SECRET_MISSING`，`<dataDir>/test-results/.last-run.json` 的 failedTests 为空。记录 data-dir 与日志路径。
-- [ ] AC2 `playwright.config.ts` 的共享 server `webServer.env` 显式写 `SHARED_INSTANCE: '0'`（字面值，不是省略），并附注释说明 Playwright 的 env 会合到 process.env、省略会继承 ambient 或新默认（与同文件 `RESIDENT_RUN_IS_TURN` 的既有写法同款）；该文件里没有任何读 `process.env` 的 `SHARED_INSTANCE` 赋值。自起服务器的 spec（settings-sidebar-reachability / shared-instance-* / mcp-settings）里的 '1'/'0' 与 secret 逐字不动。
-- [ ] AC3 修复后判据在合并树为绿：`npx playwright test e2e/resident-running-view.spec.ts` exit 0、spec 自报 3 passed（用例与断言逐字未改）；该轮 `<dataDir>/server.stderr.log` 不含 `SHARED_INSTANCE_SESSION_SECRET_MISSING`。
-- [ ] AC4 同族交叉读数：`npx playwright test e2e/resident-status-bar.spec.ts` 亦 exit 0（它同样只用共享对、不自起服务器），证明修的是共享对类而不是这一条 spec。
-- [ ] AC5 静态钉子（假形态必须红）：新增 server 测试（建议 `server/modules/auth/tests/e2e-shared-server-single-user.test.ts`）读取 `playwright.config.ts`，以 `DATABASE_PATH: path.join(dataDir, 'auth.db')` 为锚定位共享 server 的 `webServer` env 块（不要裸 grep `SHARED_INSTANCE`——文件注释里也出现 shared-instance 字样），断言该块把 `SHARED_INSTANCE` 赋为单用户逃生值且不来自 `process.env`；用一份删掉该键的内存副本作假形态，reader 必须报 absent。`scripts/suite-duration-baseline.tsv` 为新测试文件补一行（保持 `quay-test-script` 的 ≥90% 覆盖钉），`npm run typecheck` exit 0。
-- [ ] AC6 变更集不扩面：`git diff --stat` 只命中 Touches 列出的文件；`node scripts/provider-env-isolation-preflight.mjs` exit 0（该 preflight 也读 `playwright.config.ts`）。
+- [x] AC1 红先（应用修复前的净检出上逐字复现）：`npx playwright test e2e/resident-running-view.spec.ts` 非零退出，stderr 带 `Process from config.webServer was not able to start. Exit code: 1`；该轮 `<dataDir>/server.stderr.log` 带 `SHARED_INSTANCE_SESSION_SECRET_MISSING`，`<dataDir>/test-results/.last-run.json` 的 failedTests 为空。记录 data-dir 与日志路径。
+- [x] AC2 `playwright.config.ts` 的共享 server `webServer.env` 显式写 `SHARED_INSTANCE: '0'`（字面值，不是省略），并附注释说明 Playwright 的 env 会合到 process.env、省略会继承 ambient 或新默认（与同文件 `RESIDENT_RUN_IS_TURN` 的既有写法同款）；该文件里没有任何读 `process.env` 的 `SHARED_INSTANCE` 赋值。自起服务器的 spec（settings-sidebar-reachability / shared-instance-* / mcp-settings）里的 '1'/'0' 与 secret 逐字不动。
+- [x] AC3 修复后判据在合并树为绿：`npx playwright test e2e/resident-running-view.spec.ts` exit 0、spec 自报 3 passed（用例与断言逐字未改）；该轮 `<dataDir>/server.stderr.log` 不含 `SHARED_INSTANCE_SESSION_SECRET_MISSING`。
+- [x] AC4 同族交叉读数：`npx playwright test e2e/resident-status-bar.spec.ts` 亦 exit 0（它同样只用共享对、不自起服务器），证明修的是共享对类而不是这一条 spec。
+- [x] AC5 静态钉子（假形态必须红）：新增 server 测试（建议 `server/modules/auth/tests/e2e-shared-server-single-user.test.ts`）读取 `playwright.config.ts`，以 `DATABASE_PATH: path.join(dataDir, 'auth.db')` 为锚定位共享 server 的 `webServer` env 块（不要裸 grep `SHARED_INSTANCE`——文件注释里也出现 shared-instance 字样），断言该块把 `SHARED_INSTANCE` 赋为单用户逃生值且不来自 `process.env`；用一份删掉该键的内存副本作假形态，reader 必须报 absent。`scripts/suite-duration-baseline.tsv` 为新测试文件补一行（保持 `quay-test-script` 的 ≥90% 覆盖钉），`npm run typecheck` exit 0。
+- [x] AC6 变更集不扩面：`git diff --stat` 只命中 Touches 列出的文件；`node scripts/provider-env-isolation-preflight.mjs` exit 0（该 preflight 也读 `playwright.config.ts`）。
 
 ## DoD
 
@@ -59,6 +59,16 @@ AC-173 台账尾 2026-12-21T15:21:53.647Z 记 verdict=fail，reason 逐字为 `P
 - 代码/历史：f1b3e67b4 改 `server/modules/auth/shared-instance/mode.ts` 默认；`playwright.config.ts` 的 `webServer.env`（SERVER_PORT/DATABASE_PATH/HOME/... 起）无 `SHARED_INSTANCE` 键。
 - 本机 E2E 产物：/data/home/yale/.cache/quay-e2e-tmp/quay-e2e-{ueKkym,D0QLaH,gqAgDR,T9hOCm}/server.stderr.log。
 
+### 执行读数（worker, 2026-12-21）
+
+- AC1（修复前净检出，`task/gap-ac173…` 分支未改）：`npx playwright test e2e/resident-running-view.spec.ts` → exit 1，stderr 逐字 `Error: Process from config.webServer was not able to start. Exit code: 1`；data-dir `/home/yale/.cache/quay-e2e-tmp/quay-e2e-EFdchj`，`server.stderr.log` 尾部 `code: 'SHARED_INSTANCE_SESSION_SECRET_MISSING'`（`resolveSharedInstanceSessionSecret ← createSharedInstanceServices ← mountSharedInstanceRestGate ← mountHttpRoutes ← server/main.ts`），`test-results/.last-run.json` = `{"status":"failed","failedTests":[]}`。
+- AC2：`playwright.config.ts:4719` 写入字面量 `SHARED_INSTANCE: '0'`；文件内 `SHARED_INSTANCE:` 赋值只有这一处，其余三处均为注释（`SHARED_INSTANCE=1` 自起臂说明）。无 `process.env.SHARED_INSTANCE` 读取。
+- AC3：修复后（修复提交树）`npx playwright test e2e/resident-running-view.spec.ts` → exit 0，`3 passed (38.8s)`；data-dir `/home/yale/.cache/quay-e2e-tmp/quay-e2e-QFfu6X`，`server.stderr.log`（4285 bytes）不含 `SHARED_INSTANCE_SESSION_SECRET_MISSING`，`.last-run.json` = `{"status":"passed","failedTests":[]}`。**并入 develop 后在合并树上复跑同一命令 → exit 0，`3 passed (37.6s)`；data-dir `/home/yale/.cache/quay-e2e-tmp/quay-e2e-YdpL2l`，`server.stderr.log` 同样不含该 code，`.last-run.json` = passed。** spec 与断言未改。
+- AC4：`npx playwright test e2e/resident-status-bar.spec.ts` → exit 0，`4 passed (34.3s)`；data-dir `/home/yale/.cache/quay-e2e-tmp/quay-e2e-p7r2CL`。
+- AC5：新测试 `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/e2e-shared-server-single-user.test.ts` → exit 0，3/3 pass（锚定 reader 1 条 + 删键假形态 1 条 + 全文件无 process.env 读取 1 条），wall 2573ms（tsx startup included），`scripts/suite-duration-baseline.tsv` 已补 `2573<TAB>server/modules/auth/tests/e2e-shared-server-single-user.test.ts`；`npm run typecheck` exit 0（含 pretypecheck tree-hygiene-clean）；`npx oxlint` 三文件 exit 0。
+- AC6：`git diff --stat` = playwright.config.ts (+15) / scripts/suite-duration-baseline.tsv (+5) / 新测试文件（commit 后计入），均在 Touches；`node scripts/provider-env-isolation-preflight.mjs` → `PASS`，exit 0。
+- fan-in 前置读数：`registry-bare-filename-scan --check` exit 1，报 `known-sample supervisor-bus-identity.sh not found … (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`——这是本仓（非 quay 源码树）的既有 canary 缺失，develop 净检出同样红，机械 fan-in 记 `not-applicable`，未造 carrier 文件。`anti-drift-touches-check` → OK（4 actual files，均在 Touches）。`worker-driver --verify-run` → `no-scoped-command-declared`（not-evaluated），fan-in 直达全量 suite。
+
 ## ADR-007 dark axis
 
-该轴仍暗，理由：本任务只改 e2e 工装的环境声明与一个静态测试，不新增生产模块/包/跨目录依赖边，不运行 ArchGuard 图分析。
+该轴仍暗,理由:本任务只改 e2e 工装的环境声明与一个静态测试，不新增生产模块/包/跨目录依赖边，不运行 ArchGuard 图分析，L_D/L_G 无本任务产生的读数。
