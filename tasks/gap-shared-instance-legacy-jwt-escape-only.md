@@ -42,10 +42,11 @@ In multi-user mode the only authentication surfaces are the shared-instance cook
 - AC3/AC5: `server/modules/auth/tests/shared-instance-single-user.test.ts` 3/3 pass (now also asserts `/api/shared-instance/login|session` = 404); `server/modules/auth/tests/shared-instance-rest.test.ts` 27/27 pass (now asserts `/api/auth/*` stays a public handover and answers 404 when unmounted).
 - AC4: `QUAY_SERVER_SUITE_PRINT_ENV=1 bash scripts/server-suite.sh` reports `SHARED_INSTANCE` in the runner env; `e2e/mcp-settings.spec.ts` 2/2 pass; `e2e/shared-instance-multi-browser.spec.ts -g "single-user settings"` 1/1 pass. The shared three-browser arm has a PRE-EXISTING red on develop at `writer GET /api/browser-use/settings` (inventory returns `metadata.read` per `shared-instance-rest.test.ts:855`, while the e2e expects 403) — untouched by this task.
 - `tsc --noEmit -p server/tsconfig.json` exits 0; `node --test scripts/acceptance-instance.test.mjs` 19/19 pass.
+- Bare-filename scan: `--check` exits 1 on this non-quay tree with `known-sample supervisor-bus-identity.sh not found (carrier plugin/scripts/quay-deliver.ts absent)`; the substantive `--scan` reads `0 script(s) referenced by bare filename in 206 carrier(s) (universe 1)`, and `plugin/scripts/registry-bare-filename-scan.ts` is absent, so the mechanical fan-in records it not-applicable (shared lesson 2026-12-18). No carrier was fabricated.
 
 ## ADR-007 dark-axis
 
-L_D/L_G 该轴仍暗,理由:本任务只把 legacy JWT 路由改成按模式挂载、钉住套件/脚本的显式 SHARED_INSTANCE，并新增一条授权挂载判据；未新增或删除生产模块依赖边，architecture-ratchet 与 server-import-cycle-budget 读数不变，无新的 L_D/L_G 读数。
+该轴仍暗,理由:本任务只把 legacy JWT 路由改成按模式挂载、钉住套件/脚本的显式 SHARED_INSTANCE，并新增一条授权挂载判据；未新增或删除生产模块依赖边，architecture-ratchet 与 server-import-cycle-budget 读数不变，无新的 L_D/L_G 读数。
 
 ## Touches
 
