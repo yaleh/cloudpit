@@ -2,7 +2,7 @@
 id: gap-shared-instance-explicit-session-secret
 title: "Shared-instance: require an explicit SHARED_INSTANCE_SESSION_SECRET and
   remove the JWT_SECRET fallback"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
