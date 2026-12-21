@@ -1,0 +1,45 @@
+---
+id: gap-shared-instance-explicit-session-secret
+title: "Shared-instance: require an explicit SHARED_INSTANCE_SESSION_SECRET and
+  remove the JWT_SECRET fallback"
+status: todo
+labels:
+  - gap
+  - shared-instance
+  - security
+  - auth
+  - config
+parent: null
+children: []
+extra:
+  schema: execution
+---
+## Proposal
+
+server/modules/auth/shared-instance-rest-wiring.ts currently builds the session secret with `process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET`. ADR-008 §3 requires the shared-instance cookie/browser-session key to come from an explicit SHARED_INSTANCE_SESSION_SECRET and forbids falling back to the legacy JWT key, so that turning multi-user off and rotating the multi-user key cannot drag each other, and a leaked JWT secret cannot weaken shared sessions. Remove the fallback. When shared-instance mode is enabled and the secret is missing or empty, fail closed at composition/boot with a stable error code and a remediation hint (`openssl rand -hex 32` plus how to set it). Do not start listening. Single-user escape hatch (SHARED_INSTANCE=0) stays unchanged. Update .env.example and the shared-instance security/operations/configuration docs, and make every shared-instance test set the secret explicitly.
+
+## AC
+
+- [ ] AC1 Code reading/grep: the shared session-secret path reads only SHARED_INSTANCE_SESSION_SECRET; no `JWT_SECRET` fallback remains in shared-instance-rest-wiring.ts or the shared session composition.
+- [ ] AC2 Real boot: SHARED_INSTANCE=1 with the secret missing or empty exits non-zero, stderr names SHARED_INSTANCE_SESSION_SECRET and the generation hint, and the port is not listening.
+- [ ] AC3 SHARED_INSTANCE=1 + explicit secret + provisioned Owner: GET /health = 200, GET /api/shared-instance/session = 401 without a cookie, POST /api/shared-instance/login = 200 with the Owner credentials.
+- [ ] AC4 SHARED_INSTANCE=0: legacy JWT auth behavior unchanged; the shared routes answer 404.
+- [ ] AC5 `npm run test:server`, `npm run typecheck`, `npm run lint` exit 0 after the shared tests set the secret; .env.example and docs/security/shared-instance.md, docs/operations/shared-instance.md and docs/reference/configuration.md are updated; no production restart.
+
+## DoD
+
+An operator cannot run multi-user on the legacy JWT key, and a missing SHARED_INSTANCE_SESSION_SECRET is a clear fail-closed startup error with the exact remedy. The single-user escape hatch keeps its existing auth behavior.
+
+## Touches
+
+- tasks/gap-shared-instance-explicit-session-secret.md
+- server/modules/auth/shared-instance-rest-wiring.ts
+- server/modules/auth/tests/shared-instance-rest.test.ts
+- server/modules/auth/tests/shared-instance-writer.test.ts
+- server/modules/auth/tests/shared-instance-reader.test.ts
+- server/modules/auth/tests/shared-instance-browser-session.test.ts
+- server/modules/auth/tests/shared-instance-concurrency.test.ts
+- .env.example
+- docs/security/shared-instance.md
+- docs/operations/shared-instance.md
+- docs/reference/configuration.md
