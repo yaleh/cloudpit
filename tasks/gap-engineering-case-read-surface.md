@@ -17,20 +17,26 @@ GOAL-073 的 case index 目前只有库与 benchmark，没有任何公开读面�
 
 ## AC
 
-- [ ] `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-engineering-case-search.test.ts` exits 0 and proves every declared filter, provenance/evidence readback, fail-closed verification on read-error sources, stable ordering, and INVALID_ARGUMENT on bad mode/kind/status/limit.
-- [ ] `node scripts/verify-engineering-case-mcp-inventory.mjs --check` exits 0 and proves the tool is classified as `mcp.tool.read` (Reader and Writer allowed), an unclassified synthetic tool is refused before any handler runs, and the tool's output validates against its declared outputSchema.
+- [x] `npx tsx --tsconfig server/tsconfig.json --test server/modules/mcp-gateway/tests/mcp-engineering-case-search.test.ts` exits 0 and proves every declared filter, provenance/evidence readback, fail-closed verification on read-error sources, stable ordering, and INVALID_ARGUMENT on bad mode/kind/status/limit.
+- [x] `node scripts/verify-engineering-case-mcp-inventory.mjs --check` exits 0 and proves the tool is classified as `mcp.tool.read` (Reader and Writer allowed), an unclassified synthetic tool is refused before any handler runs, and the tool's output validates against its declared outputSchema.
 
 ## DoD
 
 A real MCP gateway request over an ingested fixture returns cases with source and evidence references and current availability, and the same request under a Reader and a Writer principal is allowed while an unclassified entry is refused; the tool is read-only and stores no transcript content.
 
+该轴仍暗,理由:本任务只在既有 mcp-gateway 读工具包内新增一个叶子模块与其注册/分类行，未改包边界、依赖方向或公开 L_D/L_G 子包读数，无数字读数可记。
+
 ## Touches
 
 - server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts (new)
-- server/modules/mcp-gateway/tools/read/mcp-read-tools-registry.ts
+- server/modules/mcp-gateway/mcp-read-tools-registry.ts
+- server/modules/mcp-gateway/mcp-tool-annotations.ts
+- server/modules/mcp-gateway/mcp-tool-error-codes.ts
 - server/modules/mcp-gateway/index.ts
 - server/modules/observation/index.ts
 - server/modules/auth/shared-instance/contract.ts
 - server/modules/mcp-gateway/tests/mcp-engineering-case-search.test.ts (new)
+- server/modules/mcp-gateway/tests/mcp-tool-annotations.test.ts
+- server/modules/mcp-gateway/tests/mcp-error-vocabulary.test.ts
 - scripts/verify-engineering-case-mcp-inventory.mjs (new)
 - tasks/gap-engineering-case-read-surface.md
