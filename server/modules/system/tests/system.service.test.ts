@@ -4,7 +4,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createSystemUpdateService, readBuildInfo } from '../system.service.js';
+import {
+  ALLOW_SCRIPTS_FLAG,
+  NATIVE_MODULE_VERIFICATION_FAILED,
+  buildNpmInstallCommand,
+  createSystemUpdateService,
+  nativeModuleSmokeCommand,
+  parseNpmVersion,
+  readBuildInfo,
+  supportsAllowScripts,
+} from '../system.service.js';
 
 // Each case needs a real filesystem tree; a fresh temp root keeps the record location
 // (`<appRoot>/dist-server/build-info.json`) unambiguous and leaves the repository untouched.
@@ -59,25 +68,160 @@ test('git installations update from the application root', async () => {
   });
 });
 
-test('global npm installations update from the user home directory', async () => {
+test('global npm installations probe npm, then install and verify native modules from the user home directory', async () => {
   const calls: unknown[][] = [];
   const dependencies = createDependencies({
     installMode: 'npm',
     runShellCommand: async (command, workingDirectory, environment) => {
       calls.push([command, workingDirectory, environment]);
-      return { exitCode: 0, output: '', errorOutput: '' };
+      if (command === 'npm --version') {
+        return { exitCode: 0, output: '11.19.0\n', errorOutput: '' };
+      }
+      if (command.startsWith('npm install -g')) {
+        return { exitCode: 0, output: '', errorOutput: '' };
+      }
+      return { exitCode: 0, output: 'native modules ok', errorOutput: '' };
     },
   });
   const service = createSystemUpdateService(dependencies);
 
   const result = await service.updateSystem();
 
-  assert.deepEqual(calls, [[
+  assert.deepEqual(calls, [
+    ['npm --version', '/home/cloudcli', dependencies.environment],
+    [
+      'npm install -g @yalehwang/cloudpit@latest --allow-scripts=node-pty,better-sqlite3,bcrypt',
+      '/home/cloudcli',
+      dependencies.environment,
+    ],
+    [nativeModuleSmokeCommand(), '/home/cloudcli', dependencies.environment],
+  ]);
+  assert.deepEqual(result, {
+    success: true,
+    output: 'Update completed successfully',
+    message: 'Update completed. Please restart the server to apply changes.',
+  });
+});
+
+test('npm older than 11.5 keeps the original global install command', async () => {
+  const commands: string[] = [];
+  const dependencies = createDependencies({
+    installMode: 'npm',
+    runShellCommand: async (command) => {
+      commands.push(command);
+      if (command === 'npm --version') {
+        return { exitCode: 0, output: '10.9.2', errorOutput: '' };
+      }
+      return { exitCode: 0, output: '', errorOutput: '' };
+    },
+  });
+
+  await createSystemUpdateService(dependencies).updateSystem();
+
+  assert.deepEqual(commands, [
+    'npm --version',
     'npm install -g @yalehwang/cloudpit@latest',
-    '/home/cloudcli',
-    dependencies.environment,
-  ]]);
-  assert.equal(result.output, 'Update completed successfully');
+    nativeModuleSmokeCommand(),
+  ]);
+});
+
+test('an unreadable npm version falls back to the original global install command', async () => {
+  const commands: string[] = [];
+  const dependencies = createDependencies({
+    installMode: 'npm',
+    runShellCommand: async (command) => {
+      commands.push(command);
+      if (command === 'npm --version') {
+        return { exitCode: 1, output: '', errorOutput: 'npm: failed' };
+      }
+      return { exitCode: 0, output: '', errorOutput: '' };
+    },
+  });
+
+  const result = await createSystemUpdateService(dependencies).updateSystem();
+
+  assert.equal(commands[1], 'npm install -g @yalehwang/cloudpit@latest');
+  assert.equal(result.success, true);
+});
+
+test('a skipped native addon build returns a named failure instead of silent success', async () => {
+  const dependencies = createDependencies({
+    installMode: 'npm',
+    runShellCommand: async (command) => {
+      if (command === 'npm --version') {
+        return { exitCode: 0, output: '11.19.0', errorOutput: '' };
+      }
+      if (command.startsWith('npm install -g')) {
+        return { exitCode: 0, output: 'installed', errorOutput: '' };
+      }
+      return { exitCode: 1, output: '', errorOutput: "Error: Cannot find module 'better-sqlite3'" };
+    },
+  });
+
+  const result = await createSystemUpdateService(dependencies).updateSystem();
+
+  if (result.success) {
+    assert.fail('a failed native module smoke must not report success');
+  }
+  assert.equal(result.errorCode, NATIVE_MODULE_VERIFICATION_FAILED);
+  assert.match(result.error, /Native module verification failed/);
+  assert.equal(result.output, 'installed');
+  assert.match(result.errorOutput, /better-sqlite3/);
+});
+
+test('native modules that load after the install return success', async () => {
+  const dependencies = createDependencies({
+    installMode: 'npm',
+    runShellCommand: async (command) => {
+      if (command === 'npm --version') {
+        return { exitCode: 0, output: '11.19.0', errorOutput: '' };
+      }
+      if (command.startsWith('npm install -g')) {
+        return { exitCode: 0, output: 'installed', errorOutput: '' };
+      }
+      return { exitCode: 0, output: 'native modules ok', errorOutput: '' };
+    },
+  });
+
+  const result = await createSystemUpdateService(dependencies).updateSystem();
+
+  assert.deepEqual(result, {
+    success: true,
+    output: 'installed',
+    message: 'Update completed. Please restart the server to apply changes.',
+  });
+});
+
+test('buildNpmInstallCommand adds --allow-scripts only for npm 11.5 and newer', () => {
+  const base = 'npm install -g @yalehwang/cloudpit@latest';
+  assert.equal(buildNpmInstallCommand(null), base);
+  assert.equal(buildNpmInstallCommand({ major: 11, minor: 4 }), base);
+  assert.equal(buildNpmInstallCommand({ major: 10, minor: 9 }), base);
+  assert.equal(buildNpmInstallCommand({ major: 11, minor: 5 }), `${base} ${ALLOW_SCRIPTS_FLAG}`);
+  assert.equal(buildNpmInstallCommand({ major: 12, minor: 0 }), `${base} ${ALLOW_SCRIPTS_FLAG}`);
+});
+
+test('parseNpmVersion accepts dotted versions and rejects anything else', () => {
+  assert.deepEqual(parseNpmVersion('11.19.0\n'), { major: 11, minor: 19 });
+  assert.deepEqual(parseNpmVersion('10.9.2'), { major: 10, minor: 9 });
+  assert.equal(parseNpmVersion('v11.5.0'), null);
+  assert.equal(parseNpmVersion('not a version'), null);
+  assert.equal(parseNpmVersion(''), null);
+});
+
+test('supportsAllowScripts gates on npm 11.5', () => {
+  assert.equal(supportsAllowScripts(null), false);
+  assert.equal(supportsAllowScripts({ major: 11, minor: 4 }), false);
+  assert.equal(supportsAllowScripts({ major: 11, minor: 5 }), true);
+  assert.equal(supportsAllowScripts({ major: 12, minor: 0 }), true);
+});
+
+test('the native module smoke loads every native addon from the global npm root', () => {
+  const command = nativeModuleSmokeCommand();
+  assert.match(command, /npm root -g/);
+  for (const name of ['node-pty', 'better-sqlite3', 'bcrypt']) {
+    assert.ok(command.includes(`'${name}'`), `smoke command names ${name}`);
+  }
 });
 
 test('platform installations use the platform workflow regardless of install mode', async () => {
