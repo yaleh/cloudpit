@@ -1,7 +1,7 @@
 ---
 id: gap-release-acceptance-settings-extra-and-stop
 title: 隔离实例 start 支持 --settings-extra，stop 容忍同 unit 重启
-status: todo
+status: ready
 labels:
   - gap
   - defect
