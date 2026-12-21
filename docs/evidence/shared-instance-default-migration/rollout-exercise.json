@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "gap-shared-instance-default-rollback-criterion",
+  "artifact": "isolated two-boot rollout/rollback exercise for the multi-user default and the SHARED_INSTANCE=0 escape hatch",
+  "method": "real server (tsx server/index.ts) over a throwaway SQLite database provisioned with owner/writer/reader; npm run build first (both build-info fingerprints recorded); two boots (SHARED_INSTANCE=1 then SHARED_INSTANCE=0) on the same database with the client bundle absent so the shipped SPA dev-redirect branch is observable; a third escape-hatch probe with the built bundle is recorded separately; stopped by SIGKILL so the backup keeps auth.db + auth.db-wal + auth.db-shm",
+  "executedAt": "2026-12-21T10:27:10.205Z",
+  "source": {
+    "headSha": "6b2ce3ef5004818aa57c6ed03eac0caaaa70bb45",
+    "treeSha": "119502d99ef4e19b6de82d3b4f926fa04da83cb6"
+  },
+  "build": {
+    "serverBuildInfoGitSha": "6b2ce3ef5004818aa57c6ed03eac0caaaa70bb45",
+    "clientBuildInfoGitSha": "6b2ce3ef5004818aa57c6ed03eac0caaaa70bb45",
+    "serverBuiltAt": "2026-12-21T10:22:55.739Z",
+    "clientBuiltAt": "2026-12-21T10:22:28.189Z"
+  },
+  "backup": {
+    "files": {
+      "auth.db": {
+        "sha256": "6660ab863b6243a21b37ec1be4b0d5eabe89bfb99f03dd697c0a7e1c039f10ba",
+        "bytes": 499712
+      },
+      "auth.db-wal": {
+        "sha256": "647400cb6c9811b35bbfd05f1d5f66bacfc068835ce527cec614a707a7aac37c",
+        "bytes": 32992
+      },
+      "auth.db-shm": {
+        "sha256": "55a9554ecfa604cb6a3d494ffc04ce1e1b470c0f5102b28739d58595fcc61d42",
+        "bytes": 32768
+      }
+    },
+    "verified": {
+      "integrityCheck": "ok",
+      "usersRows": 3
+    }
+  },
+  "boots": {
+    "multiUser": {
+      "SHARED_INSTANCE": "1",
+      "port": 10071,
+      "healthStatus": 200,
+      "sharedInstanceSessionStatus": 401,
+      "sharedInstanceLoginPostStatus": 401,
+      "authStatusStatus": 200,
+      "ownerLoginStatus": 200,
+      "ownerAccountsStatus": 200
+    },
+    "singleUserEscapeHatch": {
+      "SHARED_INSTANCE": "0",
+      "port": 23245,
+      "healthStatus": 200,
+      "sharedInstanceSessionStatus": 302,
+      "sharedInstanceLoginPostStatus": 404,
+      "authStatusStatus": 200,
+      "sharedInstanceSessionLocation": "http://localhost:23245"
+    }
+  },
+  "builtClientShape": {
+    "SHARED_INSTANCE": "0",
+    "port": 2039,
+    "healthStatus": 200,
+    "sharedInstanceSessionStatus": 200,
+    "sharedInstanceSessionLocation": null
+  },
+  "productionRollout": null,
+  "notes": [
+    "The two arms boot the source at source.headSha with the client bundle absent (development deployment shape): an unmatched GET then uses the shipped SPA dev-redirect branch, which is the 302 AC-562 records. builtClientShape is the same escape-hatch boot WITH the built bundle, where the SPA answers index.html (200) — disclosed, not hidden; the mount discriminator is the POST 404 either way.",
+    "productionRollout is null because the production maintenance window is human-operated; until a human writes that record the default criterion run exits non-zero.",
+    "recorded ports are the ephemeral loopback ports of this exercise; each arm is a distinct process."
+  ]
+}
