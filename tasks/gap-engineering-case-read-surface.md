@@ -40,3 +40,11 @@ A real MCP gateway request over an ingested fixture returns cases with source an
 - server/modules/mcp-gateway/tests/mcp-error-vocabulary.test.ts
 - scripts/verify-engineering-case-mcp-inventory.mjs (new)
 - tasks/gap-engineering-case-read-surface.md
+
+## Blocker
+
+**2026-12-21T05:20:21.882Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/shared/tests/architecture-ratchet-pin-freshness.test.ts:   AssertionError [ERR_ASSERTION]: ratchet-freshness: lineBudget <total> pin=312780 measured=312790 — 实测高于 pin（回归已发生） [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
+- run_id：wk-prod-anchor
+- session_id：6e26d43e-de0e-4342-81e4-e78acc085921
