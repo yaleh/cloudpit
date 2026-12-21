@@ -1,6 +1,8 @@
 CloudCLI UI
 Copyright 2025-2026 Siteboon AI B.V. and contributors
 
+CloudCLI UI (https://github.com/siteboon/claudecodeui) is the upstream project this fork derives from.
+
 This software is licensed under the GNU Affero General Public License v3.0
 or later (AGPL-3.0-or-later). See the LICENSE file for the full license text,
 including additional terms under Section 7.
