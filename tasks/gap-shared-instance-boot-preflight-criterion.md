@@ -2,7 +2,7 @@
 id: gap-shared-instance-boot-preflight-criterion
 title: "Shared-instance: joint boot-preflight criterion — explicit secret and
   active-Owner arms in one boot test"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
