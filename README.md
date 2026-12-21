@@ -17,16 +17,17 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
-    <img src="docs/screenshots/chat-hero.png" alt="A Cloudpit conversation with thinking rows, tool rows and the composer" width="1200">
+    <img src="docs/screenshots/chat-hero.png" alt="A live CodeBuddy conversation with frequent-input chips and the composer" width="1200">
   </picture>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/mobile-chat.png" alt="The same conversation on a phone" width="260">
+  <img src="docs/screenshots/mobile-chat.png" alt="An isolated demo conversation on a phone" width="260">
 </p>
 
-Every image on this page and in the guides comes from a running isolated demo instance. The full
-set, with the route and theme each capture was taken in, is in the
+The screenshot set mixes repeatable demo captures with read-only captures from the running app.
+Live images use real project and session names; no credential or token is included. Each image's
+origin, build and capture state are listed in the
 [screenshot gallery](docs/user/screenshots.md).
 
 ## Why Cloudpit
@@ -96,8 +97,8 @@ the [Providers reference](docs/reference/providers.md) keeps the stable copy.
 
 | Area | What you get | Guide |
 | --- | --- | --- |
-| Chat and composer | Streaming transcripts with thinking and tool rows, attachments, reply suggestions and a permission-aware composer | [Chat and composer](docs/user/chat-and-composer.md) |
-| Resident sessions | One long-lived agent process per session, with a status bar and idle ceiling | [Resident sessions](docs/user/resident-sessions.md) |
+| Chat and composer | Streaming transcripts, per-session input outline, browser-local frequent inputs, draft polish and permission-aware sending | [Chat and composer](docs/user/chat-and-composer.md) |
+| Resident sessions | A persistent agent process between turns, with live/idle/exited status, a process dock and a configurable idle ceiling | [Resident sessions](docs/user/resident-sessions.md) |
 | Voice | Dictation through a configurable recogniser, including the realtime capture path | [Voice](docs/user/voice.md) |
 | Files and source control | Project tree, code editor, git status, branches, history and worktrees | [Workspace tabs](docs/user/workspace-tabs.md) |
 | Browser | Agent-driven browser sessions with a live view and controls | [Workspace tabs](docs/user/workspace-tabs.md) |
@@ -105,7 +106,7 @@ the [Providers reference](docs/reference/providers.md) keeps the stable copy.
 | Plugins | Third-party tabs, backend services and integrations | [Settings and diagnostics](docs/user/settings-and-diagnostics.md) |
 | Inference | One shared endpoint and two fixed profiles for the LLM-backed features that are not coding sessions | [Providers and models](docs/user/providers-and-models.md) |
 | Cockpit | The fleet-level attention view for running work | [Cockpit](docs/user/cockpit.md) |
-| Quay | A project's task board and the states work moves through | [Quay](docs/user/quay.md) |
+| Quay | Task evidence, driver state, overlapping worker runs and test history on a time-scaled timeline | [Quay](docs/user/quay.md) |
 | Architecture | A file and entity graph for the session | [Architecture](docs/user/architecture.md) |
 | Diagnostics | Feature health, logs and recent failures | [Settings and diagnostics](docs/user/settings-and-diagnostics.md) |
 
