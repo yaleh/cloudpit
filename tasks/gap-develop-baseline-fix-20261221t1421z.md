@@ -30,8 +30,7 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-21T14:21:0
 
 ## Touches
 - tasks/gap-develop-baseline-fix-20261221t1421z.md
-- lint
-- static/lint
+- server/modules/cockpit/tests/cockpit-knowledge-decision-handoff.test.ts
 
 ## AC（draft）
 - [ ] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
