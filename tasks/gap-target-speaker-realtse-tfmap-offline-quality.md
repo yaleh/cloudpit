@@ -32,13 +32,13 @@ depends_on:
 
 ## AC
 
-- [ ] AC1：`python3 -I -m unittest discover -s experiments/voice-tse-realtse-offline/tests -p test_eval.py -v` exit 0；测试拒收缺失/篡改 manifest、窗口/PCM hash、假输出、错误 backend/model ID、自动 enrollment、私有路径泄漏、网络请求和统计重算不符，并验证配对 user/corpus/SNR 组及资源边界。测试通过不替代真实推理。
-- [ ] AC2：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --prepare --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0；preregistration 固定 manifest SHA、5/20/5 输入身份/hash/原窗口、8/12 分组、实际上游工具和只读基线身份、REAL-TSE 完整 commit、确切 `tfmap_context_100` API/config/checkpoint hashes、发布方 digest/大小（可得时）、依赖与代码/权重/第三方许可证据及评分前资源预算。重复 prepare 只校验或拒绝覆盖；无法确定来源/许可时不得伪报 exit 0 完成准入。
-- [ ] AC3：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --run --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0；由官方 `tfmap_context_100` 对固定 20 mixtures + 显式 references 真实推理产生恰好 20 个独立输出（8 user+12 corpus），记录每样本实际权重加载、API 调用、CPU/线程/耗时及完整 hashes；不能由 mock、旧输出、别的模型或部分样本满足。
-- [ ] AC4：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --require-real-full-run` exit 0；独立验证 20/20 分组、模型/权重/config/输入/参考/输出身份及哈希，重新计算逐项和汇总质量指标，并拒绝 blocked、伪造 provenance、缺项或改写产物。
-- [ ] AC5：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --check-scoring --check-baseline` exit 0；核对与已集成 WeSep、USEF、VoxLock 的同 item/reference/SNR 配对，分别报告 8 user、12 corpus、20 overall、by-SNR；SI-SDRi/raw SNR/retention/projection proxy 可重算，只用预声明 delay、无 oracle/gain-fit；ASR 正确区分 exact-crop GT 与非 GT proxy。
-- [ ] AC6：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --check-execution --check-private --check-readonly` exit 0；真实推理/ASR deny-network、无外传/交互/GPU runtime，CPU 线程≤4，报告至少两次 1-thread 和 4-thread 基准的冷/暖加载与推理资源读数；新私有产物权限为 0700/0600，仓库无本实验媒体/权重，冻结输入及旧实现/报告 hash 前后相同。
-- [ ] AC7：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --check --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0，等价执行 AC4–AC6；README 记载无人值守 prepare/run/check、预算/续跑、模型与许可边界、CPU 读数和结果限制；最终代码上真实全跑并记录每条命令退出码和 run/artifact identities。负质量分可完成，有 blocker/未实跑不可完成。
+- [x] AC1：`python3 -I -m unittest discover -s experiments/voice-tse-realtse-offline/tests -p test_eval.py -v` exit 0；测试拒收缺失/篡改 manifest、窗口/PCM hash、假输出、错误 backend/model ID、自动 enrollment、私有路径泄漏、网络请求和统计重算不符，并验证配对 user/corpus/SNR 组及资源边界。测试通过不替代真实推理。
+- [x] AC2：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --prepare --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0；preregistration 固定 manifest SHA、5/20/5 输入身份/hash/原窗口、8/12 分组、实际上游工具和只读基线身份、REAL-TSE 完整 commit、确切 `tfmap_context_100` API/config/checkpoint hashes、发布方 digest/大小（可得时）、依赖与代码/权重/第三方许可证据及评分前资源预算。重复 prepare 只校验或拒绝覆盖；无法确定来源/许可时不得伪报 exit 0 完成准入。
+- [x] AC3：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --run --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0；由官方 `tfmap_context_100` 对固定 20 mixtures + 显式 references 真实推理产生恰好 20 个独立输出（8 user+12 corpus），记录每样本实际权重加载、API 调用、CPU/线程/耗时及完整 hashes；不能由 mock、旧输出、别的模型或部分样本满足。
+- [x] AC4：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --require-real-full-run` exit 0；独立验证 20/20 分组、模型/权重/config/输入/参考/输出身份及哈希，重新计算逐项和汇总质量指标，并拒绝 blocked、伪造 provenance、缺项或改写产物。
+- [x] AC5：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --check-scoring --check-baseline` exit 0；核对与已集成 WeSep、USEF、VoxLock 的同 item/reference/SNR 配对，分别报告 8 user、12 corpus、20 overall、by-SNR；SI-SDRi/raw SNR/retention/projection proxy 可重算，只用预声明 delay、无 oracle/gain-fit；ASR 正确区分 exact-crop GT 与非 GT proxy。
+- [x] AC6：`python3 -I experiments/voice-tse-realtse-offline/check_eval.py --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1 --check-execution --check-private --check-readonly` exit 0；真实推理/ASR deny-network、无外传/交互/GPU runtime，CPU 线程≤4，报告至少两次 1-thread 和 4-thread 基准的冷/暖加载与推理资源读数；新私有产物权限为 0700/0600，仓库无本实验媒体/权重，冻结输入及旧实现/报告 hash 前后相同。
+- [x] AC7：`python3 -I experiments/voice-tse-realtse-offline/run_eval.py --check --out "$HOME/.local/share/claudecodeui/voice-tse-realtse-offline" --run-id same-corpus-v1` exit 0，等价执行 AC4–AC6；README 记载无人值守 prepare/run/check、预算/续跑、模型与许可边界、CPU 读数和结果限制；最终代码上真实全跑并记录每条命令退出码和 run/artifact identities。负质量分可完成，有 blocker/未实跑不可完成。
 
 ## DoD
 
@@ -55,6 +55,50 @@ depends_on:
 - experiments/voice-tse-realtse-offline/tests/test_eval.py (new)
 - tasks/gap-target-speaker-realtse-tfmap-offline-quality.md
 - ~/.local/share/claudecodeui/voice-tse-realtse-offline/ (new)
+
+## Evidence
+
+实现 commit：`c751eee45`（任务分支 `task/gap-target-speaker-realtse-tfmap-offline-quality`；merge develop already up to date）。私有根：`$HOME/.local/share/claudecodeui/voice-tse-realtse-offline`（dirs 0700 / files 0600），runID `same-corpus-v1`。
+
+验收命令与真实退出码（最终代码，完整实跑）：
+
+- AC1：`python3 -I -m unittest discover -s experiments/voice-tse-realtse-offline/tests -p test_eval.py -v` → exit 0（Ran 15 tests, OK）。
+- AC2：`run_eval.py --prepare ...` → exit 0（manifest e89dff7e…b603b54 verified；5 refs × 48000 samples；sources d9ed77d… / 8f53b64…；bundle 1,048,798,335 B sha 0a7e4405…9ce98；members config 6244ae88… / weights 0447f4ab…）。
+- AC3：`run_eval.py --run ...` → exit 0（20/20：8 user + 12 corpus；wall 83.789 s；每样本 checkpoint 有 load receipt / API / CPU / wall / hashes）。
+- AC4：`check_eval.py --require-real-full-run` → exit 0，failures []。
+- AC5：`check_eval.py --check-scoring --check-baseline` → exit 0，failures []。
+- AC6：`check_eval.py --check-execution --check-private --check-readonly` → exit 0，failures []。
+- AC7：`run_eval.py --check ...` → exit 0，failures []（同时执行 AC4–AC6 全部门）。
+
+Run/artifact identities（sha256）：
+
+- contract.json `345343798f19b2be93be90daa258fe1342be57cc0768f37194c697e1cef22184`
+- preregistration.json `183bc2fcc764c174319b246aed47602035212d107a603eed0111c80b820d16f5`
+- run_manifest.json `a541fd9afe1fc945bfdd1c70b14e13b1154e838e24fb8609bf40bb54f2bb9aa2`
+- summary.json `f6ac410e6a34f7d3a358fcf1ff57223c52f6c439546df1672ce078bb4dd5ae0b`
+- baseline_paired.json `ae59b34e8a3d54da4d453bef11e22a044a470b979f63f4e1730e0ff9beeb76ce`
+- hash_manifest.json `58740e4d6a8d4e06ee6428b5e7642ea85600de2dfa8198b75f09ac3734e8db70`
+- candidates_evidence.json `1d3b8a00634119007591f4dcb4920cc8b60724678e5459f00ef6ddd8760b195a`
+- deps.lock.json `9378fa10a2f37b1b3482c88431454124ebe6852fa59d7d063302e5cdaae6502d`
+
+真实质量读数（SI-SDRi dB；ours modulo baselines，同 sample/item/reference/SNR）：
+
+- overall 20：REAL-TSE 11.171573（min −40.020107 / max 22.012243）；WeSep 15.705190；USEF 0.724296；VoxLock 7.628595。
+- user 8：REAL-TSE 1.688367；WeSep 16.580284；USEF −11.573312；VoxLock −2.724264。
+- corpus 12：REAL-TSE 17.493710；WeSep 15.121795；USEF 8.922702；VoxLock 14.530501。
+- by-SNR（−5/0/+5/+10）：REAL-TSE 16.785455 / 17.332137 / 7.007604 / 3.561096；WeSep 18.685991 / 17.991865 / 13.980526 / 12.162379；USEF 8.638198 / −1.148878 / 4.524001 / −9.116136；VoxLock 6.993031 / 8.529722 / 7.843648 / 7.147981。
+- paired delta（ours−baseline）overall：vs WeSep −4.533617；vs USEF +10.447277；vs VoxLock +3.542978。质量胜负未作准入门槛。
+
+CPU/资源读数（真实 20 条；single model serial；≤4 threads；deny-network self-test blocked）：
+
+- run：wall 83.789 s，mean 1.952 s/clip，load 0.331 s，max RSS 1,125,097,472 B。
+- 1 thread：cold load 0.900562 / 0.348180 s；warm 0.303279 / 0.297990 s；infer [5.162443, 5.126176] / [5.158267, 5.154508] s；max RSS 1,125,097,472 B。
+- 4 threads：cold load 0.337434 / 0.346824 s；warm 0.300732 / 0.291232 s；infer [1.958782, 1.957414] / [1.917819, 1.913779] s；max RSS 1,125,097,472 B。
+- host load/PSI recorded in every benchmark trial and `run_manifest.json`；whole-file RTF 明示非 streaming 保证。
+
+语义与边界：官方 `tfmap_context_100`（`TSE_BSRNN_SPK`，tfmap+context，spkemb/usef/listen 关闭），16 kHz 输入不再重采样，`output_norm=False` 原始输出评分，`delay_samples=0` 预声明，无 gain fit / 峰值归一化；dither=1.0 + 每样本 seed 42 保证可复现。ASR 无 exact same-crop GT，故只报 non-GT clean-ASR text-agreement proxy，旧 full-transcript CER/WER 不作真值。REAL-TSE README 声明 code+weights Apache-2.0，第三方 WeSpeaker 权重仍受上游许可；Drive 无 publisher digest，本地 sha 仅复现 pin。上游 model-compare 的 evaluator/run 只读复用并逐项核验 hash。
+
+环境读法（非本任务引入）：`registry-bare-filename-scan.js --check --root <worktree>` exit 1，报 `known-sample supervisor-bus-identity.sh not found ... carrier plugin/scripts/quay-deliver.ts`；该 canary carrier 在 claudecodeui 不存在（develop 基线同样复现），属环境性 not-applicable，未造 carrier、未改 Touches。`anti-drift-touches-check --task … --worktree … --merge-target develop` → exit 0（7 actual files，全部在 Touches）。
 
 ## ADR-007 dark-axis record
 
