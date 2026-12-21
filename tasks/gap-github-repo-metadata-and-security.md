@@ -1,7 +1,7 @@
 ---
 id: gap-github-repo-metadata-and-security
 title: GitHub P1：About description/website/topics、社交预览、SECURITY.md 与 Dependabot
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
