@@ -32,6 +32,8 @@ import type { NextFunction, Request as ExpressRequest, Response as ExpressRespon
 
 process.env.NODE_ENV = 'test';
 process.env.SHARED_INSTANCE = '1';
+// The multi-user composition requires an explicit session secret (no JWT fallback).
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'shared-instance-rest-criterion-secret';
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-rest-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'rest.db');
 
@@ -39,7 +41,12 @@ const { closeConnection, initializeDatabase } = await import('@/modules/database
 await initializeDatabase();
 
 const { AppError } = await import('@/shared/utils.js');
-const { mountSharedInstanceRestGate } = await import('../shared-instance-rest-wiring.js');
+const {
+  SHARED_INSTANCE_SESSION_SECRET_MISSING,
+  createSharedInstanceServices,
+  mountSharedInstanceRestGate,
+  resolveSharedInstanceSessionSecret,
+} = await import('../shared-instance-rest-wiring.js');
 const { REST_ROUTE_RULES, findUninventoriedMounts, matchRestRoute } = await import('../shared-instance/rest-inventory.js');
 const { resolveOperation } = await import('../shared-instance/contract.js');
 const { authorize } = await import('../shared-instance/gate.js');
@@ -1157,6 +1164,42 @@ test('single-user mode mounts no gate', async () => {
   } finally {
     if (previous === undefined) delete process.env.SHARED_INSTANCE;
     else process.env.SHARED_INSTANCE = previous;
+  }
+});
+
+test('the shared session secret is explicit: a missing or whitespace-only value refuses to compose, naming both preconditions', () => {
+  const previous = process.env.SHARED_INSTANCE_SESSION_SECRET;
+  try {
+    assert.equal(
+      resolveSharedInstanceSessionSecret(),
+      'shared-instance-rest-criterion-secret',
+      'the configured secret is returned verbatim',
+    );
+
+    const assertRefusal = (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.equal(
+        (error as { code?: string }).code,
+        SHARED_INSTANCE_SESSION_SECRET_MISSING,
+        'the refusal carries the stable code',
+      );
+      assert.ok(message.includes(SHARED_INSTANCE_SESSION_SECRET_MISSING), `message names the code: ${message}`);
+      assert.match(message, /openssl rand -hex 32/, 'the refusal must give the generation hint');
+      assert.ok(
+        message.includes('node scripts/shared-instance/provision-accounts.mjs'),
+        'the refusal must name the Owner-provisioning command too',
+      );
+      return true;
+    };
+
+    delete process.env.SHARED_INSTANCE_SESSION_SECRET;
+    assert.throws(() => createSharedInstanceServices(), assertRefusal, 'a missing secret must fail closed');
+
+    process.env.SHARED_INSTANCE_SESSION_SECRET = '   ';
+    assert.throws(() => createSharedInstanceServices(), assertRefusal, 'a whitespace-only secret must fail closed');
+  } finally {
+    if (previous === undefined) delete process.env.SHARED_INSTANCE_SESSION_SECRET;
+    else process.env.SHARED_INSTANCE_SESSION_SECRET = previous;
   }
 });
 

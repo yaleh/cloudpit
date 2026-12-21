@@ -1103,3 +1103,8 @@
 # (gap-shared-instance-default-rollback-criterion, added 2026-12-21: a new criterion file; no green ledger round
 # contains it yet). 1 ms keeps it out of the top-8 slowest probe.
 1	server/modules/auth/tests/shared-instance-default-rollback.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/auth/tests/shared-instance-boot-preflight.test.ts
+# (gap-shared-instance-boot-preflight-criterion / AC-559, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms=44725 on an isolated run, including four real server boots; the file is new,
+# so no green ledger round contains it yet).
+44725	server/modules/auth/tests/shared-instance-boot-preflight.test.ts

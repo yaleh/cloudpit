@@ -37,6 +37,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 process.env.NODE_ENV = 'test';
 process.env.SHARED_INSTANCE = '1';
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'shared-instance-writer-criterion-secret';
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-writer-matrix-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'writer-matrix.db');
 
