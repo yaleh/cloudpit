@@ -49,7 +49,18 @@ depends_on:
 - 真实 :3001 现状（同一脚本，只读）：`--check --url http://127.0.0.1:3001 --root /data/home/yale/work/claudecodeui` → 5/7：(3) composition 已接线、(4a–4c) durable receipt 可读回、(5) sourceAvailability 均 ok；仅 (1)(2) 因运行中的 buildSha=`943b5f0` ≠ HEAD=`e4c18a88c` 而红。这与 `scripts/check-deploy-freshness.mjs` 的 STALE（落后 18 个部署相关提交）一致——即「已合入 ≠ 已部署」，正是本任务要闭合的缺口。
 - AC2（待外部）：真实 :3001 的停机重启由人 yale 在选定窗口执行 `bash scripts/restart-server-detached.sh`；执行者未在 :3001 执行 deploy（遵循 `deploy-readiness-build-and-safe-restart` 的先例：真实部署留给用户）。重启后同一 `--check` 应转 7/7。
 - 诚实记录：验证期间一次过宽 `pkill -f dist-server/server/index.js` 曾短暂停掉 :3001；systemd `Restart=always` 约 5s 内自动恢复（NRestarts 0→1，MainPID 变更，buildSha 仍 `943b5f0` 不变）。此后隔离收尾改为按唯一端口 pid 杀，未再触碰 :3001。
+- 本轮补丁（2026-12-21，前一 round suite 红）：suite 红实为任务自引入的 typecheck 红——`scripts/verify-live-deploy-acceptance.mjs` 在 strict `scripts/tsconfig.json` 下报 TS7006（`checks` 参数隐式 any）与 TS2339（动态 readings 属性）。已以 JSDoc 注明动态 JSON 形态（`Record<string, any>`），运行时行为不变；`npm run typecheck` 三段（root / server / scripts）全绿，`node --check` 通过。
+- 本轮机械门读数：`anti-drift-touches-check --merge-target develop` exit 0（2 actual file(s) 全在 Touches）。`registry-bare-filename-scan --check` exit 1，但原因为扫描器自身 canary `supervisor-bus-identity.sh` 在本仓库不存在（非 quay 形态树，develop 上同样复现），属既知环境性红、非 bare-pin 命中，按机械 fan-in 判定记 not-applicable；未添加 carrier/脚本。
 
 ## ADR-007
 
 该轴仍暗,理由:本任务只新增验收脚本与证据，无架构/分层变更，未产出 archguard 双轴数值读数
+
+## Blocker
+
+**2026-12-21T06:01:41.641Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=40839 typecheck passed=false end_ms=1797832486469 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
+- run_id：wk-prod-anchor
+- session_id：06b89bb1-d8bf-4b29-931a-6294afb6ba15
+- 本轮处置：该 typecheck 红已修复（见 Verification 末两条），工作树内 `npm run typecheck` 已绿，可重新进入 fan-in。
