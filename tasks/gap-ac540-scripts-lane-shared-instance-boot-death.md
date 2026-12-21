@@ -3,7 +3,7 @@ id: gap-ac540-scripts-lane-shared-instance-boot-death
 title: AC-540 判据的 scripts
   相红是进程测试自起服务器继承共享实例默认（SHARED_INSTANCE_SESSION_SECRET_MISSING）：voice-capture-process-check
   的 childEnv/baseEnv 显式钉 SHARED_INSTANCE=0，判据命令逐字不动
-status: todo
+status: ready
 labels: []
 parent: null
 children: []
