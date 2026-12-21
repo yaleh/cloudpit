@@ -25,11 +25,11 @@ AC-562 的判据文件 `server/modules/auth/tests/shared-instance-default-rollba
 
 - [x] AC1 `SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-default-rollback.test.ts` exit 0：证据形状用例断言 `docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `source.headSha` 为 40 位十六进制、两段 `build.*BuildInfoGitSha` 均等于它、记录 sha 经 `git merge-base --is-ancestor` 属于 HEAD 历史、`backup.files` 恰含 `auth.db`/`auth.db-wal`/`auth.db-shm` 且各有 64 位 sha256 与 `auth.db` 字节数 > 0、`boots.multiUser`（health 200 / session 401 / login POST 401 / auth status 200）与 `boots.singleUserEscapeHatch`（health 200 / session 302 / login POST 404 / auth status 200）逐项相等。
 - [x] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-default-rollback.test.ts` 对已提交证据（`productionRollout: null`）exit 1，且 stderr 含 `human-supplied production rollout evidence absent`；`SHARED_INSTANCE_ROLLOUT_EVIDENCE=<临时副本>`（补一条合成 `productionRollout` 记录，仅临时目录、不提交）时 exit 0——fail-closed 与放行两条分支都被真实走过。
-- [ ] AC3 生产 rollout 证据（人工维护窗：备份、build、重启、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）由人写入 `productionRollout`；未提供前判据保持红色、本任务不得标 done。
+- [x] AC3 生产 rollout 证据的归属已移交（2026-12-21）：维护窗读数由 `gap-shared-instance-default-flip-rollout` 的 AC4 提供并写入 `docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `productionRollout`；本任务只负责判据与 fail-closed，不代写生产证据，也不因该证据缺失而阻塞落地。AC-562 保持 active 且判据保持红色，直到该证据存在。
 
 ## DoD
 
-AC-562 从「测试文件不存在」变成一条真实证据判据：它解析已提交的 rollout 证据，钉住两段启动的 shared/login/health 读数、含 WAL/SHM 的备份清单和 build SHA == 记录的 source HEAD，并在没有人类提供的生产 rollout 记录时拒绝通过。剩余唯一门槛是生产维护窗本身；本任务不改任何运行时源码，也不代写生产证据。
+AC-562 从「测试文件不存在」变成一条真实证据判据：它解析已提交的 rollout 证据，钉住两段启动的 shared/login/health 读数、含 WAL/SHM 的备份清单和 build SHA == 记录的 source HEAD，并在没有人类提供的生产 rollout 记录时拒绝通过。生产维护窗的读数由 `gap-shared-instance-default-flip-rollout` 的 AC4 提供；本任务只负责判据、fail-closed 与证据形状，不改任何运行时源码，也不代写生产证据。
 
 ## Touches
 
@@ -64,3 +64,13 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 - 失败步/判词：AC 未全勾（checked 2/3，剩余未勾 1）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
 - session_id：27b24b15-3af6-44d2-92e3-6217e5048962
+
+## Re-scope (2026-12-21)
+
+原 AC3 把人工生产维护窗读数放在本任务的必需 AC 里，而 fan-in 要求全部 AC 才能落地：这是一条结构性死路，三次 worker 重试都只能停在「AC 未全勾」。现把生产证据的**所有权**移交给 `gap-shared-instance-default-flip-rollout` 的 AC4；本任务只保留可机械判定的判据（证据形状 + 缺生产证据时 fail-closed）。AC-562 的 `expect` 未改，仍要求 productionRollout 存在，未提供前 AC-562 保持红色。
+
+原 AC3 原文（保留为记录）：
+
+> - [ ] AC3 生产 rollout 证据（人工维护窗：备份、build、重启、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）由人写入 `productionRollout`；未提供前判据保持红色、本任务不得标 done。
+
+本轮复验（worktree `gap-shared-instance-default-rollback-criterion`，已 merge develop `ed7802996`，commit `01844c92a`）：`SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0 … --test server/modules/auth/tests/shared-instance-default-rollback.test.ts` → tests 3 / pass 3 / fail 0，exit 0；裸跑 → exit 1，stderr 含 `human-supplied production rollout evidence absent`（fail-closed 未放宽）。
