@@ -70,9 +70,9 @@ bash -c 'set -e; for f in server/modules/auth/tests/shared-instance-route-covera
 ## AC
 
 - [ ] AC1 提案正文逐字引用 GOAL-070 退出条件 2–6，并给出确定读数：在域 AC 集 = AC-557…AC-562（`grep -l '^goal: GOAL-070' goals/*.md | wc -l` = 6）、六条 expect 均不提及 2–6 的面、sufficiency key `de5cf056…` 的 cache 裁决 `insufficient`、followup `since/filedAt`、round 865/867/868/869 的 verdict。`grep -c 'OAuth consent 与 connected-app 面已分类' tasks/gap-goal-070-role-surface-exit-ac.md` = 1，且 `grep -c '真实隔离 MCP 浏览器可用' tasks/gap-goal-070-role-surface-exit-ac.md` = 1。
-- [ ] AC2 若采纳：被授权的 goal 写入路径创建 `goals/AC-563-*.md`（`goal: GOAL-070`、`kind: criterion`、`status: active`、`phase: pre-merge`），criterion/expect 与本提案逐字一致，并把退出条件 2–6 的「提供任务：task N（done）」改为同时点名 AC-563；`quay goal show AC-563 --json` 读回一致。（待外部：执行者不得代写 goal store 或 `goals/*.md`）
+- [ ] AC2 若采纳：被授权的 goal 写入路径创建 `goals/AC-563-*.md`（`goal: GOAL-070`、`kind: criterion`、`status: active`、`phase: pre-merge`），criterion/expect 与本提案逐字一致，并把退出条件 2–6 的「提供任务：task N（done）」改为同时点名 AC-563；`quay goal show AC-563 --json` 读回一致。执行者不得代写 goal store 或 `goals/*.md`（待外部）
 - [ ] AC3 AC-563 入册后，criterion 命令退出 0：新建 `server/modules/auth/tests/shared-instance-visibility-parity.test.ts`（≤260 行）并跑绿；`scripts/suite-duration-baseline.tsv` 追加该文件实测时长行；`server/shared/tests/quay-test-script.test.ts` 的 server 判据计数钉子按落地时实测重算；命令输出含 ②–⑥ 各臂 `fail 0`，且 parity 臂的「合成按 userId 过滤 ⇒ 判红」负控通过。
-- [ ] AC4 若采纳后的第一个完整 goal 轮：同一轮 `.quay/goal-round.jsonl` 的 `goal-sufficiency` 为 `{"goal":"GOAL-070","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-070"]` 消失（或 verdict ≠ insufficient）。（待外部：driver 跑一轮）
+- [ ] AC4 若采纳后的第一个完整 goal 轮：同一轮 `.quay/goal-round.jsonl` 的 `goal-sufficiency` 为 `{"goal":"GOAL-070","verdict":"covered"}`，且 `.quay/goal-sufficiency-followup.json` 的 `entries["GOAL-070"]` 消失（或 verdict ≠ insufficient）（待外部）
 
 ## DoD
 
