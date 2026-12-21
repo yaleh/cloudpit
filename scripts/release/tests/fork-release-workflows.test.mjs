@@ -37,7 +37,8 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -192,6 +193,66 @@ const legacyTagHits = RELEASE_SURFACE.flatMap((rel) =>
   ),
 );
 
+// ── R13: the user-visible product name and the LICENSE §7 attribution ──────
+// The three desktop release workflows mint the release titles, bodies and asset names. A re-sync
+// from upstream silently brings back the legacy mixed-case product spelling, and the next release
+// is misbranded again. That spelling is assembled at runtime here so this guard file does not
+// itself carry the legacy token as copy (the brand allowlist scans `scripts/**`); the build switch
+// `CLOUDCLI_SEMANTICS_BUILD_REQUIRED` and the `cloudcli` protocol/scheme are compatibility
+// surfaces and must stay, so the detection is case-sensitive on the product spelling.
+const VISIBLE_BRAND = ['Cloud', 'CLI'].join('');
+const BRAND_SURFACE = [
+  '.github/workflows/desktop-release.yml',
+  '.github/workflows/desktop-macos-branch-build.yml',
+  '.github/workflows/desktop-windows-branch-build.yml',
+];
+
+// LICENSE §7 requires this exact statement, parentheses included, in the documentation / README /
+// appropriate legal notices. The fork keeps a navigable upstream link inside the blockquote; this
+// is the *legal* attribution that must be verbatim, so it is matched literally, not as a pattern.
+const ATTRIBUTION = `${VISIBLE_BRAND} UI (https://github.com/siteboon/claudecodeui)`;
+const ATTRIBUTION_FILES = ['README.md', 'NOTICE'];
+
+/**
+ * Every user-visible legacy-product-name occurrence in the three desktop release workflows, as
+ * `file:line` entries. Parameterised on a reader so the false-form arm can scan a mutated copy.
+ * @param {(rel: string) => string} readFile @returns {string[]}
+ */
+function scanVisibleBrand(readFile) {
+  /** @type {string[]} */
+  const hits = [];
+  for (const rel of BRAND_SURFACE) {
+    readFile(rel)
+      .split('\n')
+      .forEach((line, i) => {
+        if (line.includes(VISIBLE_BRAND)) hits.push(`${rel}:${i + 1}`);
+      });
+  }
+  return hits;
+}
+
+/**
+ * Count the exact attribution statement per required file. A file with zero occurrences is a
+ * missing legal notice; two or more is duplicated boilerplate. Both are reported, not merged into
+ * one total, so a red run names the file.
+ * @param {(rel: string) => string} readFile
+ * @returns {{ total: number, perFile: Record<string, number> }}
+ */
+function scanAttribution(readFile) {
+  /** @type {Record<string, number>} */
+  const perFile = {};
+  let total = 0;
+  for (const rel of ATTRIBUTION_FILES) {
+    const count = readFile(rel).split(ATTRIBUTION).length - 1;
+    perFile[rel] = count;
+    total += count;
+  }
+  return { total, perFile };
+}
+
+const visibleBrandHits = scanVisibleBrand(read);
+const attribution = scanAttribution(read);
+
 console.log(`pkg.name=${pkg.name}`);
 console.log(`npm.publish=${npmPublish}`);
 console.log(`auth.env=${authEnv}`);
@@ -202,6 +263,8 @@ console.log(`pushRepo=${pushRepo}`);
 console.log(`macos.jobs=${macosJobs}`);
 console.log(`dmg.refs=${dmgRefs}`);
 console.log(`readme.upstream_refs_outside_notice=${readmeUpstreamRefsOutsideNotice}`);
+console.log(`brand.user_visible_hits=${visibleBrandHits.length}`);
+console.log(`attribution.exact=${attribution.total}`);
 
 // ── the assertions ──────────────────────────────────────────────────────────
 
@@ -323,4 +386,73 @@ test('desktop-release.yml publish.needs only names real jobs', () => {
       && /release\/local-server/.test(step.run),
   );
   assert.ok(mainReleaseUpload, 'desktop-release.yml must attach the local-server assets to the main release');
+});
+
+test('R13: the desktop release workflows carry no user-visible legacy brand', () => {
+  assert.deepEqual(
+    visibleBrandHits,
+    [],
+    `a re-synced workflow would brand the next release ${VISIBLE_BRAND}: ${visibleBrandHits.join(', ')}`,
+  );
+});
+
+test('R13: README and NOTICE state the exact LICENSE §7 attribution once each', () => {
+  for (const rel of ATTRIBUTION_FILES) {
+    assert.equal(
+      attribution.perFile[rel],
+      1,
+      `${rel} must state the exact attribution once: "${ATTRIBUTION}" (found ${attribution.perFile[rel]})`,
+    );
+  }
+  assert.equal(attribution.total, 2, 'the exact attribution must appear once in README and once in NOTICE');
+});
+
+test('R13 control: brand and attribution detection turn red on a real mutated copy', () => {
+  // A vacuous green would be invisible, so the same predicates run against a temp copy of the live
+  // files that is mutated the way a careless upstream re-sync (or a deleted notice) would change it.
+  const tmp = mkdtempSync(join(tmpdir(), 'fork-brand-guard-'));
+  try {
+    /** @param {string} rel @returns {string} */
+    const readAt = (rel) => readFileSync(join(tmp, rel), 'utf8');
+    const seed = () => {
+      for (const rel of [...BRAND_SURFACE, ...ATTRIBUTION_FILES]) {
+        mkdirSync(dirname(join(tmp, rel)), { recursive: true });
+        writeFileSync(join(tmp, rel), read(rel));
+      }
+    };
+    seed();
+
+    // Positive arm: the unmodified copy reads exactly like the live tree.
+    assert.deepEqual(scanVisibleBrand(readAt), [], 'the unmodified copy carries no user-visible legacy brand');
+    assert.equal(scanAttribution(readAt).total, 2, 'the unmodified copy states the attribution twice');
+
+    // Negative arm 1: a reintroduced product name is a hit in whichever workflow it lands in.
+    const injected = `\n      - name: ${VISIBLE_BRAND} Local Server Runtime\n`;
+    for (const rel of BRAND_SURFACE) {
+      const original = read(rel);
+      writeFileSync(join(tmp, rel), original + injected);
+      assert.ok(
+        scanVisibleBrand(readAt).some((hit) => hit.startsWith(`${rel}:`)),
+        `a reintroduced "${VISIBLE_BRAND} Local Server Runtime" in ${rel} must be flagged`,
+      );
+      writeFileSync(join(tmp, rel), original);
+    }
+    assert.deepEqual(scanVisibleBrand(readAt), [], 'restoring the copy clears the brand hit');
+
+    // Negative arm 2: dropping the attribution from either required file is a missing notice.
+    for (const rel of ATTRIBUTION_FILES) {
+      const original = read(rel);
+      assert.ok(original.includes(ATTRIBUTION), `${rel} must contain the attribution to mutate it`);
+      writeFileSync(join(tmp, rel), original.replace(ATTRIBUTION, ''));
+      assert.equal(
+        scanAttribution(readAt).perFile[rel],
+        0,
+        `removing the exact attribution from ${rel} must be flagged as missing`,
+      );
+      writeFileSync(join(tmp, rel), original);
+    }
+    assert.equal(scanAttribution(readAt).total, 2, 'restoring the copy clears the attribution finding');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
