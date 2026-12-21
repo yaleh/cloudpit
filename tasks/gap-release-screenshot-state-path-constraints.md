@@ -1,7 +1,7 @@
 ---
 id: gap-release-screenshot-state-path-constraints
 title: 截图 state 路径约束文档化与通用脱敏
-status: todo
+status: ready
 labels:
   - gap
   - P1
