@@ -3,7 +3,7 @@ id: gap-ac173-criterion-red-is-shared-instance-default-boot-death
 title: AC-173 判据红是共享 e2e webServer
   在多用户默认翻转后启动即死（SHARED_INSTANCE_SESSION_SECRET_MISSING，exit 1）：给 config 的共享对显式钉
   SHARED_INSTANCE=0 并加静态钉子，判据命令与断言逐字不动
-status: ready
+status: done
 labels:
   - gap
   - e2e
