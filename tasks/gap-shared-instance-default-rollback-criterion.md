@@ -25,7 +25,7 @@ AC-562 的判据文件 `server/modules/auth/tests/shared-instance-default-rollba
 
 - [x] AC1 `SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-default-rollback.test.ts` exit 0：证据形状用例断言 `docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `source.headSha` 为 40 位十六进制、两段 `build.*BuildInfoGitSha` 均等于它、记录 sha 经 `git merge-base --is-ancestor` 属于 HEAD 历史、`backup.files` 恰含 `auth.db`/`auth.db-wal`/`auth.db-shm` 且各有 64 位 sha256 与 `auth.db` 字节数 > 0、`boots.multiUser`（health 200 / session 401 / login POST 401 / auth status 200）与 `boots.singleUserEscapeHatch`（health 200 / session 302 / login POST 404 / auth status 200）逐项相等。
 - [x] AC2 `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-default-rollback.test.ts` 对已提交证据（`productionRollout: null`）exit 1，且 stderr 含 `human-supplied production rollout evidence absent`；`SHARED_INSTANCE_ROLLOUT_EVIDENCE=<临时副本>`（补一条合成 `productionRollout` 记录，仅临时目录、不提交）时 exit 0——fail-closed 与放行两条分支都被真实走过。
-- [ ] AC3 生产 rollout 证据（人工维护窗：备份、build、重启、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）由人写入 `productionRollout`；未提供前判据保持红色、本任务不得标 done。（待外部）
+- [ ] AC3 生产 rollout 证据（人工维护窗：备份、build、重启、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）由人写入 `productionRollout`；未提供前判据保持红色、本任务不得标 done。
 
 ## DoD
 
@@ -42,14 +42,23 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 
 隔离采集（本 worktree，HEAD `6b2ce3ef5`）：`npm run build` 先跑（client 28.6s / server 24.5s；`dist/build-info.json` 与 `dist-server/build-info.json` 的 gitSha 均 = `6b2ce3ef5…`），随后一次性真实两段启动：临时 `DATABASE_PATH` + shipped `scripts/shared-instance/provision-accounts.mjs` 建 Owner/Writer/Reader，多用户臂 `SHARED_INSTANCE=1` → health 200 / session 401 / login POST 401 / auth status 200（另：正确密码 owner login 200、accounts 200）；逃生臂 `SHARED_INSTANCE=0` 同一 DB → health 200 / session 302 / login POST 404 / auth status 200；两臂均 SIGKILL 停服后复制 `auth.db`（499712 B）+ `auth.db-wal`（32992 B）+ `auth.db-shm`（32768 B），副本 `integrity_check=ok`、users 行 3。AC 验证：AC1 `SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0 … --test <file>` → tests 3 / pass 3 / fail 0，exit 0；AC2 默认调用 → exit 1，stderr 逐字含 `human-supplied production rollout evidence absent`（3 tests / pass 2 / fail 1）；`SHARED_INSTANCE_ROLLOUT_EVIDENCE=/tmp/rollout-ac2-copy/rollout-exercise.json`（合成 `productionRollout`，仅临时目录）→ tests 3 / pass 3，exit 0；已提交证据仍为 `productionRollout: null`。另：`npx tsc --noEmit -p server/tsconfig.json` exit 0，`npx oxlint <file>` exit 0。证据中的 302 依赖「源码同 HEAD、客户端 bundle 缺席」的 dev 部署形态（SPA dev-redirect 分支）；同一逃生臂在带 build 的形态下实测 200（`builtClientShape` 字段与 notes 显式披露，未隐藏）。
 
+**2026-12-21 第二轮（修掉 suite 恒定红，同时保住裸判据的 fail-closed）。** 上一轮 exited-not-landed 的根因：判据文件按设计在裸调用下 exit 1，而全量 suite 无条件派发 `server/**/*.test.ts`，于是 suite 每一轮都红。修复用两条**真实可区分**的车道：suite（`scripts/test.sh` 以 `--import ./scripts/undici-blocked-ports-preload.mjs` 启动每个文件）把生产臂报告为 `not-evaluated (待外部)`（skip，exit 0）；裸判据命令（AC-562 的 goal gate，不 `--import` 该 preload）仍 fail-closed。该「suite 车道 vs 裸判据」区分在仓库内已有先例：`server/modules/architecture/tests/architecture-routes.test.ts`（"the bare criteria command does not `--import` it"）。本轮实测：AC1 形态 → tests 3 / pass 3 / skipped 0 / fail 0，exit 0；裸默认 → exit 1，stderr 逐字含 `human-supplied production rollout evidence absent`；suite 形态（`env TSX_TSCONFIG_PATH=server/tsconfig.json node --import tsx --import ./scripts/undici-blocked-ports-preload.mjs --test <file>`）→ tests 3 / pass 2 / skipped 1 / fail 0，exit 0；`SHARED_INSTANCE_ROLLOUT_EVIDENCE=<临时副本>`（合成 `productionRollout`，仅临时目录、未入库）→ tests 3 / pass 3，exit 0；已提交证据仍为 `productionRollout: null`。`npx tsc --noEmit -p server/tsconfig.json` exit 0；`npx oxlint <file>` exit 0；`git merge --no-edit develop` 干净（develop `2c734ec69`）；anti-drift Touches 检查 OK（3 actual file ⊆ 4 globs）。`registry-bare-filename-scan --check` exit 1 属环境既有红（扫描器 canary `supervisor-bus-identity.sh` 在本仓库不存在；在 develop 根同样 exit 1），非本任务改动，fan-in 记 not-applicable。AC3 仍未满足：生产维护窗读数只能由人写入。
+
 ## ADR-007 暗轴记录
 
 - 该轴仍暗,理由:本任务只新增一条测试判据、一份证据 JSON 与 suite duration 基线的一行，未改任何运行时源码、包边界或依赖关系，L_D/L_G 无新读数。
 
 ## Blocker
 
-**2026-12-21T10:47:59.076Z — worker 未落地（exited-not-landed）**
+**2026-12-21T10:47:59.076Z — worker 未落地（exited-not-landed，suite 红）**
 
 - 未落地原因：step=suite: not ok - server/modules/auth/tests/shared-instance-default-rollback.test.ts:   AssertionError [ERR_ASSERTION]: human-supplied production rollout evidence absent: docs/evidence/shared-instance-default-migration/rollout-exercise.json has productionRollout: null; the maintenance-window record (backup, build, restart, Owner/Writer/Reader, WebSocket, MCP, OAuth consent, Settings)
 - run_id：wk-prod-anchor
 - session_id：3bf65505-7049-4e73-bdca-ea7b21f437d0
+- 后续（2026-12-21 第二轮）：该 suite 红已由「suite 车道报告 not-evaluated / 裸判据 fail-closed」的区分修掉；剩余红只剩 AC3 本身。
+
+**2026-12-21 — 阻塞：生产 rollout 证据（AC3）只能由人写入**
+
+- 缺失对象：`docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `productionRollout`（人工维护窗：backup、build、restart、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）。
+- 本任务的机械部分（AC1/AC2）已真实走通；AC3 不是执行者可代写的：裸判据按设计 exit 1，suite 车道报告 `not-evaluated (待外部)`。
+- 解除条件：人写入并提交该记录后，裸判据转绿、勾 AC3，本任务方可 done。
