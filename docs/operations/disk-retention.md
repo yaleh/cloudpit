@@ -79,9 +79,21 @@ when no run is active.
 
 ## Durable fixes (upstream)
 
-`quay` currently appends `.quay/*.jsonl` with no rotation, and `suite-logs` has no retention.
-The repository-side sweep cannot safely compact files whose readers pin exact paths, so the
-long-term fix is a quay retention/compaction command (segmented reads or `--keep-days`). Until
-it exists, the archive-and-truncate recipe above is the only safe option and it is a manual one.
-The same applies to `server.log`: `scripts/install-server-unit.sh` fixes it at the checkout root;
-moving the default to journald or `/var/log/cloudpit` plus logrotate is a deployment change.
+`quay` ships a carrier-retention mechanism (`plugin/scripts/carrier-retention.ts`): six
+`*-round` carriers, archive-by-move with optional gzip, readers that fall back through the
+archived carrier, default disabled. Quay's own workspace enables it (`.quay/config.yml`,
+8 MiB live window + gzip); this checkout's `.quay/config.yml` has no `retention:` block, so
+the mechanism is present but the policy is not applied here. Enabling that block is the first
+step; the six-carrier coverage gap below is the second.
+
+Not covered by those six carriers: `measure-history.jsonl`, `gate-events.jsonl`,
+`checker-cost.jsonl`, `quality-round.jsonl`, `arch-review-round.jsonl`,
+`promotion-outcome.jsonl`, `worker-outcome.jsonl`, and the per-run suite-load/log files. For
+those, archive + in-place truncate stays manual until the carriers are extended. `suite-logs`
+retention is host-side (quay has no such path), as is `server.log`:
+`scripts/install-server-unit.sh` fixes it at the checkout root; moving the default to journald
+or `/var/log/cloudpit` plus logrotate is a deployment change.
+
+The hard links across worktrees are this workspace's provisioning, **not** a quay mechanism:
+quay's own `.quay/goal-round.jsonl` has link count 1, while this checkout's has 26. A
+per-checkout `du` therefore misattributes shared inodes; never read it as quay state.

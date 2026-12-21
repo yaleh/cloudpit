@@ -136,7 +136,7 @@ function scan(root) {
       const text = fs.readFileSync(path.join(tasksDir, entry.name), 'utf8');
       const status = /^status:\s*(\S+)/m.exec(text)?.[1] ?? '';
       if (!ACTIVE_TASK_STATUSES.has(status)) continue;
-      if (/(^|[\s`("'])tmp\//m.test(text)) {
+      if (/(^|[\s`("'])tmp\/[^\s`"'<>)\]]+/m.test(text)) {
         add('task-tmp-reference', `tasks/${entry.name}`, `status ${status} cites machine-local tmp/`);
       }
     }
@@ -169,6 +169,8 @@ function selfTest() {
     write('tasks/done-tmp.md', '---\nstatus: done\n---\nsee tmp/old.png\n');
     write('tasks/gap-shared-instance-default-rollback-criterion.md',
       '---\nstatus: needs-human\n---\nsee tmp/parked.png\n');
+    write('tasks/prose-tmp.md',
+      '---\nstatus: todo\n---\nthe harness lives under the gitignored `tmp/` and is not committed\n');
     execFileSync('git', ['-C', root, 'add', '-A']);
     execFileSync('git', ['-C', root, 'add', '-f', 'tmp/legacy.png', 'server.log']);
     write('stray.txt', 'x');
