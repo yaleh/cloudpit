@@ -1,11 +1,18 @@
 ---
 id: GOAL-070
 title: 多用户为默认与单用户逃生开关
-status: draft
+status: active
 kind: goal
 origin: 用户 yale 2026-12-20 决定：完全套用多用户并取代单用户；不做按用户的项目/会话可见性隔离。模型是「共享工作区 +
   Reader/Writer/Owner 角色门」，只有个人状态（token、凭据、草稿、偏好、通知）按账号隔离；不引入项目 ACL、租户、工作区或
   Pitlane。
+activatedAt: 2026-12-21T08:29:31.642Z
+statusLog:
+  - at: 2026-12-21T08:29:31.642Z
+    from: draft
+    to: active
+    actor: goal-cli
+    reason: ""
 ---
 ## 背景
 
