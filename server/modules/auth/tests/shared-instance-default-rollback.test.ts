@@ -30,11 +30,13 @@
  * FAIL-CLOSED PRODUCTION ARM (AC3, externally supplied): the production
  * rollout reading — the human-operated maintenance window (backup, build,
  * restart, Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings) —
- * cannot be produced by a test. While `productionRollout` is null the default
- * invocation exits non-zero and writes
+ * cannot be produced by a test. While `productionRollout` is null the bare
+ * criterion invocation (the goal gate) exits non-zero and writes
  * `human-supplied production rollout evidence absent` to stderr; that is the
  * intended state, and AC-562 may not be reported achieved until a human writes
- * the record. `SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0` exercises only the
+ * the record. The regression suite lane reports the same gap as
+ * `not-evaluated (待外部)` instead of a permanent red — see {@link SUITE_LANE}.
+ * `SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0` exercises only the
  * evidence-shape arm (AC1); `SHARED_INSTANCE_ROLLOUT_EVIDENCE=<path>` points
  * the criterion at a copy — both sides of the switch are real, runnable
  * branches, not a comment.
@@ -67,6 +69,21 @@ const EVIDENCE_PATH = process.env.SHARED_INSTANCE_ROLLOUT_EVIDENCE
 
 /** AC1 alone may run without the human-supplied production record. */
 const REQUIRE_PRODUCTION = process.env.SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION !== '0';
+
+/**
+ * Two lanes invoke this file, and they must NOT behave the same:
+ *
+ *   · the failure regression suite (`scripts/test.sh`) starts every file with
+ *     `--import ./scripts/undici-blocked-ports-preload.mjs`; the bare acceptance
+ *     command AC-562 pins does not — the same lane distinction
+ *     `server/modules/architecture/tests/architecture-routes.test.ts` documents;
+ *   · the bare invocation is the goal gate. A criterion that goes green without the
+ *     human-supplied production record would report AC-562 achieved, so it fails closed;
+ *     a regression suite that reds forever on an externally-supplied record cannot gate
+ *     code at all. The suite therefore reports the production arm as `not-evaluated
+ *     (待外部)` (a skip) while the bare gate keeps failing closed.
+ */
+const SUITE_LANE = process.execArgv.some((arg) => arg.includes('undici-blocked-ports-preload'));
 
 const SHA1_RE = /^[0-9a-f]{40}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
@@ -292,7 +309,7 @@ test('AC-562: the recorded source HEAD belongs to this repository history', () =
 // AC3 — the production rollout record is human-supplied; absent ⇒ fail closed
 // ---------------------------------------------------------------------------
 
-test('AC-562: the production rollout record is human-supplied and complete', () => {
+test('AC-562: the production rollout record is human-supplied and complete', (t) => {
   const evidence = loadEvidence();
   const record = evidence.productionRollout;
   if (record === null || record === undefined) {
@@ -300,6 +317,18 @@ test('AC-562: the production rollout record is human-supplied and complete', () 
       // AC1-only invocation: the shape arms above are the object under test. This is a
       // deliberate, explicitly-requested mode — never the default.
       console.log('[rollout] SHARED_INSTANCE_ROLLOUT_REQUIRE_PRODUCTION=0: shape-only arm, production record not required');
+      return;
+    }
+    if (SUITE_LANE) {
+      // The regression suite must not red forever on a record only a human can write, and it
+      // must not read green either: report the gap as not-evaluated (the repo's 待外部 form).
+      // The bare criterion invocation below still fails closed — see SUITE_LANE's comment.
+      t.skip(
+        'not-evaluated (待外部): human-supplied production rollout evidence absent — '
+        + `${path.relative(APPLICATION_ROOT, EVIDENCE_PATH)} has productionRollout: null; the maintenance-window`
+        + ' record (backup, build, restart, Owner/Writer/Reader, WebSocket, MCP, OAuth consent, Settings) must be'
+        + ' written by a human before AC-562 can be achieved',
+      );
       return;
     }
     // Fail closed. Node's test reporter routes the child's fd 2 through its own
