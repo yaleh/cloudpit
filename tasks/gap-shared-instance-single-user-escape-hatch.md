@@ -2,7 +2,7 @@
 id: gap-shared-instance-single-user-escape-hatch
 title: "Shared-instance: single-user escape hatch — pin the explicit
   SHARED_INSTANCE=0 arm"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
