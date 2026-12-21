@@ -1,7 +1,7 @@
 ---
 id: gap-release-screenshot-atomic-and-path-guard
 title: 截图采集原子落盘、确定性等待与绝对路径禁用规则
-status: todo
+status: ready
 labels:
   - gap
   - defect
