@@ -74,9 +74,10 @@ In a real running page, a session whose transcript source is removed shows an ex
 
 ## Blocker
 
-**2026-12-21T05:07:48.948Z — worker 未落地（exited-not-landed）**
+**2026-12-21T05:25:30.243Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/cli/tests/connector-cli.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=src/modules/chat/tests/agyComposerProviderLabel.test.tsx,src/modules/chat/tests/agyEditAndResend.test.tsx,src/modules/chat/tests/agyServiceProfileRebind.test.tsx,src/modules/chat/tests/chatInterfaceEscapeAbort.test.tsx,src/modules/chat/tests/chatMessageLocate.test.tsx,src/modules/chat/tests/codebuddyEditResend.test.tsx,src/modules/chat/tests/composerModelProviderOption.test.tsx,src/modules/chat/tests/editAsNewFallback.test.tsx,src/modules/chat/tests/escapeAbortGuard.test.tsx,src/modules/chat/tests/forkFromAssistantReply.test.tsx,src/modules/chat/tests/liveVoiceMicPrewarmEntry.test.tsx,src/modules/chat/tests/liveVoiceNewSessionEntry.test.tsx,src/modules/chat/tests/replyItemReferences.test.tsx,src/modules/chat/tests/voiceEntryNewSessionSelection.test.tsx,src/modules/chat/tests/voiceModePermissionBanner.test.tsx,src/modules/discussions/tests/discussionLaneWiring.test.tsx,src/modules/settings/tests/shared-instance-reader-ui.test.tsx,src/modules/chat/voice-realtime/tests/voiceStopVsExit.test.tsx changed=-]
+- 未落地原因：step=merge-develop: Auto-merging server/shared/tests/architecture-ratchet.baseline.json
+CONFLICT (content): Merge conflict in server/shared/tests/architecture-ratchet.baseline.json
+Automatic merge failed; fix conflicts and then commit the result.
 - run_id：wk-prod-anchor
-- session_id：5b683f7b-dfa4-4bea-b1b8-54d7ae21b814
-- 处置：上述 17 个 `getSourceAccess is not a function` 已由可选调用修复并逐文件复跑全绿；残余 connector-cli（版本漂移）与 discussionLaneWiring（并行 flake）均非本任务引入。
+- session_id：e5c195a2-ac6a-4b54-9be7-965c050b0576
