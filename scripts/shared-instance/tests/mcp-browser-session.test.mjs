@@ -578,6 +578,7 @@ async function buildHttpsOrigin() {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-origin-'));
   process.env.NODE_ENV = 'test';
   process.env.SHARED_INSTANCE = '1';
+  process.env.SHARED_INSTANCE_SESSION_SECRET = 'mcp-browser-session-test-origin-secret';
   process.env.DATABASE_PATH = path.join(tempRoot, 'auth.db');
   process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = 'false';
   // The throwaway origin is HTTPS with a self-signed cert; every in-process fetch

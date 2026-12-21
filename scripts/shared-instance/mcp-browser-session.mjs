@@ -1224,6 +1224,7 @@ async function runAcceptance(options) {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-mcp-'));
   process.env.NODE_ENV = 'test';
   process.env.SHARED_INSTANCE = '1';
+  process.env.SHARED_INSTANCE_SESSION_SECRET = 'mcp-browser-session-acceptance-secret';
   process.env.DATABASE_PATH = path.join(tempRoot, 'auth.db');
   process.env.SESSION_INDEX_IGNORE_EPHEMERAL_PATHS = 'false';
 

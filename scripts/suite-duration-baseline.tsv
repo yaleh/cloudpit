@@ -1099,3 +1099,8 @@
 # __PERFILE__ duration_ms=43779 on an isolated run, including four real server boots; the file is new,
 # so no green ledger round contains it yet).
 43779	server/modules/auth/tests/shared-instance-preflight.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/auth/tests/shared-instance-boot-preflight.test.ts
+# (gap-shared-instance-boot-preflight-criterion / AC-559, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms=44725 on an isolated run, including four real server boots; the file is new,
+# so no green ledger round contains it yet).
+44725	server/modules/auth/tests/shared-instance-boot-preflight.test.ts
