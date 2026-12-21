@@ -2,7 +2,7 @@
 id: gap-ac540-final-acceptance-docs-wip-typecheck
 title: AC-540 最终验收门红：共享检出未提交 docs 截图 WIP 的 TS7006（capture-screenshots.mjs
   slug），干净树复验并交 WIP 所有者修复
-status: ready
+status: needs-human
 labels:
   - gap
   - typecheck
@@ -124,3 +124,12 @@ WIP 半边已满足：共享检出 `scripts/docs` 干净、`capture-screenshots.
 Recheck 2026-12-21: AC2 的 b71bef384 / dd3300092 是当时的 pin；本轮应在 dispatch-time develop HEAD 的干净 worktree 复跑完整 final-acceptance.mjs。
 
 Recheck 2026-12-22: 复跑已完成（见「本轮复验 2」）。三处旧红（inventory / ASR shipping closure / docs capture merge）确已消失；但暴露一处新的确定性 scripts 相引导死（已另立 `gap-ac540-scripts-lane-shared-instance-boot-death`）与宿主机负载 flake，判据仍未 exit 0，AC2/AC4 不勾。
+
+## Needs-Human
+
+**执行 2026-12-21T16:14:52.348Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：AC 未全勾（checked 3/5，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：04553a75-50cc-49d2-9a8e-42677c2cea5d
