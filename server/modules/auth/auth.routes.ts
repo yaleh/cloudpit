@@ -33,6 +33,20 @@ export type PasswordChangeHandler = (
   newPassword: unknown,
 ) => Promise<{ success: true; token: string }>;
 
+/** How the legacy JWT router is mounted for the resolved instance mode. */
+export type AuthRouterOptions = {
+  /**
+   * Whether the legacy JWT credential routes are mounted at all.
+   *
+   * ADR-008 §5 makes the legacy flow an escape hatch for `SHARED_INSTANCE=0` only:
+   * in multi-user mode it must not exist as a second authorization path. The shared
+   * composition therefore passes `false`, leaving only `/status` (a reading, never a
+   * credential) mounted. Defaults to `true` so the single-user escape hatch keeps
+   * today's routes byte-for-byte.
+   */
+  mountLegacyCredentialRoutes?: boolean;
+};
+
 /**
  * Creates the Auth transport adapter. Handlers only parse request data and
  * delegate authentication behavior to the injected application service.
@@ -41,9 +55,13 @@ export function createAuthRouter(
   service: ReturnType<typeof createAuthService>,
   authenticateToken: RequestHandler,
   passwordChange: PasswordChangeHandler | null = null,
+  options: AuthRouterOptions = {},
 ): express.Router {
   const router = express.Router();
+  const mountLegacyCredentialRoutes = options.mountLegacyCredentialRoutes !== false;
 
+  // `/status` answers counts/flags, never a credential, so it stays mounted in
+  // both modes (the single-user client reads it to decide whether to show setup).
   router.get('/status', (_req, res, next) => {
     try {
       res.json(service.getStatus());
@@ -52,59 +70,64 @@ export function createAuthRouter(
     }
   });
 
-  router.post('/register', async (req, res, next) => {
-    try {
-      const body = req.body as { username?: unknown; password?: unknown };
-      res.json(await service.register(body.username, body.password));
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  router.post('/login', async (req, res, next) => {
-    try {
-      const body = req.body as { username?: unknown; password?: unknown; clientClock?: unknown };
-      // The login is the one request that carries no credential, so it doubles as
-      // the carrier for the client's account of why its last session ended. The
-      // report is published for the request logger to print; it is NOT read by the
-      // authentication decision, which stays username + password and nothing else.
-      const clientClock = normalizeAuthClientClock(body.clientClock);
-      if (clientClock) {
-        res.locals[AUTH_CLIENT_CLOCK_LOCALS_KEY] = clientClock;
-      }
-      res.json(await service.login(body.username, body.password));
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  router.get('/user', authenticateToken, (req, res) => {
-    res.json(service.getCurrentUser((req as AuthenticatedRequest).user));
-  });
-
-  router.post('/refresh', authenticateToken, (req, res) => {
-    res.json(service.refreshSession((req as AuthenticatedRequest).user));
-  });
-
-  router.post('/logout', authenticateToken, (_req, res) => {
-    res.json(service.logout());
-  });
-
-  // Mounted only when the composition root injects the use case: shared-instance
-  // mode passes null, so this path is absent (404) rather than decided per request.
-  if (passwordChange !== null) {
-    router.post('/password', authenticateToken, async (req, res, next) => {
+  // Escape hatch only: in multi-user mode these paths are not registered at all,
+  // so they answer 404 instead of being decided per request. This is the mount
+  // decision, not a runtime environment read.
+  if (mountLegacyCredentialRoutes) {
+    router.post('/register', async (req, res, next) => {
       try {
-        const body = req.body as { currentPassword?: unknown; newPassword?: unknown };
-        res.json(await passwordChange(
-          (req as AuthenticatedRequest).user,
-          body.currentPassword,
-          body.newPassword,
-        ));
+        const body = req.body as { username?: unknown; password?: unknown };
+        res.json(await service.register(body.username, body.password));
       } catch (error) {
         next(error);
       }
     });
+
+    router.post('/login', async (req, res, next) => {
+      try {
+        const body = req.body as { username?: unknown; password?: unknown; clientClock?: unknown };
+        // The login is the one request that carries no credential, so it doubles as
+        // the carrier for the client's account of why its last session ended. The
+        // report is published for the request logger to print; it is NOT read by the
+        // authentication decision, which stays username + password and nothing else.
+        const clientClock = normalizeAuthClientClock(body.clientClock);
+        if (clientClock) {
+          res.locals[AUTH_CLIENT_CLOCK_LOCALS_KEY] = clientClock;
+        }
+        res.json(await service.login(body.username, body.password));
+      } catch (error) {
+        next(error);
+      }
+    });
+
+    router.get('/user', authenticateToken, (req, res) => {
+      res.json(service.getCurrentUser((req as AuthenticatedRequest).user));
+    });
+
+    router.post('/refresh', authenticateToken, (req, res) => {
+      res.json(service.refreshSession((req as AuthenticatedRequest).user));
+    });
+
+    router.post('/logout', authenticateToken, (_req, res) => {
+      res.json(service.logout());
+    });
+
+    // Mounted only when the composition root injects the use case: shared-instance
+    // mode passes null, so this path is absent (404) rather than decided per request.
+    if (passwordChange !== null) {
+      router.post('/password', authenticateToken, async (req, res, next) => {
+        try {
+          const body = req.body as { currentPassword?: unknown; newPassword?: unknown };
+          res.json(await passwordChange(
+            (req as AuthenticatedRequest).user,
+            body.currentPassword,
+            body.newPassword,
+          ));
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
   }
 
   return router;

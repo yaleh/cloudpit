@@ -69,9 +69,15 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR" || { echo "server-suite: cannot cd to $ROOT_DIR" >&2; exit 2; }
 
 # ── host env isolation (same set as scripts/test.sh) ──────────────────────────────────────────
-unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE DATABASE_PATH
+unset RESIDENT_RUN_IS_TURN VOICE_CAPTURE DATABASE_PATH SHARED_INSTANCE
 for _host_env_name in $(compgen -e | grep -E '^(VOICE_REALTIME_|SENSEVOICE_)'); do unset "$_host_env_name"; done
 unset _host_env_name
+
+# The server corpus is written against the single-user escape hatch (ADR-008 §1 flips the UNSET
+# default to multi-user). Export it explicitly so the suite does not depend on which side of the
+# flip the tree is on; a file that needs multi-user sets `SHARED_INSTANCE=1` at its own top,
+# before its dynamic imports, exactly as the shared-instance criteria already do.
+export SHARED_INSTANCE=0
 
 # ── run-private TMPDIR (same rationale as scripts/test.sh's block) ───────────────────────────
 # WHY: on this host the shared temp root carries a stray `.git` (owned by another uid) and other

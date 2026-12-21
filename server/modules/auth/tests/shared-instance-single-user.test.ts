@@ -211,6 +211,14 @@ test('AC3/AC4: an explicit SHARED_INSTANCE=0 keeps the shipped single-user auth,
   assert.equal(status.status, 200);
   assert.deepEqual(status.body, { needsSetup: true, isAuthenticated: false });
 
+  // AC3/AC-560: the shared-instance surface is NOT mounted in the escape hatch. The
+  // POST login is the reliable mount reading (a GET can be absorbed by an SPA layer in
+  // a real server); here both are plain 404s.
+  const sharedLogin = await call('shared-login-404', '/api/shared-instance/login', json('POST', { username: USERNAME, password: PASSWORD }));
+  assert.equal(sharedLogin.status, 404, 'single-user mode must not mount the shared login');
+  const sharedSession = await call('shared-session-404', '/api/shared-instance/session');
+  assert.equal(sharedSession.status, 404, 'single-user mode must not mount the shared session');
+
   const firstRegister = await call('register-first', '/api/auth/register', json('POST', { username: USERNAME, password: PASSWORD }));
   assert.equal(firstRegister.status, 200);
   assert.equal(firstRegister.body.success, true);

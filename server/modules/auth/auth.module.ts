@@ -48,16 +48,20 @@ const authService = createAuthService({
 /**
  * Auth router assembled for the server entrypoint.
  *
- * In shared-instance mode the shared router owns password changes and this
- * single-user route must not exist, so the composition root injects `null`
- * instead of letting the handler decide from the environment.
+ * In shared-instance mode the legacy JWT flow is an escape hatch only (ADR-008 §5):
+ * this single-user router must not be a second authorization path, so only
+ * `/status` is mounted — register/login/refresh/user/logout/password answer 404.
+ * The composition root therefore passes `mountLegacyCredentialRoutes: false`.
+ * `SHARED_INSTANCE=0` keeps today's routes byte-for-byte.
  */
+const sharedInstanceMode = isSharedInstanceEnabled();
 export const authRoutes = createAuthRouter(
   authService,
   authenticateToken,
-  isSharedInstanceEnabled()
+  sharedInstanceMode
     ? null
     : (user, currentPassword, newPassword) => authService.changePassword(user, currentPassword, newPassword),
+  { mountLegacyCredentialRoutes: !sharedInstanceMode },
 );
 
 /**

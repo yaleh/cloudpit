@@ -148,7 +148,10 @@ app.use('/api', validateApiKey);
 // router never sees.
 app.use('/api/auth', createAuthRequestLogger());
 
-// Authentication routes (public)
+// Authentication routes (public). In multi-user mode this is the status-only build
+// assembled by `auth.module.ts`: register/login/refresh/user/logout/password are not
+// registered, so the legacy JWT is escape-hatch-only (ADR-008 §5) and cannot become a
+// second authorization path. `SHARED_INSTANCE=0` keeps today's routes byte-for-byte.
 app.use('/api/auth', authRoutes);
 
 // The shared-instance gate is opt-in; a single-user install mounts nothing here.

@@ -1167,6 +1167,23 @@ test('single-user mode mounts no gate', async () => {
   }
 });
 
+test('the legacy /api/auth credential routes are a public handover and answer 404 when unmounted', async () => {
+  // ADR-008 §5: in multi-user mode `auth.module.ts` mounts only `/status`, and the
+  // legacy credential routes are absent. The gate must NOT turn that absence into a
+  // 403 (which would confirm the path exists): `/api/auth` is a public handover, so an
+  // unmounted route reaches the app and is a plain 404.
+  for (const route of ['/api/auth/register', '/api/auth/login', '/api/auth/refresh']) {
+    const method = 'POST';
+    assert.equal(matchRestRoute(method, route)?.guard, 'public', `${route} must stay a public handover`);
+    const response = await fetch(`${base}${route}`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 404, `${route} must be 404 in multi-user (the legacy router is not mounted)`);
+  }
+});
+
 test('the shared session secret is explicit: a missing or whitespace-only value refuses to compose, naming both preconditions', () => {
   const previous = process.env.SHARED_INSTANCE_SESSION_SECRET;
   try {
