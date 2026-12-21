@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-realtse-tfmap-causal-cpu
 title: REAL-TSE tfmap_context_causal_100 CPU 有界流式评估
-status: ready
+status: done
 labels:
   - gap
 parent: null
