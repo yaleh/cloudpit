@@ -2,7 +2,7 @@
 id: gap-ac540-final-acceptance-docs-wip-typecheck
 title: AC-540 最终验收门红：共享检出未提交 docs 截图 WIP 的 TS7006（capture-screenshots.mjs
   slug），干净树复验并交 WIP 所有者修复
-status: ready
+status: needs-human
 labels:
   - gap
   - typecheck
@@ -33,11 +33,11 @@ goal_ac: AC-540
 
 ## AC
 
-- [ ] AC1 归因读数可复现：共享检出 `node scripts/shared-instance/final-acceptance.mjs` exit 1 且只打印 `__ACCEPTANCE_STEP__ typecheck exit=2`；`npx tsc --noEmit -p scripts/tsconfig.json` 的 TS7006 只指向 `scripts/docs/capture-screenshots.mjs` 的 `slug` 参数；`git show HEAD:` 与 `git show develop:` 的同文件第 201 行仍含 `/** @type {string} */ slug`，且 `git status --porcelain` 显示该文件被修改（WIP 机制成立）。
+- [x] AC1 归因读数可复现：共享检出 `node scripts/shared-instance/final-acceptance.mjs` exit 1 且只打印 `__ACCEPTANCE_STEP__ typecheck exit=2`；`npx tsc --noEmit -p scripts/tsconfig.json` 的 TS7006 只指向 `scripts/docs/capture-screenshots.mjs` 的 `slug` 参数；`git show HEAD:` 与 `git show develop:` 的同文件第 201 行仍含 `/** @type {string} */ slug`，且 `git status --porcelain` 显示该文件被修改（WIP 机制成立）。
 - [ ] AC2 干净树判据绿：pin 到 `develop` b71bef384（或共享检出提交 HEAD dd3300092）的无 WIP worktree 中跑完整 `node scripts/shared-instance/final-acceptance.mjs`，exit 0，stdout 含三条 `__ACCEPTANCE_STEP__ <label> exit=0` 与 `__ACCEPTANCE_OK__ typecheck;suite;browser-acceptance`；记录 suite 的 `tests/pass/fail` 与 E2E `passed` 墙钟，且该 worktree 对这些 WIP 路径 `git status --porcelain` 为空。
-- [ ] AC3 所有者已收到精确读数：对持有 WIP 的 live 会话发送 `SendMessage`，内容含失败命令、exit code、TS7006 行号与一行修复建议；Evidence 记录会话名与消息时间。本任务对这些文件零编辑（`git show --name-only <本任务提交>` 只含 `tasks/<id>.md`）。
+- [x] AC3 所有者已收到精确读数：对持有 WIP 的 live 会话发送 `SendMessage`，内容含失败命令、exit code、TS7006 行号与一行修复建议；Evidence 记录会话名与消息时间。本任务对这些文件零编辑（`git show --name-only <本任务提交>` 只含 `tasks/<id>.md`）。
 - [ ] AC4 WIP 落地或丢弃后共享检出判据绿：共享检出干净或提交 HEAD 含注解，`node scripts/shared-instance/final-acceptance.mjs` exit 0；记录落地提交 SHA 与三步读数（待外部）。
-- [ ] AC5 不丢 WIP、不放宽门：本任务没有 revert 或覆盖 WIP 的 docs 内容，没有把 `scripts/` 排除出 typecheck，也没有放宽 `scripts/tsconfig.json`；`git diff` 中本任务对 `capture-plan.mjs` / `capture-screenshots.mjs` / `manifest.mjs` 的改动为零。
+- [x] AC5 不丢 WIP、不放宽门：本任务没有 revert 或覆盖 WIP 的 docs 内容，没有把 `scripts/` 排除出 typecheck，也没有放宽 `scripts/tsconfig.json`；`git diff` 中本任务对 `capture-plan.mjs` / `capture-screenshots.mjs` / `manifest.mjs` 的改动为零。
 
 ## DoD
 
@@ -57,12 +57,38 @@ goal_ac: AC-540
 filing-time readings（2026-12-21T08:26–08:31Z）：
 
 - ledger evidence `2026-12-21T08:26:54.201Z`：`acceptance failed (exit 1) — final-acceptance: typecheck exited 2 after 42025ms`。
-- 共享检出直跑 `node scripts/shared-instance/final-acceptance.mjs`：`EXIT=1`；`__ACCEPTANCE_STEP__ typecheck exit=2 elapsed_ms=39345`；stderr `scripts/docs/capture-screenshots.mjs(208,42): error TS7006: Parameter 'slug' implicitly has an 'any' type.`
+- 共享检出直跑 `node scripts/shared-instance/final-acceptance.mjs`：`EXIT=1`；`__ACCEPTANCE_STEP__ typecheck exit=2 elapsed_ms=39345`；stderr `scripts/docs/capture-screenshots.mjs(208,42): error TS7006: Parameter 'slug' implicitly has an 'any' type.`。
 - `npx tsc --noEmit -p scripts/tsconfig.json` → exit 2，同一条 TS7006（仅一条）。
 - `git show HEAD:scripts/docs/capture-screenshots.mjs` 与 `git show develop:scripts/docs/capture-screenshots.mjs` 第 201 行均含 `options.only.filter((/** @type {string} */ slug) …`；工作树第 208 行为 `const unknown = options.only.filter((slug) => …`。
 - `git status --porcelain` 对三份 capture/manifest 脚本 dirty=1；mtime `manifest.mjs` 16:13、`capture-plan.mjs` 16:21、`capture-screenshots.mjs` 16:25，`manifest.mjs` 16:30 仍在变（live 编辑）。
 - `task_list`：claim `goal_ac: AC-540` 的仅 MU-12（done），无 in-flight 领取；`task-granularity-advice` 返回 `peers: []`、`mentions: []`。
 
+### 本轮复验（2026-12-21T08:37–08:49Z，worktree `gap-ac540-final-acceptance-docs-wip-typecheck`）
+
+AC1（已满足）：共享检出 `/data/home/yale/work/claudecodeui`（branch `author`，复跑时 HEAD `0849b07ff`；08:49Z 已随 doc-sync 前进到 `4411cd13`，文件内容不变）直跑 `node scripts/shared-instance/final-acceptance.mjs` → `EXIT=1`，stdout 唯一 step 行 `__ACCEPTANCE_STEP__ typecheck exit=2 elapsed_ms=39135`，stderr `final-acceptance: typecheck exited 2 after 39135ms; later steps were not run.`；`npx --no-install tsc --noEmit -p scripts/tsconfig.json` → `EXIT=2`，唯一诊断 `scripts/docs/capture-screenshots.mjs(208,42): error TS7006: Parameter 'slug' implicitly has an 'any' type.`；`git show HEAD:…` 与 `git show develop:…`（develop `088329ec`，文件未被新提交改动）第 201 行均为 `options.only.filter((/** @type {string} */ slug) => …`；工作树第 208 行为 `const unknown = options.only.filter((slug) => …`；`git status --porcelain` 仍为 ` M scripts/docs/capture-screenshots.mjs`。
+
+AC2（未满足，红为 develop 继承、非本任务 delta）：干净 worktree `git status --porcelain` 为空，HEAD `b71bef384`；`node scripts/shared-instance/final-acceptance.mjs` → `EXIT=1`：`__ACCEPTANCE_STEP__ typecheck exit=0 elapsed_ms=39306`，`__ACCEPTANCE_STEP__ suite exit=1 elapsed_ms=288065`，browser 步未执行。suite 读数：server phase `# tests 711 / # pass 711 / # fail 0`；scripts phase `ℹ tests 901 / pass 889 / fail 12`。12 fail 分属 4 文件，在干净 worktree 逐文件单独复跑仍红：`entry-audit.test.mjs` 3 fail（`entry-audit: unregistered MCP tool: engineering_case_search`）、`permission-ratchet.test.mjs` 3 fail（同一条 `entry-audit refused the source/inventory pair: … engineering_case_search`）、`security-audit.test.mjs` 1 fail（inventory/controls 不一致）、`asr-proxy-only-ssrf-check.test.mjs` 5 fail（`FAIL PROBE_THREW: Cannot find package '@/shared' imported from /tmp/asr-proxy-only-ssrf-*/src/shared/api/requests.ts`）。
+
+归因（develop 侧，本任务分支对源码零改动）：(1) `engineering_case_search` 由 commit `0fe898358`（2026-12-21 13:08:53 +0800，任务 `gap-engineering-case-read-surface` done）注册进 MCP 表，但 `docs/security/shared-instance-entry-inventory.json` 最后修改仍是 12-18 的 `b83b58e1d`，`grep engineering_case` 在该 JSON 零命中（inventory `mcpTools=38`，源码现为 39）。(2) `src/shared/api/requests.ts` 由 commit `083936c09`（2026-12-20 16:28:58 +0800）新增 `import … from '@/shared/websocketCredential'`，但 `scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `SHIPPING_FILES` 未列 `src/shared/websocketCredential.ts`（grep 零命中），夹具无法解析该 alias。develop 已从 `b71bef384` 前进到 `088329ec`，新增提交只动 `goals/` 与 `tasks/`、未动上述源码，故两个红在 `088329ec` 上同样成立；复验 pin `b71bef384` 是 AC2 原文允许的树。结论：AC2 的 exit 0 在当前 develop 上不可满足，需另立修复任务，本任务不越界修改。
+
+AC3（已满足）：`SendMessage` → `screenshots.md 真实使用场景 [df7b92]`（busy），msg_id `11cfa7ac-b2fe-4c2b-ba6f-15b2f18c231e`，发送时间 `2026-12-21T08:37–08:38Z`；内容含失败命令、`EXIT=1`/`typecheck exit=2 elapsed_ms=39135` 读数、TS7006 行号 `208,42` 与一行修复建议。本任务对 WIP 文件零编辑。
+
+AC4（待外部）：WIP 所有者尚未提交/丢弃；且即使修好 TS7006，共享检出仍会被上述两个 develop 红挡住，故 AC4 在当前树不能转绿。
+
+AC5（已满足）：在 worktree 上 `git diff develop -- scripts/docs/capture-plan.mjs scripts/docs/capture-screenshots.mjs scripts/docs/manifest.mjs` 为空；`git diff develop -- scripts/tsconfig.json` 为空且 `include` 仍为 `["**/*.mjs"]`；`package.json` 的 `typecheck` 仍含 `tsc --noEmit -p scripts/tsconfig.json`；本任务提交只含 `tasks/<id>.md`。
+
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本任务只做验证、归因与跨会话通知，落地提交仅含任务文件，不改 server/src/shared 的模块边界或导入图，没有可读的 L_D/L_G 增删读数。
+
+## Needs-Human
+
+AC2 不可满足：干净 develop（`b71bef384`；当前 `088329ec` 未改相关源码）的 AC-540 判据在 typecheck exit=0 后 suite exit=1（12 fails / 4 files），逐文件复跑仍红。两个确定性 develop 侧根因都不在本任务只读 Touches 内：(1) commit `0fe898358` 把 `engineering_case_search` 注册进 MCP 表却未更新 `docs/security/shared-instance-entry-inventory.json`（inventory `mcpTools=38`、源码 39，`grep engineering_case` 零命中）；(2) commit `083936c09` 给 `src/shared/api/requests.ts` 新增 `@/shared/websocketCredential` 导入，但 `scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `SHIPPING_FILES` 未列 `src/shared/websocketCredential.ts`。需另立修复任务后再复跑判据；AC4 仍待 WIP 所有者 `screenshots.md 真实使用场景 [df7b92]` 提交或丢弃 WIP。
+
+## Blocker
+
+**2026-12-21T08:51:12.423Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 3/5，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：3724cc6e-1d77-41ab-9e9a-c4ed63f39ac4

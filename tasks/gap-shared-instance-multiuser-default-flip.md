@@ -24,6 +24,7 @@ depends_on:
   - gap-shared-instance-explicit-session-secret
   - gap-shared-instance-owner-startup-preflight
   - gap-shared-instance-legacy-jwt-escape-only
+goal_ac: AC-558
 ---
 ## Proposal
 
