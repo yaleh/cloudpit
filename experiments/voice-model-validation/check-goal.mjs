@@ -9,6 +9,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { DATA_ROOT, readAc531Scores, scoresArtifactPath } from './artifact.mjs';
+import { MEDIA_PATHSPECS, PRODUCTION_PATHS, classifyBoundary, readBoundary } from './production-boundary.mjs';
 
 const args = process.argv.slice(2);
 function flag(name, fallback) {
@@ -189,15 +190,38 @@ for (const token of ['CER', 'WER', '标识符', '有害', '语义', '回声', 'p
 }
 ok('REPORT carries per-sample/aggregate metrics and the CPU non-production disclaimer');
 
-const productionDiff = git(['diff', '--name-only', 'develop', '--', 'server', 'src', 'shared', 'package.json'], repoRoot);
-if (productionDiff !== '') fail(`production paths changed:\n${productionDiff}`);
-ok('production paths have no diff against develop');
+// The boundary is read in two surfaces. The COMMITTED surface (`develop..HEAD`) is the
+// real gate: a committed production-path or media change fails with a named reason. The
+// UNCOMMITTED surface (working tree + untracked files) is disclosure only — a shared
+// checkout can be dirtied by a concurrent session's work-in-progress, which is not this
+// goal's work and must not turn the criterion red.
+function disclosureSuffix(disclosure) {
+  return disclosure ? `; uncommitted changes outside this goal: ${disclosure}` : '';
+}
 
-// Compare against develop rather than `git ls-files`: this repository already tracks
-// pre-existing audio fixtures used by other experiments. What this goal must not do is ADD
-// audio or model weights, so the reading is the diff, not the absolute tracked set.
-const addedMedia = git(['diff', '--name-only', 'develop', '--', '*.wav', '*.mp3', '*.gguf', '*.safetensors', '*.bin'], repoRoot);
-if (addedMedia !== '') fail(`audio/model weights added in this tree: ${addedMedia}`);
-ok('no audio or model weights added relative to develop');
+let productionDisclosure;
+let mediaDisclosure;
+try {
+  const productionBoundary = readBoundary({
+    cwd: repoRoot,
+    baseRef: 'develop',
+    pathspecs: PRODUCTION_PATHS,
+    label: 'production paths',
+  });
+  productionDisclosure = classifyBoundary({ ...productionBoundary, label: 'production paths' });
+
+  const mediaBoundary = readBoundary({
+    cwd: repoRoot,
+    baseRef: 'develop',
+    pathspecs: MEDIA_PATHSPECS,
+    label: 'audio or model weights',
+  });
+  mediaDisclosure = classifyBoundary({ ...mediaBoundary, label: 'audio or model weights' });
+} catch (error) {
+  fail(error.message);
+}
+
+ok(`production paths have no committed diff against develop${disclosureSuffix(productionDisclosure)}`);
+ok(`no audio or model weights added on committed history relative to develop${disclosureSuffix(mediaDisclosure)}`);
 
 console.log('check-goal: PASS');
