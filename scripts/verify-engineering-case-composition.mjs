@@ -27,6 +27,11 @@ const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const COMPOSITION = 'server/modules/observation/engineering-case-composition.ts';
 const MAIN = 'server/main.ts';
 
+/**
+ * @param {string} root
+ * @param {string} relative
+ * @returns {string | null}
+ */
 function readText(root, relative) {
   try {
     return fs.readFileSync(path.join(root, relative), 'utf8');
@@ -35,11 +40,19 @@ function readText(root, relative) {
   }
 }
 
+/**
+ * @param {string} text
+ * @param {string} needle
+ * @returns {number}
+ */
 function countOccurrences(text, needle) {
   return text.split(needle).length - 1;
 }
 
 /** Static readings that pin the wiring, not only the behaviour. */
+/**
+ * @param {string} root
+ */
 function checkStatic(root) {
   const violations = [];
   const readings = {};
@@ -80,6 +93,10 @@ function checkStatic(root) {
 }
 
 /** Builds the tsx probe that drives the real composition module over temp data roots. */
+/**
+ * @param {string} root
+ * @returns {string}
+ */
 function probeSource(root) {
   const composition = path.join(root, COMPOSITION);
   return [
@@ -142,6 +159,9 @@ function probeSource(root) {
   ].join('\n');
 }
 
+/**
+ * @param {string} root
+ */
 function runProbe(root) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'engcase-composition-verify-'));
   const probe = path.join(directory, 'probe.mts');
