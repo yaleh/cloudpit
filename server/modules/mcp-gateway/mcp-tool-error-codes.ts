@@ -223,9 +223,9 @@ export const MCP_TOOL_ERROR_CODES: Record<McpGatewayToolName, readonly McpErrorC
   draft_get: [...WRAPPER_CODES, ...SESSION_TARGET_CODES],
   // knowledge-application-fact-contract: the two session-scoped kinds resolve
   // their `session` (and an optional `peerSession`) by exact id, so the only
-  // target refusal the tool decides itself is SESSION_NOT_FOUND. It has no
-  // project reference to refuse and does not run the ambiguity gate.
+  // target refusal the tool decides itself is SESSION_NOT_FOUND.
   knowledge_facts: [...WRAPPER_CODES, 'SESSION_NOT_FOUND'],
+  engineering_case_search: [...WRAPPER_CODES],
   draft_set: [...WRAPPER_CODES, ...SESSION_TARGET_CODES],
   // `draft_submit` adds the two refusals of its own send step: the session is
   // busy (`SESSION_BUSY`, the gateway's code for the control service's
