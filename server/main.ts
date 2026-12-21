@@ -52,7 +52,7 @@ import { createNoticesRouter, createNoticeRegistry } from './modules/notices/ind
 import { createSystemModule, createDeployNoticeProvider, readBuildInfo } from './modules/system/index.js';
 import { loadServerSettings, type ResidentRestoreSettings } from './modules/settings/index.js';
 import { MCP_GATEWAY_PATH, startMcpAuditRetention } from './modules/mcp-gateway/index.js';
-import { sessionAskSweeper, sessionDigestProducer } from './modules/observation/index.js';
+import { sessionAskSweeper, sessionDigestProducer, startEngineeringCaseComposition } from './modules/observation/index.js';
 import {
     contextEvents,
     createSessionAskEventWriter,
@@ -509,7 +509,6 @@ async function startServer() {
     try {
         // Initialize authentication database
         await database.initialize();
-
         // AC-244: the audit-log retention sweep, one pass at startup then daily.
         // Started HERE — after the database is initialized — because the startup
         // pass immediately deletes from `mcp_audit_log`, so running before
@@ -517,7 +516,8 @@ async function startServer() {
         // created and crash the whole boot. Mounting the gateway (above) still
         // arms no timer and needs no database; only this startup point does.
         startMcpAuditRetention();
-
+        // GOAL-073 production wiring: ONE process-wide engineering case index; a failing source is contained.
+        startEngineeringCaseComposition({ knowledgeFacts: mcpDeps.mcpReadToolDeps.knowledgeFacts?.facts });
         // The ask ledger's boot-time pass. A restart can leave an ask that was stated before it
         // and answered while no turn-end ran; no later message may ever touch that session, so
         // nothing else would resolve it. Started after `initializeDatabase()` (the observation

@@ -1,16 +1,6 @@
 /**
- * The durable, database-backed command-receipt repository (GOAL-071 / AC-548).
- *
- * This is the composition seam the AC calls "production combination": the pure state machine in
- * `durable-command-receipt.ts` is driven over the REAL SQLite tables via the observation
- * subpackage barrel, never over an in-memory fake. `accepted` is written before control.send can
- * return, a duplicate terminal is idempotent, and the NEXT boot's adjudicator turns a
- * post-dispatch non-terminal row into `unknown` — carrying an explicit reason and an evidence
- * reference — instead of replaying it. `unknown` stays manual-review data: nothing here can
- * dispatch a command whose outcome the host does not know.
- *
- * A receipt is evidence POINTERS plus identity; no prompt, assistant, tool or transcript payload
- * is ever handed to the database layer.
+ * Durable command-receipt repository (GOAL-071 / AC-548): the pure state machine over the REAL
+ * SQLite tables; a post-dispatch non-terminal row becomes `unknown` on the next boot, never replayed.
  */
 import {
   durableCommandReceiptDb,
@@ -83,6 +73,8 @@ export type DurableCommandReceiptRepository = {
   adjudicatePriorBoot(input?: AdjudicatePriorBootInput): PriorBootAdjudication;
   listNonTerminal(): CommandReceipt[];
   sweepExpired(at?: number): number;
+  countReceipts(): number;
+  oldestAcceptedAt(): string | null;
 };
 
 function toIso(ms: number): string {
@@ -255,6 +247,13 @@ export function createDurableCommandReceiptRepository(
 
     sweepExpired(at: number = now()): number {
       return durableCommandReceiptDb.sweepExpired(at);
+    },
+
+    countReceipts: () => durableCommandReceiptDb.countReceipts(),
+
+    oldestAcceptedAt: () => {
+      const ms = durableCommandReceiptDb.oldestCreatedAt();
+      return ms === null ? null : toIso(ms);
     },
   };
 }
