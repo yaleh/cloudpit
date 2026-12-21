@@ -68,9 +68,9 @@ test('the committed inventory is fully mapped and the controls are declared', ()
     const report = JSON.parse(result.stdout);
 
     assert.equal(report.ok, true);
-    assert.equal(report.inventory.total, 117);
-    assert.deepEqual(report.inventory.byTransport, { rest: 51, ws: 23, mcp: 38, process: 5 });
-    assert.equal(report.entries.length, 117);
+    assert.equal(report.inventory.total, 118);
+    assert.deepEqual(report.inventory.byTransport, { rest: 51, ws: 23, mcp: 39, process: 5 });
+    assert.equal(report.entries.length, 118);
     for (const entry of report.entries) {
       assert.equal(typeof entry.gate, 'string', `${entry.id}: a gate reading is required`);
       assert.ok(entry.gate.length > 0, `${entry.id}: the gate reading must not be empty`);
@@ -225,7 +225,7 @@ test('--write-doc emits a complete, secret-free report from the readings', (t) =
   const text = readFileSync(doc, 'utf8');
 
   assert.match(text, /# Shared-instance independent security audit \(MU-11\)/);
-  assert.match(text, /Inventory coverage: \*\*117\/117\*\*/);
+  assert.match(text, /Inventory coverage: \*\*118\/118\*\*/);
   assert.match(text, /bypass-filed=0/);
   assert.match(text, /## Findings/);
   assert.match(text, /### F1 — high/);

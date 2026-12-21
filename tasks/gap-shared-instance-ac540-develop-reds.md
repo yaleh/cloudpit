@@ -2,7 +2,7 @@
 id: gap-shared-instance-ac540-develop-reds
 title: "AC-540: fix the two develop-side reds blocking the final acceptance (MCP
   inventory + ASR shipping closure)"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance

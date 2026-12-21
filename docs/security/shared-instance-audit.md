@@ -5,7 +5,7 @@
 
 ## Verdict
 
-- Inventory coverage: **117/117** entries mapped (bypass-filed=0, default-deny=9, enforced=94, middleware=4, own-auth=1, public=8, service=1).
+- Inventory coverage: **118/118** entries mapped (bypass-filed=0, default-deny=9, enforced=95, middleware=4, own-auth=1, public=8, service=1).
 - Static gates: entry-audit=ok, permission-ratchet=ok, rest-gate-ordering=ok, mcp-gate-wiring=ok, surface-gate-wiring=ok, ws-gate-wiring=ok, no-acl=ok, secret-scan=ok.
 - WebSocket production wiring: **6 production reference(s)** — F1 is fixed (the fix is present).
 - Negative controls executed: **14** files, 120 tests passed, 0 file(s) red.
@@ -111,7 +111,7 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | `ws:/voice-realtime` | class=write reader=deny | production WebSocket gate (server/websocket-wiring.ts: authorizeSharedInstance + createWsGate) | enforced |  |
 | `ws:/ws` | class=mixed reader=allow-read-only | production WebSocket gate (server/websocket-wiring.ts: authorizeSharedInstance + createWsGate) | enforced |  |
 
-### mcp (38)
+### mcp (39)
 
 | Entry | Policy | Actual production gate | Conclusion | Note |
 | --- | --- | --- | --- | --- |
@@ -125,6 +125,7 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 | `mcp:draft_get` | class=read reader=allow | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
 | `mcp:draft_set` | class=write reader=deny | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
 | `mcp:draft_submit` | class=write reader=deny | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
+| `mcp:engineering_case_search` | class=read reader=allow | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
 | `mcp:knowledge_facts` | class=read reader=allow | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
 | `mcp:mcp_usage_stats` | class=read reader=allow | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
 | `mcp:overview` | class=read reader=allow | mcp-gate.ts via assertSharedInstanceToolCall (mcp-gateway.transport.ts:217) | enforced |  |
@@ -168,8 +169,8 @@ Every MU-01 inventory row, the gate that actually runs in production, and the au
 
 | Check | Command | Exit | Reading |
 | --- | --- | --- | --- |
-| entry-audit | `/data/home/yale/.nvm/versions/node/v24.21.0/bin/node scripts/shared-instance/entry-audit.mjs --check` | 0 | entry-audit: 117 entries — rest=51 ws={paths:5,types:18} mcp=38 process=5 |
-| permission-ratchet | `/data/home/yale/.nvm/versions/node/v24.21.0/bin/node scripts/shared-instance/permission-ratchet.mjs --check` | 0 | permission-ratchet: 117 entries — classes=middleware,mixed,read,static,write reader-allow=55 overrides=2 unclassified=0 |
+| entry-audit | `/data/home/yale/.nvm/versions/node/v24.21.0/bin/node scripts/shared-instance/entry-audit.mjs --check` | 0 | entry-audit: 118 entries — rest=51 ws={paths:5,types:18} mcp=39 process=5 |
+| permission-ratchet | `/data/home/yale/.nvm/versions/node/v24.21.0/bin/node scripts/shared-instance/permission-ratchet.mjs --check` | 0 | permission-ratchet: 118 entries — classes=middleware,mixed,read,static,write reader-allow=56 overrides=2 unclassified=0 |
 | rest-gate-ordering | `read server/http-routes-wiring.ts` | 0 | gate mounted at line 155; every other /api router is mounted after it |
 | mcp-gate-wiring | `git grep -nE 'createMcpToolAuthorizer' -- server/mcp-gateway-oauth-wiring.ts` | 0 | 2 production reference(s) |
 | surface-gate-wiring | `git grep -nE 'createSharedInstanceSurfaceGate' -- server/modules/file-tree/file-tree.module.ts server/modules/cloud/remote-access.routes.ts server/modules/browser-use/browser-use.routes.ts` | 0 | 4 production reference(s) |
