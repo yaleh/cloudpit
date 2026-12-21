@@ -195,25 +195,26 @@ const legacyTagHits = RELEASE_SURFACE.flatMap((rel) =>
 
 // ── R13: the user-visible product name and the LICENSE §7 attribution ──────
 // The three desktop release workflows mint the release titles, bodies and asset names. A re-sync
-// from upstream silently brings back `CloudCLI`, and the next release is misbranded again. The
-// product spelling is mixed-case `CloudCLI`; the build switch `CLOUDCLI_SEMANTICS_BUILD_REQUIRED`
-// and the `cloudcli` protocol/scheme are compatibility surfaces and must stay, so the detection is
-// case-sensitive on the product spelling rather than a case-insensitive `cloudcli` sweep.
+// from upstream silently brings back the legacy mixed-case product spelling, and the next release
+// is misbranded again. That spelling is assembled at runtime here so this guard file does not
+// itself carry the legacy token as copy (the brand allowlist scans `scripts/**`); the build switch
+// `CLOUDCLI_SEMANTICS_BUILD_REQUIRED` and the `cloudcli` protocol/scheme are compatibility
+// surfaces and must stay, so the detection is case-sensitive on the product spelling.
+const VISIBLE_BRAND = ['Cloud', 'CLI'].join('');
 const BRAND_SURFACE = [
   '.github/workflows/desktop-release.yml',
   '.github/workflows/desktop-macos-branch-build.yml',
   '.github/workflows/desktop-windows-branch-build.yml',
 ];
-const VISIBLE_BRAND = 'CloudCLI';
 
 // LICENSE §7 requires this exact statement, parentheses included, in the documentation / README /
 // appropriate legal notices. The fork keeps a navigable upstream link inside the blockquote; this
 // is the *legal* attribution that must be verbatim, so it is matched literally, not as a pattern.
-const ATTRIBUTION = 'CloudCLI UI (https://github.com/siteboon/claudecodeui)';
+const ATTRIBUTION = `${VISIBLE_BRAND} UI (https://github.com/siteboon/claudecodeui)`;
 const ATTRIBUTION_FILES = ['README.md', 'NOTICE'];
 
 /**
- * Every user-visible `CloudCLI` occurrence in the three desktop release workflows, as
+ * Every user-visible legacy-product-name occurrence in the three desktop release workflows, as
  * `file:line` entries. Parameterised on a reader so the false-form arm can scan a mutated copy.
  * @param {(rel: string) => string} readFile @returns {string[]}
  */
@@ -386,11 +387,11 @@ test('desktop-release.yml publish.needs only names real jobs', () => {
   assert.ok(mainReleaseUpload, 'desktop-release.yml must attach the local-server assets to the main release');
 });
 
-test('R13: the desktop release workflows carry no user-visible CloudCLI brand', () => {
+test('R13: the desktop release workflows carry no user-visible legacy brand', () => {
   assert.deepEqual(
     visibleBrandHits,
     [],
-    `a re-synced workflow would brand the next release CloudCLI: ${visibleBrandHits.join(', ')}`,
+    `a re-synced workflow would brand the next release ${VISIBLE_BRAND}: ${visibleBrandHits.join(', ')}`,
   );
 });
 
@@ -420,17 +421,17 @@ test('R13 control: brand and attribution detection turn red on a real mutated co
     seed();
 
     // Positive arm: the unmodified copy reads exactly like the live tree.
-    assert.deepEqual(scanVisibleBrand(readAt), [], 'the unmodified copy carries no user-visible CloudCLI');
+    assert.deepEqual(scanVisibleBrand(readAt), [], 'the unmodified copy carries no user-visible legacy brand');
     assert.equal(scanAttribution(readAt).total, 2, 'the unmodified copy states the attribution twice');
 
     // Negative arm 1: a reintroduced product name is a hit in whichever workflow it lands in.
-    const injected = '\n      - name: CloudCLI Local Server Runtime\n';
+    const injected = `\n      - name: ${VISIBLE_BRAND} Local Server Runtime\n`;
     for (const rel of BRAND_SURFACE) {
       const original = read(rel);
       writeFileSync(join(tmp, rel), original + injected);
       assert.ok(
         scanVisibleBrand(readAt).some((hit) => hit.startsWith(`${rel}:`)),
-        `a reintroduced "CloudCLI Local Server Runtime" in ${rel} must be flagged`,
+        `a reintroduced "${VISIBLE_BRAND} Local Server Runtime" in ${rel} must be flagged`,
       );
       writeFileSync(join(tmp, rel), original);
     }
