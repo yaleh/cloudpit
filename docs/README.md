@@ -83,6 +83,14 @@ Stable facts read from the code and configuration surface.
 
 Internal records are never moved or renamed to tidy the tree: task acceptance criteria and evidence JSON reference these paths, so the paths are part of the record.
 
+The record categories are a closed set. New evidence is keyed by the task that cites it
+(`docs/evidence/<task-id>/` or `<task-id>.json`, see [evidence/README.md](./evidence/README.md));
+new evidence names that cannot follow the rule are frozen in
+[`evidence/legacy-paths.txt`](./evidence/legacy-paths.txt) rather than renamed. Adding a new
+top-level category here is a deliberate decision recorded in `scripts/tree-hygiene-check.mjs`.
+Run `npm run check:tree` before sending a change; it fails on tracked machine-local paths,
+untracked files at the repository root, and evidence or docs categories outside these rules.
+
 ## Translations
 
 The `README.<lang>.md` files in this directory are translations of the repository's root README, not of this index; each carries a banner naming its source. The user, admin and reference guides are English-only for now.
