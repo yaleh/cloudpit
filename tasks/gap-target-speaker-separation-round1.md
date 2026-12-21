@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-separation-round1
 title: Voice Input 前最小目标说话人分离实验（Round 1）
-status: todo
+status: ready
 labels:
   - gap
 parent: null
