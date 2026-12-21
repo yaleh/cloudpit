@@ -2,7 +2,7 @@
 id: gap-shared-instance-default-flip-rollout
 title: "Shared-instance: production rollout and rollback rehearsal for the
   multi-user default"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
