@@ -168,6 +168,35 @@ honest.
    capture plan, and the gallery in `docs/user/screenshots.md` together; the `screenshots` and
    `facts` scopes name any file that is out of step.
 
+### Pinned-SHA capture (and the pause-the-driver alternative)
+
+A capture run against the live checkout races `acceptance-instance start`'s `candidate == worktree
+HEAD` check whenever a driver fast-forwards `develop` mid-run. `scripts/release/capture-screenshots-pinned.mjs`
+removes the race by pinning one immutable commit:
+
+- `git worktree add --detach <clean-path> <sha>`, defaulting to
+  `$XDG_RUNTIME_DIR/cloudpit-capture-<sha>` (a `/run/user/<uid>/…` path, so the state-path rules
+  above hold and the worktree itself is not `/home`, not `/tmp`, and not a live project name);
+- symlink the checkout's `node_modules` into the worktree;
+- assert the resolved worktree HEAD equals `--candidate` and fail closed, printing both SHAs, when
+  it does not;
+- run `docs-demo-seed` → `capture-state --prepare` → `acceptance-instance start` →
+  `capture-screenshots` **from inside the pinned worktree** (not the live checkout);
+- copy `docs/screenshots` (which carries the manifest) back to `--dest`, and
+- remove the worktree on every exit path, including a step failure or the SHA mismatch.
+
+```bash
+node scripts/release/capture-screenshots-pinned.mjs --sha <40-hex> \
+  [--candidate <40-hex>] [--clean-path <abs>] [--dest <abs>] \
+  [--quay-cli <abs>] [--settings-extra <abs-0600-json>] [--dry-run]
+```
+
+`--dry-run` stubs only the browser step, exercising create → symlink → copy-back → cleanup without a
+build or a browser. The alternative is to **pause the quay driver** — `quay driver stop --kind worker`
+and, if it is running, `quay driver stop --kind promotion` — capture on a quiescent checkout, then
+`quay driver start --kind worker` (and `promotion`) again. The pinned worktree is preferred: it needs
+no coordination with a running driver, and the detached HEAD cannot drift even if `develop` advances.
+
 ## Translation sync
 
 The root [`README.md`](../../README.md) is the single source of truth. Every translation lives in

@@ -179,6 +179,29 @@ node scripts/docs/capture-screenshots.mjs --base-url "http://127.0.0.1:<port>" \
 node scripts/docs-check.mjs --scope screenshots
 ```
 
+### Capturing at a pinned SHA
+
+A capture built against a checkout whose HEAD is still moving races its own `candidate == HEAD`
+check. `scripts/release/capture-screenshots-pinned.mjs` removes the race instead of the driver: it
+creates a detached `git worktree` at one commit in a clean path
+(`/run/user/<uid>/cloudpit-capture-<sha>`), symlinks `node_modules`, asserts the resolved HEAD equals
+`--candidate` (both SHAs are printed on a mismatch), runs the seed → prepare → start → capture chain
+from inside that worktree, copies `docs/screenshots` (with `manifest.json`) back to `--dest`, and
+removes the worktree on both the success and the failure path.
+
+```bash
+node scripts/release/capture-screenshots-pinned.mjs --sha "$(git rev-parse HEAD)" \
+  --quay-cli <absolute path to the quay CLI> --json
+# pinning-chain smoke test only (no browser/build):
+node scripts/release/capture-screenshots-pinned.mjs --sha "$(git rev-parse HEAD)" --dry-run --json
+```
+
+`--dry-run` replaces the browser pipeline with a marker capture, so create → symlink → copy-back →
+cleanup can be exercised in a temporary repository. The alternative is to **pause the quay driver**
+for the duration of a manual capture and resume it afterwards (see
+[`../development/docs.md`](../development/docs.md)); the pinned worktree is preferred because it
+needs no coordination with a running driver and cannot drift.
+
 The cockpit and cockpit-remote captures require the instance's server settings to carry
 `"cockpit": {"enabled": true, "fixtureCards": true}` and the quay panel requires
 `"quay": {"entrypoints": {"<project root>": "<absolute path to the quay CLI>"}}`. Put both blocks
