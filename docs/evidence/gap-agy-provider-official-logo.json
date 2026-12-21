@@ -76,30 +76,30 @@
       ],
       "evidenceCommitPaths": [
         "docs/evidence/gap-agy-provider-official-logo.json",
-        "tmp/agy-provider-official-logo-light-small.png",
-        "tmp/agy-provider-official-logo-dark-small.png",
-        "tmp/agy-provider-official-logo-light-large.png",
-        "tmp/agy-provider-official-logo-dark-large.png"
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-large.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-large.png"
       ],
       "union": [
         "docs/evidence/gap-agy-provider-official-logo.json",
         "src/shared/tests/agyProviderLogo.test.tsx",
         "src/shared/ui/logos/AgyLogo.tsx",
         "src/shared/ui/logos/antigravity-official.svg",
-        "tmp/agy-provider-official-logo-light-small.png",
-        "tmp/agy-provider-official-logo-dark-small.png",
-        "tmp/agy-provider-official-logo-light-large.png",
-        "tmp/agy-provider-official-logo-dark-large.png"
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-large.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-large.png"
       ],
       "touches": [
         "src/shared/ui/logos/AgyLogo.tsx",
         "src/shared/ui/logos/antigravity-official.svg",
         "src/shared/tests/agyProviderLogo.test.tsx",
         "docs/evidence/gap-agy-provider-official-logo.json",
-        "tmp/agy-provider-official-logo-light-small.png",
-        "tmp/agy-provider-official-logo-dark-small.png",
-        "tmp/agy-provider-official-logo-light-large.png",
-        "tmp/agy-provider-official-logo-dark-large.png"
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-small.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-large.png",
+        "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-large.png"
       ],
       "outOfTouches": [],
       "note": "The diff from the fixed base commit is limited to the task Touches. The final post-evidence diff is re-checked with the anti-drift Touches gate before exit.",
@@ -110,10 +110,10 @@
           "src/shared/tests/agyProviderLogo.test.tsx",
           "src/shared/ui/logos/AgyLogo.tsx",
           "src/shared/ui/logos/antigravity-official.svg",
-          "tmp/agy-provider-official-logo-dark-large.png",
-          "tmp/agy-provider-official-logo-dark-small.png",
-          "tmp/agy-provider-official-logo-light-large.png",
-          "tmp/agy-provider-official-logo-light-small.png"
+          "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-large.png",
+          "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-small.png",
+          "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-large.png",
+          "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-small.png"
         ],
         "note": "develop advanced to 4dbb291e before the pre-exit merge, so the literal git diff base..HEAD now also contains sibling commits brought in by the merge. The task-write scope is the base..81ff70d9 diff above: exactly the Touches set. The anti-drift-touches-check against develop (run after the merge) is the final gate."
       }
@@ -156,10 +156,10 @@
       "mobileOptionsDialog": "390x844"
     },
     "screenshots": {
-      "lightSmall": "tmp/agy-provider-official-logo-light-small.png",
-      "darkSmall": "tmp/agy-provider-official-logo-dark-small.png",
-      "lightLarge": "tmp/agy-provider-official-logo-light-large.png",
-      "darkLarge": "tmp/agy-provider-official-logo-dark-large.png",
+      "lightSmall": "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-small.png",
+      "darkSmall": "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-small.png",
+      "lightLarge": "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-light-large.png",
+      "darkLarge": "docs/evidence/gap-agy-provider-official-logo/agy-provider-official-logo-dark-large.png",
       "supplementary": "Throwaway inspection captures under tmp/ (14px conversations-search, 20px mobile options dialog, onboarding agent list); reviewed during verification but not part of the delivered artifact. The four required screenshots above are committed."
     },
     "reproduction": [

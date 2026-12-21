@@ -814,9 +814,12 @@ function checkSecrets(root, reportText) {
     'console\\.(log|info|warn|error)\\([^)]*\\b(password|token|cookie|csrf)',
     [
       'server/modules/auth',
-      ':(exclude)server/modules/auth/**/tests/**',
+      // `glob` magic is required here: a mid-pattern `**/` does NOT match zero
+      // directories, so `:(exclude)server/modules/auth/**/tests/**` silently
+      // excluded nothing and a test file's description log tripped the scan.
+      ':(exclude,glob)server/modules/auth/**/tests/**',
       'server/modules/websocket',
-      ':(exclude)server/modules/websocket/**/tests/**',
+      ':(exclude,glob)server/modules/websocket/**/tests/**',
     ],
   );
   const logLines = logHits.lines.filter((line) => !/No authentication token/.test(line));

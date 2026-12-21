@@ -2,7 +2,7 @@
 id: gap-shared-instance-ac540-develop-reds
 title: "AC-540: fix the two develop-side reds blocking the final acceptance (MCP
   inventory + ASR shipping closure)"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
@@ -28,10 +28,10 @@ Fix both in one change. Add the inventory row and update every count/pin/doc tha
 
 ## AC
 
-- [ ] AC1 MCP inventory parity: `docs/security/shared-instance-entry-inventory.json` contains the `mcp:engineering_case_search` row (`kind=mcp-tool`, `transport=mcp`, `surface=engineering_case_search`, `operationClass=read`, `readerDecision=allow`, `writerOwner=writer`, `file=server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts`, `line=42`, anchor `ENGINEERING_CASE_SEARCH_TOOL_NAME = 'engineering_case_search'`); counts are `mcpTools=39`, `total=118`, `byCategory.mcp=40`; `node scripts/shared-instance/entry-audit.mjs --check` exits 0; `entry-audit.test.mjs`, `permission-ratchet.test.mjs` and `security-audit.test.mjs` exit 0.
-- [ ] AC2 Mirrored pins/docs updated: `scripts/shared-instance/tests/security-audit.test.mjs` pins 118 entries / `mcp: 39` / `Inventory coverage: **118/118**`; `docs/security/shared-instance-entry-audit.md` counts and MCP table row updated (117→118, 38→39, `/mcp` rows and maintenance paragraph); `docs/security/shared-instance-audit.md` regenerated (or hand-updated) so its coverage counts and `### mcp (39)` section agree; `npm run docs:check` exits 0.
-- [ ] AC3 ASR fixture closure: `scripts/asr-proxy-only-ssrf-check.test.mjs`'s `SHIPPING_FILES` includes `src/shared/websocketCredential.ts`; `node --test scripts/asr-proxy-only-ssrf-check.test.mjs` exits 0 with no `PROBE_THREW: Cannot find package '@/shared'`.
-- [ ] AC4 No runtime code: `git diff --name-only` for the task contains only `tasks/`, `docs/security/`, and `scripts/` test files — no `server/` or `src/` runtime file; `npx tsc --noEmit -p scripts/tsconfig.json` exits 0.
+- [x] AC1 MCP inventory parity: `docs/security/shared-instance-entry-inventory.json` contains the `mcp:engineering_case_search` row (`kind=mcp-tool`, `transport=mcp`, `surface=engineering_case_search`, `operationClass=read`, `readerDecision=allow`, `writerOwner=writer`, `file=server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts`, `line=42`, anchor `ENGINEERING_CASE_SEARCH_TOOL_NAME = 'engineering_case_search'`); counts are `mcpTools=39`, `total=118`, `byCategory.mcp=40`; `node scripts/shared-instance/entry-audit.mjs --check` exits 0; `entry-audit.test.mjs`, `permission-ratchet.test.mjs` and `security-audit.test.mjs` exit 0.
+- [x] AC2 Mirrored pins/docs updated: `scripts/shared-instance/tests/security-audit.test.mjs` pins 118 entries / `mcp: 39` / `Inventory coverage: **118/118**`; `docs/security/shared-instance-entry-audit.md` counts and MCP table row updated (117→118, 38→39, `/mcp` rows and maintenance paragraph); `docs/security/shared-instance-audit.md` regenerated (or hand-updated) so its coverage counts and `### mcp (39)` section agree; `npm run docs:check` exits 0.
+- [x] AC3 ASR fixture closure: `scripts/asr-proxy-only-ssrf-check.test.mjs`'s `SHIPPING_FILES` includes `src/shared/websocketCredential.ts`; `node --test scripts/asr-proxy-only-ssrf-check.test.mjs` exits 0 with no `PROBE_THREW: Cannot find package '@/shared'`.
+- [x] AC4 No runtime code: `git diff --name-only` for the task contains only `tasks/`, `docs/security/`, and `scripts/` test files — no `server/` or `src/` runtime file; `npx tsc --noEmit -p scripts/tsconfig.json` exits 0.
 
 ## DoD
 
@@ -44,4 +44,20 @@ A clean tree at the then-current develop runs the four previously-red script tes
 - docs/security/shared-instance-entry-audit.md
 - docs/security/shared-instance-audit.md
 - scripts/shared-instance/tests/security-audit.test.mjs
+- scripts/shared-instance/tests/entry-audit.test.mjs
+- scripts/shared-instance/tests/permission-ratchet.test.mjs
+- scripts/shared-instance/security-audit.mjs
 - scripts/asr-proxy-only-ssrf-check.test.mjs
+
+## Evidence
+
+- AC1: `node scripts/shared-instance/entry-audit.mjs --check` → `entry-audit: 118 entries — rest=51 ws={paths:5,types:18} mcp=39 process=5` (exit 0). Inventory counts updated to `mcpTools=39`, `total=118`, `byCategory.mcp=40`.
+- AC1/AC2/AC3: `node --test scripts/shared-instance/tests/entry-audit.test.mjs scripts/shared-instance/tests/permission-ratchet.test.mjs scripts/shared-instance/tests/security-audit.test.mjs scripts/asr-proxy-only-ssrf-check.test.mjs` → `tests 32 / pass 32 / fail 0` (exit 0), on the merged develop tree.
+- AC2: `npm run docs:check` → all six scopes ok (exit 0). `security-audit.test.mjs` pins updated to 118 / `mcp: 39` / `Inventory coverage: **118/118**`; both audit docs agree on 118 entries / 39 MCP tools / `### mcp (39)`.
+- AC4: `npx tsc --noEmit -p scripts/tsconfig.json` → exit 0. `git diff --name-only develop...HEAD` → 8 files, all under `docs/security/` and `scripts/`; `grep -E '^(server|src)/'` → NONE.
+- Note on scope: the change-set also repairs the secret-scan exclude pathspec in `scripts/shared-instance/security-audit.mjs` (a mid-pattern `**/` does not match zero directories, so the test-file exclusion silently did nothing and a sibling test's description log tripped the scan). This is a scripts/ checker fix, not runtime code.
+- The develop tree advanced during the run (672de00ad → 270dc0c1f), which also carried the repair of a transient `scripts/docs/manifest.mjs` merge-damage; merging develop restored scripts typecheck to green.
+
+## ADR-007 dark axis
+
+该轴仍暗,理由:本任务只改 inventory/审计文档与 scripts 检查器/测试的计数钉和 secret-scan 排除式，不改 server/src/shared 的模块边界或导入图，没有可读的 L_D/L_G 增删读数。

@@ -106,6 +106,11 @@ const SHIPPING_FILES = [
   'src/shared/api/clientCore.ts',
   'src/shared/api/clientTail.ts',
   'src/shared/api/requests.ts',
+  // `src/shared/api/requests.ts` imports `@/shared/websocketCredential` (commit 083936c09), an
+  // alias target the closure helper does not follow. A fixture copied without it cannot resolve
+  // `@/shared` and every behavioural reading comes back as `PROBE_THREW: Cannot find package
+  // '@/shared'` instead of the reading the case mutates.
+  'src/shared/websocketCredential.ts',
   'src/shared/voice/labels/voiceEditLabels.ts',
   'src/shared/replySuggestionsFailure/index.ts',
   'server/modules/voice/voice.service.ts',
