@@ -1,7 +1,7 @@
 ---
 id: gap-release-preflight-script
 title: 发布 preflight：分支/推送/版本钉/迁移声明/门禁
-status: ready
+status: done
 labels:
   - gap
   - P2
