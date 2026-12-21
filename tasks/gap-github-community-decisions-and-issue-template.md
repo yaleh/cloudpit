@@ -61,16 +61,16 @@ P2 不是品牌替换，而是把 GitHub 社区面的「保留 / 开关 / 确认
 
 ## AC
 
-- [ ] `node --test scripts/github-community-config.test.mjs` 退出 0；正臂解析 `config.yml` 与 decisions JSON，false-form 对缺失 contact link、非法 decision、`cloudcli.ai` URL 各至少变红一次。
-- [ ] `.github/ISSUE_TEMPLATE/config.yml` 可被 YAML 解析，`blank_issues_enabled === false`，至少包含 README 与 security advisories 两条 contact link，且没有任何 `cloudcli.ai`。
-- [ ] `docs/evidence/github-identity/p2-decisions.json` 含 `fork`、`discussions`、`projects`、`profile`、`defaultBranch` 五个键；每个键都有 `decision`、`reason`、`readback`、`confirmedBy`、`confirmedAt`。
-- [ ] Fork 保留读数：`gh api repos/yaleh/cloudpit --jq '.fork and (.parent.full_name == "siteboon/claudecodeui")'` 返回 `true`，decisions JSON 的 `fork.decision === "keep"`；没有 detach/重建记录。
-- [ ] `gh api repos/yaleh/cloudpit --jq '{has_discussions,has_projects,default_branch}'` 与 decisions JSON 中已确认的 decision 一致；未确认项保持 `pending-human`，不得先斩后奏。
+- [x] `node --test scripts/github-community-config.test.mjs` 退出 0；正臂解析 `config.yml` 与 decisions JSON，false-form 对缺失 contact link、非法 decision、`cloudcli.ai` URL 各至少变红一次。
+- [x] `.github/ISSUE_TEMPLATE/config.yml` 可被 YAML 解析，`blank_issues_enabled === false`，至少包含 README 与 security advisories 两条 contact link，且没有任何 `cloudcli.ai`。
+- [x] `docs/evidence/github-identity/p2-decisions.json` 含 `fork`、`discussions`、`projects`、`profile`、`defaultBranch` 五个键；每个键都有 `decision`、`reason`、`readback`、`confirmedBy`、`confirmedAt`。
+- [x] Fork 保留读数：`gh api repos/yaleh/cloudpit --jq '.fork and (.parent.full_name == "siteboon/claudecodeui")'` 返回 `true`，decisions JSON 的 `fork.decision === "keep"`；没有 detach/重建记录。
+- [x] `gh api repos/yaleh/cloudpit --jq '{has_discussions,has_projects,default_branch}'` 与 decisions JSON 中已确认的 decision 一致；未确认项保持 `pending-human`，不得先斩后奏。
 - [ ] 由人 yale 确认 Discussions 开关并写入 decisions（待外部）
 - [ ] 由人 yale 确认 Projects 开关并写入 decisions（待外部）
 - [ ] 由人 yale 确认 personal profile 是否补 bio/website 与 pin cloudpit；执行者只读回 `gh api graphql` 的 bio/website/pinned（待外部）
 - [ ] 由人 yale 确认 default branch 保持 `develop` 或切到 `main`，并写入理由；未确认前不改（待外部）
-- [ ] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件；GitHub 设置变更由 `gh api` 读回承载。
+- [x] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件；GitHub 设置变更由 `gh api` 读回承载。
 
 ## DoD
 
@@ -85,3 +85,19 @@ P2 不是品牌替换，而是把 GitHub 社区面的「保留 / 开关 / 确认
 - docs/evidence/github-identity/p2-decisions.json (new)
 - scripts/github-community-config.test.mjs (new)
 - tasks/gap-github-community-decisions-and-issue-template.md
+
+## ADR-007 dark-axis
+
+该轴仍暗,理由:本任务只新增 `.github/ISSUE_TEMPLATE/config.yml`、`docs/evidence/github-identity/p2-decisions.json` 与 `scripts/github-community-config.test.mjs`，三者都落在 architecture-ratchet 的 SCAN_ROOTS（server / src / shared）之外，未新增或拆分模块目录、未新增依赖边，L_D 与 L_G 没有新的量化读数；architecture-ratchet 与 server-import-cycle-budget 读数不变。
+
+## Evidence
+
+Round 2026-12-21 (worktree `gap-github-community-decisions-and-issue-template`, branch `task/gap-github-community-decisions-and-issue-template`):
+
+- AC1 — `node --test scripts/github-community-config.test.mjs` → tests 7, pass 7, fail 0, exit 0. 正臂解析 `config.yml`（`yaml`）与 decisions JSON；false-form 各自变红：缺 Documentation contact link、`decision="maybe"` 非法值、`https://cloudcli.ai` URL、删掉 pending-human 键，四条都由同一 validator 报错。
+- AC2 — 直接 YAML 解析：`blank_issues_enabled=false`；contact links = `https://github.com/yaleh/cloudpit#readme` 与 `https://github.com/yaleh/cloudpit/security/advisories/new`；序列化后不含 `cloudcli.ai`；未加 Discussions 链接（其 decision 仍为 `pending-human`）。
+- AC3 — decisions JSON 顶层键恰为 `fork,discussions,projects,profile,defaultBranch`；每项都有 `decision`/`reason`/`readback`/`confirmedBy`/`confirmedAt`。
+- AC4 — `gh api repos/yaleh/cloudpit --jq '.fork and (.parent.full_name == "siteboon/claudecodeui")'` → `true`；decisions `fork.decision="keep"`；未执行 detach / 删除重建。
+- AC5 — `gh api repos/yaleh/cloudpit --jq '{has_discussions,has_projects,default_branch}'` → `{"has_discussions":false,"has_projects":true,"default_branch":"develop"}`；discussions/projects/defaultBranch 三项均记为 `pending-human`，readback 登记上述实测值；三个已确认 decision 之外没有先斩后奏。
+- AC6–AC9 — 待外部：Discussions / Projects / personal profile / default branch 四项保持 `pending-human`，本轮只做 `gh api` 读回（`gh api user --jq '{bio,blog}'` → `{"bio":null,"blog":""}`；pinned items → `meta-cc, meta-prompt, archguard, baime`，无 `cloudpit`），未做任何写入。
+- AC10 — anti-drift：`anti-drift-touches-check.js --task gap-github-community-decisions-and-issue-template --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: 3 actual file(s), all within declared Touches (4 glob(s))`，exit 0。`registry-bare-filename-scan.js --check --root <wt>` exit 1（`known-sample supervisor-bus-identity.sh not found`）是既有环境读数：本仓库不是 quay-shaped tree（无 `plugin/scripts/registry-bare-filename-scan.ts`），且在 develop 检出上同样 exit 1，非本任务改动所致；fan-in 记为 not-applicable。
