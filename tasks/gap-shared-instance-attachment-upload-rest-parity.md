@@ -13,6 +13,8 @@ parent: null
 children: []
 extra:
   schema: execution
+  acceptance: bash scripts/test.sh --for-task
+    gap-shared-instance-attachment-upload-rest-parity --allow-thin
 ---
 ## Proposal
 
@@ -70,3 +72,5 @@ Live deployed readings (:3001, pid 1107975 started 2026-12-21 15:32:24; build-in
 Commit: `9bb7cbf9998dc9482b5642b30f619f12b391ed66` (`fix(shared-instance): allow writer attachment uploads and name refusals`).
 
 Known limitation, stated rather than hidden: no real credentialed file upload was replayed in the live browser because this session has no login credential; the Writer/Owner path is proven by the real-HTTP role matrix that reaches the mounted handler, and the real multer handler itself was not changed.
+
+- AC6 scoped self-test: `bash scripts/test.sh --for-task gap-shared-instance-attachment-upload-rest-parity --allow-thin` -> exit 0, `# tests 4 / # pass 4 / # fail 0` (shared-instance-rest, shared-instance-contract, shared-instance-client-endpoint-coverage, attachmentUploadError), run 2026-12-21 16:10 CST on tree 9bb7cbf99.
