@@ -35,6 +35,14 @@ const STATE_TABLE = 'docs/README.i18n.md';
 const DIAGNOSTICS_DOC = 'docs/admin/diagnostics.md';
 const MANIFEST_FILE = 'docs/screenshots/manifest.json';
 const SHOT_DIR = 'docs/screenshots';
+
+/**
+ * Site assets that live beside the gallery screenshots but are not captures. The GitHub social
+ * preview is uploaded by hand in repository Settings and must NOT enter the 16-slug gallery
+ * manifest, so the inventory pin excludes it by its exact repo-relative path — any other PNG in
+ * the directory is still `screenshot-not-in-manifest`.
+ */
+const NON_GALLERY_ASSETS = new Set(['docs/screenshots/social-preview.png']);
 const TRANSLATION_FILE_RE = /^README\.([a-z]{2}(?:-[A-Za-z]{2})?)\.md$/;
 
 /** @typedef {{ file: string, line: number, target: string, reason: string }} Finding */
@@ -184,7 +192,7 @@ export function validateFacts(root) {
       files = [];
     }
     for (const file of files) {
-      if (!listed.includes(file)) {
+      if (!listed.includes(file) && !NON_GALLERY_ASSETS.has(file)) {
         findings.push({ file: path.join(root, file), line: 1, target: '', reason: 'screenshot-not-in-manifest' });
       }
     }
