@@ -18,7 +18,7 @@
   },
   "hooks": {
     "before:init": ["npm run build"],
-    "after:bump": ["node scripts/docs/sync-version.mjs"]
+    "before:npm:publish": ["npm run docs:check"]
   },
   "plugins": {
     "@release-it/conventional-changelog": {

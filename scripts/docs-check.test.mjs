@@ -163,12 +163,19 @@ test('release hook keeps the /health example in sync with package.json', () => {
     assert.match(again.stdout, /already at 9\.9\.9/);
     assert.equal(fs.readFileSync(diagnostics(dir), 'utf8'), before);
 
-    // release-it must actually invoke the synchronizer after the bump. The hook is
-    // `after:bump`, not `after:version:bump`: @release-it/conventional-changelog
-    // disables the core version plugin, so only the plugin-agnostic hook fires.
+    // Every version bump must invoke the synchronizer. npm's `version` lifecycle
+    // script is the guaranteed seam (`npm version`, which release-it runs, always
+    // executes it); release-it hooks are not: @release-it/conventional-changelog
+    // disables the core version plugin, so after:version:bump never fires.
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.ok(
+      String(manifest.scripts?.version ?? '').includes('scripts/docs/sync-version.mjs'),
+      'package.json scripts.version must run the /health synchronizer',
+    );
+    // Publishing is gated on the authoritative docs check, before anything leaves the process.
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, '.release-it.json'), 'utf8'));
-    const commands = [config.hooks['after:bump'] ?? []].flat();
-    assert.ok(commands.some((/** @type {string} */ command) => command.includes('scripts/docs/sync-version.mjs')));
+    const commands = [config.hooks['before:npm:publish'] ?? []].flat();
+    assert.ok(commands.some((/** @type {string} */ command) => command.includes('npm run docs:check')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

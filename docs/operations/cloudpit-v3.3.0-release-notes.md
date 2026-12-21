@@ -1,9 +1,11 @@
 # Cloudpit v3.3.0 — release notes
 
 v3.3.0 is a minor release on top of [v3.2.0](./cloudpit-v3.2.0-release-notes.md).
-It carries **no breaking changes and no data migration**: the identity contract
-(`CLOUDPIT_*`, `~/.cloudpit`, `cloudpit://`, `cloudpit` MCP server name) is
-unchanged, and an existing 3.2.0 install upgrades in place.
+It carries **no breaking changes**. The identity contract (`CLOUDPIT_*`, `~/.cloudpit`,
+`cloudpit://`, `cloudpit` MCP server name) is unchanged, and an existing 3.2.0 install
+upgrades in place — but the **database schema migrates forward on start** (browser-session
+grants and the shared-instance schemas). Rolling the code back does not roll the schema back,
+so take a backup before downgrading.
 
 ## Highlights
 

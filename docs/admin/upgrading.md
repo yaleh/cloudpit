@@ -23,15 +23,29 @@ restarted onto them.
 
 ## npm install
 
+Use the same prefix the package was installed into:
+
 ```bash
+# user-owned prefix (nvm, ~/.npm-global): no sudo
+npm install -g @yalehwang/cloudpit@latest
+
+# system prefix (/usr/lib/node_modules): requires root
 sudo npm install -g @yalehwang/cloudpit@latest
-# or, as the installing user:
-cloudpit update
+```
+
+On npm 11 the install-script policy skips native addon build scripts by default. The package ships
+prebuilds for the supported platforms; when a platform has no prebuild, allow the scripts
+explicitly:
+
+```bash
+npm install -g @yalehwang/cloudpit@latest \
+  --allow-scripts=@yalehwang/cloudpit,bcrypt,better-sqlite3,node-pty,onnxruntime-node,webrtcvad,protobufjs
 ```
 
 `cloudpit update` checks the registry and, when a newer version exists, runs the global install.
 It only prints `Restart cloudpit to use the new version.` — the running process keeps the old code
-until you restart it.
+until you restart it. On npm 11 this command can skip the same native build scripts, so verify
+`cloudpit --version` and the native modules after an update.
 
 Restart:
 
@@ -53,8 +67,10 @@ depends on how the server was installed:
 | `git` | `git checkout main && git pull && npm install` |
 
 Neither command builds. On a git install, run `npm run build` after it and before the restart.
-The endpoint answers `success` with the message `Update completed. Please restart the server to
-apply changes.` — treat that message as the whole truth: nothing is live yet.
+On npm 11 the `npm` command runs without `--allow-scripts`, so native addon build scripts may be
+skipped; the package's prebuilds usually cover it — verify `cloudpit --version` and the native
+modules after the update. The endpoint answers `success` with the message `Update completed. Please
+restart the server to apply changes.` — treat that message as the whole truth: nothing is live yet.
 
 ## Source checkout
 
