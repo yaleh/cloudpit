@@ -48,11 +48,3 @@ A real temporary database with expired, boundary and live receipts is swept by t
 - retention 设置块由 `settings/command-receipts.settings.ts` 的聚焦读取器读同一 SERVER settings 文件（复用 `resolveServerSettingsFileTarget` 与同一 block parser），`mcp-control-deps.ts` 用该值建立 repository 并调度 sweep。
 
 该轴仍暗,理由:本任务在既有目录内新增 retention 模块与 settings→command-receipts 单向边，未新增目录或文件环；server-import-cycle-budget 的 sccs 与 nodeCount 不变、architecture-ratchet 全绿，无新的 L_D/L_G 结构读数。
-
-## Blocker
-
-**2026-12-21T04:11:24.069Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: exit null
-- run_id：wk-prod-anchor
-- session_id：09385f33-d0af-484d-b81c-b4e02c12a6b6
