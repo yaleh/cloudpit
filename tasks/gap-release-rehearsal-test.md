@@ -1,7 +1,7 @@
 ---
 id: gap-release-rehearsal-test
 title: 发布彩排：临时仓库中跑 release-it 并断言同步与门禁
-status: todo
+status: ready
 labels:
   - gap
   - P1
