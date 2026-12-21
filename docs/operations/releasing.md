@@ -105,6 +105,36 @@ gh workflow run release.yml --repo yaleh/cloudpit --ref develop -f increment=<ta
 `--json` prints the same readings machine-readably; `--no-gates` skips the two repository gates
 for diagnostics only. Exit codes: `0` all pass, `1` one or more failures, `2` usage error.
 
+## Rehearsing the release in a throwaway clone
+
+The preflight is a reader; the rehearsal is the mechanical dry run of the release itself.
+`scripts/release/rehearse-release.test.mjs` archives tracked `HEAD` into a temporary git
+repository, copies the real `.release-it.json` / `package.json` / `docs/` / `scripts/`, removes
+only the outward effects (`github.release=false`, `git.push=false`, npm publish becomes
+`--dry-run --ignore-scripts`), and runs the real `release-it --ci --increment=patch` against it.
+
+```bash
+npm run release:rehearse
+# or, as part of the script suite:
+npm run test:scripts -- --test-name-pattern=rehearse
+```
+
+The rehearsal fails unless both mechanisms from the v3.3.1 post-mortem fire:
+
+- the release commit contains the bumped `docs/admin/diagnostics.md` — i.e. the `version`
+  lifecycle script ran and the `/health` example followed `package.json`;
+- the log proves `npm run docs:check` ran — i.e. the gate is named `before:npm:release`, not one of
+  the hook names release-it silently ignores.
+
+Two negative controls keep that verdict honest: deleting `package.json`'s `version` script must
+make the release abort at the docs gate, and renaming the hook to `before:npm:publish` must be
+caught as "the gate never ran" even though release-it exits 0.
+
+Nothing is pushed, tagged on a remote, or published, and the temporary clone is deleted
+afterwards. Two deliberate deviations keep the run focused: the heavy `before:init` build is
+replaced with a no-op, and dangling documentation image references are pruned from the copy — the
+rehearsal guards release wiring, not the screenshot inventory.
+
 ## Release checklist
 
 - [ ] The **Release** workflow run is green end to end.
