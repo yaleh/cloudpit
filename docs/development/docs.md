@@ -3,7 +3,7 @@
 Cloudpit's documentation is plain Markdown with relative links — no static-site generator, no
 generated HTML. This page is the contributor's contract for keeping it current:
 
-- the 16 product screenshots and how to regenerate them;
+- the 18 product screenshots: 11 repeatable demo captures plus 7 per-entry live captures;
 - the screenshot manifest and gallery;
 - the provider, locale and version fact pins;
 - translation sync for the 11 README translations;
@@ -32,7 +32,7 @@ node scripts/docs-check.mjs --self-test             # negative controls, real ch
 | `images` | Every relative image resolves to a non-empty PNG with a readable IHDR header. |
 | `facts` | Provider registry keys, locale directories, the package version in the documented `/health` example, the screenshot inventory, and forbidden old-narrative text all match the code. |
 | `i18n` | Every `docs/README.<locale>.md` translation matches the English README's heading levels, image references, relative-link set, provider table and sync banner. |
-| `screenshots` | `docs/screenshots/manifest.json` has the 16 fixed slugs, every PNG header matches its viewport, hashes are distinct, readings agree, forbidden visible text is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
+| `screenshots` | `docs/screenshots/manifest.json` has the 18 fixed slugs and a valid origin for every image; every PNG header matches a supported viewport, hashes are distinct, readings agree, origin-specific forbidden text is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
 | `readme` | The root README has the 13-section layout, code-derived provider/settings/workspace lists, relative screenshots only, and no drift-prone counts or raw commit ids. |
 
 Findings name the file, line and target. `--self-test` drives bad-link, missing-image and
@@ -65,13 +65,18 @@ Facts are read from the code on every run; no literal count is stored in the che
 - **Forbidden old narrative** (stale commit/changed-file counts and the retired upstream product
   name) must not return to product Markdown; the finding names the file and line.
 
-## Regenerating the 16 screenshots
+## Maintaining the 18 screenshots
 
-Every image is captured from a running **isolated demo instance** — a private HOME, database and
-port produced by `scripts/acceptance-instance.mjs` and filled by `scripts/docs-demo-seed.mjs`.
-Never capture the live `:3001` instance. The reproducible contract (route, viewport, theme,
-visible markers, selector) is the data list in `scripts/docs/capture-plan.mjs`; the capture driver
-is `scripts/docs/capture-screenshots.mjs`.
+The manifest has 11 reproducible demo entries and 7 manually captured entries from the running
+instance. Each record's `origin` is authoritative. Demo captures use a private HOME, database and
+port from `scripts/acceptance-instance.mjs` and `scripts/docs-demo-seed.mjs`; live captures use the
+real project/service and may display local project names. Neither origin may display credentials,
+bearer tokens, API keys or secret material.
+
+`scripts/docs/capture-plan.mjs` records the route, viewport, theme and markers for all 18 entries.
+`scripts/docs/capture-screenshots.mjs` runs only entries without `manual: true`; a full demo refresh
+preserves manual screenshots already in the manifest. `--only` refuses manual slugs so an isolated
+fixture cannot overwrite a live image with a blank or substituted state.
 
 1. **Seed the demo state.** From the repository root, with a clean tree:
 
@@ -100,34 +105,43 @@ is `scripts/docs/capture-screenshots.mjs`.
      --source-sha "$(git rev-parse HEAD)"
    ```
 
-   The driver walks all 16 entries in `scripts/docs/capture-plan.mjs`:
-   `home-overview`, `chat-hero`, `chat-dark`, `new-session`, `agents-settings`,
-   `resident-running`, `cockpit-stage`, `quay-panel`, `architecture`, `workspace-tabs`,
-   `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs`,
-   `cockpit-remote`. Each capture asserts its visible markers, scans visible text for forbidden
-   values (real home path, login name, live project names, token material), reads back the page
-   readings, and rejects unexpected PNG dimensions.
+   The driver captures the 11 scripted demo entries:
+   `new-session`, `agents-settings`, `cockpit-stage`, `architecture`, `workspace-tabs`,
+   `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs` and
+   `cockpit-remote`. Each page asserts its visible markers, scans visible text for demo-only
+   identity and credential patterns, reads back the route/theme/viewport and rejects unexpected PNG
+   dimensions. The seven live entries are preserved from the existing manifest.
 
-4. **Re-shoot one page only.** `--only` merges by slug into the existing manifest, so the other
-   15 PNGs and entries stay untouched:
+4. **Re-shoot one demo page only.** `--only` merges by slug; manual live slugs are refused by this
+   driver, so it cannot replace a live screenshot with isolated fixture state:
 
    ```bash
    node scripts/docs/capture-screenshots.mjs --base-url http://127.0.0.1:<port> \
      --state-dir "$PWD/tmp/docs-demo/state" --source-sha "$(git rev-parse HEAD)" \
-     --only quay-panel
+     --only architecture
    ```
 
-5. **Stop the instance** when done:
+5. **Refresh a live entry from the running service.** Use an isolated/read-only browser identity,
+   set the manifest viewport, open the route and interact only with view/filter controls. Do not send
+   a chat message, start/stop a resident process or trigger a paid Polish request for a screenshot.
+   Save directly to the listed PNG path, read `/health` for `sourceBuildSha`, record the real route,
+   visible markers, theme and `capturedAt`, and set the entry's origin to `running-instance` (or
+   `running-instance-with-local-composer-state` for an unsent draft/composer fixture). Keep token and
+   secret scans enabled; the live origin only permits project names and paths. Review the resulting
+   pixels for text rendered in canvas or images, which `innerText` cannot scan. The checked-in live
+   entries are `home-overview`, `chat-hero`, `chat-dark`, `resident-running`, `quay-panel`,
+   `input-history` and `provider-sessions`.
+
+6. **Stop the instance** when done:
 
    ```bash
    node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state" --json
    ```
 
-6. **Verify the manifest and gallery.** The driver writes `docs/screenshots/manifest.json`
-   (`schema: docs-screenshots/v1`) with one entry per slug: `file`, `route`, `state`, `viewport`,
-   `theme`, `seed`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan` and `sha256` (plus
-   `substitutedFor` + `reason` where a surface cannot be produced live). `capture-screenshots.mjs`
-   refuses to write the manifest when any check fails. Then:
+7. **Verify the manifest and gallery.** Every one of the 18 entries records `origin`, `file`,
+   `route`, `state`, `viewport`, `theme`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan`
+   and `sha256`; live entries also record `sourceBuildSha` and the capture method. The demo driver
+   refuses to write the manifest when its checks fail and preserves manual live entries. Then:
 
    ```bash
    npm run docs:check

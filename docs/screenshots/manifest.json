@@ -1,139 +1,142 @@
 {
   "schema": "docs-screenshots/v1",
-  "generatedAt": "2026-12-21T03:50:11.843Z",
-  "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+  "generatedAt": "2026-12-21T08:55:59.333Z",
+  "sourceSha": "2093f82489f61ff4aaa2d9ae66aedb0ab900b715",
   "sourceUrl": "http://127.0.0.1:28731",
   "shots": [
     {
       "slug": "home-overview",
       "file": "docs/screenshots/home-overview.png",
       "route": "/",
-      "state": "Landing overview with the three demo projects and the fleet readings",
+      "state": "Live fleet overview showing running sessions, recently ended sessions and project task/goal readings",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:48:58.560Z",
+      "seed": "live-instance",
+      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceUrl": "http://localhost:3001",
+      "captureMethod": "chrome-devtools-mcp",
+      "capturedAt": "2026-12-21T06:26:16.337Z",
+      "origin": "running-instance",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:28731",
+        "url": "http://localhost:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 900
+          "height": 1000
         },
         "title": "Cloudpit",
         "visible": [
           "Fleet overview",
-          "northwind-api",
-          "northwind-console",
-          "northwind-notes"
+          "Running",
+          "Recently ended",
+          "Task · goal"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "c099e5ecb631c0961fdc96ff292a12f4a39894f2dca53c7fa1f31d4839bf991e"
+      "sha256": "6da798de956c4703ea0f226b0e3a2704f2f07f0fd527d779c1bf05bad34b9f9d"
     },
     {
       "slug": "chat-hero",
       "file": "docs/screenshots/chat-hero.png",
-      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-      "state": "Demo conversation with tool rows, thinking rows and the composer",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Live CodeBuddy conversation with browser-local frequent-input chips above the composer",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:02.439Z",
+      "seed": "live-instance",
+      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceUrl": "http://localhost:3001",
+      "captureMethod": "chrome-devtools-mcp",
+      "capturedAt": "2026-12-21T06:36:36.278Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://localhost:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 900
+          "height": 1000
         },
-        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "title": "Untitled CodeBuddy Session",
         "visible": [
-          "The composer loses focus right after I send a message",
-          "Composer.tsx"
+          "Untitled CodeBuddy Session",
+          "CodeBuddy",
+          "好，就按你说的来",
+          "先等等，我再想想"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "0f69f06ba104310aa2918d9c90de33d87b82a04ab4764b0524d467e1bd3c0a4f"
+      "sha256": "d5f8d6c9bcaa96338211010c97df84e54b1ea2349365abbf242549abd51487bc"
     },
     {
       "slug": "chat-dark",
       "file": "docs/screenshots/chat-dark.png",
-      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-      "state": "The same conversation in the dark theme",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Unsent local draft with the Polish action visible; no rewrite request was issued",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "dark",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:06.405Z",
+      "seed": "running-instance-with-local-composer-state",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:21.656Z",
+      "origin": "running-instance-with-local-composer-state",
       "readings": {
-        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://127.0.0.1:3001",
         "theme": "dark",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "title": "Untitled CodeBuddy Session",
         "visible": [
-          "The composer loses focus right after I send a message",
-          "Composer.tsx"
+          "Untitled CodeBuddy Session",
+          "Please verify retry behavior",
+          "Polish"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "2c4382a0501de375671c8f2a59ef07b479903c2a989b2f774cc0a98c8c0f2897"
+      "sha256": "dc01185ef2911052f2d1a9fdc9e31bf838fa0bf63483cf54f08acd788638a0a5"
     },
     {
       "slug": "new-session",
@@ -168,15 +171,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7"
+      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7",
+      "origin": "isolated-demo"
     },
     {
       "slug": "agents-settings",
@@ -212,59 +216,59 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6"
+      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6",
+      "origin": "isolated-demo"
     },
     {
       "slug": "resident-running",
       "file": "docs/screenshots/resident-running.png",
-      "route": "/",
-      "state": "northwind-api expanded; the resident session row in its real, not-running state",
+      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+      "state": "Live Claude Resident session with the running process badge and project conversation",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:24.165Z",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:28.779Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+        "url": "http://127.0.0.1:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "northwind-api - Cloudpit",
+        "title": "发布与 user scope 安装流程",
         "visible": [
-          "Move the legacy handlers onto the shared router"
+          "发布与 user scope 安装流程",
+          "Resident"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "2f18d8f7d8d20dfc1f3543e02797c6d23a2fa8cf012c836977b2a113d170c2da",
-      "substitutedFor": "a live running resident process",
-      "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
+      "sha256": "d03945983ca273b924a17e8e38bfea31556243f01675022941eac203b5fb6edf"
     },
     {
       "slug": "cockpit-stage",
@@ -299,58 +303,60 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128"
+      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128",
+      "origin": "isolated-demo"
     },
     {
       "slug": "quay-panel",
       "file": "docs/screenshots/quay-panel.png",
-      "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-      "state": "Quay side panel for northwind-api reading the demo board through the quay CLI",
+      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+      "state": "Live Quay board with the populated 12h worker-run Gantt, test timeline, task ledger and stage goals",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:33.817Z",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T08:00:08.901Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+        "url": "http://127.0.0.1:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Move the legacy handlers onto the shared router. Start with the projects routes.",
+        "title": "Quay",
         "visible": [
-          "quay status",
-          "API-015"
+          "LOOP PULSE",
+          "TESTS",
+          "TASK LEDGER"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "63602d887c2d5bfce1483e9811a5bfe942ded5a0653cba2da2735290b5041d91"
+      "sha256": "281676a775ce6b51a1980ac7d25b89d7c4f47ad81c60268725c1ba438912b5c8"
     },
     {
       "slug": "architecture",
@@ -386,15 +392,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c"
+      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c",
+      "origin": "isolated-demo"
     },
     {
       "slug": "workspace-tabs",
@@ -430,15 +437,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690"
+      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690",
+      "origin": "isolated-demo"
     },
     {
       "slug": "inference-profiles",
@@ -474,15 +482,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c"
+      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c",
+      "origin": "isolated-demo"
     },
     {
       "slug": "diagnostics",
@@ -518,15 +527,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962"
+      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962",
+      "origin": "isolated-demo"
     },
     {
       "slug": "onboarding",
@@ -560,15 +570,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "8f9b0db36eb647c4c257943266a0de0ab0020e5578e56234d3940ad6226bcba3"
+      "sha256": "8f9b0db36eb647c4c257943266a0de0ab0020e5578e56234d3940ad6226bcba3",
+      "origin": "isolated-demo"
     },
     {
       "slug": "mobile-chat",
@@ -603,15 +614,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f"
+      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f",
+      "origin": "isolated-demo"
     },
     {
       "slug": "mobile-tabs",
@@ -646,15 +658,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af"
+      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af",
+      "origin": "isolated-demo"
     },
     {
       "slug": "cockpit-remote",
@@ -689,15 +702,104 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
+          "jwt",
+          "hex-secret",
+          "secret-assignment",
           "live-project-claudecodeui",
-          "live-project-plantuml",
+          "live-project-plantuml"
+        ],
+        "hits": []
+      },
+      "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74",
+      "origin": "isolated-demo"
+    },
+    {
+      "slug": "input-history",
+      "file": "docs/screenshots/input-history.png",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Loaded Your inputs outline for an actual CodeBuddy transcript input",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:59:59.733Z",
+      "origin": "running-instance",
+      "readings": {
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://127.0.0.1:3001",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Untitled CodeBuddy Session",
+        "visible": [
+          "Your inputs",
+          "Reply with exactly OK"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "bearer-header",
+          "api-key-prefix",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74"
+      "sha256": "b747fe8ea6fe9db6ebbd50df18bf42fb7c440988821be9a4ef4cc3cd7a5bdc46"
+    },
+    {
+      "slug": "provider-sessions",
+      "file": "docs/screenshots/provider-sessions.png",
+      "route": "/",
+      "state": "Conversations filtered to real CodeBuddy sessions in claudecodeui beside live fleet work across projects",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:25.888Z",
+      "origin": "running-instance",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:3001",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Recent conversations",
+          "Untitled CodeBuddy Session",
+          "codebuddy",
+          "Fleet overview"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "bearer-header",
+          "api-key-prefix",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "25eda004a05d092e26b70f9e5a0a3b690e2a71c7bb43c12dcf6938ec480d8b67"
     }
   ],
   "screenshots": [
@@ -705,132 +807,135 @@
       "slug": "home-overview",
       "file": "docs/screenshots/home-overview.png",
       "route": "/",
-      "state": "Landing overview with the three demo projects and the fleet readings",
+      "state": "Live fleet overview showing running sessions, recently ended sessions and project task/goal readings",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:48:58.560Z",
+      "seed": "live-instance",
+      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceUrl": "http://localhost:3001",
+      "captureMethod": "chrome-devtools-mcp",
+      "capturedAt": "2026-12-21T06:26:16.337Z",
+      "origin": "running-instance",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:28731",
+        "url": "http://localhost:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 900
+          "height": 1000
         },
         "title": "Cloudpit",
         "visible": [
           "Fleet overview",
-          "northwind-api",
-          "northwind-console",
-          "northwind-notes"
+          "Running",
+          "Recently ended",
+          "Task · goal"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "c099e5ecb631c0961fdc96ff292a12f4a39894f2dca53c7fa1f31d4839bf991e"
+      "sha256": "6da798de956c4703ea0f226b0e3a2704f2f07f0fd527d779c1bf05bad34b9f9d"
     },
     {
       "slug": "chat-hero",
       "file": "docs/screenshots/chat-hero.png",
-      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-      "state": "Demo conversation with tool rows, thinking rows and the composer",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Live CodeBuddy conversation with browser-local frequent-input chips above the composer",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:02.439Z",
+      "seed": "live-instance",
+      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
+      "sourceUrl": "http://localhost:3001",
+      "captureMethod": "chrome-devtools-mcp",
+      "capturedAt": "2026-12-21T06:36:36.278Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://localhost:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 900
+          "height": 1000
         },
-        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "title": "Untitled CodeBuddy Session",
         "visible": [
-          "The composer loses focus right after I send a message",
-          "Composer.tsx"
+          "Untitled CodeBuddy Session",
+          "CodeBuddy",
+          "好，就按你说的来",
+          "先等等，我再想想"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "0f69f06ba104310aa2918d9c90de33d87b82a04ab4764b0524d467e1bd3c0a4f"
+      "sha256": "d5f8d6c9bcaa96338211010c97df84e54b1ea2349365abbf242549abd51487bc"
     },
     {
       "slug": "chat-dark",
       "file": "docs/screenshots/chat-dark.png",
-      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-      "state": "The same conversation in the dark theme",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Unsent local draft with the Polish action visible; no rewrite request was issued",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "dark",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:06.405Z",
+      "seed": "running-instance-with-local-composer-state",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:21.656Z",
+      "origin": "running-instance-with-local-composer-state",
       "readings": {
-        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://127.0.0.1:3001",
         "theme": "dark",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "The composer loses focus right after I send a message. Can you find out why?",
+        "title": "Untitled CodeBuddy Session",
         "visible": [
-          "The composer loses focus right after I send a message",
-          "Composer.tsx"
+          "Untitled CodeBuddy Session",
+          "Please verify retry behavior",
+          "Polish"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "2c4382a0501de375671c8f2a59ef07b479903c2a989b2f774cc0a98c8c0f2897"
+      "sha256": "dc01185ef2911052f2d1a9fdc9e31bf838fa0bf63483cf54f08acd788638a0a5"
     },
     {
       "slug": "new-session",
@@ -865,15 +970,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7"
+      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7",
+      "origin": "isolated-demo"
     },
     {
       "slug": "agents-settings",
@@ -909,59 +1015,59 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6"
+      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6",
+      "origin": "isolated-demo"
     },
     {
       "slug": "resident-running",
       "file": "docs/screenshots/resident-running.png",
-      "route": "/",
-      "state": "northwind-api expanded; the resident session row in its real, not-running state",
+      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+      "state": "Live Claude Resident session with the running process badge and project conversation",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:24.165Z",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:28.779Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+        "url": "http://127.0.0.1:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "northwind-api - Cloudpit",
+        "title": "发布与 user scope 安装流程",
         "visible": [
-          "Move the legacy handlers onto the shared router"
+          "发布与 user scope 安装流程",
+          "Resident"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "2f18d8f7d8d20dfc1f3543e02797c6d23a2fa8cf012c836977b2a113d170c2da",
-      "substitutedFor": "a live running resident process",
-      "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
+      "sha256": "d03945983ca273b924a17e8e38bfea31556243f01675022941eac203b5fb6edf"
     },
     {
       "slug": "cockpit-stage",
@@ -996,58 +1102,60 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128"
+      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128",
+      "origin": "isolated-demo"
     },
     {
       "slug": "quay-panel",
       "file": "docs/screenshots/quay-panel.png",
-      "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-      "state": "Quay side panel for northwind-api reading the demo board through the quay CLI",
+      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+      "state": "Live Quay board with the populated 12h worker-run Gantt, test timeline, task ledger and stage goals",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "docs-demo/v1",
-      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
-      "capturedAt": "2026-12-21T03:49:33.817Z",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T08:00:08.901Z",
+      "origin": "running-instance",
       "readings": {
-        "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-        "url": "http://127.0.0.1:28731",
+        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
+        "url": "http://127.0.0.1:3001",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Move the legacy handlers onto the shared router. Start with the projects routes.",
+        "title": "Quay",
         "visible": [
-          "quay status",
-          "API-015"
+          "LOOP PULSE",
+          "TESTS",
+          "TASK LEDGER"
         ]
       },
       "forbiddenScan": {
         "patterns": [
-          "home-directory",
-          "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "63602d887c2d5bfce1483e9811a5bfe942ded5a0653cba2da2735290b5041d91"
+      "sha256": "281676a775ce6b51a1980ac7d25b89d7c4f47ad81c60268725c1ba438912b5c8"
     },
     {
       "slug": "architecture",
@@ -1083,15 +1191,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c"
+      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c",
+      "origin": "isolated-demo"
     },
     {
       "slug": "workspace-tabs",
@@ -1127,15 +1236,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690"
+      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690",
+      "origin": "isolated-demo"
     },
     {
       "slug": "inference-profiles",
@@ -1171,15 +1281,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c"
+      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c",
+      "origin": "isolated-demo"
     },
     {
       "slug": "diagnostics",
@@ -1215,15 +1326,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962"
+      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962",
+      "origin": "isolated-demo"
     },
     {
       "slug": "onboarding",
@@ -1257,15 +1369,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "8f9b0db36eb647c4c257943266a0de0ab0020e5578e56234d3940ad6226bcba3"
+      "sha256": "8f9b0db36eb647c4c257943266a0de0ab0020e5578e56234d3940ad6226bcba3",
+      "origin": "isolated-demo"
     },
     {
       "slug": "mobile-chat",
@@ -1300,15 +1413,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f"
+      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f",
+      "origin": "isolated-demo"
     },
     {
       "slug": "mobile-tabs",
@@ -1343,15 +1457,16 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
-          "live-project-claudecodeui",
-          "live-project-plantuml",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml"
         ],
         "hits": []
       },
-      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af"
+      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af",
+      "origin": "isolated-demo"
     },
     {
       "slug": "cockpit-remote",
@@ -1386,15 +1501,104 @@
           "operator-login",
           "bearer-header",
           "api-key-prefix",
+          "jwt",
+          "hex-secret",
+          "secret-assignment",
           "live-project-claudecodeui",
-          "live-project-plantuml",
+          "live-project-plantuml"
+        ],
+        "hits": []
+      },
+      "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74",
+      "origin": "isolated-demo"
+    },
+    {
+      "slug": "input-history",
+      "file": "docs/screenshots/input-history.png",
+      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+      "state": "Loaded Your inputs outline for an actual CodeBuddy transcript input",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:59:59.733Z",
+      "origin": "running-instance",
+      "readings": {
+        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
+        "url": "http://127.0.0.1:3001",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Untitled CodeBuddy Session",
+        "visible": [
+          "Your inputs",
+          "Reply with exactly OK"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "bearer-header",
+          "api-key-prefix",
           "jwt",
           "hex-secret",
           "secret-assignment"
         ],
         "hits": []
       },
-      "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74"
+      "sha256": "b747fe8ea6fe9db6ebbd50df18bf42fb7c440988821be9a4ef4cc3cd7a5bdc46"
+    },
+    {
+      "slug": "provider-sessions",
+      "file": "docs/screenshots/provider-sessions.png",
+      "route": "/",
+      "state": "Conversations filtered to real CodeBuddy sessions in claudecodeui beside live fleet work across projects",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "seed": "live-instance",
+      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
+      "sourceUrl": "http://127.0.0.1:3001",
+      "captureMethod": "playwright-local",
+      "capturedAt": "2026-12-21T07:55:25.888Z",
+      "origin": "running-instance",
+      "readings": {
+        "route": "/",
+        "url": "http://127.0.0.1:3001",
+        "theme": "light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "title": "Cloudpit",
+        "visible": [
+          "Recent conversations",
+          "Untitled CodeBuddy Session",
+          "codebuddy",
+          "Fleet overview"
+        ]
+      },
+      "forbiddenScan": {
+        "patterns": [
+          "bearer-header",
+          "api-key-prefix",
+          "jwt",
+          "hex-secret",
+          "secret-assignment"
+        ],
+        "hits": []
+      },
+      "sha256": "25eda004a05d092e26b70f9e5a0a3b690e2a71c7bb43c12dcf6938ec480d8b67"
     }
   ]
 }

@@ -30,7 +30,7 @@ import { collectMarkdownFiles, resolveTarget, runImages } from './docs/images.mj
 import { runLinks, validateReadme } from './docs/links.mjs';
 import { screenshotFreshnessWarnings, validateFacts } from './docs/facts.mjs';
 import { validateI18n } from './docs/i18n.mjs';
-import { validateScreenshots } from './docs/manifest.mjs';
+import { SCREENSHOT_SLUGS, validateScreenshots } from './docs/manifest.mjs';
 import { runSelfTest } from './docs/selftest.mjs';
 
 const CLI_PATH = fileURLToPath(import.meta.url);
@@ -107,7 +107,7 @@ function runScope(scope, root) {
       ok: problems.length === 0,
       lines: problems.map((problem) => `docs/screenshots/manifest.json: ${problem}`),
       warnings,
-      summary: 'docs-check screenshots: ok (16 entries, files, readings and gallery)',
+      summary: `docs-check screenshots: ok (${SCREENSHOT_SLUGS.length} entries, files, readings and gallery)`,
       data: { scope, root, problems, warnings },
     };
   }

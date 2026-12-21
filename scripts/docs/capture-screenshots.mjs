@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Captures the sixteen documentation screenshots from a running isolated instance.
+ * Captures the reproducible isolated-demo entries; manual running-instance captures are preserved.
  *
  * WHY PLAYWRIGHT DIRECTLY. The task's plan says "MCP browser"; this worker's tool surface has no
  * Playwright MCP server, and a headless Chromium driven by the repo's own `playwright` dependency
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { CAPTURE_PLAN, viewportOf } from './capture-plan.mjs';
-import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText } from './manifest.mjs';
+import { SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText, patternsForOrigin } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
 import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
@@ -132,7 +132,9 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
       if (!text.includes(marker)) problems.push(`marker missing: ${marker}`);
     }
     if (entry.selector && (await page.locator(entry.selector).count()) === 0) problems.push(`selector missing: ${entry.selector}`);
-    const hits = scanForbiddenText(text);
+    const origin = entry.origin ?? 'isolated-demo';
+    const patterns = patternsForOrigin(origin);
+    const hits = scanForbiddenText(text, origin);
     if (hits.length > 0) problems.push(...hits.map((hit) => `forbidden:${hit.pattern}:${hit.match}`));
 
     const file = path.posix.join(options.out.replaceAll('\\', '/'), `${entry.slug}.png`);
@@ -169,8 +171,9 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
       seed: 'docs-demo/v1',
       sourceSha,
       capturedAt: new Date().toISOString(),
+      origin,
       readings: { ...readings, visible: entry.visible ?? [] },
-      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits },
+      forbiddenScan: { patterns: patterns.map((entryPattern) => entryPattern.name), hits },
       sha256: fs.existsSync(outputPath) ? sha256File(outputPath) : null,
     };
     if (entry.substitutedFor) {
@@ -188,6 +191,16 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
 async function main() {
   /** @type {Record<string, any>} */
   const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
+  const requested = options.only
+    ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug))
+    : CAPTURE_PLAN.filter((entry) => !entry.manual);
+  if (options.only) {
+    const manual = requested.filter((entry) => entry.manual).map((entry) => entry.slug);
+    if (manual.length > 0) throw new Error(`manual running-instance captures cannot be re-shot by this isolated-demo driver: ${manual.join(',')}`);
+    const unknown = options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug));
+    if (unknown.length > 0) throw new Error(`unknown slug in --only: ${unknown.join(',')}`);
+  }
+  const wanted = requested;
   options.token = await login(options.baseUrl, options.stateDir);
   // The resident marker can only be written once the server has created the isolated database.
   const databasePath = path.join(options.stateDir, 'cloudpit', 'auth.db');
@@ -196,10 +209,6 @@ async function main() {
 
   const existing = readManifest(options.root, options.manifest);
   const bySlug = new Map(readManifestEntries(existing).map((/** @type {any} */ entry) => [entry.slug, entry]));
-  const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
-  if (options.only && wanted.length !== options.only.length) {
-    throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
-  }
 
   /** @type {string[]} */
   const problems = [];

@@ -14,6 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
+import { scanForbiddenText } from './docs/manifest.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'scripts', 'docs-check.mjs');
 
@@ -60,6 +62,16 @@ function factsFixture(dir) {
   );
   write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
 }
+
+test('live screenshot origin allows local project identity but still rejects credentials', () => {
+  const localIdentity = '/data/home/yale/work/claudecodeui/projects/plantuml-js';
+  assert.deepEqual(scanForbiddenText(localIdentity, 'running-instance'), []);
+  assert.deepEqual(
+    scanForbiddenText('Authorization: Bearer abcdefghijklmnop', 'running-instance').map((hit) => hit.pattern),
+    ['bearer-header'],
+  );
+  assert.ok(scanForbiddenText(localIdentity, 'isolated-demo').length > 0);
+});
 
 test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots', () => {
   const result = spawnSync('npm', ['run', 'docs:check', '--silent'], { cwd: ROOT, encoding: 'utf8' });
