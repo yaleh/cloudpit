@@ -77,3 +77,21 @@ GitHub 仓库的 About 段仍与上游 `siteboon/claudecodeui` 的 description �
 ## 验证记录
 
 该轴仍暗,理由:本次只改三个 GitHub release workflow 的用户可见品牌串与 README/NOTICE 归属声明，无代码结构变更、无 L_D/L_G 架构读数可采（ArchGuard 轴向对文档/workflow 名称变更不适用）。
+
+2026-12-21 续做轮复审（worktree, merge develop 后）：
+
+- 上轮 `exited-not-landed` 的根因是 `scripts/tsconfig.json` 的 strict checkJs 对本任务新增守卫代码报 `TS7034`（`const hits = []`）与 `TS7006`（`readAt` 箭头参数），已补 JSDoc 类型注解修复（提交 `test(release): annotate brand-guard helper types for strict checkJs`）。
+- `npm run typecheck` 退出 0（root + server + scripts 三段全绿）。
+- `node --test scripts/release/tests/fork-release-workflows.test.mjs` 退出 0，12/12 通过；读数 `brand.user_visible_hits=0`、`attribution.exact=2`、`legacy.upgradeCmds=0`、`legacy.tag_prefixes=0`。
+- AC-3 grep 精确归属串 README/NOTICE 各 1 处，退出 0；AC-4 兼容面 grep 计数 = 4，退出 0；AC-5 `node scripts/docs-check.mjs --scope readme` 退出 0。
+- anti-drift：6 actual files 全部在 `## Touches` 内。
+- `registry-bare-filename-scan --check` 退出 1 是既有环境读数（canary 样本 `supervisor-bus-identity.sh` 的 carrier `plugin/scripts/quay-deliver.ts` 在本仓库不存在），develop 未改动前同样复现；fan-in 记 not-applicable，未造 carrier。
+
+## Blocker
+
+**2026-12-21T06:38:29.751Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: __PERFILE__ duration_ms=41200 typecheck passed=false end_ms=1797834719799 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
+- run_id：wk-prod-anchor
+- session_id：a194a9c2-e276-4899-aacd-34f6c914d0ee
+- 已解决：typecheck 修复后全量 typecheck 退出 0（见上）。
