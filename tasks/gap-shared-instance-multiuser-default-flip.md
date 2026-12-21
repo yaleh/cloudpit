@@ -2,7 +2,7 @@
 id: gap-shared-instance-multiuser-default-flip
 title: "Shared-instance: flip the default to multi-user (unset ⇒ multi-user;
   SHARED_INSTANCE=0 escape hatch)"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
@@ -79,11 +79,3 @@ ADR-007 dark axis: 该轴仍暗,理由:本任务只翻转既有 resolver 的默�
 - Pre-merge `registry-bare-filename-scan.js --check --root <worktree>` → exit 1 with `RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`; the develop baseline (`--root /data/home/yale/work/claudecodeui`) gives the identical line, because this non-quay tree has no plugin carrier sample. Recorded not-applicable (not-evaluated), and no carrier was fabricated.
 - `anti-drift-touches-check.js --task gap-shared-instance-multiuser-default-flip --worktree <worktree> --merge-target develop` after the develop merge → `ANTI-DRIFT OK: 15 actual file(s), all within declared Touches (19 glob(s))`.
 - Pre-exit re-read after the sibling-fixture sweep (2 Touches added) + develop merge: `anti-drift-touches-check.js` → `ANTI-DRIFT OK: 17 actual file(s), all within declared Touches (21 glob(s))`; the two repaired criteria re-run `# tests 14 / # pass 14 / # fail 0` on the merged tree; the baseline `registry-bare-filename-scan.js --check --root /data/home/yale/work/claudecodeui` → exit 1 with the SAME canary line (not-evaluated, not a branch regression).
-
-## Blocker
-
-**2026-12-21T14:16:08.004Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: not ok - server/modules/auth/tests/shared-instance-approval-ledger.test.ts:   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=server/modules/auth/tests/shared-instance-approval-ledger.test.ts,server/modules/auth/tests/shared-instance-concurrency.test.ts changed=-]
-- run_id：wk-prod-anchor
-- session_id：e29fc1ad-34cb-4cba-8197-b1502455ae9f
