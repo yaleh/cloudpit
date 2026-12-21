@@ -20,11 +20,11 @@ server/modules/auth/shared-instance-rest-wiring.ts currently builds the session 
 
 ## AC
 
-- [ ] AC1 Code reading/grep: the shared session-secret path reads only SHARED_INSTANCE_SESSION_SECRET; no `JWT_SECRET` fallback remains in shared-instance-rest-wiring.ts or the shared session composition.
-- [ ] AC2 Real boot: SHARED_INSTANCE=1 with the secret missing or empty exits non-zero, stderr names SHARED_INSTANCE_SESSION_SECRET and the generation hint, and the port is not listening.
-- [ ] AC3 SHARED_INSTANCE=1 + explicit secret + provisioned Owner: GET /health = 200, GET /api/shared-instance/session = 401 without a cookie, POST /api/shared-instance/login = 200 with the Owner credentials.
-- [ ] AC4 SHARED_INSTANCE=0: legacy JWT auth behavior unchanged; the shared routes answer 404.
-- [ ] AC5 `npm run test:server`, `npm run typecheck`, `npm run lint` exit 0 after the shared tests set the secret; .env.example and docs/security/shared-instance.md, docs/operations/shared-instance.md and docs/reference/configuration.md are updated; no production restart.
+- [x] AC1 Code reading/grep: the shared session-secret path reads only SHARED_INSTANCE_SESSION_SECRET; no `JWT_SECRET` fallback remains in shared-instance-rest-wiring.ts or the shared session composition.
+- [x] AC2 Real boot: SHARED_INSTANCE=1 with the secret missing or empty exits non-zero, stderr names SHARED_INSTANCE_SESSION_SECRET and the generation hint, and the port is not listening.
+- [x] AC3 SHARED_INSTANCE=1 + explicit secret + provisioned Owner: GET /health = 200, GET /api/shared-instance/session = 401 without a cookie, POST /api/shared-instance/login = 200 with the Owner credentials.
+- [x] AC4 SHARED_INSTANCE=0: legacy JWT auth behavior unchanged; the shared routes answer 404.
+- [x] AC5 `npm run test:server`, `npm run typecheck`, `npm run lint` exit 0 after the shared tests set the secret; .env.example and docs/security/shared-instance.md, docs/operations/shared-instance.md and docs/reference/configuration.md are updated; no production restart.
 
 ## DoD
 
@@ -39,7 +39,12 @@ An operator cannot run multi-user on the legacy JWT key, and a missing SHARED_IN
 - server/modules/auth/tests/shared-instance-reader.test.ts
 - server/modules/auth/tests/shared-instance-browser-session.test.ts
 - server/modules/auth/tests/shared-instance-concurrency.test.ts
+- server/modules/websocket/tests/shared-instance-wiring.test.ts
 - .env.example
 - docs/security/shared-instance.md
 - docs/operations/shared-instance.md
 - docs/reference/configuration.md
+
+## ADR-007 dark axis
+
+该轴仍暗,理由:本任务只改后端启动闸、共享实例测试与文档，没有可测的 UI/视觉轴变更。
