@@ -32,7 +32,7 @@ node scripts/docs-check.mjs --self-test             # negative controls, real ch
 | `images` | Every relative image resolves to a non-empty PNG with a readable IHDR header. |
 | `facts` | Provider registry keys, locale directories, the package version in the documented `/health` example, the screenshot inventory, and forbidden old-narrative text all match the code. |
 | `i18n` | Every `docs/README.<locale>.md` translation matches the English README's heading levels, image references, relative-link set, provider table and sync banner. |
-| `screenshots` | `docs/screenshots/manifest.json` has the 16 fixed slugs, every PNG header matches its viewport, hashes are distinct, readings agree, forbidden visible text is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
+| `screenshots` | `docs/screenshots/manifest.json` has the 16 fixed slugs, every PNG header matches its viewport, hashes are distinct, readings agree, forbidden visible text (including absolute paths outside the demo roots `/work/` and `/run/user/`) is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
 | `readme` | The root README has the 13-section layout, code-derived provider/settings/workspace lists, relative screenshots only, and no drift-prone counts or raw commit ids. |
 
 Findings name the file, line and target. `--self-test` drives bad-link, missing-image and
@@ -105,8 +105,13 @@ is `scripts/docs/capture-screenshots.mjs`.
    `resident-running`, `cockpit-stage`, `quay-panel`, `architecture`, `workspace-tabs`,
    `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs`,
    `cockpit-remote`. Each capture asserts its visible markers, scans visible text for forbidden
-   values (real home path, login name, live project names, token material), reads back the page
-   readings, and rejects unexpected PNG dimensions.
+   values (real home path, login name, live project names, absolute filesystem paths, token
+   material), reads back the page readings, and rejects unexpected PNG dimensions. A capture does
+   not sleep a fixed interval: it waits for the entry's readiness marker — for `diagnostics`, the
+   `Reply suggestions` feature row the page loads asynchronously — and abandons the page with
+   `ready-timeout` when the marker never appears, so an empty state is never photographed. The
+   forbidden scan rejects multi-segment absolute paths except the isolated demo roots (`/work/`,
+   `/run/user/`) and paths inside a URL; a slash command such as `/quay:init` is not a path.
 
 4. **Re-shoot one page only.** `--only` merges by slug into the existing manifest, so the other
    15 PNGs and entries stay untouched:
@@ -123,8 +128,11 @@ is `scripts/docs/capture-screenshots.mjs`.
    node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state" --json
    ```
 
-6. **Verify the manifest and gallery.** The driver writes `docs/screenshots/manifest.json`
-   (`schema: docs-screenshots/v1`) with one entry per slug: `file`, `route`, `state`, `viewport`,
+6. **Verify the manifest and gallery.** Every PNG is written into a staging directory beside
+   `docs/screenshots`; only a fully green run swaps that directory (and the manifest inside it)
+   over the live one, so a page that fails leaves the previous PNGs and manifest byte-for-byte
+   unchanged and never publishes a partial set. The driver writes
+   `docs/screenshots/manifest.json` (`schema: docs-screenshots/v1`) with one entry per slug: `file`, `route`, `state`, `viewport`,
    `theme`, `seed`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan` and `sha256` (plus
    `substitutedFor` + `reason` where a surface cannot be produced live). `capture-screenshots.mjs`
    refuses to write the manifest when any check fails. Then:
