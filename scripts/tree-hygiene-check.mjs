@@ -13,6 +13,7 @@
  *   root-untracked     an untracked, non-ignored entry directly under the repo root
  *   evidence-name      docs/evidence/<name> is neither tasks/<name>.md nor a frozen legacy name
  *   docs-category      a new top-level docs/ directory outside the closed set
+ *   task-tmp-reference an active task (todo/ready/needs-human) cites machine-local tmp/
  *
  * The frozen lists live beside the records they describe (`docs/evidence/legacy-paths.txt`) or
  * in this file (docs categories). Adding a legacy name is a deliberate record decision, not a
@@ -43,6 +44,16 @@ const CLOSED_DOCS = new Set([
  */
 const LEGACY_DOCS = new Set(['analysis', 'plans', 'prototypes', 'releases']);
 const EVIDENCE_META = new Set(['README.md', 'legacy-paths.txt']);
+/**
+ * Statuses whose task body is still a live instruction. Done/superseded records are historical
+ * and keep whatever path they were written with; a live task may not point at tmp/ scratch.
+ */
+const ACTIVE_TASK_STATUSES = new Set(['todo', 'ready', 'needs-human']);
+/** Parked before the rule landed; their tmp/ citations are part of the parked evidence. */
+const FROZEN_TMP_TASKS = new Set([
+  'gap-ac540-final-acceptance-docs-wip-typecheck',
+  'gap-shared-instance-default-rollback-criterion',
+]);
 /** @type {Array<{ rule: string, matches: (path: string) => boolean }>} */
 const FORBIDDEN_TRACKED = [
   { rule: 'forbidden-tracked', matches: (p) => p === 'tmp' || p.startsWith('tmp/') },
@@ -115,6 +126,22 @@ function scan(root) {
     }
   }
 
+  // 6. A live task may not cite machine-local scratch: tmp/ is not a durable deliverable.
+  const tasksDir = path.join(root, 'tasks');
+  if (fs.existsSync(tasksDir)) {
+    for (const entry of fs.readdirSync(tasksDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      const id = entry.name.slice(0, -3);
+      if (FROZEN_TMP_TASKS.has(id)) continue;
+      const text = fs.readFileSync(path.join(tasksDir, entry.name), 'utf8');
+      const status = /^status:\s*(\S+)/m.exec(text)?.[1] ?? '';
+      if (!ACTIVE_TASK_STATUSES.has(status)) continue;
+      if (/(^|[\s`("'])tmp\//m.test(text)) {
+        add('task-tmp-reference', `tasks/${entry.name}`, `status ${status} cites machine-local tmp/`);
+      }
+    }
+  }
+
   return findings;
 }
 
@@ -138,6 +165,10 @@ function selfTest() {
     write('docs/evidence/legacy-paths.txt', '# frozen\nlegacy-demo\n');
     write('docs/evidence/README.md', '# evidence\n');
     write('tasks/demo.md', '# demo\n');
+    write('tasks/todo-tmp.md', '---\nstatus: todo\n---\nsee tmp/probe.png\n');
+    write('tasks/done-tmp.md', '---\nstatus: done\n---\nsee tmp/old.png\n');
+    write('tasks/gap-shared-instance-default-rollback-criterion.md',
+      '---\nstatus: needs-human\n---\nsee tmp/parked.png\n');
     execFileSync('git', ['-C', root, 'add', '-A']);
     execFileSync('git', ['-C', root, 'add', '-f', 'tmp/legacy.png', 'server.log']);
     write('stray.txt', 'x');
@@ -149,6 +180,7 @@ function selfTest() {
       'forbidden-tracked:server.log',
       'forbidden-tracked:tmp/legacy.png',
       'root-untracked:stray.txt',
+      'task-tmp-reference:tasks/todo-tmp.md',
       'tracked-ignored:server.log',
       'tracked-ignored:tmp/legacy.png',
     ].sort();

@@ -63,6 +63,7 @@
     "check:change-impact-budget": "node scripts/check-change-impact-budget.mjs --baseline",
     "docs:check": "node scripts/docs-check.mjs",
     "check:tree": "node scripts/tree-hygiene-check.mjs",
+    "retention:dry": "node scripts/retention-sweep.mjs --dry-run",
     "generate:provider-locales": "node scripts/generate-provider-locales.mjs",
     "e2e:reclaim": "node scripts/e2e-data-dir-retention.mjs",
     "soak": "bash scripts/soak.sh",
