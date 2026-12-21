@@ -52,6 +52,7 @@
     "postbuild:server": "node scripts/promote-dist-server.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "pretypecheck": "node scripts/tree-hygiene-check.mjs",
     "test": "npm run test:server && npm run test:scripts",
     "test:server": "bash scripts/server-suite.sh",
     "test:scripts": "node scripts/list-script-tests.mjs && QUAY_MEMORY_MAX=${QUAY_TEST_SCRIPTS_MEMORY_MAX:-16G} bash scripts/with-memory-cap.sh node --test --test-concurrency=16 \"scripts/**/*.test.mjs\"",
