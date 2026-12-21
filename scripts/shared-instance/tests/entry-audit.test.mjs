@@ -35,7 +35,7 @@ test('the committed inventory and the source agree', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /rest=51/);
   assert.match(result.stdout, /types:18/);
-  assert.match(result.stdout, /mcp=38/);
+  assert.match(result.stdout, /mcp=39/);
 });
 
 test('--json is stable and exposes the required counts', () => {
@@ -49,7 +49,7 @@ test('--json is stable and exposes the required counts', () => {
   const committed = JSON.parse(readFileSync(INVENTORY, 'utf8'));
   assert.equal(printed.counts.restMounts, 51);
   assert.equal(printed.counts.wsTypes, 18);
-  assert.equal(printed.counts.mcpTools, 38);
+  assert.equal(printed.counts.mcpTools, 39);
   assert.deepEqual(printed.counts, committed.counts);
   assert.equal(printed.entries.length, committed.entries.length);
   assert.deepEqual(
