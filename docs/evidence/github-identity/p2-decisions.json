@@ -1,0 +1,37 @@
+{
+  "fork": {
+    "decision": "keep",
+    "reason": "isFork=true with parent=siteboon/claudecodeui is accurate upstream attribution and satisfies LICENSE section 7; per task Proposal Decision 1 the fork marker is kept, never detached or deleted (detaching/rebuilding would drop stars/issues/releases).",
+    "readback": "gh api repos/yaleh/cloudpit --jq '.fork and (.parent.full_name == \"siteboon/claudecodeui\")' => true (read 2026-12-21)",
+    "confirmedBy": "yaleh",
+    "confirmedAt": "2026-12-21T06:24:00Z"
+  },
+  "discussions": {
+    "decision": "pending-human",
+    "reason": "Discussions are recommended for Q&A and announcements, but enabling is an outward GitHub write (PATCH has_discussions=true) that requires the human owner's confirmation before it is executed.",
+    "readback": "gh api repos/yaleh/cloudpit --jq '.has_discussions' => false (read 2026-12-21)",
+    "confirmedBy": null,
+    "confirmedAt": null
+  },
+  "projects": {
+    "decision": "pending-human",
+    "reason": "has_projects=true but the repository has no Project; disabling is recommended to reduce the repo tab, but the on/off choice awaits the human owner's confirmation.",
+    "readback": "gh api repos/yaleh/cloudpit --jq '.has_projects' => true (read 2026-12-21)",
+    "confirmedBy": null,
+    "confirmedAt": null
+  },
+  "profile": {
+    "decision": "pending-human",
+    "reason": "Whether to add a bio/website to yaleh and pin yaleh/cloudpit is the owner's personal-profile choice; the executor only reads it back and does not write profile fields.",
+    "readback": "gh api user --jq '{bio,blog}' => {\"bio\":null,\"blog\":\"\"}; gh api graphql pinnedItems => [yaleh/meta-cc, yaleh/meta-prompt, yaleh/archguard, yaleh/baime] (read 2026-12-21)",
+    "confirmedBy": null,
+    "confirmedAt": null
+  },
+  "defaultBranch": {
+    "decision": "pending-human",
+    "reason": "GitHub's default branch is develop while main exists and the Docs Check runs on main pushes; keeping develop vs switching to main requires human confirmation and a release/fan-in review, so it is not changed unilaterally.",
+    "readback": "gh api repos/yaleh/cloudpit --jq '.default_branch' => develop (read 2026-12-21)",
+    "confirmedBy": null,
+    "confirmedAt": null
+  }
+}
