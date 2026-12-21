@@ -34,5 +34,5 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 ## Touches
 
 - tasks/gap-shared-instance-default-rollback-criterion.md
-- server/modules/auth/tests/shared-instance-default-rollback.test.ts
-- docs/evidence/shared-instance-default-migration/rollout-exercise.json
+- server/modules/auth/tests/shared-instance-default-rollback.test.ts (new)
+- docs/evidence/shared-instance-default-migration/rollout-exercise.json (new)
