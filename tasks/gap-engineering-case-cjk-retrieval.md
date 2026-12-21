@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-cjk-retrieval
 title: engineering case 检索的 CJK 规范化与中文基准
-status: ready
+status: done
 labels:
   - gap
 parent: null
