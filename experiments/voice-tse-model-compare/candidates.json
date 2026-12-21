@@ -1,0 +1,147 @@
+{
+  "schema": "voice-tse-model-compare/candidates@1",
+  "required_backends": ["wesep", "usef"],
+  "conditional_backends": ["meanflow"],
+  "verification_utc": "2026-12-21T17:14:37Z",
+  "candidates": [
+    {
+      "id": "wesep",
+      "role": "required",
+      "kind": "tse_waveform",
+      "name": "WeSep 2024 BSRNN + ECAPA (VoxCeleb1)",
+      "sample_rate": 16000,
+      "source": {
+        "repo": "https://github.com/wenet-e2e/wesep",
+        "branch": "wesep_2024",
+        "revision": "4c899c49c300a83f9cfd0d06a4acde7894abae0c",
+        "entry": "wesep/cli/extractor.py",
+        "interface": "wesep --pretrain MODEL_DIR --audio_file MIX --audio_file2 REF --output_file OUT --device cpu"
+      },
+      "auxiliary_sources": [
+        {
+          "repo": "https://github.com/wenet-e2e/wespeaker",
+          "revision": "820acb41d3ea1ffe2c465375189d7578f4553996",
+          "tag": "v1.2.0",
+          "reason": "provides ECAPA_TDNN_GLOB_c512 imported by wesep.models.bsrnn"
+        }
+      ],
+      "weights": [
+        {
+          "url": "https://www.modelscope.cn/datasets/wenet/wesep_pretrained_models/resolve/master/bsrnn_ecapa_vox1.tar.gz",
+          "sha256": "a129b8247e47a2a2fe7407768c69a55c0f97433ba1016c943e9afa1ad2414ffb",
+          "bytes": 261570027,
+          "archive_members": {
+            "avg_model.pt": {
+              "sha256": "3d0502171eab31b7cf25835f35d1969b415bb95f2ac52e2c5e2a743ebd8f90e5",
+              "bytes": 282633800
+            },
+            "config.yaml": {
+              "sha256": "3bd99d6029a837f9db4a6e57e2cd7bf2f9af226dc3be95ae9862d34af628530d",
+              "bytes": 2058
+            }
+          }
+        }
+      ],
+      "license": {
+        "code": "Apache-2.0",
+        "weights": "Apache-2.0",
+        "evidence": [
+          "ModelScope dataset card License field = 'Apache License 2.0' (api/v1/datasets/wenet/wesep_pretrained_models, 2026-12-21)",
+          "The pinned revision 4c899c49 carries no in-repo LICENSE file; the model card is the authoritative statement."
+        ]
+      },
+      "normalization": {
+        "default_output_peak": 0.9,
+        "raw_scoring": "Extractor.set_output_norm(False) disables the default peak-normalise-to-0.9; raw output is scored.",
+        "input_normalisation": "wavform_norm=True (float PCM in [-1,1]) — recorded per run."
+      },
+      "paper_claim": {
+        "note": "WeSep 2024 BSRNN+ECAPA is a published baseline; no single global-SOTA claim is made here."
+      }
+    },
+    {
+      "id": "usef",
+      "role": "required",
+      "kind": "tse_waveform",
+      "name": "USEF-TFGridNet (WHAMR!)",
+      "sample_rate": 8000,
+      "source": {
+        "repo": "https://github.com/ZBang/USEF-TSE",
+        "revision": "bdaeb3609735b3a9dbedd1b0625343826f2cb5fe",
+        "entry": "chkpt/USEF-TFGridNet/model.py",
+        "interface": "CPU adapter calling model(mixture, reference); the official eval.py is CUDA-only and does not export wavs."
+      },
+      "weights": [
+        {
+          "url": "https://huggingface.co/ZBang/USEF-TSE/resolve/main/chkpt/USEF-TFGridNet/whamr%21/temp_best.pth.tar",
+          "sha256": "2ef45e026de5248f43ef5c0585c5b94a724ab1b67307e693805d1e35ce7bf99f",
+          "bytes": 188051307
+        },
+        {
+          "url": "https://huggingface.co/ZBang/USEF-TSE/resolve/main/chkpt/USEF-TFGridNet/config.yaml",
+          "sha256": "8856717911e3970c6a487b0d23ff5394d3c52cfdbceec30bc4ad7d90c33f68b6",
+          "bytes": 763
+        }
+      ],
+      "license": {
+        "code": "CC-BY-NC-4.0",
+        "weights": "CC-BY-NC-4.0",
+        "evidence": [
+          "In-repo LICENSE = Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).",
+          "Research evaluation only; no product deployment is implied or approved."
+        ]
+      },
+      "bandwidth": {
+        "native_sample_rate": 8000,
+        "downsample": "anti-aliased 16 kHz -> 8 kHz polyphase FIR (scipy.signal.resample_poly, Kaiser-windowed)",
+        "scoring": "native 8 kHz matched metrics + 16 kHz common-bandwidth baseline; upsampling never invents HF content.",
+        "fixed_delay_samples": 0
+      },
+      "paper_claim": {
+        "source": "https://arxiv.org/html/2409.02615",
+        "reported_si_sdri_db": {"wsj0": 23.3, "wham": 17.6, "whamr": 16.1},
+        "note": "Reported on specific benchmarks; not a global-SOTA claim."
+      }
+    },
+    {
+      "id": "meanflow",
+      "role": "conditional",
+      "kind": "tse_generative",
+      "name": "MeanFlow-TSE (one-step generative, Interspeech 2026)",
+      "sample_rate": 16000,
+      "source": {
+        "repo": "https://github.com/rikishimizu/MeanFlow-TSE",
+        "revision": "3955bed963d7c08bf7b9fbd6d99fea821e990c14",
+        "paper": "https://arxiv.org/html/2512.18572v1",
+        "interface": "inference_sample.ipynb CPU semantics: load extractor + predictor state_dicts; the reported eval_steps.py path does not load predictor weights and is not used."
+      },
+      "weights": [
+        {
+          "url": "https://drive.google.com/file/d/1_ngNHWx2ClfUciyBhOmC8BD2VCuj0hN3/view",
+          "role": "extractor",
+          "bytes_approx": 1375000000
+        },
+        {
+          "url": "https://drive.google.com/file/d/1JJkI85nrKyNG0ZPjfat-KgUz-dbG2WKP/view",
+          "role": "predictor",
+          "bytes_approx": 62000000
+        }
+      ],
+      "license": {
+        "code": "MIT",
+        "weights": "unverified",
+        "evidence": [
+          "In-repo LICENSE = MIT (Copyright 2025 Tsun-An Hsieh), covering the Software.",
+          "README section 'License' = MIT, describing the project, not the weights.",
+          "Weights are distributed via a Google Drive folder with no separate LICENSE / model card; a public download is not a licence grant."
+        ]
+      },
+      "admission": {
+        "license_required": true,
+        "compat_required": true,
+        "resource_required": true,
+        "rule": "admitted iff license_ok AND compat_ok AND resource_ok, judged BEFORE any quality scoring; a license blocker fails the gate first (fail-closed)."
+      }
+    }
+  ]
+}

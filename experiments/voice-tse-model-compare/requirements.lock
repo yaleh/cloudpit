@@ -1,0 +1,31 @@
+# Pinned dependency lock for experiments/voice-tse-model-compare.
+#
+# These are the versions actually installed into the private dependency dir
+# (~/.local/share/claudecodeui/voice-tse-model-compare/pydeps) and recorded at
+# prepare time in <run>/deps.lock.json (read from the live interpreter, not
+# copied from this file).  The AC commands run under ``python3 -I``; the harness
+# re-execs once with this directory on PYTHONPATH so these wheels are importable.
+#
+# CPU-only: torch/torchaudio are the +cpu wheels.  No GPU runtime is created.
+
+# --- deep learning / audio ---
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+librosa==1.0.1
+silero-vad==6.3
+sherpa-onnx==2.0.4
+hyperpyyaml==1.2.3
+kaldiio==2.18.1
+python_speech_features==0.6
+pyyaml==6.0.5
+einops==0.8.2
+huggingface_hub==2.8.0
+
+# --- pinned source checkouts (not pip packages) ---
+# wesep       4c899c49c300a83f9cfd0d06a4acde7894abae0c  (branch wesep_2024)
+# wespeaker   820acb41d3ea1ffe2c465375189d7578f4553996  (tag v1.2.0)
+# usef        bdaeb3609735b3a9dbedd1b0625343826f2cb5fe
+# meanflow    3955bed963d7c08bf7b9fbd6d99fea821e990c14  (source pin only; weights licence blocked)
