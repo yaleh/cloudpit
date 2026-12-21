@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-mcp-persistent-profile-remembered-session
 title: Write a remembered device-flow cookie into the persistent MCP browser profile
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
