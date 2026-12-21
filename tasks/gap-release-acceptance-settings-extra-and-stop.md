@@ -29,15 +29,32 @@ Proposal：新增 `--settings-extra <absolute-json>`（0600、schema 校验的�
 
 ## AC
 
-- [ ] AC1 `node --test scripts/acceptance-instance.test.mjs` 退出 0，含一例：带 `--settings-extra <tmp.json>` 启动后，boot 读到的 settings（`GET /api/diagnostics/features` 或 boot 时写出的 settings 文件）包含 fixtureCards、entrypoints 与基础 `residentRestore.enabled=false` 的浅合并结果。
-- [ ] AC2 同一测试断言：省略 `--settings-extra` 时写出的 settings 与当前实现逐字节一致（负对照：额外字段不得凭空出现）。
-- [ ] AC3 同一测试断言：`systemctl --user restart <manifest unit>` 之后 `stop --state-dir` 退出 0，且该 unit 变为 inactive（`systemctl --user is-active` 非 0）。
-- [ ] AC4 负控：`stop --state-dir` 对 manifest 之外的 unit 名退出非零并打印 identity-mismatch 类错误；测试断言该非零。
-- [ ] AC5 新增的 `instance.json` 字段被测试读取：settings-extra 哈希与 unit 名存在；`npm run typecheck` 退出 0。
+- [x] AC1 `node --test scripts/acceptance-instance.test.mjs` 退出 0，含一例：带 `--settings-extra <tmp.json>` 启动后，boot 读到的 settings（`GET /api/diagnostics/features` 或 boot 时写出的 settings 文件）包含 fixtureCards、entrypoints 与基础 `residentRestore.enabled=false` 的浅合并结果。
+- [x] AC2 同一测试断言：省略 `--settings-extra` 时写出的 settings 与当前实现逐字节一致（负对照：额外字段不得凭空出现）。
+- [x] AC3 同一测试断言：`systemctl --user restart <manifest unit>` 之后 `stop --state-dir` 退出 0，且该 unit 变为 inactive（`systemctl --user is-active` 非 0）。
+- [x] AC4 负控：`stop --state-dir` 对 manifest 之外的 unit 名退出非零并打印 identity-mismatch 类错误；测试断言该非零。
+- [x] AC5 新增的 `instance.json` 字段被测试读取：settings-extra 哈希与 unit 名存在；`npm run typecheck` 退出 0。
 
 ## DoD
 
 真实操作过的实例：用隔离实例 start（带 --settings-extra）→ 读到合并后的 features/设置 → 重启同一 unit → stop 退出 0 且 unit inactive；负控（外来 unit）真实退出非零。测试与两处文档同步更新，读数（命令、exit、settings diff、module 状态）写入任务 Evidence。
+
+## Evidence
+
+真实实例 DoD（worktree HEAD `62abec21cb66e81cbad0a5b7fe82f8669f6b5085`，state 在 worktree 的 `tmp/dod-settings-extra/state`）：
+
+- 单测：`node --test scripts/acceptance-instance.test.mjs` → exit 0，19/19 pass（含新增 AC1/AC2/AC3/AC4/AC5 用例）。
+- 类型检查：`npm run typecheck` → exit 0（root + server + scripts 三段 tsc）。
+- start（带 extra）：`node scripts/acceptance-instance.mjs start --worktree <WT> --state-dir <WT>/tmp/dod-settings-extra/state --candidate 62abec2… --settings-extra <abs 0600 json>` → exit 0；unit `cloudpit-acceptance-91103a6422b98b51.service`；MainPID 3558641，InvocationID `39678220ad8b4888bedb83609d00d155`。
+- 合并后的 settings 文件（`<state>/home/.config/cloudpit/server.settings.json`，mode 0600）：`{"residentRestore":{"enabled":false},"cockpit":{"enabled":true,"fixtureCards":true},"quay":{"entrypoints":{"/tmp/demo-project":"/opt/quay/bin/quay"}}}`（浅合并；`residentRestore.enabled` 合并后仍为 false）。
+- boot 读到的 features：`GET /api/settings/features`（fixture 登录 token）→ 200 `{"cockpit":{"enabled":true}}`。
+- `instance.json`：`unit` 与 `settingsExtra:{path,sha256:"570b5999cb5f5ad9a61a8b74b2af8f5dda2e672bfb81e614ba26ddca5e1d6b5b",keys:["cockpit","quay"]}` 存在；sha256 等于 extra 文档的规范化（key 排序）哈希。
+- 同 unit 重启：`systemctl --user restart cloudpit-acceptance-91103a6422b98b51` → exit 0；身份变化 MainPID 3558641→3626415，InvocationID `39678220…`→`8e60d3ad…`。
+- 重启后 stop：`node scripts/acceptance-instance.mjs stop --state-dir <state> --json` → exit 0，`state:"stopped"`，residuals 全 0；`systemctl --user is-active <unit>` → exit 4（`inactive`）；manifest 记录 `restartObserved.changed=["invocationId","mainPid","procStart"]`。
+- 负控（外来 unit）：把 manifest 的 `unit` 临时改成 `cloudpit-server.service`（先备份、后恢复）→ stop exit 1 `{"ok":false,"error":"unit-not-owned","message":"refusing to stop cloudpit-server.service: only cloudpit-acceptance-91103a6422b98b51 is owned …"}`；真实实例保持 `active`（未被 signal）。
+
+ADR-007 dark axis:
+该轴仍暗,理由:本任务只改 scripts/ 验收工具与两处文档，不新增 server/shared 模块依赖边，未产生可读的 L_D/L_G 数值。
 
 ## Touches
 
