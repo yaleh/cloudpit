@@ -3,6 +3,50 @@
 All notable changes to Cloudpit will be documented in this file.
 
 
+## [3.3.1](https://github.com/yaleh/cloudpit/compare/v3.3.0...v3.3.1) (2026-12-21)
+
+### New Features
+
+* **deploy:** add live-deploy acceptance verifier (gap-live-deploy-acceptance) ([6571114](https://github.com/yaleh/cloudpit/commit/65711140d78a16b24692c2b25e21deb9a9ab1b0a))
+* **github:** add metadata and security surface checker ([257a667](https://github.com/yaleh/cloudpit/commit/257a66752eeaaa2f0f3e325a0a87e89944ba11d6))
+* **mcp:** add read-only engineering_case_search tool for the case index ([0fe8983](https://github.com/yaleh/cloudpit/commit/0fe8983586d34b65d0d5e9029a3e15210c235bec))
+* **observation:** wire the engineering case index into the production composition ([a1e08fe](https://github.com/yaleh/cloudpit/commit/a1e08fe95e20b610b0cf8e0b1f7ca85fd2e29245))
+* **retention:** schedule command-receipt sweep and expose diagnostics ([df0aa3a](https://github.com/yaleh/cloudpit/commit/df0aa3a021712b5b79c3cfff4e65a2c4e85ef779))
+* **transcript:** draw provider source availability in the transcript pane ([2baa934](https://github.com/yaleh/cloudpit/commit/2baa934aa30a9e18bafc9eb86a226dadfced723c))
+
+### Bug Fixes
+
+* **architecture-ratchet:** re-record lineBudget pin to 312790 ([569f949](https://github.com/yaleh/cloudpit/commit/569f949a98ff8c9261bd0945fb5126bbe59f104d))
+* **deploy:** type the live-deploy verifier's dynamic readings for the strict scripts tsconfig ([d18eb58](https://github.com/yaleh/cloudpit/commit/d18eb58c52a0ad2cd74c8571a5de33a4815540d4))
+* **mcp:** annotate engineering-case inventory probe helper for typecheck ([4a4f0b3](https://github.com/yaleh/cloudpit/commit/4a4f0b3b8bc8b5aad41dff5e656ed2ec5716c3d0))
+* **release:** brand desktop release workflows Cloudpit and exact LICENSE §7 attribution ([1beb117](https://github.com/yaleh/cloudpit/commit/1beb117aa69ed10d953e591e176926dc1d3a611d))
+* **release:** run the /health version sync from after:bump ([ca2dd18](https://github.com/yaleh/cloudpit/commit/ca2dd18335fd1a1433ff977577c7665c6b1d2978))
+* **release:** sync the /health pin from the npm version lifecycle ([846a507](https://github.com/yaleh/cloudpit/commit/846a507df776db7186d4a97c6d4e038ca250c1c4))
+* **scripts:** annotate clone() param to satisfy checkJs ([98b57ac](https://github.com/yaleh/cloudpit/commit/98b57ac1eb8063fd87ea67ee90c0e89414798a6a))
+* **scripts:** annotate engineering-case verifier parameters ([e8f6d28](https://github.com/yaleh/cloudpit/commit/e8f6d2819163c173b5723f513cde85100703e3dd))
+* **transcript:** treat absent getSourceAccess as no reading, not a throw ([e43705b](https://github.com/yaleh/cloudpit/commit/e43705bcad5675b18d8154dd115fa1706b95e93a))
+
+### Documentation
+
+* **evidence:** record the v3.3.0 distribution check ([89bbee3](https://github.com/yaleh/cloudpit/commit/89bbee35601e71b89e7fb01adf77619976217571))
+* **github:** record P2 community decisions and add issue-template config ([89158a1](https://github.com/yaleh/cloudpit/commit/89158a1f346c6bd3d8c7215002cc2b5d02b298e6))
+* **tasks:** record AC and evidence for gap-transcript-source-availability-ui ([1f49255](https://github.com/yaleh/cloudpit/commit/1f49255556ce986bf1158abd9d38c07da8cb8272))
+* **tasks:** record the ADR-007 dark-axis declaration ([6073185](https://github.com/yaleh/cloudpit/commit/6073185adea127cc7a4a7f91f995e535192e6825))
+* **tasks:** record the engineering case composition AC readings ([33dd879](https://github.com/yaleh/cloudpit/commit/33dd879ae792427c9812fceb867df79e62df325d))
+
+### Maintenance
+
+* **ratchet:** re-pin the merged census after develop ([53bf435](https://github.com/yaleh/cloudpit/commit/53bf435dca097419b0d2f85e55deda96db3f247c))
+* **tasks:** gap-develop-baseline-fix-20261221t0432z finalize AC/DoD headings ([fc79c32](https://github.com/yaleh/cloudpit/commit/fc79c32cd80f7adfe5a6c2ecb89bd84be2e2976a))
+* **tasks:** gap-develop-baseline-fix-20261221t0432z task_write ([b3b4f6d](https://github.com/yaleh/cloudpit/commit/b3b4f6d75dc07636a20f977577d95035592d6bfd))
+* **tasks:** sync gap-engineering-case-read-surface AC ticks and Touches ([3a7282a](https://github.com/yaleh/cloudpit/commit/3a7282af9cc4ddd3f3c36e834f5c85743c306d18))
+
+### Tests
+
+* **deploy:** record live-deploy acceptance evidence (isolated HEAD build) ([0cc1cbd](https://github.com/yaleh/cloudpit/commit/0cc1cbdf1bcc3c96a72b58838ab636d5ae296574))
+* **release:** annotate brand-guard helper types for strict checkJs ([1cefe3d](https://github.com/yaleh/cloudpit/commit/1cefe3deaba976922e4c27686d9aedb69974e49a))
+* **release:** assemble legacy brand token at runtime in the workflow guard ([3b4205b](https://github.com/yaleh/cloudpit/commit/3b4205bcce55de1e84948d08022ac152f3076f80))
+
 ## [3.3.0](https://github.com/yaleh/cloudpit/compare/v3.2.0...v3.3.0) (2026-12-21)
 
 ### New Features
