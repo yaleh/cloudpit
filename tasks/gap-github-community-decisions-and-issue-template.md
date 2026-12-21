@@ -2,7 +2,7 @@
 id: gap-github-community-decisions-and-issue-template
 title: GitHub P2：Fork/Discussions/Projects/profile/default branch 决策记录 +
   ISSUE_TEMPLATE/config.yml
-status: needs-human
+status: ready
 labels:
   - gap
 parent: null
