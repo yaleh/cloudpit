@@ -2,7 +2,7 @@
 id: gap-shared-instance-explicit-session-secret
 title: "Shared-instance: require an explicit SHARED_INSTANCE_SESSION_SECRET and
   remove the JWT_SECRET fallback"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
@@ -48,13 +48,3 @@ An operator cannot run multi-user on the legacy JWT key, and a missing SHARED_IN
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本任务只改后端启动闸、共享实例测试与文档，没有可测的 UI/视觉轴变更。
-
-## Blocker
-
-**2026-12-21T08:54:00.768Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=ff: fan-in-ff-merge: validated-candidate CAS OK — develop still at base 088329ec04c648bbb0f5d91f1dff915ec470763c; fast-forwarding to the verified candidate a516c81342e146b5a8ad6739ee5854ebf5132c61
-fan-in-ff-merge: FF FAILED — error: failed to push some refs to '.'; not a fast-forward. Retry record written (attempt 1). Return to 无锁段 step 1 (merge develop again — 必须 merge 不得 rebase, AC75), re-judge the delta (step 2) and re-run.
-fan-in-ff-merge: measure ff_only_locked=false
-- run_id：wk-prod-anchor
-- session_id：977f1cf6-5829-46ce-b156-0aa5b7f67f39

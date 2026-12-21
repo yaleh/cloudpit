@@ -58,11 +58,18 @@ export type SettingsMainTabMeta = {
   group: SettingsTabGroup;
   /**
    * The narrowest shared-instance role that may see this tab. Single-user mode has no
-   * roles and sees every tab. This is the ONE role-aware visibility policy: the
-   * sidebar, the command palette, the deep-link whitelist and the Reader's allowed set
-   * all derive from it.
+   * roles and sees every tab except the `requiresSharedInstance` surfaces. This is the
+   * ONE role-aware visibility policy: the sidebar, the command palette, the deep-link
+   * whitelist and the Reader's allowed set all derive from it.
    */
   minRole: SettingsTabRole;
+  /**
+   * True for a surface that only exists on a shared instance. Single-user mode mounts no
+   * `/api/shared-instance/*` routes, so such a tab would render an empty "not owner"
+   * notice there; `visibleSettingsTabs` omits it. Declared on the registry entry (not as
+   * a second list) so the four consumers keep deriving from one table.
+   */
+  requiresSharedInstance?: boolean;
 };
 
 /**
@@ -82,7 +89,7 @@ export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
   { id: 'git', labelKey: 'mainTabs.git', defaultLabel: 'Git', keywords: 'git github commits', icon: GitBranch, group: 'access', minRole: 'writer' },
   { id: 'api', labelKey: 'mainTabs.apiTokens', defaultLabel: 'API & Tokens', keywords: 'api tokens auth keys', icon: KeyRound, group: 'access', minRole: 'reader' },
   { id: 'remoteAccess', labelKey: 'mainTabs.remoteAccess', defaultLabel: 'Remote Access', keywords: 'remote access tunnel host network share', icon: Globe, group: 'access', minRole: 'owner' },
-  { id: 'sharedInstanceUsers', labelKey: 'mainTabs.sharedInstanceUsers', defaultLabel: 'Users & Roles', keywords: 'users roles accounts shared instance owner', icon: Users, group: 'access', minRole: 'owner' },
+  { id: 'sharedInstanceUsers', labelKey: 'mainTabs.sharedInstanceUsers', defaultLabel: 'Users & Roles', keywords: 'users roles accounts shared instance owner', icon: Users, group: 'access', minRole: 'owner', requiresSharedInstance: true },
   { id: 'browser', labelKey: 'mainTabs.browser', defaultLabel: 'Browser', keywords: 'browser playwright chromium automation', icon: MonitorPlay, group: 'tools', minRole: 'owner' },
   { id: 'tasks', labelKey: 'mainTabs.tasks', defaultLabel: 'Tasks', keywords: 'tasks taskmaster', icon: ListChecks, group: 'tools', minRole: 'writer' },
   { id: 'plugins', labelKey: 'mainTabs.plugins', defaultLabel: 'Plugins', keywords: 'plugins extensions integrations', icon: Plug, group: 'tools', minRole: 'owner' },
@@ -98,15 +105,16 @@ export function isSettingsMainTab(value: unknown): value is SettingsMainTab {
 const ROLE_RANK: Record<SettingsTabRole, number> = { reader: 0, writer: 1, owner: 2 };
 
 /**
- * The tabs a principal may see. Single-user mode sees the full registry (no roles
- * apply). A shared-instance principal sees every tab whose `minRole` is at or below
- * its own role; an unresolved role in shared-instance mode is treated as Reader
- * (least privilege). This is visibility, never authorization — the server gate
+ * The tabs a principal may see. Single-user mode sees the full registry except the
+ * shared-instance-only surfaces (no roles apply, but the instance administration they
+ * open is not mounted). A shared-instance principal sees every tab whose `minRole` is
+ * at or below its own role; an unresolved role in shared-instance mode is treated as
+ * Reader (least privilege). This is visibility, never authorization — the server gate
  * still refuses a write.
  */
 export function visibleSettingsTabs({ mode, role }: SettingsTabAccess): SettingsMainTabMeta[] {
   if (mode !== 'shared-instance') {
-    return [...SETTINGS_MAIN_TABS];
+    return SETTINGS_MAIN_TABS.filter((tab) => !tab.requiresSharedInstance);
   }
 
   const rank = ROLE_RANK[role ?? 'reader'];

@@ -12,7 +12,9 @@ grouped list as a dialog. Settings that live on the account
 **This device** and stay in the browser.
 
 The dialog currently has **seventeen** sections. That is the live reading of the sidebar's
-`data-settings-tab` entries on the isolated demo instance (2026-12-20), and it is the list below:
+`data-settings-tab` entries on the isolated demo instance (2026-12-20), and it is the list below.
+**Users & Roles** is multi-user only — a shared instance's Owner surface: a single-user install
+(the default, `SHARED_INSTANCE` unset or `0`) does not show it, so that dialog has 16 sections.
 
 | Section | What it holds |
 | --- | --- |
@@ -27,7 +29,7 @@ The dialog currently has **seventeen** sections. That is the live reading of the
 | **Git** | **Git Configuration**: the name and email written to `git config --global` |
 | **API & Tokens** | Cloudpit API keys, personal access tokens, the **Cloudpit MCP** gateway, connected apps and OAuth clients |
 | **Remote Access** | The tunnel and the address this instance is shared on, and the connection state it reports |
-| **Users & Roles** | The accounts on a shared instance: role, status, password reset and session revocation (an Owner only) |
+| **Users & Roles** | The accounts on a shared instance: role, status, password reset and session revocation (an Owner only; multi-user only — absent in single-user mode) |
 | **Browser** | The agent-browser runtime and the settings that let agents open monitored sessions |
 | **Tasks** | **Enable TaskMaster Integration** and the CLI setup state |
 | **Plugins** | Install, update, enable and remove plugins |

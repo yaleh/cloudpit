@@ -127,6 +127,8 @@ Inside a session the tab strip shows these views:
 
 Settings has 17 sections: Agents, Inference, Voice, Cockpit, Appearance, This device, Notifications,
 Account, Git, API & Tokens, Remote Access, Users & Roles, Browser, Tasks, Plugins, About and Diagnostics.
+**Users & Roles** is a shared-instance, Owner-only surface: a single-user install (the default,
+`SHARED_INSTANCE` unset or `0`) does not show it, so that dialog has 16 sections.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data

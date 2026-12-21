@@ -1110,16 +1110,18 @@ test('single-user settings show the full tab list and no role notice', async ({ 
         .filter((element) => (element as HTMLElement).offsetParent !== null)
         .map((element) => element.getAttribute('data-settings-tab') ?? ''),
     );
-    expect(tabs, 'single-user shows the full registry tab list').toEqual([
+    expect(tabs, 'single-user shows the registry minus the shared-instance-only Users & Roles tab').toEqual([
       'agents', 'inference', 'voice', 'cockpit', 'appearance', 'thisDevice', 'notifications',
-      'account', 'git', 'api', 'remoteAccess', 'sharedInstanceUsers', 'browser', 'tasks',
+      'account', 'git', 'api', 'remoteAccess', 'browser', 'tasks',
       'plugins', 'about', 'diagnostics',
     ]);
     const readerNotice = await page.locator('[data-settings-reader-layout]').count();
     const roleLayout = await page.locator('[data-settings-role-layout]').count();
+    const forbiddenNotice = await page.locator('[data-testid="shared-instance-users-forbidden"]').count();
     expect(readerNotice, 'single-user draws no reader notice').toBe(0);
     expect(roleLayout, 'single-user draws no role layout').toBe(0);
-    readings.singleUserSettings = { tabs, readerNotice, roleLayout };
+    expect(forbiddenNotice, 'single-user never opens the shared-instance Owner surface').toBe(0);
+    readings.singleUserSettings = { tabs, readerNotice, roleLayout, forbiddenNotice };
     console.log(`__SINGLE_USER_SETTINGS_EVIDENCE__${JSON.stringify(readings)}`);
   } finally {
     for (const context of contexts) await context.close().catch(() => undefined);

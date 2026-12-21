@@ -420,7 +420,11 @@ test('single-user mode renders the unchanged layout, with no role layout or read
     'single-user settings must not carry a role layout attribute',
   );
   const tabs = settingsTabIds();
-  assert.ok(tabs.includes('api') && tabs.includes('agents'), `single-user must keep every settings tab; got ${JSON.stringify(tabs)}`);
+  assert.ok(tabs.includes('api') && tabs.includes('agents'), `single-user must keep the personal and project settings tabs; got ${JSON.stringify(tabs)}`);
+  assert.ok(
+    !tabs.includes('sharedInstanceUsers'),
+    `single-user must not draw the shared-instance Users & Roles tab; got ${JSON.stringify(tabs)}`,
+  );
   sidebar.unmount();
   view.unmount();
 });
