@@ -17,6 +17,7 @@
  */
 import { AppError } from '@/shared/utils.js';
 
+import { normalizeEngineeringCaseQueryText } from './engineering-case-query-normalize.js';
 import {
   ENGINEERING_CASE_KINDS, ENGINEERING_CASE_STATES,
   type EngineeringCase, type EngineeringCaseEvidenceRef, type EngineeringCaseKind,
@@ -108,8 +109,8 @@ function addressOf(ref: { kind: string; ref: string }): string {
 
 /** 0 = no match; exact 3, prefix 2, substring 1 (case-insensitive, deterministic). */
 function textWeight(haystack: string, needle: string, mode: EngineeringCaseQueryMode): number {
-  const hay = haystack.toLowerCase();
-  const term = needle.toLowerCase();
+  const hay = normalizeEngineeringCaseQueryText(haystack);
+  const term = normalizeEngineeringCaseQueryText(needle);
   if (mode === 'exact') return hay === term ? 3 : 0;
   if (mode === 'prefix') return hay.startsWith(term) ? 2 : 0;
   return hay.includes(term) ? 1 : 0;
@@ -120,14 +121,14 @@ function matchesFilters(entry: EngineeringCase, query: EngineeringCaseQuery): st
   const matched: string[] = [];
   const strings = collectStrings(entry.summary, '');
   const equalValue = (needle: string): string | null => {
-    const found = strings.find((field) => field.value.toLowerCase() === needle.toLowerCase());
+    const found = strings.find((field) => normalizeEngineeringCaseQueryText(field.value) === normalizeEngineeringCaseQueryText(needle));
     return found === undefined ? null : found.path;
   };
   type Address = { kind: string; ref: string };
   const hasRef = (refs: readonly Address[], kind: string, wanted: string, prefixOnly: boolean): boolean => refs.some(
     (ref) => ref.kind === kind && (prefixOnly
-      ? ref.ref.toLowerCase().startsWith(wanted.toLowerCase())
-      : ref.ref.toLowerCase() === wanted.toLowerCase()),
+      ? normalizeEngineeringCaseQueryText(ref.ref).startsWith(normalizeEngineeringCaseQueryText(wanted))
+      : normalizeEngineeringCaseQueryText(ref.ref) === normalizeEngineeringCaseQueryText(wanted)),
   );
   const arm = (ok: boolean, field: string): boolean => {
     if (!ok) return false;
@@ -139,7 +140,7 @@ function matchesFilters(entry: EngineeringCase, query: EngineeringCaseQuery): st
   if (query.status !== undefined && !arm(entry.state === query.status, 'status')) return [];
   if (query.sourceRevision !== undefined && !arm(entry.sourceRevision === query.sourceRevision, 'sourceRevision')) return [];
   if (query.sourceKind !== undefined && !arm(entry.sourceRefs.some((source) => source.kind === query.sourceKind), 'sourceKind')) return [];
-  if (query.source !== undefined && !arm(entry.sourceRefs.some((source) => addressOf(source).toLowerCase() === query.source?.toLowerCase()), 'source')) return [];
+  if (query.source !== undefined && !arm(entry.sourceRefs.some((source) => normalizeEngineeringCaseQueryText(addressOf(source)) === normalizeEngineeringCaseQueryText(query.source ?? '')), 'source')) return [];
   // task/goal: source ref, evidence ref, or a summary value (e.g. `summary.goalId`/`summary.goalAc`).
   for (const [key, sourceKind, evidenceKind] of [['task', 'quay-task', 'task'], ['goal', 'goal', 'goal']] as const) {
     const wanted = query[key];
@@ -152,7 +153,7 @@ function matchesFilters(entry: EngineeringCase, query: EngineeringCaseQuery): st
   if (query.commit !== undefined) {
     // Commits are long hashes: a prefix is the honest reading (a summary may hold an abbreviated one).
     const commit = query.commit;
-    const field = strings.find((reading) => reading.value.toLowerCase().startsWith(commit.toLowerCase()));
+    const field = strings.find((reading) => normalizeEngineeringCaseQueryText(reading.value).startsWith(normalizeEngineeringCaseQueryText(commit)));
     const onEvidence = hasRef(entry.evidenceRefs, 'commit', commit, true);
     if (!hasRef(entry.sourceRefs, 'commit', commit, true) && !onEvidence && field === undefined) return [];
     matched.push(field?.path ?? (onEvidence ? 'evidenceRef.commit' : 'sourceRef.commit'));
@@ -230,7 +231,7 @@ export function queryEngineeringCases(
   if (query.status !== undefined && !ENGINEERING_CASE_STATES.includes(query.status)) throw invalid(`\`status\` must be one of ${ENGINEERING_CASE_STATES.join(', ')}`);
   if (query.limit !== undefined && (!Number.isInteger(query.limit) || query.limit <= 0)) throw invalid('`limit` must be a positive integer');
 
-  const text = (query.text ?? '').trim();
+  const text = normalizeEngineeringCaseQueryText(query.text ?? '');
   const hasFilters = query.kind !== undefined || query.status !== undefined || query.sourceRevision !== undefined
     || query.sourceKind !== undefined || query.source !== undefined || query.task !== undefined
     || query.goal !== undefined || query.commit !== undefined;

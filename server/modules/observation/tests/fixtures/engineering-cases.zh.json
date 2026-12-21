@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "fixture": "engineering-cases-sanitized-zh",
+  "note": "Chinese (CJK) sanitized structured case SOURCES and three retrieval classes ingested through the production engineering case index. Titles/summaries are task/goal-title-shaped readings only — no provider transcript, message body, credential or machine-local path is stored. The verbatim and mixed_language classes are GATED (they must stay recoverable); the paraphrase class is DIAGNOSTIC: it measures the synonym gap that an alias or embedding follow-up would have to close, and is reported as gating:false rather than folded into one aggregate.",
+  "requiresCjk": true,
+  "observedAt": 1797000000000,
+  "sources": [
+    {
+      "source": { "kind": "quay-task", "ref": "gap-共享实例-默认多用户翻转" },
+      "kind": "verified_solution",
+      "title": "共享实例默认多用户翻转（待外部）",
+      "revision": "task:done:1797000000000",
+      "observedAt": 1797000000000,
+      "availability": "available",
+      "summary": { "taskId": "gap-共享实例-默认多用户翻转", "status": "done", "labels": ["共享实例", "多用户"], "goalAc": "AC-540" },
+      "evidenceRefs": [{ "kind": "task", "ref": "gap-共享实例-默认多用户翻转" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-工程案例-检索基准" },
+      "kind": "engineering_decision",
+      "title": "工程案例检索：中文 CJK 规范化",
+      "revision": "task:ready:1797000000100",
+      "observedAt": 1797000000100,
+      "availability": "available",
+      "summary": { "taskId": "gap-工程案例-检索基准", "status": "ready", "labels": ["检索", "中文", "基准"], "goalAc": "AC-556" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "goal", "ref": "GOAL-073" },
+      "kind": "engineering_decision",
+      "title": "工程案例索引：基于 digest 的知识事实",
+      "revision": "goal:active:1797000000200",
+      "observedAt": 1797000000200,
+      "availability": "available",
+      "summary": { "goalId": "GOAL-073", "status": "active" },
+      "evidenceRefs": [{ "kind": "goal", "ref": "GOAL-073" }]
+    },
+    {
+      "source": { "kind": "observation", "ref": "cloudpit://session/会话摘要-01" },
+      "kind": "verified_solution",
+      "title": "会话摘要：Transcript 浏览与定位恢复",
+      "revision": "observation:4",
+      "observedAt": 1797000000300,
+      "availability": "available",
+      "summary": {
+        "activity": "idle",
+        "turnCount": 6,
+        "changedFiles": ["src/modules/chat-session/Transcript.tsx"],
+        "tests": { "state": "evaluated", "passed": 9, "failed": 0 }
+      },
+      "evidenceRefs": [{ "kind": "observation", "ref": "cloudpit://session/会话摘要-01" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-架构棘轮-行预算" },
+      "kind": "engineering_decision",
+      "title": "架构棘轮：模块行预算（260 行）",
+      "revision": "task:ready:1797000000400",
+      "observedAt": 1797000000400,
+      "availability": "available",
+      "summary": { "taskId": "gap-架构棘轮-行预算", "status": "ready", "labels": ["架构", "棘轮", "行预算"], "goalAc": "AC-521" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-语音校验-评分" },
+      "kind": "failed_experiment",
+      "title": "语音校验评分实验（待外部）",
+      "revision": "task:needs-human:1797000000500",
+      "observedAt": 1797000000500,
+      "availability": "available",
+      "summary": { "taskId": "gap-语音校验-评分", "status": "needs-human", "labels": ["语音", "校验"], "goalAc": "AC-540" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "knowledge-fact", "ref": "sessions.db#ask#7" },
+      "kind": "engineering_decision",
+      "title": "知识事实：目标证据链（会话、提交与测试）",
+      "revision": "knowledge-fact:1797000000600",
+      "observedAt": 1797000000600,
+      "availability": "available",
+      "summary": {
+        "goalId": "GOAL-073",
+        "commit": "bd89496fa",
+        "tests": "server/modules/observation/tests/engineering-case-cjk-query.test.ts",
+        "status": "recorded"
+      },
+      "evidenceRefs": [
+        { "kind": "goal", "ref": "GOAL-073" },
+        { "kind": "commit", "ref": "bd89496fa" },
+        { "kind": "test", "ref": "server/modules/observation/tests/engineering-case-cjk-query.test.ts" }
+      ]
+    },
+    {
+      "source": { "kind": "observation", "ref": "cloudpit://session/不可读-02" },
+      "kind": "engineering_decision",
+      "title": "不可读的会话转录源",
+      "revision": "observation:0",
+      "observedAt": 1797000000700,
+      "availability": "read-error",
+      "readErrors": [{ "source": "transcript", "message": "EACCES reading the provider transcript" }],
+      "summary": { "activity": "unknown" },
+      "evidenceRefs": []
+    },
+    {
+      "source": { "kind": "commit", "ref": "bd89496fa" },
+      "kind": "verified_solution",
+      "title": "合并 develop 到 author：工程案例查询",
+      "revision": "commit:bd89496fa",
+      "observedAt": 1797000000800,
+      "availability": "available",
+      "summary": { "commit": "bd89496fa", "subject": "Merge branch develop into author" },
+      "evidenceRefs": [{ "kind": "commit", "ref": "bd89496fa" }]
+    },
+    {
+      "source": { "kind": "quay-task", "ref": "gap-共享实例-CSRF-修复" },
+      "kind": "verified_solution",
+      "title": "共享实例 SPA 写入缺少 CSRF 头",
+      "revision": "task:done:1797000000900",
+      "observedAt": 1797000000900,
+      "availability": "available",
+      "summary": { "taskId": "gap-共享实例-CSRF-修复", "status": "done", "labels": ["共享实例", "CSRF"], "goalAc": "AC-540" },
+      "evidenceRefs": [{ "kind": "task", "ref": "gap-共享实例-CSRF-修复" }]
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "verbatim",
+      "gating": true,
+      "queries": [
+        { "id": "q-verbatim-title", "k": 3, "query": { "text": "共享实例默认多用户翻转", "mode": "substring" }, "expectedSources": ["quay-task:gap-共享实例-默认多用户翻转"] },
+        { "id": "q-verbatim-punctuation", "k": 3, "query": { "text": "架构棘轮:模块行预算", "mode": "substring" }, "expectedSources": ["quay-task:gap-架构棘轮-行预算"] },
+        { "id": "q-verbatim-prefix", "k": 3, "query": { "text": "语音校验评分", "mode": "prefix" }, "expectedSources": ["quay-task:gap-语音校验-评分"] },
+        { "id": "q-verbatim-unreadable", "k": 3, "query": { "text": "不可读的会话转录源", "mode": "substring" }, "expectedSources": ["observation:cloudpit://session/不可读-02"] },
+        { "id": "q-verbatim-goal", "k": 5, "query": { "goal": "GOAL-073" }, "expectedSources": ["goal:GOAL-073", "knowledge-fact:sessions.db#ask#7"] }
+      ]
+    },
+    {
+      "scenario": "mixed_language",
+      "gating": true,
+      "queries": [
+        { "id": "q-mixed-fullwidth", "k": 3, "query": { "text": "ＣＪＫ　规范化", "mode": "substring" }, "expectedSources": ["quay-task:gap-工程案例-检索基准"] },
+        { "id": "q-mixed-case-spacing", "k": 3, "query": { "text": "TRANSCRIPT   浏览", "mode": "substring" }, "expectedSources": ["observation:cloudpit://session/会话摘要-01"] },
+        { "id": "q-mixed-ascii-fragment", "k": 3, "query": { "text": "共享实例 spa 写入", "mode": "substring" }, "expectedSources": ["quay-task:gap-共享实例-CSRF-修复"] }
+      ]
+    },
+    {
+      "scenario": "paraphrase",
+      "gating": false,
+      "queries": [
+        { "id": "q-paraphrase-default-mode", "k": 3, "query": { "text": "多用户模式默认开启", "mode": "substring" }, "expectedSources": ["quay-task:gap-共享实例-默认多用户翻转"] },
+        { "id": "q-paraphrase-tokenization", "k": 3, "query": { "text": "中文分词检索效果", "mode": "substring" }, "expectedSources": ["quay-task:gap-工程案例-检索基准"] },
+        { "id": "q-paraphrase-size-cap", "k": 3, "query": { "text": "代码规模上限检查", "mode": "substring" }, "expectedSources": ["quay-task:gap-架构棘轮-行预算"] }
+      ]
+    }
+  ],
+  "incrementalChanges": {
+    "verbatim": { "source": "quay-task:gap-共享实例-默认多用户翻转" },
+    "mixed_language": { "source": "observation:cloudpit://session/会话摘要-01" },
+    "paraphrase": { "source": "quay-task:gap-工程案例-检索基准" }
+  }
+}

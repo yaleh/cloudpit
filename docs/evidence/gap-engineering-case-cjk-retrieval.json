@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "task": "gap-engineering-case-cjk-retrieval",
+  "fixture": {
+    "path": "server/modules/observation/tests/fixtures/engineering-cases.zh.json",
+    "sha256": "sha256:9a8330a024739ca68c586a2c261326f0644d6ff5ce248cb8e482172ef0075c25",
+    "sources": 10,
+    "scenarios": 3,
+    "queries": 11,
+    "cjkCharacters": 410,
+    "requiresCjk": true
+  },
+  "recallDefinition": "mean over queries of |expected sources in the top-k| / |expected sources|; k is per query; gated recall@k means only `gating` classes whose recall must clear the floor",
+  "classSemantics": "gating:true classes must clear the recall floor; gating:false classes are diagnostic readings (e.g. the paraphrase/synonym gap) and are named in metrics.weakestRecallClass, never averaged away",
+  "ingest": {
+    "considered": 10,
+    "ingested": 9,
+    "duplicates": 0,
+    "skipped": 0,
+    "readErrors": 1,
+    "caseCount": 10
+  },
+  "scenarios": [
+    {
+      "scenario": "verbatim",
+      "gating": true,
+      "queries": 5,
+      "recallAtK": 1,
+      "sourceCorrectness": 1,
+      "staleResultRate": 0.16666666666666666,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-verbatim-title",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-共享实例-默认多用户翻转"
+          ],
+          "found": [
+            "quay-task:gap-共享实例-默认多用户翻转"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-verbatim-punctuation",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-架构棘轮-行预算"
+          ],
+          "found": [
+            "quay-task:gap-架构棘轮-行预算"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-verbatim-prefix",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-语音校验-评分"
+          ],
+          "found": [
+            "quay-task:gap-语音校验-评分"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-verbatim-unreadable",
+          "k": 3,
+          "expected": [
+            "observation:cloudpit://session/不可读-02"
+          ],
+          "found": [
+            "observation:cloudpit://session/不可读-02"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 1,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-verbatim-goal",
+          "k": 5,
+          "expected": [
+            "goal:GOAL-073",
+            "knowledge-fact:sessions.db#ask#7"
+          ],
+          "found": [
+            "knowledge-fact:sessions.db#ask#7",
+            "goal:GOAL-073"
+          ],
+          "recall": 1,
+          "hits": 2,
+          "sourceCorrect": 2,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "verbatim",
+        "changedSource": "quay-task:gap-共享实例-默认多用户翻转",
+        "mode": "incremental",
+        "considered": 10,
+        "skipped": 8,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 10,
+        "skippedFraction": 0.8
+      }
+    },
+    {
+      "scenario": "mixed_language",
+      "gating": true,
+      "queries": 3,
+      "recallAtK": 1,
+      "sourceCorrectness": 1,
+      "staleResultRate": 0,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-mixed-fullwidth",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-工程案例-检索基准"
+          ],
+          "found": [
+            "quay-task:gap-工程案例-检索基准"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-mixed-case-spacing",
+          "k": 3,
+          "expected": [
+            "observation:cloudpit://session/会话摘要-01"
+          ],
+          "found": [
+            "observation:cloudpit://session/会话摘要-01"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-mixed-ascii-fragment",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-共享实例-CSRF-修复"
+          ],
+          "found": [
+            "quay-task:gap-共享实例-CSRF-修复"
+          ],
+          "recall": 1,
+          "hits": 1,
+          "sourceCorrect": 1,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "mixed_language",
+        "changedSource": "observation:cloudpit://session/会话摘要-01",
+        "mode": "incremental",
+        "considered": 10,
+        "skipped": 8,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 10,
+        "skippedFraction": 0.8
+      }
+    },
+    {
+      "scenario": "paraphrase",
+      "gating": false,
+      "queries": 3,
+      "recallAtK": 0,
+      "sourceCorrectness": 0,
+      "staleResultRate": 0,
+      "duplicateRate": 0,
+      "stableOrdering": true,
+      "results": [
+        {
+          "id": "q-paraphrase-default-mode",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-共享实例-默认多用户翻转"
+          ],
+          "found": [],
+          "recall": 0,
+          "hits": 0,
+          "sourceCorrect": 0,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-paraphrase-tokenization",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-工程案例-检索基准"
+          ],
+          "found": [],
+          "recall": 0,
+          "hits": 0,
+          "sourceCorrect": 0,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        },
+        {
+          "id": "q-paraphrase-size-cap",
+          "k": 3,
+          "expected": [
+            "quay-task:gap-架构棘轮-行预算"
+          ],
+          "found": [],
+          "recall": 0,
+          "hits": 0,
+          "sourceCorrect": 0,
+          "stale": 0,
+          "duplicate": 0,
+          "verifiedFromUnavailable": 0,
+          "stable": true
+        }
+      ],
+      "incrementalIngestCost": {
+        "scenario": "paraphrase",
+        "changedSource": "quay-task:gap-工程案例-检索基准",
+        "mode": "incremental",
+        "considered": 10,
+        "skipped": 8,
+        "reingested": 2,
+        "ingested": 1,
+        "duplicates": 1,
+        "readErrors": 1,
+        "caseCount": 10,
+        "skippedFraction": 0.8
+      }
+    }
+  ],
+  "metrics": {
+    "recallAtK": 1,
+    "recallByClass": {
+      "verbatim": 1,
+      "mixed_language": 1,
+      "paraphrase": 0
+    },
+    "weakestRecallClass": {
+      "class": "paraphrase",
+      "recall": 0,
+      "gating": false
+    },
+    "gatedClasses": [
+      "verbatim",
+      "mixed_language"
+    ],
+    "diagnosticClasses": [
+      "paraphrase"
+    ],
+    "sourceCorrectness": 1,
+    "staleResultRate": 0.1111111111111111,
+    "duplicateRate": 0,
+    "verifiedFromUnavailableSources": 0,
+    "stableOrdering": true,
+    "incrementalReingested": 6,
+    "incrementalSkipped": 24
+  },
+  "provenance": {
+    "fixtureSha256": "sha256:9a8330a024739ca68c586a2c261326f0644d6ff5ce248cb8e482172ef0075c25",
+    "sourceFingerprints": {
+      "quay-task:gap-工程案例-检索基准": "sha256:cc21290af58d88816f27d5a0494cbb0d2fb8b4b008f7daeb3f70c0ef6cf2cc8d",
+      "knowledge-fact:sessions.db#ask#7": "sha256:98e6619191a7289b2eabf2e7d0ff1b3cd0cc4eb4135f05cc73547cf73deeef35",
+      "quay-task:gap-共享实例-默认多用户翻转": "sha256:c01ca8d4e307b3439a2297d918d54cb6247722677c9ea78799e76c8dce16cb73",
+      "quay-task:gap-共享实例-CSRF-修复": "sha256:e3a07aec0b86c7e8635053333f9f6454a049d12a259083339ebf4c237134e9e6",
+      "commit:bd89496fa": "sha256:00e1e1990045a000bcfb70f8405f72c48d3b470cacab415d2b2191cd98e4e997",
+      "observation:cloudpit://session/会话摘要-01": "sha256:1bf0784d596bf06bf280e4957bc14aa3400d149d4307b119e85aafdef87b23b9",
+      "observation:cloudpit://session/不可读-02": "sha256:349c9dd0a3b0495ca726dbc2defb142b93463cdb552b15bf7aebe00492b58e01",
+      "quay-task:gap-架构棘轮-行预算": "sha256:aba317cb2750762e78cf4710908217130217f80598125f23b8d7f538b3b9f31c",
+      "goal:GOAL-073": "sha256:50f41091265b039f4fa53f0bf456ed4ab0479c196734f1a3e5efad481ffa20ef",
+      "quay-task:gap-语音校验-评分": "sha256:a32318e4d37fe9375762c37f5403c489b87f2ea5ab85c07ffdd53106d42a80af"
+    }
+  }
+}

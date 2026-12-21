@@ -1,12 +1,13 @@
 /**
  * The shared-instance switch.
  *
- * Cloudpit ships as a single-user install: one account, no roles, no CSRF and no
- * extra cookie. GOAL-067's shared-instance gate (the Principal/role/CSRF work in
- * MU-02..MU-11) must stay OPT-IN, so this module is the one place that decides
- * whether the mode is on. The decision is deliberately fail-closed and
- * explicit-only: unset, empty, `0`, `false`, and any unknown value all resolve
- * DISABLED, and only `1` / `true` (trimmed, case-insensitive) enables it.
+ * ADR-008 makes the shared multi-user workspace (Reader/Writer/Owner behind one
+ * server-side gate) the DEFAULT: an unset, empty or unknown `SHARED_INSTANCE`
+ * resolves ENABLED. Single-user is the explicit escape hatch, kept for at least
+ * one release: `0` / `false` (trimmed, case-insensitive) resolve DISABLED, and
+ * `1` / `true` stay the explicit multi-user spelling. There is no implicit way to
+ * turn multi-user off — the escape hatch must be named, so an install cannot fall
+ * back to the one-account model by forgetting a variable.
  *
  * The resolver is pure so a criterion can drive it with the exact env record it
  * means to test. `isSharedInstanceEnabled()` is the thin production adapter over
@@ -23,28 +24,33 @@ export type SharedInstanceMode = {
   source: SharedInstanceModeSource;
 };
 
-/** The only values that opt in. Everything else, including unknown text, is off. */
-const ENABLING_VALUES: ReadonlySet<string> = new Set(['1', 'true']);
+/** The only value that selects the one-release single-user escape hatch. */
+const DISABLING_VALUES: ReadonlySet<string> = new Set(['0', 'false']);
 
 /**
  * Resolves shared-instance mode from an explicit environment record.
  *
  * This function NEVER reads `process.env` itself: passing an empty record must
- * answer the shipped default even when the process environment says otherwise.
+ * answer the shipped default (multi-user) even when the process environment says
+ * otherwise. Only an explicit `0` / `false` selects single-user; an explicit
+ * `1` / `true` selects multi-user; anything else (unset, blank, unknown text) is
+ * the multi-user default.
  */
 export function resolveSharedInstanceMode(
   env: Readonly<Record<string, string | undefined>>,
 ): SharedInstanceMode {
   const rawValue = env.SHARED_INSTANCE;
-  if (typeof rawValue !== 'string') {
-    return { enabled: false, source: 'default' };
+  const value = typeof rawValue === 'string' ? rawValue.trim().toLowerCase() : '';
+
+  if (DISABLING_VALUES.has(value)) {
+    return { enabled: false, source: 'env' };
   }
 
-  if (!ENABLING_VALUES.has(rawValue.trim().toLowerCase())) {
-    return { enabled: false, source: 'default' };
+  if (value === '1' || value === 'true') {
+    return { enabled: true, source: 'env' };
   }
 
-  return { enabled: true, source: 'env' };
+  return { enabled: true, source: 'default' };
 }
 
 /**

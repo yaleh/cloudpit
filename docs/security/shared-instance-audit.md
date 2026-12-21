@@ -251,10 +251,11 @@ git grep -nEi 'project[ _-]?acl|multi[ _-]?tenant|tenant[ _-]?id|pitlane' \
 
 ## Single-user regression
 
-`SHARED_INSTANCE` unset/`0`/unknown ⇒ `mountSharedInstanceRestGate` returns null (no identity router, no
-CSRF, no role gate), every surface gate is a pass-through, the MCP authorizer is a pass-through, and
-the WebSocket composition is byte-for-byte the legacy JWT path. Controls C19/C20 execute that reading,
-and C25/C26 re-run the shipped legacy auth service and its request log (no credential in the log).
+An explicit `SHARED_INSTANCE=0` (the escape hatch; an unset value is multi-user) ⇒
+`mountSharedInstanceRestGate` returns null (no identity router, no CSRF, no role gate), every surface
+gate is a pass-through, the MCP authorizer is a pass-through, and the WebSocket composition is
+byte-for-byte the legacy JWT path. Controls C19/C20 execute that reading, and C25/C26 re-run the
+shipped legacy auth service and its request log (no credential in the log).
 
 ## Secret handling
 
