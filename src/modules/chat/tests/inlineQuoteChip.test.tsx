@@ -382,8 +382,13 @@ describe('locale key sets', () => {
   // `allShown` so a failure or a local reveal cannot reuse the network copy
   // (task gap-transcript-offscreen-history-status); the pin still catches any
   // later accidental add.
-  const EN_KEY_SET_DIGEST = '307b61360da6e88ab9ae04f905647f29ba28abe65e16c189b03c043472189aec';
-  const ZH_KEY_SET_DIGEST = 'f7dc9d6bff970acd701db545c24fbea38ffc3dbab3ced384e25947b8fb93dca1';
+  // Re-measured again on 2026-12-21 when the transcript-source availability UI
+  // added the `session.messages.sourceLoading/sourceMissing/sourceUnavailable/
+  // sourceStale/sourcePartial` block to every locale (task
+  // gap-transcript-source-availability-ui); the pin still catches any later
+  // accidental add.
+  const EN_KEY_SET_DIGEST = '5aaf12c72b893f8f6e69e644f2ca6cdb21baa105aedeaa63919719d90dd6fe38';
+  const ZH_KEY_SET_DIGEST = 'daa70d6714e5d14f25ff6221fc2ca4ffe18c53183692abd6193656e1c5b98be0';
   it('keeps the en and zh-CN key sets unchanged', () => {
     assert.equal(digestOf(enChat), EN_KEY_SET_DIGEST, 'en key set unchanged');
     assert.equal(digestOf(zhChat), ZH_KEY_SET_DIGEST, 'zh-CN key set unchanged');

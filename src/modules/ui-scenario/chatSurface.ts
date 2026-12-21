@@ -19,6 +19,12 @@ export type ScenarioChatMessage = {
   role: string;
   /** The row's rendered body text, whitespace-normalised. */
   text: string;
+  /**
+   * The row's stable transcript anchor id (`data-message-anchor-id`), or `null`
+   * when the row carries none. A scenario uses it to prove the SAME messages
+   * survive a retry/reload instead of matching on rendered copy.
+   */
+  anchorId: string | null;
 };
 
 /** The transcript + composer reading, taken from the rendered page. */
@@ -92,7 +98,12 @@ export function readChatReading(): ScenarioChatReading {
       const role = row.getAttribute('data-message-style') ?? '';
       const text = normalise(bodyNode(row, role)?.textContent);
       if (text !== '') {
-        messages.push({ role, text });
+        const anchor = row.closest('[data-message-anchor-id]');
+        messages.push({
+          role,
+          text,
+          anchorId: anchor?.getAttribute('data-message-anchor-id') ?? null,
+        });
       }
     }
   }

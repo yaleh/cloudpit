@@ -40,10 +40,10 @@ test('reads the rendered turns and the composer value', () => {
 
   const reading = readChatReading();
   assert.deepEqual(reading.messages, [
-    { role: 'user', text: 'prompt-1 wrapped across lines' },
-    { role: 'assistant', text: 'answer-1' },
-    { role: 'user', text: 'prompt-2' },
-    { role: 'assistant', text: 'answer-2' },
+    { role: 'user', text: 'prompt-1 wrapped across lines', anchorId: null },
+    { role: 'assistant', text: 'answer-1', anchorId: null },
+    { role: 'user', text: 'prompt-2', anchorId: null },
+    { role: 'assistant', text: 'answer-2', anchorId: null },
   ]);
   assert.equal(reading.composerText, 'draft text', 'the composer value is read from the product textarea');
 });

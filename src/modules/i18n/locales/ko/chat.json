@@ -267,7 +267,12 @@
       "olderPageErrorAll": "모든 메시지를 불러오지 못했습니다",
       "showingHeld": "이미 로드된 {{total}}개 중 {{shown}}개 표시",
       "allShown": "모든 메시지 표시 완료",
-      "retry": "다시 시도"
+      "retry": "다시 시도",
+      "sourceLoading": "transcript 소스를 불러오는 중...",
+      "sourceMissing": "transcript 소스가 없습니다",
+      "sourceUnavailable": "transcript 소스를 읽을 수 없습니다",
+      "sourceStale": "불러오는 동안 transcript 소스가 변경되었습니다",
+      "sourcePartial": "일부 메시지를 읽을 수 없습니다"
     }
   },
   "shell": {

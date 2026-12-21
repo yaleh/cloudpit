@@ -291,7 +291,12 @@
       "olderPageErrorAll": "No se pudieron cargar todos los mensajes",
       "showingHeld": "Mostrando {{shown}} de {{total}} mensajes ya cargados",
       "allShown": "Todos los mensajes mostrados",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "sourceLoading": "Cargando la fuente del transcrito...",
+      "sourceMissing": "Falta la fuente del transcrito",
+      "sourceUnavailable": "La fuente del transcrito no es legible",
+      "sourceStale": "La fuente del transcrito cambió durante la carga",
+      "sourcePartial": "No se pudieron leer algunos mensajes"
     }
   },
   "shell": {

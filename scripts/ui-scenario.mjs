@@ -119,7 +119,12 @@ const PANEL_TIMEOUT_MS = 30_000;
  * @typedef {{
  *   name?: string,
  *   description?: string,
+ *   project?: string,
+ *   session?: string,
+ *   viewport?: string,
+ *   skipProjectSync?: boolean,
  *   mockGateway?: { responses: unknown[] },
+ *   mockSource?: { responses: { status?: number, data?: unknown }[] },
  *   steps: ScenarioStep[],
  * }} Scenario
  */
@@ -974,6 +979,42 @@ export function expectationFailures(expect, reading, previous = {}) {
       case 'chatMessageCount': {
         const actual = Array.isArray(reading.chat?.messages) ? reading.chat.messages.length : null;
         if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'chatMessageAnchorIds': {
+        // The stable transcript identity of every drawn row, in draw order. A retry that
+        // re-reads the same source must show the SAME ids, not merely the same copy.
+        const actual = Array.isArray(reading.chat?.messages)
+          ? reading.chat.messages.map((/** @type {any} */ message) => message.anchorId)
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
+        break;
+      }
+      case 'chatMessageAnchorIdsUnique': {
+        // No duplicate row: the drawn anchor ids are pairwise distinct.
+        const ids = Array.isArray(reading.chat?.messages)
+          ? reading.chat.messages.map((/** @type {any} */ message) => message.anchorId)
+          : null;
+        const actual = ids === null ? null : new Set(ids).size === ids.length;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'sourceAvailabilityIs': {
+        // The phase the source notice declares, or `null` when no notice is drawn.
+        const actual = reading.sourceAvailability?.phase ?? null;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'sourceAvailabilityCanRetry': {
+        const actual = reading.sourceAvailability?.canRetry === true;
+        if (actual !== expected) fail(key, expected, actual);
+        break;
+      }
+      case 'sourceAvailabilityErrorCategories': {
+        const actual = Array.isArray(reading.sourceAvailability?.errorCategories)
+          ? reading.sourceAvailability.errorCategories
+          : null;
+        if (!Array.isArray(expected) || !sameJson(actual, expected)) fail(key, expected, actual);
         break;
       }
       case 'discussionReadOnlyBanner': {
@@ -1947,6 +1988,7 @@ async function openCostPanel(page, target, authToken) {
  *   scenarioFile: string,
  *   viewport?: { width: number, height: number },
  *   mock?: { responses: unknown[] } | null,
+ *   mockSource?: { responses: { status?: number, data?: unknown }[] } | null,
  *   skipProjectSync?: boolean,
  *   debugLogFile?: string,
  * }} options
@@ -2037,6 +2079,36 @@ async function runScenario(browser, scenario, options) {
    */
   const debugLogFile = options.debugLogFile
     ?? path.join(os.homedir(), '.cloudpit', 'reply-suggestions-debug.jsonl');
+  /**
+   * How many session-history reads the local source gateway has answered for this run.
+   *
+   * `--mock-source` / `scenario.mockSource` installs a LOCAL route for the
+   * session-messages endpoint and answers with the entry whose `when` matches the
+   * phase the scenario last selected (`drive: { 'source.phase': 'missing' }`), so
+   * an unrelated extra latest-page read during mount cannot shift the sequence.
+   * Each entry is `{ when?, status?, data? }` and `data` is the page (`messages`
+   * / `total` / `hasMore` / `sourceAvailability`). This is an injection: the
+   * report says so, and the source AVAILABILITY transitions it produces are the
+   * scenario's, not a real provider's.
+   */
+  const sourceCounter = { count: 0 };
+  if (options.mockSource !== null && options.mockSource !== undefined) {
+    const responses = Array.isArray(options.mockSource.responses) ? options.mockSource.responses : [];
+    await page.route('**/api/providers/sessions/**/messages**', async (route) => {
+      sourceCounter.count += 1;
+      const phase = await page
+        .evaluate(() => /** @type {any} */ (globalThis).__scenarioSourcePhase ?? 'available')
+        .catch(() => 'available');
+      const entry = responses.find((/** @type {any} */ candidate) => (
+        (candidate.when ?? 'available') === phase
+      )) ?? responses[0] ?? { status: 200, data: {} };
+      await route.fulfill({
+        status: typeof entry.status === 'number' ? entry.status : 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: entry.data ?? {} }),
+      });
+    });
+  }
   /** @type {(reading: any) => any} */
   const withGatewayReading = (reading) => (
     reading === null || typeof reading !== 'object'
@@ -2047,6 +2119,7 @@ async function runScenario(browser, scenario, options) {
         debugLogLines: countDebugLogLines(debugLogFile),
         discussionSessionNotFoundCount: sessionRead404s.count,
         discussionSessionNotFoundPaths: [...sessionRead404s.paths],
+        sourceRequests: sourceCounter.count,
         ...(discussionRecordCount === null ? {} : { discussionRecordCount }),
       }
   );
@@ -2472,6 +2545,20 @@ async function runScenario(browser, scenario, options) {
           }
         } else if (wanted === undefined) {
           waitFailure = `unsupported waitFor ${JSON.stringify(step.waitFor)}`;
+        } else if (kind === 'sourceAvailability') {
+          try {
+            await page.waitForFunction(
+              (phase) => {
+                const doc = /** @type {any} */ (globalThis).document;
+                const root = doc.querySelector('[data-source-availability]');
+                return root !== null && root.getAttribute('data-source-availability') === phase;
+              },
+              wanted,
+              { timeout: typeof step.timeoutMs === 'number' ? step.timeoutMs : BOOT_TIMEOUT_MS },
+            );
+          } catch {
+            waitFailure = `the transcript-source notice never reached phase ${JSON.stringify(wanted)}`;
+          }
         } else if (kind === 'draftRewrite') {
           try {
             await page.waitForFunction(
@@ -2562,6 +2649,13 @@ async function runScenario(browser, scenario, options) {
         note: 'local injected mock gateway — proves the wiring/contract only, not real model quality',
         requests: gatewayCounter.count,
       },
+    mockSource: options.mockSource === null || options.mockSource === undefined
+      ? { used: false, requests: sourceCounter.count }
+      : {
+        used: true,
+        note: 'local injected session-history source — proves the source-status wiring only, not a real provider source',
+        requests: sourceCounter.count,
+      },
     ok: failed === null,
     failedStep: failed === null ? null : failed.index,
     stepCount: results.length,
@@ -2599,20 +2693,6 @@ async function main() {
     return usage(error instanceof Error ? error.message : String(error));
   }
 
-  const baseUrl = flags['base-url'];
-  const authToken = flags['auth-token'];
-  const project = flags.project;
-  // A scenario that opens the new-session state (or another project-level view) never names a
-  // session, so `--session` is optional. The openers that DO address a session still fail loudly
-  // when it is absent, because an empty target matches no sidebar row.
-  const session = flags.session ?? '';
-  const skipProjectSync = flags['skip-project-sync'] === 'true' || flags['skip-project-sync'] === '1';
-  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project })) {
-    if (value === undefined || value === '') {
-      return usage(`--${name} is required`);
-    }
-  }
-
   let scenario;
   try {
     scenario = readScenario(scenarioFile);
@@ -2621,12 +2701,32 @@ async function main() {
     return EXIT_UNUSABLE;
   }
 
+  // A scenario may name the instance it was written against, so the literal
+  // `node scripts/ui-scenario.mjs <scenario.json>` invocation works; an explicit
+  // flag still wins, and the token may also come from the environment.
+  const baseUrl = flags['base-url'] ?? process.env.UI_SCENARIO_BASE_URL ?? 'http://127.0.0.1:5199';
+  const authToken = flags['auth-token'] ?? process.env.UI_SCENARIO_AUTH_TOKEN ?? '';
+  const project = flags.project ?? scenario.project ?? '';
+  // A scenario that opens the new-session state (or another project-level view) never names a
+  // session, so `--session` is optional. The openers that DO address a session still fail loudly
+  // when it is absent, because an empty target matches no sidebar row.
+  const session = flags.session ?? scenario.session ?? '';
+  const skipProjectSync = flags['skip-project-sync'] === 'true'
+    || flags['skip-project-sync'] === '1'
+    || scenario.skipProjectSync === true;
+  for (const [name, value] of Object.entries({ 'base-url': baseUrl, 'auth-token': authToken, project })) {
+    if (value === undefined || value === '') {
+      return usage(`--${name} is required`);
+    }
+  }
+
   const outDir = path.resolve(flags.out ?? path.join('tmp', 'ui-scenarios', scenario.name ?? path.basename(scenarioFile, '.json')));
   fs.mkdirSync(outDir, { recursive: true });
 
   let viewport = { width: 1280, height: 800 };
-  if (flags.viewport !== undefined) {
-    const match = /^(\d+)x(\d+)$/.exec(flags.viewport);
+  const viewportFlag = flags.viewport ?? scenario.viewport;
+  if (viewportFlag !== undefined) {
+    const match = /^(\d+)x(\d+)$/.exec(viewportFlag);
     if (match === null) return usage('--viewport must be WIDTHxHEIGHT (e.g. 375x720)');
     viewport = { width: Number(match[1]), height: Number(match[2]) };
   }
@@ -2650,6 +2750,23 @@ async function main() {
     }
   }
 
+  let mockSource = null;
+  if (flags['mock-source'] !== undefined) {
+    try {
+      mockSource = JSON.parse(fs.readFileSync(flags['mock-source'], 'utf8'));
+    } catch (error) {
+      return usage(`--mock-source could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else if (scenario.mockSource !== undefined) {
+    mockSource = scenario.mockSource;
+  }
+  if (
+    mockSource !== null
+    && (typeof mockSource !== 'object' || !Array.isArray(mockSource.responses))
+  ) {
+    return usage('scenario.mockSource must be an object with a `responses` array');
+  }
+
   const browser = await chromium.launch({ headless: true });
   try {
     const { report, ok } = await runScenario(browser, scenario, {
@@ -2661,6 +2778,7 @@ async function main() {
       scenarioFile,
       viewport,
       mock,
+      mockSource,
       skipProjectSync,
       ...(flags['debug-log-file'] === undefined
         ? {}

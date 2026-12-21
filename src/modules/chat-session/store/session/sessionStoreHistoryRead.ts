@@ -9,6 +9,7 @@
 
 import type { NormalizedMessage } from '@/shared/types';
 import { requestSessionHistoryPage } from '@/modules/chat-session/store/core/sessionHistoryPage';
+import { readTranscriptSourceAccess } from '@/modules/chat-session/store/core/sessionSourceAccess';
 import {
   applyTurnInterrupted,
   olderPagePrecedesCachedHistory,
@@ -65,6 +66,16 @@ export async function refreshLatestSlotFromServer(
   });
   if (!canRequest()) {
     return { applied: false, changed: false, deferred: true };
+  }
+
+  // A source that is missing, unreadable or still changing cannot describe the
+  // conversation: report the reading on the slot and keep the rows the reader is
+  // looking at. The refresh is refused (`applied: false`) rather than applied as
+  // an empty page — the semantic anchor is not carried out from under them.
+  const sourceReading = readTranscriptSourceAccess(latestPage.sourceAvailability ?? null);
+  slot.sourceAvailability = latestPage.sourceAvailability ?? null;
+  if (sourceReading.preserveRows) {
+    return { applied: false, changed: false, deferred: false };
   }
 
   let nextServerMessages: NormalizedMessage[] | null = null;

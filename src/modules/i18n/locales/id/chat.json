@@ -306,7 +306,12 @@
       "olderPageErrorAll": "Tidak dapat memuat semua pesan",
       "showingHeld": "Menampilkan {{shown}} dari {{total}} pesan yang sudah dimuat",
       "allShown": "Semua pesan ditampilkan",
-      "retry": "Coba lagi"
+      "retry": "Coba lagi",
+      "sourceLoading": "Memuat sumber transkrip...",
+      "sourceMissing": "Sumber transkrip hilang",
+      "sourceUnavailable": "Sumber transkrip tidak dapat dibaca",
+      "sourceStale": "Sumber transkrip berubah saat dimuat",
+      "sourcePartial": "Beberapa pesan tidak dapat dibaca"
     }
   },
   "shell": {

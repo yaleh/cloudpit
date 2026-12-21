@@ -6,7 +6,7 @@
  * `content/` barrel, so nothing in this leaf points back at the parent directory.
  */
 export { default as OlderHistoryBar } from '@/modules/chat/transcript/history/OlderHistoryBar';
-export { OlderHistoryNotice } from '@/modules/chat/transcript/history/OlderHistoryNotice';
+export { OlderHistoryNotice, SourceAvailabilityNotice } from '@/modules/chat/transcript/history/OlderHistoryNotice';
 export {
   EXPLICIT_LOAD_WINDOW_MS,
   NOTICE_VISIBLE_MS,
@@ -15,6 +15,8 @@ export {
 export type {
   OlderHistoryNoticeReading,
 } from '@/modules/chat/transcript/history/useOlderHistoryNotice';
+export { selectSourceAvailabilityNotice } from '@/modules/chat/transcript/history/sourceAvailabilityNotice';
+export type { SourceAvailabilityNoticeReading } from '@/modules/chat/transcript/history/sourceAvailabilityNotice';
 export {
   useLazyRowLayoutLatch,
 } from '@/modules/chat/transcript/history/useLazyRowLayoutLatch';

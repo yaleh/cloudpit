@@ -290,7 +290,12 @@
       "olderPageErrorAll": "無法載入全部訊息",
       "showingHeld": "顯示已載入的 {{shown}} / {{total}} 則訊息",
       "allShown": "已顯示全部訊息",
-      "retry": "重試"
+      "retry": "重試",
+      "sourceLoading": "正在載入 transcript 來源...",
+      "sourceMissing": "transcript 來源已缺失",
+      "sourceUnavailable": "transcript 來源無法讀取",
+      "sourceStale": "載入期間 transcript 來源已變更",
+      "sourcePartial": "部分訊息無法讀取"
     }
   },
   "shell": {

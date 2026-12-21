@@ -7,11 +7,9 @@
  * selection pointer and the pending-delivery rows — is owned here, with the
  * store composed underneath as the transcript projection. Frame ingestion lives
  * in `sessionWorkspaceFrames.ts`; this file owns the state those frames reach.
- *
  * There is no method here that accepts or writes a scroll reading. The viewport
  * has its own owner (`scroll/transcriptViewportOperationOwner.ts`), so a
  * viewport command cannot reach the transcript through this object.
- *
  * The socket is NOT owned here. `attachConnection` takes the app-scoped
  * subscription the page already has and registers exactly one listener for it;
  * frames route to their session by the stable app session id. Attaching again
@@ -29,6 +27,7 @@ import type {
   SessionActivity,
 } from '@/shared/types';
 import { createSessionStore, type SessionStore } from '@/modules/chat-session/store/session/sessionStore';
+import { createSourceAccessReads } from '@/modules/chat-session/store/workspace/sourceAccessReads';
 import { subscribeTargetFor } from '@/modules/chat-session/utils/session/delivery/replayCursor';
 import { createSessionFrameIngest } from '@/modules/chat-session/store/workspace/sessionWorkspaceFrames';
 import { createSessionStreamBuffers } from '@/modules/chat-session/store/workspace/sessionWorkspaceStreams';
@@ -166,10 +165,9 @@ export function createSessionWorkspace(options: { store?: SessionStore } = {}): 
   const flushStreams = (sessionId?: string) => streams.flush(sessionId);
 
   // ── transcript source access: the pane's availability reading ──────────────
-  // The page's `sourceAvailability` decides whether an empty page is a success
-  // and whether a failed refresh may replace what the reader is looking at. The
-  // ledger owns that rule; the viewport owner stays the only scroll writer.
+  // The ledger owns "may this page replace the rows"; every read offers its page.
   const sourceAccess = createTranscriptSourceAccessLedger();
+  const sourceReads = createSourceAccessReads({ sourceAccess, store });
 
   // ── the one app-scoped connection ─────────────────────────────────────────
   const frameListeners = new Set<SessionWorkspaceFrameListener>();
@@ -207,6 +205,7 @@ export function createSessionWorkspace(options: { store?: SessionStore } = {}): 
 
   return {
     ...store,
+    ...sourceReads,
     isSessionWorkspace: true,
     setActiveSession: (sessionId: string | null) => {
       selection = sessionId;

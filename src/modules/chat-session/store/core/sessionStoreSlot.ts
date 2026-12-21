@@ -8,6 +8,7 @@
 import type { NormalizedMessage } from '@/shared/types';
 import { isLiveRowId } from '@/modules/chat-transcript';
 import { createOutlineState, type OutlineState } from '@/modules/chat-session/store/core/sessionOutline';
+import type { TranscriptSourceAvailabilityLike } from '@/modules/chat-session/store/core/sessionSourceAccess';
 import type { TurnInterruptedReading } from '@/modules/chat-session/utils/session/history/turnInterruptedRows';
 
 export type SessionStatus = 'idle' | 'loading' | 'streaming' | 'error';
@@ -30,12 +31,9 @@ export type SessionSlot = {
   merged: NormalizedMessage[];
   /**
    * The block a streamed row belongs to, by the id the row ended up carrying.
-   *
-   * A block's live row starts life under a `live:…` id and is handed over, when
-   * its settled record arrives, to that record's own id (`<uuid>_0`). The
-   * transcript keys the row by `blockKey`, so the identity has to survive the
-   * handover and the refresh that later reclaims the realtime row by id — by
-   * then the row that carried it is gone, and this map is the only record left.
+   * A block's live row starts under a `live:…` id and is handed over to its
+   * settled record's own id. The transcript keys by `blockKey`, so the identity
+   * must survive that handover and the later refresh — this map is the record.
    */
   blockKeyByRowId: Map<string, string>;
   /** @internal Cache-invalidation refs for computeMerged */
@@ -45,8 +43,7 @@ export type SessionSlot = {
   /**
    * @internal Serializes history reads for this session so an older-page
    * request calculates its offset after any latest-page refresh completes.
-   */
-  _historyMutationQueue: Promise<void>;
+   */  _historyMutationQueue: Promise<void>;
   status: SessionStatus;
   fetchedAt: number;
   total: number;
@@ -79,6 +76,8 @@ export type SessionSlot = {
    * cleared on a live refresh and set once the turn is over.
    */
   turnInterrupted: TurnInterruptedReading | null;
+  /** The last history page's source reading, or `null` before one was reported. */
+  sourceAvailability: TranscriptSourceAvailabilityLike | null;
   /**
    * The session's user-turn outline and its readiness. The state machine (idle /
    * loading / ready / not-indexed / error) lives in `sessionOutline.ts`; keeping it
@@ -117,6 +116,7 @@ export function createEmptySlot(): SessionSlot {
     // endpoint with it.
     tokenUsage: undefined,
     turnInterrupted: null,
+    sourceAvailability: null,
     outlineState: createOutlineState(),
     _historyMutationQueue: Promise.resolve(),
   };

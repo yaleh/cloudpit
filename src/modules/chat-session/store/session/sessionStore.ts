@@ -9,12 +9,10 @@
  *
  * Command -> write path: every mutation goes through the slot it names and then
  * `notify(sessionId)`; `setActiveSession` moves the pointer without a bump.
- *
- * The commands themselves live in the sibling `sessionStore*Commands` modules,
- * each built against the same `SessionStoreContext` this file creates. State —
- * the slot map, the listener set, the bar's failure reading — stays here, so a
- * command module never holds a module-level `Map` and the split is a relocation
- * of code, not of ownership.
+ * The commands live in the sibling `sessionStore*Commands` modules, each built
+ * against the same `SessionStoreContext` this file creates; state stays here, so
+ * a command module never holds a module-level `Map` and the split relocates
+ * code without moving ownership.
  */
 /**
  * Session-keyed message store.
@@ -233,6 +231,8 @@ export function createSessionStore() {
     getOutline,
     /** The binding's subscription seam: a version bump means the active slot moved. */
     getVersion: () => version,
+    /** Bumps the active session after a fact beside the slot changed (the source ledger). */
+    notifySession: notify,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {

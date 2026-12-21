@@ -254,7 +254,12 @@
       "olderPageErrorAll": "Alle Nachrichten konnten nicht geladen werden",
       "showingHeld": "{{shown}} von {{total}} bereits geladenen Nachrichten werden angezeigt",
       "allShown": "Alle Nachrichten werden angezeigt",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "sourceLoading": "Transkript-Quelle wird geladen...",
+      "sourceMissing": "Transkript-Quelle fehlt",
+      "sourceUnavailable": "Transkript-Quelle ist nicht lesbar",
+      "sourceStale": "Transkript-Quelle hat sich während des Ladens geändert",
+      "sourcePartial": "Einige Nachrichten konnten nicht gelesen werden"
     }
   },
   "shell": {

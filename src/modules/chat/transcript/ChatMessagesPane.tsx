@@ -9,7 +9,13 @@ import type { ChatMessage,
   ProviderModelActions,
   ProviderModelsDefinition,
   SessionActivity } from '@/shared/types';
-import { RESIDENT_PENDING_MESSAGE_TYPE, UNATTENDED_TURN_MESSAGE_TYPE, resolveTranscriptScrollDirection, selectOlderHistory } from '@/modules/chat-session';
+import {
+  RESIDENT_PENDING_MESSAGE_TYPE,
+  UNATTENDED_TURN_MESSAGE_TYPE,
+  resolveTranscriptScrollDirection,
+  selectOlderHistory,
+  type TranscriptSourceAccessReading,
+} from '@/modules/chat-session';
 import { getIntrinsicMessageKey, messageAnchorId } from '@/modules/chat-transcript';
 import { groupWorkSegments, isWorkSegment } from '@/modules/chat-transcript';
 import { findSearchTargetIndex } from '@/modules/chat-transcript';
@@ -24,7 +30,7 @@ import PendingResidentMessage from '@/modules/chat/transcript/PendingResidentMes
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import type { NextTaskBannerComponent } from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import WorkSegmentRecord from '@/modules/chat/transcript/WorkSegmentRecord';
-import { OlderHistoryBar } from '@/modules/chat/transcript/history';
+import { OlderHistoryBar, SourceAvailabilityNotice, selectSourceAvailabilityNotice } from '@/modules/chat/transcript/history';
 import { TranscriptSelectionAction } from '@/modules/chat/transcript/selection';
 import { ActivityIndicator } from '@/modules/chat-support';
 
@@ -236,6 +242,15 @@ type ChatMessagesPaneProps = {
   /** Which failed read the Retry replays (`older` page vs `all`). */
   olderPageFailureSource?: 'older' | 'all';
   onRetryOlderPage?: () => void;
+  /**
+   * The pane's transcript-source reading. Non-available phases draw the source
+   * status even when no rows are held — a removed source must never read as an
+   * empty transcript — and `available` (including a genuinely empty source)
+   * draws nothing.
+   */
+  sourceAccess?: TranscriptSourceAccessReading | null;
+  /** Explicit source re-read; opens a new request chain. */
+  onRetrySource?: () => void;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -321,6 +336,8 @@ function ChatMessagesPane({
   olderPageError,
   olderPageFailureSource,
   onRetryOlderPage,
+  sourceAccess,
+  onRetrySource,
   createDiff,
   onWithdrawResidentCommand,
   onEditMessage,
@@ -339,6 +356,10 @@ function ChatMessagesPane({
   const { t } = useTranslation('chat');
   const activeSessionId = currentSessionId ?? selectedSession?.id ?? null;
   const lazyRows = useLazyRowObserver(scrollContainerRef);
+  // A removed source with no rows to show is the one case the transcript's own
+  // empty state cannot tell from an empty conversation; the notice is mounted
+  // here, outside the row branch, exactly so it still draws.
+  const sourceNotice = selectSourceAvailabilityNotice(sourceAccess);
 
   // The composer's reference is resolved against the latest reply's items, so
   // the transcript and the preview read the same list. Only that one row gets
@@ -654,6 +675,11 @@ function ChatMessagesPane({
           data-transcript-content
           className="mx-auto w-full max-w-[54.25rem] space-y-3 px-4 sm:space-y-4"
         >
+        {/* The source status is drawn even with no rows held: a missing source
+            must not be mistaken for an empty conversation. */}
+        {chatMessages.length === 0 && (
+          <SourceAvailabilityNotice reading={sourceNotice} onRetry={onRetrySource} />
+        )}
         {(isLoadingSessionMessages || isProcessing) && chatMessages.length === 0 ? (
           <div className="mt-8 text-center text-gray-500 dark:text-gray-400">
             <div className="flex items-center justify-center space-x-2">
@@ -695,6 +721,8 @@ function ChatMessagesPane({
               onRetry={onRetryOlderPage}
               onShowEarlier={onShowEarlierMessages ?? noopShowEarlier}
               onShowAll={onShowAllMessages ?? noopShowEarlier}
+              sourceAccess={sourceAccess}
+              onRetrySource={onRetrySource}
             />
 
             {groupedVisibleMessages.map((item, index) => {

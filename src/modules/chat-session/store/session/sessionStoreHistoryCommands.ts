@@ -8,6 +8,7 @@
 
 import type { NormalizedMessage } from '@/shared/types';
 import { requestSessionHistoryPage } from '@/modules/chat-session/store/core/sessionHistoryPage';
+import { applyPageSourceAvailability } from '@/modules/chat-session/store/session/sessionSourcePage';
 import { readOlderPage, type OlderPageFetchResult } from '@/modules/chat-session/store/session/sessionOlderPageRead';
 import {
   runOlderPageOperation,
@@ -36,9 +37,7 @@ export function createHistoryCommands(
 
   /**
    * Fetch messages from the provider sessions endpoint and populate serverMessages.
-   *
-   * Provider and project metadata are resolved server-side from `sessionId`.
-   * The endpoint returns the standard `{ success, data }` envelope.
+   * Provider/project metadata is resolved server-side; the envelope is `{ success, data }`.
    */
   const fetchFromServer = async (
     sessionId: string,
@@ -74,36 +73,39 @@ export function createHistoryCommands(
           notify(sessionId);
           return null;
         }
-        applyTurnInterrupted(slot, data);
-        slot.serverMessages = data.messages;
-        slot.total = data.total;
-        slot.hasMore = data.hasMore;
-        slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
-        // The page carries its own absolute origin; `total - offset` is the
-        // same number on a tail page and stays as the fallback for a server
-        // that predates the field.
-        slot.startIndex = Math.max(
-          0,
-          typeof data.startIndex === 'number' ? data.startIndex : slot.total - slot.offset,
-        );
-        slot.endIndex = slot.total;
-        slot.attached = true;
-        slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
-        slot.fetchedAt = Date.now();
-        slot.status = 'idle';
-        ({
-          serverMessages: slot.serverMessages,
-          realtimeMessages: slot.realtimeMessages,
-        } = pruneRealtimeSupersededByServer(
-          slot.serverMessages,
-          slot.realtimeMessages,
-          slot.blockKeyByRowId,
-          slot.startIndex,
-        ));
-        recomputeMergedIfNeeded(slot);
-        if (data.tokenUsage !== undefined) {
-          slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
+        const applyRows = applyPageSourceAvailability(slot, data.sourceAvailability);
+        if (applyRows) {
+          applyTurnInterrupted(slot, data);
+          slot.serverMessages = data.messages;
+          slot.total = data.total;
+          slot.hasMore = data.hasMore;
+          slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
+          // The page carries its own absolute origin; `total - offset` is the
+          // same number on a tail page and stays as the fallback for a server
+          // that predates the field.
+          slot.startIndex = Math.max(
+            0,
+            typeof data.startIndex === 'number' ? data.startIndex : slot.total - slot.offset,
+          );
+          slot.endIndex = slot.total;
+          slot.attached = true;
+          slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
+          slot.fetchedAt = Date.now();
+          ({
+            serverMessages: slot.serverMessages,
+            realtimeMessages: slot.realtimeMessages,
+          } = pruneRealtimeSupersededByServer(
+            slot.serverMessages,
+            slot.realtimeMessages,
+            slot.blockKeyByRowId,
+            slot.startIndex,
+          ));
+          recomputeMergedIfNeeded(slot);
+          if (data.tokenUsage !== undefined) {
+            slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
+          }
         }
+        slot.status = 'idle';
 
         if (trackOlderPageFailure) clearOlderPageFailure(sessionId);
         notify(sessionId);
@@ -118,9 +120,6 @@ export function createHistoryCommands(
     });
   };
 
-  /**
-   * Load older (paginated) messages and prepend to serverMessages.
-   */
   /** Reads the complete persisted transcript without mutating the visible session slot. */
   const readFullTranscript = async (
     sessionId: string,
@@ -214,32 +213,34 @@ export function createHistoryCommands(
           offset: 0,
         });
         if (!canRequest()) return slot;
-        slot.serverMessages = data.messages;
-        slot.total = data.total;
-        slot.hasMore = data.hasMore;
-        slot.offset = data.messages.length;
-        slot.startIndex = Math.max(
-          0,
-          typeof data.startIndex === 'number' ? data.startIndex : data.total - data.messages.length,
-        );
-        slot.endIndex = data.total;
-        slot.attached = true;
-        slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
-        slot.fetchedAt = Date.now();
-        applyTurnInterrupted(slot, data);
-        if (data.tokenUsage !== undefined) {
-          slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
+        if (applyPageSourceAvailability(slot, data.sourceAvailability)) {
+          slot.serverMessages = data.messages;
+          slot.total = data.total;
+          slot.hasMore = data.hasMore;
+          slot.offset = data.messages.length;
+          slot.startIndex = Math.max(
+            0,
+            typeof data.startIndex === 'number' ? data.startIndex : data.total - data.messages.length,
+          );
+          slot.endIndex = data.total;
+          slot.attached = true;
+          slot.anchorIndex = Math.max(slot.startIndex, slot.endIndex - 1);
+          slot.fetchedAt = Date.now();
+          applyTurnInterrupted(slot, data);
+          if (data.tokenUsage !== undefined) {
+            slot.tokenUsage = pickFresherTokenUsage(slot.tokenUsage, data.tokenUsage);
+          }
+          ({
+            serverMessages: slot.serverMessages,
+            realtimeMessages: slot.realtimeMessages,
+          } = pruneRealtimeSupersededByServer(
+            slot.serverMessages,
+            slot.realtimeMessages,
+            slot.blockKeyByRowId,
+            slot.startIndex,
+          ));
+          recomputeMergedIfNeeded(slot);
         }
-        ({
-          serverMessages: slot.serverMessages,
-          realtimeMessages: slot.realtimeMessages,
-        } = pruneRealtimeSupersededByServer(
-          slot.serverMessages,
-          slot.realtimeMessages,
-          slot.blockKeyByRowId,
-          slot.startIndex,
-        ));
-        recomputeMergedIfNeeded(slot);
         notify(sessionId);
         return slot;
       } catch (error) {

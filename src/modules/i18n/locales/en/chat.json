@@ -315,7 +315,12 @@
       "olderPageErrorAll": "Couldn't load all messages",
       "showingHeld": "Showing {{shown}} of {{total}} messages already loaded",
       "allShown": "All messages shown",
-      "retry": "Retry"
+      "retry": "Retry",
+      "sourceLoading": "Loading transcript source...",
+      "sourceMissing": "Transcript source is missing",
+      "sourceUnavailable": "Transcript source is unavailable",
+      "sourceStale": "Transcript source changed while loading",
+      "sourcePartial": "Some messages could not be read"
     }
   },
   "shell": {

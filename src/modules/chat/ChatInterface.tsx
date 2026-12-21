@@ -21,6 +21,7 @@ import type {
   UiNavigateReveal,
 } from '@/shared/types';
 import { useChatProviderState } from '@/modules/chat-session';
+import type { TranscriptSourceAccessReading } from '@/modules/chat-session';
 import { useScheduledMessages } from '@/modules/chat-composer';
 import { useChatSessionState } from '@/modules/chat-session';
 import { findUnansweredUserTurn } from '@/modules/chat-session';
@@ -258,6 +259,23 @@ function ChatInterface({
     lastSeqRef,
     sessionStore,
   });
+
+  /**
+   * The transcript-source reading for the open session, and its explicit
+   * re-read.
+   *
+   * The reading is owned by the workspace's source ledger (opened per history
+   * read, refused when its chain is superseded); the pane only draws it. Retry
+   * issues the ordinary latest-page read, which opens a NEW request chain — a
+   * response from the failed chain can no longer replace the rendered rows.
+   */
+  const sourceAccessSessionId = selectedSession?.id ?? currentSessionId ?? null;
+  const sourceAccess: TranscriptSourceAccessReading | null = sourceAccessSessionId
+    ? sessionStore.getSourceAccess(sourceAccessSessionId)?.reading ?? null
+    : null;
+  const retrySourceAvailability = useCallback(() => {
+    if (sourceAccessSessionId) void requestLatestMessages(sourceAccessSessionId);
+  }, [requestLatestMessages, sourceAccessSessionId]);
 
   // The input outline drawer's entries: the session's user inputs, each a jump
   // destination for the shared `jumpToMessage`.
@@ -1491,6 +1509,8 @@ function ChatInterface({
             olderPageError={olderPageError}
             olderPageFailureSource={sessionStore.getOlderPageFailureSource?.(selectedSession?.id ?? '') ?? 'older'}
             onRetryOlderPage={retryOlderPage}
+            sourceAccess={sourceAccess}
+            onRetrySource={retrySourceAvailability}
             createDiff={createDiff}
             onFileOpen={onFileOpen}
             onShowSettings={onShowSettings}

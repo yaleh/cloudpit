@@ -8,6 +8,7 @@
  * failure arm.
  */
 import type { SessionSlot } from '@/modules/chat-session/store/core/sessionStoreSlot';
+import { readTranscriptSourceAccess } from '@/modules/chat-session/store/core/sessionSourceAccess';
 import {
   classifySessionHistoryError,
   readOlderPageWithRetry,
@@ -122,6 +123,16 @@ export async function readOlderPage(
       const data = read.value;
       // A late page must not mutate a slot whose reader took over mid-flight.
       if (!canRequest()) return abort();
+      // A page whose source is missing/unreadable/stale cannot describe the
+      // conversation. Record the reading and keep the held rows exactly as they
+      // are — the semantic anchor survives the failed read — and report no
+      // progress failure: the source notice owns this state.
+      const sourceReading = readTranscriptSourceAccess(data.sourceAvailability ?? null);
+      slot.sourceAvailability = data.sourceAvailability ?? null;
+      if (sourceReading.preserveRows) {
+        deps.notify(sessionId);
+        return { slot, prependedCount: 0, failure: null, aborted: false };
+      }
       const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
       const shiftedWhileFetching = data.total !== expectedTotal
         || olderMerge.overlapLength > 0

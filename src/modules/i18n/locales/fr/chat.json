@@ -255,7 +255,12 @@
       "olderPageErrorAll": "Impossible de charger tous les messages",
       "showingHeld": "Affichage de {{shown}} sur {{total}} messages déjà chargés",
       "allShown": "Tous les messages affichés",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "sourceLoading": "Chargement de la source du transcript...",
+      "sourceMissing": "La source du transcript est absente",
+      "sourceUnavailable": "La source du transcript est illisible",
+      "sourceStale": "La source du transcript a changé pendant le chargement",
+      "sourcePartial": "Certains messages n'ont pas pu être lus"
     }
   },
   "shell": {

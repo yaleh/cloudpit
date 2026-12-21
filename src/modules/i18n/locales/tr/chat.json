@@ -254,7 +254,12 @@
       "olderPageErrorAll": "Tüm mesajlar yüklenemedi",
       "showingHeld": "Zaten yüklenmiş {{total}} mesajdan {{shown}} tanesi gösteriliyor",
       "allShown": "Tüm mesajlar gösterildi",
-      "retry": "Yeniden dene"
+      "retry": "Yeniden dene",
+      "sourceLoading": "Transkript kaynağı yükleniyor...",
+      "sourceMissing": "Transkript kaynağı eksik",
+      "sourceUnavailable": "Transkript kaynağı okunamıyor",
+      "sourceStale": "Transkript kaynağı yüklenirken değişti",
+      "sourcePartial": "Bazı iletiler okunamadı"
     }
   },
   "shell": {

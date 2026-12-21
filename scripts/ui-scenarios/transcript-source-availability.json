@@ -1,0 +1,225 @@
+{
+  "name": "transcript-source-availability",
+  "description": "The transcript-source status surface in a real page: available → missing → explicit Retry → restored, with the same message ids and no duplicate rows. The session-history endpoint is a LOCAL injection (scenario.mockSource) keyed by the phase the scenario selects, so the availability transitions are the scenario's, not a real provider source's; the page, the source ledger and the drawn notice are the product's.",
+  "project": "quay-fleet",
+  "session": "1d38c52e-a5d4-4e91-abb9-4c6b4286de9f",
+  "viewport": "390x844",
+  "skipProjectSync": true,
+  "mockSource": {
+    "responses": [
+      {
+        "when": "available",
+        "data": {
+          "messages": [
+            {
+              "id": "m1",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "user",
+              "content": "First question about the transcript.",
+              "timestamp": "2026-12-21T00:00:01.000Z"
+            },
+            {
+              "id": "m2",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "assistant",
+              "content": "First answer from the assistant.",
+              "timestamp": "2026-12-21T00:00:02.000Z"
+            },
+            {
+              "id": "m3",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "user",
+              "content": "Second question about the transcript.",
+              "timestamp": "2026-12-21T00:00:03.000Z"
+            },
+            {
+              "id": "m4",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "assistant",
+              "content": "Second answer from the assistant.",
+              "timestamp": "2026-12-21T00:00:04.000Z"
+            }
+          ],
+          "startIndex": 5,
+          "total": 9,
+          "hasMore": true,
+          "sourceAvailability": {
+            "state": "available",
+            "identity": {
+              "provider": "claude",
+              "providerSessionId": "iso-source-avail",
+              "transcriptPath": "/tmp/iso-source-avail.jsonl",
+              "fileBacked": true
+            },
+            "readErrors": [],
+            "emptyIsAuthoritative": false
+          }
+        }
+      },
+      {
+        "when": "missing",
+        "data": {
+          "messages": [],
+          "startIndex": 0,
+          "total": 0,
+          "hasMore": false,
+          "sourceAvailability": {
+            "state": "missing",
+            "identity": {
+              "provider": "claude",
+              "providerSessionId": "iso-source-avail",
+              "transcriptPath": "/tmp/iso-source-avail.jsonl",
+              "fileBacked": true
+            },
+            "readErrors": [
+              {
+                "category": "transcript-missing",
+                "code": "ENOENT"
+              }
+            ],
+            "emptyIsAuthoritative": false
+          }
+        }
+      },
+      {
+        "when": "restored",
+        "data": {
+          "messages": [
+            {
+              "id": "m1",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "user",
+              "content": "First question about the transcript.",
+              "timestamp": "2026-12-21T00:00:01.000Z"
+            },
+            {
+              "id": "m2",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "assistant",
+              "content": "First answer from the assistant.",
+              "timestamp": "2026-12-21T00:00:02.000Z"
+            },
+            {
+              "id": "m3",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "user",
+              "content": "Second question about the transcript.",
+              "timestamp": "2026-12-21T00:00:03.000Z"
+            },
+            {
+              "id": "m4",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "assistant",
+              "content": "Second answer from the assistant.",
+              "timestamp": "2026-12-21T00:00:04.000Z"
+            },
+            {
+              "id": "m5",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "user",
+              "content": "Third question about the transcript.",
+              "timestamp": "2026-12-21T00:00:05.000Z"
+            },
+            {
+              "id": "m6",
+              "sessionId": "iso-source-avail",
+              "provider": "claude",
+              "kind": "text",
+              "role": "assistant",
+              "content": "Third answer from the assistant.",
+              "timestamp": "2026-12-21T00:00:06.000Z"
+            }
+          ],
+          "startIndex": 3,
+          "total": 9,
+          "hasMore": true,
+          "sourceAvailability": {
+            "state": "available",
+            "identity": {
+              "provider": "claude",
+              "providerSessionId": "iso-source-avail",
+              "transcriptPath": "/tmp/iso-source-avail.jsonl",
+              "fileBacked": true
+            },
+            "readErrors": [],
+            "emptyIsAuthoritative": false
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "open": "session",
+      "waitForChat": true,
+      "checkpoint": true,
+      "expect": {
+        "chatMessageCount": 4,
+        "sourceAvailabilityIs": null,
+        "sourceAvailabilityCanRetry": false,
+        "chatMessageAnchorIdsUnique": true
+      }
+    },
+    {
+      "drive": {
+        "source.phase": "missing"
+      }
+    },
+    {
+      "drive": {
+        "olderHistory.loadEarlier": true
+      },
+      "checkpoint": true,
+      "expect": {
+        "chatMessageCount": 4,
+        "sourceAvailabilityIs": "missing",
+        "sourceAvailabilityCanRetry": true,
+        "sourceAvailabilityErrorCategories": [
+          "transcript-missing"
+        ]
+      }
+    },
+    {
+      "drive": {
+        "source.phase": "restored"
+      }
+    },
+    {
+      "drive": {
+        "source.retry": true
+      },
+      "checkpoint": true,
+      "expect": {
+        "chatMessageCount": 6,
+        "sourceAvailabilityIs": null,
+        "chatMessageAnchorIds": [
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+          "m6"
+        ],
+        "chatMessageAnchorIdsUnique": true
+      }
+    }
+  ]
+}

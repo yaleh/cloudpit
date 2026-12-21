@@ -35,6 +35,17 @@ import type {
   ScenarioReadyPromptReading,
 } from '@/modules/ui-scenario/chatSurface';
 import {
+  dispatchSourceAvailabilityStep,
+  isSourceAvailabilityStep,
+  readSourceAvailabilityReading,
+  settleSourceStep,
+} from '@/modules/ui-scenario/sourceAvailabilitySurface';
+import type {
+  ScenarioSourceAvailabilityReading,
+  SourceAvailabilityDriveStep,
+  SourceAvailabilityPending,
+} from '@/modules/ui-scenario/sourceAvailabilitySurface';
+import {
   dispatchCodexProviderStep,
   isCodexProviderStep,
   readCodexProvidersReading,
@@ -138,6 +149,7 @@ export type ScenarioDriveStep =
   | { 'discussion.start': true }
   | { 'providerPicker.open': true }
   | { 'providerPicker.select': { provider: string; model: string } }
+  | SourceAvailabilityDriveStep
   | ComposerDriveStep;
 
 /** True when the step carries one of the cards view's commands (dispatched in its own slice). */
@@ -245,6 +257,8 @@ export type ScenarioReading = ScenarioComposerReading & {
    * workspace, which is what lets a scenario assert the conversation after switching back.
    */
   chat: ScenarioChatReading;
+  /** The transcript-source status the pane draws (missing / unavailable / stale / partial / loading). */
+  sourceAvailability: ScenarioSourceAvailabilityReading;
   /** The discussion page's read-only reading (banner + edit controls). */
   discussion: ScenarioDiscussionReading;
   /**
@@ -587,6 +601,7 @@ function createScenarioSurface(): ScenarioSurface {
       codexProviders: readCodexProvidersReading(),
       agyProfiles: readAgyProfilesReading(),
       chat: readChatReading(),
+      sourceAvailability: readSourceAvailabilityReading(),
       discussion: readDiscussionReading(),
       ...readComposerReading(),
       ...readProviderPickerReading(),
@@ -647,6 +662,8 @@ function createScenarioSurface(): ScenarioSurface {
   let pendingCardAction: CardContinuation | null = null;
   /** The provider-picker step a drive left for `settle` — the dialog and row press are async. */
   let pendingProviderPicker: ProviderPickerPending | null = null;
+  /** The source read a drive left for `settle` — the history request is async. */
+  let pendingSource: SourceAvailabilityPending | null = null;
 
   /**
    * Completes the step a drive just started.
@@ -661,8 +678,11 @@ function createScenarioSurface(): ScenarioSurface {
     pendingCardAction = null;
     const picker = pendingProviderPicker;
     pendingProviderPicker = null;
+    const source = pendingSource;
+    pendingSource = null;
     await settleCardStep(continuation);
     await settleProviderPickerStep(picker);
+    await settleSourceStep(source);
     await settleSettingsStep();
     await settleCodexProvidersStep();
     await settleAgyProfilesStep();
@@ -752,6 +772,10 @@ function createScenarioSurface(): ScenarioSurface {
         provider: step['providerPicker.select'].provider,
         model: step['providerPicker.select'].model,
       };
+    } else if (isSourceAvailabilityStep(step)) {
+      const dispatched = dispatchSourceAvailabilityStep(step);
+      action = dispatched.action;
+      pendingSource = dispatched.pending;
     } else if (isComposerStep(step)) {
       action = driveComposerStep(step);
     }

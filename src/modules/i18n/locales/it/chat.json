@@ -254,7 +254,12 @@
       "olderPageErrorAll": "Impossibile caricare tutti i messaggi",
       "showingHeld": "Visualizzati {{shown}} di {{total}} messaggi già caricati",
       "allShown": "Tutti i messaggi visualizzati",
-      "retry": "Riprova"
+      "retry": "Riprova",
+      "sourceLoading": "Caricamento dell'origine della trascrizione...",
+      "sourceMissing": "L'origine della trascrizione è mancante",
+      "sourceUnavailable": "L'origine della trascrizione non è leggibile",
+      "sourceStale": "L'origine della trascrizione è cambiata durante il caricamento",
+      "sourcePartial": "Impossibile leggere alcuni messaggi"
     }
   },
   "shell": {

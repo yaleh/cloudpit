@@ -66,6 +66,14 @@ export { planLatestPageBridge } from '@/modules/chat-session/utils/session/histo
 export { planOlderPageTopEdge } from '@/modules/chat-session/utils/session/history/sessionMessagePagination';
 export type { OlderHistoryInput, OlderHistoryReading, OlderHistoryState } from '@/modules/chat-session/utils/session/history/olderHistoryState';
 export { selectOlderHistory } from '@/modules/chat-session/utils/session/history/olderHistoryState';
+export type {
+  TranscriptSourceAccessPhase,
+  TranscriptSourceAccessReading,
+} from '@/modules/chat-session/store/core/sessionSourceAccess';
+export {
+  createTranscriptSourceAccessLedger,
+  readTranscriptSourceAccess,
+} from '@/modules/chat-session/store/core/sessionSourceAccess';
 export {
   admitOlderPageOperation,
   createOlderPageOperationLedger,

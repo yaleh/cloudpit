@@ -2,21 +2,22 @@ import { useCallback, useRef } from 'react';
 import { ArrowUp, Check, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { OlderHistoryReading } from '@/modules/chat-session';
-import { OlderHistoryNotice } from '@/modules/chat/transcript/history/OlderHistoryNotice';
+import type { OlderHistoryReading, TranscriptSourceAccessReading } from '@/modules/chat-session';
+import {
+  OlderHistoryNotice,
+  SourceAvailabilityNotice,
+} from '@/modules/chat/transcript/history/OlderHistoryNotice';
 import { useOlderHistoryNotice } from '@/modules/chat/transcript/history/useOlderHistoryNotice';
+import { selectSourceAvailabilityNotice } from '@/modules/chat/transcript/history/sourceAvailabilityNotice';
 
 /**
  * The single older-history control at the top of the transcript.
  *
  * One selector feeds this component and it renders exactly one surface per
- * pane, carrying its state on `data-older-history`. The states are the
- * selector's: `loading` keeps the actions drawn but `aria-disabled` (a press
- * here is queued by the dispatcher, never fired twice), `error` keeps the last
- * count and offers `Retry`, `page` reads one network page or the rest,
- * `local` widens the drawn window over held rows, and `exhausted` leaves a
- * zero-height marker (itself a reading the e2e case asserts).
- * The progress numerator is `loaded` (raw persisted rows held), never `shown`; the marker keeps the drawn count.
+ * pane, carrying its state on `data-older-history` (`loading` queues a press,
+ * `error` keeps the count and offers Retry, `page` reads a network page,
+ * `local` widens the drawn window, `exhausted` is a zero-height marker).
+ * The progress numerator is `loaded` (raw persisted rows held), never `shown`.
  */
 type OlderHistoryBarProps = {
   olderHistory: OlderHistoryReading;
@@ -31,6 +32,13 @@ type OlderHistoryBarProps = {
   onShowEarlier: () => void;
   /** Draws every held row; no I/O. */
   onShowAll: () => void;
+  /**
+   * The pane's transcript-source reading. Only a non-available phase draws a
+   * status surface; `available` (including a genuinely empty source) draws none.
+   */
+  sourceAccess?: TranscriptSourceAccessReading | null;
+  /** The explicit source re-read; opens a new request chain. */
+  onRetrySource?: () => void;
 };
 
 const rootClass = 'flex justify-center px-4 py-2.5';
@@ -65,14 +73,17 @@ export default function OlderHistoryBar({
   onRetry,
   onShowEarlier,
   onShowAll,
+  sourceAccess,
+  onRetrySource,
 }: OlderHistoryBarProps) {
   const { t } = useTranslation('chat');
+  // The source reading is drawn beside the older-history status, never replacing it.
+  const sourceNotice = selectSourceAvailabilityNotice(sourceAccess);
   const { state, resting, loaded, shown, total, failureSource } = olderHistory;
   const errorCode = olderHistory.error ?? 'failed';
 
   // The notice surface and its lifecycle live in `olderHistoryNotice`; the bar
-  // only supplies the operation reading and the ref the hook reads to decide
-  // whether a page load left the control on screen.
+  // supplies the operation reading and the ref the hook reads.
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { notice, markExplicitLoad, markLocalReveal } = useOlderHistoryNotice({
     state,
@@ -100,8 +111,8 @@ export default function OlderHistoryBar({
     onRetry?.();
   }, [markExplicitLoad, onRetry]);
 
-  // Local reveals widen the drawn window over rows already held; marking them
-  // lets the status surface report held-row copy instead of a network success.
+  // Local reveals widen the drawn window over rows already held, so the status
+  // surface reports held-row copy instead of a network success.
   const handleShowEarlier = useCallback(() => {
     markLocalReveal('earlier');
     onShowEarlier();
@@ -152,14 +163,12 @@ export default function OlderHistoryBar({
     </span>
   ) : null;
 
-  const primary =
-    actionState === 'page'
-      ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
-      : { label: t('session.messages.showEarlier'), onClick: handleShowEarlier };
-  const secondary =
-    actionState === 'page'
-      ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
-      : { label: t('session.messages.showAll'), onClick: handleShowAll };
+  const primary = actionState === 'page'
+    ? { label: t('session.messages.loadEarlier'), onClick: handleLoadOlderPage }
+    : { label: t('session.messages.showEarlier'), onClick: handleShowEarlier };
+  const secondary = actionState === 'page'
+    ? { label: `${t('session.messages.loadAll')} (${total})`, onClick: handleLoadAllMessages }
+    : { label: t('session.messages.showAll'), onClick: handleShowAll };
   const buttonBusy = actionsBusy ? busyButtonClass : '';
 
   return (
@@ -170,6 +179,7 @@ export default function OlderHistoryBar({
         data-older-history-loaded={loaded}
         data-older-history-shown={shown}
         data-older-history-total={total}
+        data-source-availability={sourceAccess?.phase}
         className={markerOnly ? undefined : rootClass}
       >
         {!markerOnly && (
@@ -190,17 +200,9 @@ export default function OlderHistoryBar({
             </div>
 
             {state === 'loading' && (
-              <span
-                key="older-history-loading"
-                className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70"
-                />
-                <span>
-                  {isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}
-                </span>
+              <span key="older-history-loading" className="inline-flex h-7 items-center gap-1.5 px-1 text-xs text-muted-foreground max-[480px]:justify-center">
+                <span aria-hidden="true" className="h-[13px] w-[13px] shrink-0 animate-spin rounded-full border-2 border-border border-t-foreground/70" />
+                <span>{isLoadingAllMessages ? t('session.messages.loadingAll') : t('session.loading.olderMessages')}</span>
               </span>
             )}
 
@@ -250,11 +252,9 @@ export default function OlderHistoryBar({
         )}
       </div>
       {notice !== null && (
-        <OlderHistoryNotice
-          reading={notice}
-          onRetry={onRetry !== undefined ? handleRetry : undefined}
-        />
+        <OlderHistoryNotice reading={notice} onRetry={onRetry !== undefined ? handleRetry : undefined} />
       )}
+      <SourceAvailabilityNotice reading={sourceNotice} onRetry={onRetrySource} />
     </>
   );
 }

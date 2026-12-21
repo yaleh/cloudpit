@@ -270,7 +270,12 @@
       "olderPageErrorAll": "无法加载全部消息",
       "showingHeld": "显示已加载的 {{shown}} / {{total}} 条消息",
       "allShown": "已显示全部消息",
-      "retry": "重试"
+      "retry": "重试",
+      "sourceLoading": "正在加载 transcript 来源...",
+      "sourceMissing": "transcript 来源已缺失",
+      "sourceUnavailable": "transcript 来源不可读",
+      "sourceStale": "加载期间 transcript 来源已变化",
+      "sourcePartial": "部分消息无法读取"
     }
   },
   "shell": {
