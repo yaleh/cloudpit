@@ -37,7 +37,7 @@ ACCEPTANCE_RUN_LABEL=diagnose npx playwright test e2e/transcript-browsing-accept
   4 passed (1.6m)      EXIT=0
 ```
 
-`docs/evidence/transcript-browsing-acceptance/diagnose.json`：`fingerprint.gitSha=cbbc4aac…`、`clientRootKey=v1:393d691f3fbbe95d`、`servedEqualsCheckout=true`、`scenarios=[outlineJump, persistentFailure, reloadAndReactivation, topEdge]`。**产品机制是绿的；墙钟 96s。**
+`docs/evidence/gap-ac546-criterion-run-budget-under-gate-deadline/diagnose.json`：`fingerprint.gitSha=cbbc4aac…`、`clientRootKey=v1:393d691f3fbbe95d`、`servedEqualsCheckout=true`、`scenarios=[outlineJump, persistentFailure, reloadAndReactivation, topEdge]`。**产品机制是绿的；墙钟 96s。**
 
 ### 机制：记录 deadline 落在 60s 默认，判据结构性写不出 pass
 
