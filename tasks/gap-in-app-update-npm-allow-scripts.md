@@ -1,7 +1,7 @@
 ---
 id: gap-in-app-update-npm-allow-scripts
 title: in-app update 在 npm 11 脚本策略下需 --allow-scripts 或显式失败
-status: ready
+status: done
 labels:
   - gap
   - defect

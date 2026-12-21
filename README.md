@@ -128,6 +128,8 @@ Inside a session the tab strip shows these views:
 
 Settings has 17 sections: Agents, Inference, Voice, Cockpit, Appearance, This device, Notifications,
 Account, Git, API & Tokens, Remote Access, Users & Roles, Browser, Tasks, Plugins, About and Diagnostics.
+**Users & Roles** is a shared-instance, Owner-only surface: a single-user install (the default,
+`SHARED_INSTANCE` unset or `0`) does not show it, so that dialog has 16 sections.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data
@@ -173,7 +175,9 @@ account. Until the default-flip task lands, the running code still treats an uns
 - **Keep the data root private.** `auth.db` contains the account, API keys and OAuth tokens; back it
   up and restrict it like any other credential store.
 - **Multi-user is the target default.** Provision the first Owner out of band; startup fails closed
-  unless the database is readable and at least one active Owner exists. Set an explicit
+  unless the database is readable and at least one active Owner exists. A refused boot prints the
+  exact `node scripts/shared-instance/provision-accounts.mjs … --account owner:<username>` command
+  and binds no port. Set an explicit
   `SHARED_INSTANCE_SESSION_SECRET` — multi-user sessions do not fall back to the legacy JWT key.
   Reader browses, Writer performs the existing project operations, Owner manages accounts and
   revocation. Every entry point is refused server-side unless classified, and users are

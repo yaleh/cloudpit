@@ -24,7 +24,7 @@
  * server's session scopes.
  *
  * USAGE
- *   node scripts/acceptance-instance.mjs start  --worktree <abs> --state-dir <abs> --candidate <40-hex> [--json]
+ *   node scripts/acceptance-instance.mjs start  --worktree <abs> --state-dir <abs> --candidate <40-hex> [--settings-extra <abs-0600-json>] [--json]
  *   node scripts/acceptance-instance.mjs status --state-dir <abs> [--json]
  *   node scripts/acceptance-instance.mjs stop   --state-dir <abs> [--json]
  *
@@ -907,6 +907,128 @@ export function loadProviderEnvFile(filePath) {
   return { env, variables, endpoint };
 }
 
+// ---------------------------- SETTINGS EXTRA ----------------------------
+
+/** The upper bound on a `--settings-extra` document; a settings file is small by construction. */
+export const SETTINGS_EXTRA_MAX_BYTES = 256 * 1024;
+
+/**
+ * A canonical JSON encoding: object keys sorted at every depth, no insignificant whitespace.
+ *
+ * The settings-extra hash must identify the DOCUMENT, not its formatting, so a file re-saved by
+ * an editor (same settings, different key order or indentation) hashes identically. Arrays keep
+ * their order: order is data there.
+ *
+ * @param {unknown} value @returns {string}
+ */
+export function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => canonicalJson(entry)).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(/** @type {Record<string, unknown>} */ (value)[key])}`);
+    return `{${entries.join(',')}}`;
+  }
+  const encoded = JSON.stringify(value);
+  return encoded === undefined ? 'null' : encoded;
+}
+
+/**
+ * Reads and validates a `--settings-extra` document.
+ *
+ * The file is the SAME shape the server's settings loader accepts: a JSON object whose top-level
+ * keys are settings BLOCKS (objects). Semantic per-key fallback stays where it already lives —
+ * `server-settings.ts` never throws on a malformed knob — so this loader refuses only what that
+ * loader would read as "not a settings document at all": a missing/relative/non-file path, a
+ * file that is not 0600, invalid JSON, a non-object document, or a top-level value that is not an
+ * object. Underscore-prefixed keys are the template's annotation convention and are skipped, the
+ * same way the server ignores unknown keys.
+ *
+ * The returned `sha256` is over {@link canonicalJson} of the parsed document (the normalized
+ * hash recorded in `instance.json`); `keys` are the block names the merge will apply.
+ *
+ * @param {string} filePath
+ * @returns {{path: string, settings: Record<string, unknown>, sha256: string, keys: string[]}}
+ */
+export function loadSettingsExtra(filePath) {
+  if (typeof filePath !== 'string' || filePath.trim() === '') {
+    fail('settings-extra-required', '--settings-extra requires a path');
+  }
+  if (!path.isAbsolute(filePath)) {
+    fail('settings-extra-not-absolute', `--settings-extra must be absolute: ${filePath}`);
+  }
+  const resolved = path.resolve(filePath);
+  /** @type {import('node:fs').Stats|null} */
+  let stats = null;
+  try {
+    stats = fs.statSync(resolved);
+  } catch {
+    fail('settings-extra-missing', `no settings-extra file at ${resolved}`);
+  }
+  if (!stats || !stats.isFile()) fail('settings-extra-not-file', `${resolved} is not a regular file`);
+  if ((stats.mode & 0o777) !== 0o600) {
+    fail('settings-extra-mode', `${resolved} must be mode 0600 (found 0${(stats.mode & 0o777).toString(8)})`);
+  }
+  if (stats.size > SETTINGS_EXTRA_MAX_BYTES) {
+    fail('settings-extra-too-large', `${resolved} is larger than ${SETTINGS_EXTRA_MAX_BYTES} bytes`);
+  }
+
+  let raw = '';
+  try {
+    raw = fs.readFileSync(resolved, 'utf8');
+  } catch {
+    fail('settings-extra-unreadable', `${resolved} could not be read`);
+  }
+
+  /** @type {unknown} */
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    fail('settings-extra-invalid-json', `${resolved} is not valid JSON`);
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    fail('settings-extra-not-object', `${resolved} must contain one JSON object of settings blocks`);
+  }
+
+  const settings = /** @type {Record<string, unknown>} */ (parsed);
+  const keys = [];
+  for (const [key, value] of Object.entries(settings)) {
+    if (key.startsWith('_')) continue;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      fail('settings-extra-schema', `${resolved}: top-level key "${key}" must be a JSON object`);
+    }
+    keys.push(key);
+  }
+  if (keys.length === 0) {
+    fail('settings-extra-empty', `${resolved} declares no settings block`);
+  }
+  return { path: resolved, settings, sha256: sha256Text(canonicalJson(settings)), keys: keys.sort() };
+}
+
+/**
+ * Shallow-merges a validated settings-extra document over the isolation base.
+ *
+ * Every extra block REPLACES the base block of the same name, except for the one isolation
+ * invariant this entry point exists to guarantee: `residentRestore.enabled` is re-forced to
+ * `false` after the merge, so `--settings-extra` can add knobs (fixture cards, quay entrypoints)
+ * but cannot switch the boot-time resident restore pass back on. Other `residentRestore` fields
+ * supplied by the extra are kept.
+ *
+ * @param {Record<string, unknown>} base @param {Record<string, unknown>} extra
+ * @returns {Record<string, unknown>}
+ */
+export function mergeSettingsExtra(base, extra) {
+  const merged = { ...base, ...extra };
+  const residentRestore = merged.residentRestore;
+  merged.residentRestore = residentRestore !== null && typeof residentRestore === 'object' && !Array.isArray(residentRestore)
+    ? { .../** @type {Record<string, unknown>} */ (residentRestore), enabled: false }
+    : { enabled: false };
+  return merged;
+}
+
 /**
  * Writes the private fixture transcript BEFORE the server boots, so the initial transcript scan
  * indexes it. Returns the ids and paths the manifest and the probe record.
@@ -1258,6 +1380,7 @@ function manifestBase({
   env,
   fixture,
   providerEnv,
+  settingsExtra,
   credentialsPath,
   settingsPath,
   secretsPath,
@@ -1289,6 +1412,7 @@ function manifestBase({
       model: fixture?.model ?? FIXTURE_SESSION_MODEL,
     },
     providerEnv: providerEnv ?? null,
+    settingsExtra: settingsExtra ?? null,
     credentialsPath,
     settingsPath,
     secretsPath,
@@ -1352,6 +1476,13 @@ export async function startInstance(options, deps = {}) {
     fail('fixture-model-invalid', `--fixture-model must be a single model token: ${String(options.fixtureModel)}`);
   }
 
+  // Validate the extra settings BEFORE anything boots. The merge is written with the isolation
+  // artifact below; the manifest records the extra document's normalized hash so an evidence
+  // reader can prove which knobs the instance actually booted with.
+  const settingsExtra = options.settingsExtra === undefined || options.settingsExtra === null
+    ? null
+    : loadSettingsExtra(String(options.settingsExtra));
+
   const envProbe = buildIsolatedEnv({
     stateRoot,
     port: 0,
@@ -1373,8 +1504,14 @@ export async function startInstance(options, deps = {}) {
   const settingsPath = envProbe.mutable.SERVER_SETTINGS_PATH;
 
   // The isolation artifact, written before the server boots: there is no window in which the
-  // server could read a different value.
-  atomicWriteJson(settingsPath, { residentRestore: { enabled: false } });
+  // server could read a different value. `--settings-extra` is shallow-merged over it (the
+  // isolation invariant `residentRestore.enabled=false` survives every merge), so the documented
+  // screenshot flow no longer needs a hand edit + `systemctl restart`.
+  const settingsBase = { residentRestore: { enabled: false } };
+  atomicWriteJson(
+    settingsPath,
+    settingsExtra === null ? settingsBase : mergeSettingsExtra(settingsBase, settingsExtra.settings),
+  );
   const fixtureTranscript = ensureFixtureTranscript({ stateRoot, sessionId, model: fixtureModel ?? FIXTURE_SESSION_MODEL });
   const snapshot = buildSnapshot({
     worktree,
@@ -1440,6 +1577,9 @@ export async function startInstance(options, deps = {}) {
       env,
       fixture: { ...fixtureTranscript, username: null, projectId: null },
       providerEnv: providerEnv === null ? null : { variables: providerEnv.variables, endpoint: providerEnv.endpoint },
+      settingsExtra: settingsExtra === null
+        ? null
+        : { path: settingsExtra.path, sha256: settingsExtra.sha256, keys: settingsExtra.keys },
       credentialsPath: path.join(stateRoot, 'credentials.json'),
       settingsPath,
       secretsPath,
@@ -1576,6 +1716,7 @@ export async function startInstance(options, deps = {}) {
       buildSha,
       fixture: manifest.fixture,
       providerEnv: manifest.providerEnv,
+      settingsExtra: manifest.settingsExtra,
       env: env.mutable,
       settingsPath,
       credentialsPath: fixture.credentialsPath,
@@ -1736,28 +1877,56 @@ export async function stopInstance(options, deps = {}) {
     };
   }
 
-  // The identity check is the ownership proof. A recycled pid, a re-run unit (new InvocationID),
-  // a different procStart or an unreadable identity all mean "not the process I started", and
-  // nothing may be signalled. This refuses BEFORE any systemctl stop is issued.
-  const mismatch = [];
-  if (manifest.invocationId && identity.invocationId !== manifest.invocationId) mismatch.push('invocationId');
-  if (manifest.mainPid && identity.mainPid !== manifest.mainPid) mismatch.push('mainPid');
-  if (manifest.procStart && identity.procStart && identity.procStart !== manifest.procStart) mismatch.push('procStart');
-  if (mismatch.length > 0) {
-    fail(
-      'identity-mismatch',
-      `refusing to stop ${manifest.unit}: ${mismatch.join(', ')} changed since the manifest was written`,
-      { signaled: false, identity },
-    );
+  // The ownership proof is the UNIT NAME, not the process identity. The name embeds this state
+  // root's nonce (validated above), so a `systemctl --user restart <unit>` — which keeps the name
+  // but changes InvocationID/MainPID/procStart — is still the unit this state root owns. That is
+  // exactly the hand-restart the documented screenshot flow performs after editing the settings
+  // file; refusing it left the flow unable to stop the instance it started.
+  //
+  // A DIFFERENT unit name was refused above (`unit-not-owned`), and a manifest bound to another
+  // state root was refused by `readStateForQuery` (`manifest-invalid`), both before any signal.
+  // On same-unit drift, re-anchor the manifest to the CURRENT identity first, so the residual
+  // reading below scans the process that is actually running rather than the one that is gone.
+  const drift = [];
+  if (manifest.invocationId && identity.invocationId !== manifest.invocationId) drift.push('invocationId');
+  if (manifest.mainPid && identity.mainPid !== manifest.mainPid) drift.push('mainPid');
+  if (manifest.procStart && identity.procStart && identity.procStart !== manifest.procStart) drift.push('procStart');
+  let current = manifest;
+  if (drift.length > 0) {
+    current = {
+      ...manifest,
+      invocationId: identity.invocationId,
+      mainPid: identity.mainPid,
+      procStart: identity.procStart,
+      controlGroup: identity.controlGroup,
+      execMainStartMonotonic: identity.execMainStartMonotonic,
+      startIdentity: `${identity.invocationId}@${identity.execMainStartMonotonic}`,
+      restartObserved: {
+        changed: drift,
+        previous: {
+          invocationId: manifest.invocationId ?? null,
+          mainPid: manifest.mainPid ?? null,
+          procStart: manifest.procStart ?? null,
+        },
+        current: {
+          invocationId: identity.invocationId,
+          mainPid: identity.mainPid,
+          procStart: identity.procStart,
+        },
+        observedAt: new Date().toISOString(),
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    atomicWriteJson(path.join(stateRoot, MANIFEST_NAME), current);
   }
 
-  stopOwnedUnit({ binaries, manifest });
-  const residuals = await readResiduals({ binaries, manifest, waitMs: 30_000 });
+  stopOwnedUnit({ binaries, manifest: current });
+  const residuals = await readResiduals({ binaries, manifest: current, waitMs: 30_000 });
   const clean = residuals.ownedResidualProcesses === 0
     && residuals.ownedResidualScopes === 0
     && residuals.ownedResidualListeners === 0;
   const updated = {
-    ...manifest,
+    ...current,
     phase: 'stopped',
     stoppedAt: new Date().toISOString(),
     residuals,
@@ -1781,7 +1950,7 @@ export async function stopInstance(options, deps = {}) {
 // ---------------------------- CLI ----------------------------
 
 export const USAGE = `usage:
-  node scripts/acceptance-instance.mjs start  --worktree <abs> --state-dir <abs> --candidate <40-hex> [--json]
+  node scripts/acceptance-instance.mjs start  --worktree <abs> --state-dir <abs> --candidate <40-hex> [--settings-extra <abs-0600-json>] [--json]
   node scripts/acceptance-instance.mjs status --state-dir <abs> [--json]
   node scripts/acceptance-instance.mjs stop   --state-dir <abs> [--json]
 
@@ -1792,6 +1961,12 @@ start also accepts:
   --fixture-model <m> name the fixture transcript's assistant model AND write it onto the fixture
                      session row (the discussion's source model); omitted means the transcript
                      default and the row is left untouched
+  --settings-extra <abs-0600-json>
+                     shallow-merge an extra settings document over the isolation base
+                     {residentRestore:{enabled:false}} BEFORE the server boots. The file must be
+                     absolute, mode 0600, and a JSON object of settings blocks; its normalized
+                     (key-sorted) SHA-256 is recorded in instance.json. residentRestore.enabled
+                     stays false after the merge.
   --provider-env-file <abs-0600>
                      inject ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN into the
                      isolated unit's env -i list. The file must be absolute and mode 0600; only the
@@ -1807,7 +1982,7 @@ export function parseArgv(argv) {
   const options = {};
   /** @type {string[]} */
   const positional = [];
-  const takesValue = new Set(['worktree', 'state-dir', 'candidate', 'port', 'fault', 'provider-env-file', 'fixture-model']);
+  const takesValue = new Set(['worktree', 'state-dir', 'candidate', 'port', 'fault', 'provider-env-file', 'fixture-model', 'settings-extra']);
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (!token.startsWith('--')) {

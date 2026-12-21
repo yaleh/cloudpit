@@ -1094,3 +1094,8 @@
 # __PERFILE__ duration_ms≈5900 on an isolated run, tsx startup included; the file is new, so no
 # green ledger round contains it yet).
 5900	server/modules/observation/tests/transcript-source-access-regression.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/auth/tests/shared-instance-preflight.test.ts
+# (gap-shared-instance-owner-startup-preflight, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms=43779 on an isolated run, including four real server boots; the file is new,
+# so no green ledger round contains it yet).
+43779	server/modules/auth/tests/shared-instance-preflight.test.ts

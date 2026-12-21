@@ -47,10 +47,11 @@ import {
 } from '@/modules/websocket/index.js';
 import { createResidentRestoreService, sessionHostManager } from '@/modules/session-hosts/index.js';
 import { authenticateToken } from './modules/auth/index.js';
-import { noticeDismissalsDb, sessionsDb } from './modules/database/index.js';
+import { enforceSharedInstanceOwnerPreflight } from './modules/auth/shared-instance/preflight.js';
+import { createDatabaseModule, noticeDismissalsDb, sessionsDb } from './modules/database/index.js';
 import { createNoticesRouter, createNoticeRegistry } from './modules/notices/index.js';
 import { createSystemModule, createDeployNoticeProvider, readBuildInfo } from './modules/system/index.js';
-import { loadServerSettings, type ResidentRestoreSettings } from './modules/settings/index.js';
+import { createSettingsModule, loadServerSettings, type ResidentRestoreSettings } from './modules/settings/index.js';
 import { MCP_GATEWAY_PATH, startMcpAuditRetention } from './modules/mcp-gateway/index.js';
 import { sessionAskSweeper, sessionDigestProducer, startEngineeringCaseComposition } from './modules/observation/index.js';
 import {
@@ -70,7 +71,7 @@ import {
 import { startEnabledPluginServers, stopAllPlugins } from './modules/plugins/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
-import { quayService } from './modules/quay/index.js';
+import { createQuayModule, quayService } from './modules/quay/index.js';
 import { installCodexMcpGatewayWiring } from './codex-mcp-gateway-wiring.js';
 import { getConnectableHost } from '../shared/networkHosts.js';
 import {
@@ -87,9 +88,6 @@ import { createWebsocketComposition } from './websocket-wiring.js';
 import { createSessionHostsComposition } from './session-hosts-wiring.js';
 import { mountHttpRoutes } from './http-routes-wiring.js';
 import { mountGatewayAndOAuth } from './mcp-gateway-oauth-wiring.js';
-import { createDatabaseModule } from './modules/database/index.js';
-import { createSettingsModule } from './modules/settings/index.js';
-import { createQuayModule } from './modules/quay/index.js';
 import { createProvidersModule } from './modules/providers/index.js';
 import { createObservationComposition } from './modules/observation/index.js';
 import { readServerBootstrap } from './shared/ports/server-bootstrap.port.js';
@@ -509,6 +507,8 @@ async function startServer() {
     try {
         // Initialize authentication database
         await database.initialize();
+        // ADR-008 §4: multi-user refuses to serve without a readable DB and an active Owner.
+        enforceSharedInstanceOwnerPreflight();
         // AC-244: the audit-log retention sweep, one pass at startup then daily.
         // Started HERE — after the database is initialized — because the startup
         // pass immediately deletes from `mcp_audit_log`, so running before
