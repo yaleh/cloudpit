@@ -26,6 +26,8 @@ This table matches the shipped [`.env.example`](../../.env.example) one-for-one.
 | `DATABASE_PATH` | `<data root>/auth.db` | bootstrap | the SQLite file; state directories resolve beside it |
 | `CONTEXT_WINDOW` | `160000` | server | context-window size the server tells the client |
 | `VITE_CONTEXT_WINDOW` | `160000` | client build | the same value compiled into the browser bundle |
+| `SHARED_INSTANCE` | multi-user (unset/empty/unknown) | server boot | ADR-008 default; `1`/`true` also multi-user, `0`/`false` selects the one-release single-user escape hatch |
+| `SHARED_INSTANCE_SESSION_SECRET` | unset (required in multi-user) | shared-instance boot | explicit HMAC key for the session cookie and browser-session tickets; no `JWT_SECRET` fallback, so a missing value refuses the boot |
 | `VOICE_CLIENT_MODEL_DIR` | falls back to `SENSEVOICE_MODEL_DIR` | voice | directory holding `model.int8.onnx` and `tokens.txt`, served same-origin at `/voice-client/model` |
 | `VOICE_REALTIME_SETTINGS_PATH` | unset | Live Voice | path to a `voice-realtime.settings.json`; read once per connection |
 | `VOICE_REALTIME_CLOSING_TURN` | `silent` | Live Voice | `silent` sends no closing "OK"; `respond` restores the old behaviour; read at start-up |

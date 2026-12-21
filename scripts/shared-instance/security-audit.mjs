@@ -1050,10 +1050,11 @@ function renderMarkdown(report, title) {
   lines.push('');
   lines.push('## Single-user regression');
   lines.push('');
-  lines.push('`SHARED_INSTANCE` unset/`0`/unknown ⇒ `mountSharedInstanceRestGate` returns null (no identity router, no');
-  lines.push('CSRF, no role gate), every surface gate is a pass-through, the MCP authorizer is a pass-through, and');
-  lines.push('the WebSocket composition is byte-for-byte the legacy JWT path. Controls C19/C20 execute that reading,');
-  lines.push('and C25/C26 re-run the shipped legacy auth service and its request log (no credential in the log).');
+  lines.push('An explicit `SHARED_INSTANCE=0` (the escape hatch; an unset value is multi-user) ⇒');
+  lines.push('`mountSharedInstanceRestGate` returns null (no identity router, no CSRF, no role gate), every surface');
+  lines.push('gate is a pass-through, the MCP authorizer is a pass-through, and the WebSocket composition is');
+  lines.push('byte-for-byte the legacy JWT path. Controls C19/C20 execute that reading, and C25/C26 re-run the');
+  lines.push('shipped legacy auth service and its request log (no credential in the log).');
   lines.push('');
   lines.push('## Secret handling');
   lines.push('');

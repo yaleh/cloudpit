@@ -128,8 +128,8 @@ Inside a session the tab strip shows these views:
 
 Settings has 17 sections: Agents, Inference, Voice, Cockpit, Appearance, This device, Notifications,
 Account, Git, API & Tokens, Remote Access, Users & Roles, Browser, Tasks, Plugins, About and Diagnostics.
-**Users & Roles** is a shared-instance, Owner-only surface: a single-user install (the default,
-`SHARED_INSTANCE` unset or `0`) does not show it, so that dialog has 16 sections.
+**Users & Roles** is a shared-instance, Owner-only surface: a single-user install (the explicit
+`SHARED_INSTANCE=0` escape hatch) does not show it, so that dialog has 16 sections.
 [Settings and diagnostics](docs/user/settings-and-diagnostics.md) covers each one.
 
 ## Configuration & data
@@ -151,15 +151,15 @@ restore works.
 ## Security
 
 Cloudpit is a **self-hosted shared workspace**. Per the migration recorded in ADR-008, a multi-user
-instance with Reader/Writer/Owner roles is the target default; single-user is a one-release escape
-hatch. The workspace itself is shared — there is no per-user project or session visibility — while
+instance with Reader/Writer/Owner roles is the default; single-user is a one-release escape hatch.
+The workspace itself is shared — there is no per-user project or session visibility — while
 personal state (tokens, credentials, drafts, preferences, notifications) is scoped to the signed-in
-account. Until the default-flip task lands, the running code still treats an unset
-`SHARED_INSTANCE` as single-user.
+account. An unset `SHARED_INSTANCE` means multi-user; only an explicit `SHARED_INSTANCE=0` (or
+`false`) returns to single-user.
 
 | `SHARED_INSTANCE` | Mode |
 | --- | --- |
-| unset, empty, anything else | **multi-user (default after the migration)** |
+| unset, empty, anything else | **multi-user (default)** |
 | `1` or `true` | multi-user |
 | `0` or `false` | single-user escape hatch, kept for at least one release |
 
