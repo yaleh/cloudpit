@@ -25,11 +25,11 @@ Decide "in use" from the lock itself, not from path existence: `lstat` the lock,
 5. Update the persist-mode paragraph in `docs/security/shared-instance.md` so the unlock instructions say a stale trio no longer needs manual removal and a live MCP server/browser still must be stopped first.
 
 ## AC
-- [ ] `node --test scripts/shared-instance/tests/mcp-browser-session.test.mjs` exits 0 with the new arms: a throwaway profile carrying a dangling `SingletonLock` (dead pid) and stale `SingletonSocket`/`SingletonCookie` links injects successfully and reads the cookie back with `httpOnly`, `secure`, `sameSite=Strict` and the expected expiry; a profile held by a launched persistent context still refuses with `PROFILE_IN_USE` and remains readable; an unparseable existing lock still refuses.
-- [ ] The runner's `--persist-profile` path over the isolated fixture succeeds end-to-end from a profile pre-seeded with the stale trio (approval → exchange → inject → read-back), the artifact records `profilePersisted`/expiry only and contains no cookie value, and `--check-evidence` still rejects a secret-bearing artifact.
+- [x] `node --test scripts/shared-instance/tests/mcp-browser-session.test.mjs` exits 0 with the new arms: a throwaway profile carrying a dangling `SingletonLock` (dead pid) and stale `SingletonSocket`/`SingletonCookie` links injects successfully and reads the cookie back with `httpOnly`, `secure`, `sameSite=Strict` and the expected expiry; a profile held by a launched persistent context still refuses with `PROFILE_IN_USE` and remains readable; an unparseable existing lock still refuses.
+- [x] The runner's `--persist-profile` path over the isolated fixture succeeds end-to-end from a profile pre-seeded with the stale trio (approval → exchange → inject → read-back), the artifact records `profilePersisted`/expiry only and contains no cookie value, and `--check-evidence` still rejects a secret-bearing artifact.
 - [ ] A real seven-day live persist run against the deployed public origin completes from a stale-lock profile without any manual file deletion; the approved cookie reads back with `expires` about seven days out and `GET /api/shared-instance/session` answers 200（待外部）.
-- [ ] `npm run typecheck` and `git diff --check` exit 0; the existing `--acceptance` run and the committed evidence artifacts remain green.
-- [ ] `docs/security/shared-instance.md` states that a dangling lock and its socket/cookie leftovers are stale and need no manual removal, while a live MCP server/browser must still be stopped before the persist run.
+- [x] `npm run typecheck` and `git diff --check` exit 0; the existing `--acceptance` run and the committed evidence artifacts remain green.
+- [x] `docs/security/shared-instance.md` states that a dangling lock and its socket/cookie leftovers are stale and need no manual removal, while a live MCP server/browser must still be stopped before the persist run.
 
 ## DoD
 A developer runs the persist mode against a profile left behind by an earlier browser that died without cleaning up. The runner recognizes the dead lock, does not ask for manual file deletion, injects the seven-day cookie and verifies it; a profile actually held by a running browser is still refused with `PROFILE_IN_USE` and never modified. No lock file is deleted or rewritten by the injector, and no cookie value appears in output, artifacts or logs.
@@ -39,3 +39,6 @@ A developer runs the persist mode against a profile left behind by an earlier br
 - scripts/shared-instance/persistent-profile.mjs
 - scripts/shared-instance/tests/mcp-browser-session.test.mjs
 - docs/security/shared-instance.md
+
+## ADR-007
+该轴仍暗,理由:本任务为持久 profile 锁判定缺陷修复与文档精确化，未触及架构棘轮/archguard 轴，无需该读数。
