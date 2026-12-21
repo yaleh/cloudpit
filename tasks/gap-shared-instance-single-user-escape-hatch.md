@@ -2,7 +2,7 @@
 id: gap-shared-instance-single-user-escape-hatch
 title: "Shared-instance: single-user escape hatch — pin the explicit
   SHARED_INSTANCE=0 arm"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
@@ -26,15 +26,19 @@ Related but distinct: `gap-shared-instance-multiuser-default-flip` (todo) flips 
 
 ## AC
 
-- [ ] AC1 The criterion command exits 0: `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts`. The single-user arm is entered via an explicit `process.env.SHARED_INSTANCE = '0'` assigned before the first `await import(...)`, and a test asserts `process.env.SHARED_INSTANCE === '0'` at the start of the surface arm.
-- [ ] AC2 The file no longer depends on unset: the pure resolver table pins only explicit values (`SHARED_INSTANCE: '0'` and `'false'` ⇒ `enabled:false`; `'1'` and `'true'` ⇒ `enabled:true`) and makes no assertion about `{}`, `''`, `'yes'` or whitespace; every `delete process.env.SHARED_INSTANCE` in the file is inside an in-test ambient-isolation arm whose `finally` restores `'0'`, so no cleanup leaves the surface arm unset. `grep -n "delete process.env.SHARED_INSTANCE" <file>` lists only those in-test lines, and the module-top assignment is `= '0'`.
-- [ ] AC3 The single-user surface stays pinned and non-vacuous: `GET /api/auth/status` = 200 `{needsSetup:true,isAuthenticated:false}`; first register = 200 with a string token; second register = 403 `AUTH_USER_ALREADY_CONFIGURED`; login = 200 with a string token; `/api/projects?skipSynchronization=1`, `/api/sessions/:id/activity` and `/api/providers/sessions/:id/messages` = 401 `AUTH_TOKEN_INVALID` without a token and 200 with it; `PUT /api/projects/:id/session-filter` = 200 and the row read back equals the written JSON; every recorded response has no `set-cookie` and no header whose name matches `/csrf/i`.
-- [ ] AC4 Flip-agnostic non-vacuity (mutation arm, reverted): back up `server/modules/auth/shared-instance/mode.ts` with `cp`, patch the missing-value branch to `return { enabled: true, source: 'default' }`, and run the converted criterion — exit 0, because the explicit `0` decides. Copy the criterion to a sibling `shared-instance-single-user.mutation.test.ts`, replace its explicit `= '0'` with `delete process.env.SHARED_INSTANCE`, run the copy under the same patched default — non-zero exit naming the multi-user surface; then delete the copy, restore `mode.ts` from the backup, and show `git diff --exit-code -- server/modules/auth/shared-instance/mode.ts` plus no `.mutation` file in `git status --porcelain`. Record both exit codes.
-- [ ] AC5 `node /home/yale/.claude/plugins/cache/quay/quay/0.39.0/scripts/dist/task-schema-check.js tasks/gap-shared-instance-single-user-escape-hatch.md` exits 0 and `quay task check gap-shared-instance-single-user-escape-hatch --json` reports `missing: []`.
+- [x] AC1 The criterion command exits 0: `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts`. The single-user arm is entered via an explicit `process.env.SHARED_INSTANCE = '0'` assigned before the first `await import(...)`, and a test asserts `process.env.SHARED_INSTANCE === '0'` at the start of the surface arm.
+- [x] AC2 The file no longer depends on unset: the pure resolver table pins only explicit values (`SHARED_INSTANCE: '0'` and `'false'` ⇒ `enabled:false`; `'1'` and `'true'` ⇒ `enabled:true`) and makes no assertion about `{}`, `''`, `'yes'` or whitespace; every `delete process.env.SHARED_INSTANCE` in the file is inside an in-test ambient-isolation arm whose `finally` restores `'0'`, so no cleanup leaves the surface arm unset. `grep -n "delete process.env.SHARED_INSTANCE" <file>` lists only those in-test lines, and the module-top assignment is `= '0'`.
+- [x] AC3 The single-user surface stays pinned and non-vacuous: `GET /api/auth/status` = 200 `{needsSetup:true,isAuthenticated:false}`; first register = 200 with a string token; second register = 403 `AUTH_USER_ALREADY_CONFIGURED`; login = 200 with a string token; `/api/projects?skipSynchronization=1`, `/api/sessions/:id/activity` and `/api/providers/sessions/:id/messages` = 401 `AUTH_TOKEN_INVALID` without a token and 200 with it; `PUT /api/projects/:id/session-filter` = 200 and the row read back equals the written JSON; every recorded response has no `set-cookie` and no header whose name matches `/csrf/i`.
+- [x] AC4 Flip-agnostic non-vacuity (mutation arm, reverted): back up `server/modules/auth/shared-instance/mode.ts` with `cp`, patch the missing-value branch to `return { enabled: true, source: 'default' }`, and run the converted criterion — exit 0, because the explicit `0` decides. Copy the criterion to a sibling `shared-instance-single-user.mutation.test.ts`, replace its explicit `= '0'` with `delete process.env.SHARED_INSTANCE`, run the copy under the same patched default — non-zero exit naming the multi-user surface; then delete the copy, restore `mode.ts` from the backup, and show `git diff --exit-code -- server/modules/auth/shared-instance/mode.ts` plus no `.mutation` file in `git status --porcelain`. Record both exit codes.
+- [x] AC5 `node /home/yale/.claude/plugins/cache/quay/quay/0.39.0/scripts/dist/task-schema-check.js tasks/gap-shared-instance-single-user-escape-hatch.md` exits 0 and `quay task check gap-shared-instance-single-user-escape-hatch --json` reports `missing: []`.
 
 ## DoD
 
 On the merged tree the AC-561 criterion runs green with `SHARED_INSTANCE=0` set explicitly, reproducing today's single-user status/register/login/JWT/write behavior with no shared cookie or CSRF header; the mutation arm shows the same file reds when the explicit value is removed under a multi-user default, so the escape hatch no longer depends on unset. No production code changes, and the criterion stays green after `gap-shared-instance-multiuser-default-flip` lands.
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务仅改测试文件（AC-561 载体），无生产代码或依赖图变更，暗轴无可测读数。
 
 ## Touches
 
