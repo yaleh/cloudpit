@@ -2,7 +2,7 @@
 id: gap-shared-instance-single-user-users-tab
 title: "Settings: single-user mode must not show the shared-instance Users &
   Roles tab"
-status: ready
+status: done
 labels:
   - gap
   - settings
