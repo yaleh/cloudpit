@@ -65,12 +65,21 @@ EXIT=1
 
 ## AC
 
-- [ ] 判据恢复：`node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0；stdout 含 `check-goal: PASS`、`ok production paths have no committed diff against develop`、`ok no audio or model weights added on committed history relative to develop`；运行时若共享检出存在未提交生产路径改动（本轮为 ` M package.json`），该 ok 行以 `uncommitted changes outside this goal: package.json` 具名披露且不再 FAIL。
-- [ ] 提交面闸不减弱（负臂）：临时 git 仓库中已提交的 `package.json` 改动使 `classifyBoundary` 抛出具名错误（消息含 `package.json`），以非零退出；已提交的 `*.wav` 同样具名失败。
-- [ ] 未提交外来改动不误伤（正臂）：临时仓库中未提交/未跟踪的生产路径与媒体文件只进入披露，`classifyBoundary` 不抛错；非边界路径（如 `experiments/foo.mjs`）既不进 committed 也不进 uncommitted。
-- [ ] `node --test experiments/voice-model-validation/tests/manifest.test.mjs experiments/voice-model-validation/tests/score.test.mjs experiments/voice-model-validation/tests/production-boundary.test.mjs` exit 0。
-- [ ] `git diff --name-only develop HEAD -- server src shared package.json` 为空；`git diff --name-only develop HEAD -- '*.wav' '*.mp3' '*.gguf' '*.safetensors' '*.bin'` 为空；`grep -F 'readBoundary' experiments/voice-model-validation/check-goal.mjs` 命中；`grep -F "'develop', '--'" experiments/voice-model-validation/check-goal.mjs` 无命中（工作树比较已移除）。
-- [ ] 六个 carrier 任务仍为 done 且依赖边不变（criterion 内既有断言随 exit 0 覆盖）；`git diff --name-only develop -- experiments/voxt-validation` 为空。
+- [x] 判据恢复：`node experiments/voice-model-validation/check-goal.mjs --prereg experiments/voice-model-validation/PREREG.md --report experiments/voice-model-validation/REPORT.md` exit 0；stdout 含 `check-goal: PASS`、`ok production paths have no committed diff against develop`、`ok no audio or model weights added on committed history relative to develop`；运行时若共享检出存在未提交生产路径改动（本轮为 ` M package.json`），该 ok 行以 `uncommitted changes outside this goal: package.json` 具名披露且不再 FAIL。
+- [x] 提交面闸不减弱（负臂）：临时 git 仓库中已提交的 `package.json` 改动使 `classifyBoundary` 抛出具名错误（消息含 `package.json`），以非零退出；已提交的 `*.wav` 同样具名失败。
+- [x] 未提交外来改动不误伤（正臂）：临时仓库中未提交/未跟踪的生产路径与媒体文件只进入披露，`classifyBoundary` 不抛错；非边界路径（如 `experiments/foo.mjs`）既不进 committed 也不进 uncommitted。
+- [x] `node --test experiments/voice-model-validation/tests/manifest.test.mjs experiments/voice-model-validation/tests/score.test.mjs experiments/voice-model-validation/tests/production-boundary.test.mjs` exit 0。
+- [x] `git diff --name-only develop HEAD -- server src shared package.json` 为空；`git diff --name-only develop HEAD -- '*.wav' '*.mp3' '*.gguf' '*.safetensors' '*.bin'` 为空；`grep -F 'readBoundary' experiments/voice-model-validation/check-goal.mjs` 命中；`grep -F "'develop', '--'" experiments/voice-model-validation/check-goal.mjs` 无命中（工作树比较已移除）。
+- [x] 六个 carrier 任务仍为 done 且依赖边不变（criterion 内既有断言随 exit 0 覆盖）；`git diff --name-only develop -- experiments/voxt-validation` 为空。
+
+## Evidence
+
+- 实现提交：`7009e9cc4`（task 分支），并 merge `develop`（`d0c4f30f5`，含并发会话提交的 tree-hygiene `package.json` 改动）。
+- AC-531 判据（worktree，已合并 develop）：`node experiments/voice-model-validation/check-goal.mjs --prereg … --report …` exit 0，stdout 含 `check-goal: PASS`、`ok production paths have no committed diff against develop`、`ok no audio or model weights added on committed history relative to develop`。
+- 未提交披露实测：在 worktree 临时留下 ` M package.json` 与未跟踪 `server/__boundary_probe__.mjs`，判据仍 exit 0 并打印 `ok production paths have no committed diff against develop; uncommitted changes outside this goal: package.json, server/__boundary_probe__.mjs`；随后 `git checkout -- package.json` 并删除探针，工作树恢复干净（`git status --short` 空）。共享检出本轮已被并发会话把 tree-hygiene 改动提交进 develop，故未提交面用临时探针复现。
+- 合成仓库单测：`node --test experiments/voice-model-validation/tests/manifest.test.mjs experiments/voice-model-validation/tests/score.test.mjs experiments/voice-model-validation/tests/production-boundary.test.mjs` → 37/37 pass（含负臂：已提交 `package.json`/`*.wav` 抛具名错误；正臂：未提交/未跟踪只披露；缺 base ref fail-closed）。
+- 边界读数：`git diff --name-only develop HEAD -- server src shared package.json` 空；`git diff --name-only develop HEAD -- '*.wav' '*.mp3' '*.gguf' '*.safetensors' '*.bin'` 空；`grep -F 'readBoundary' check-goal.mjs` 命中；`grep -F "'develop', '--'" check-goal.mjs` 无命中。
+- `git diff --name-only develop -- experiments/voxt-validation` 空。
 
 ## DoD
 
