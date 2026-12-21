@@ -173,8 +173,9 @@ test('release hook keeps the /health example in sync with package.json', () => {
       'package.json scripts.version must run the /health synchronizer',
     );
     // Publishing is gated on the authoritative docs check, before anything leaves the process.
+    // The lifecycle is `release` (the npm plugin's publish step); `publish` is not a hook name.
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, '.release-it.json'), 'utf8'));
-    const commands = [config.hooks['before:npm:publish'] ?? []].flat();
+    const commands = [config.hooks['before:npm:release'] ?? []].flat();
     assert.ok(commands.some((/** @type {string} */ command) => command.includes('npm run docs:check')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

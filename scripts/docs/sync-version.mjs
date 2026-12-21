@@ -8,7 +8,7 @@
  * edited the example. `package.json`'s `version` lifecycle script now runs this synchronizer —
  * `npm version` (which release-it invokes) always executes it, independent of release-it's
  * plugin set — so the example lands in the same `chore(release)` commit. A failure here aborts
- * the release before anything is published, and release-it's `before:npm:publish` hook runs
+ * the release before anything is published, and release-it's `before:npm:release` hook runs
  * `npm run docs:check` as the authoritative gate.
  *
  * The sync is deliberately narrow: it rewrites only the `"version"` value inside the fenced
