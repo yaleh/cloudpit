@@ -29,9 +29,9 @@ discovers the same entries from source and fails closed when the two disagree:
 rest mounts: 51
 websocket paths: 5
 websocket message types: 18
-MCP tools: 38
+MCP tools: 39
 process entries (implicit launch + port forwarding): 5
-total: 117
+total: 118
 ```
 
 ## Roles and Reader policy vocabulary
@@ -102,7 +102,7 @@ trusted with it.
 | /api/worktrees | `server/http-routes-wiring.ts:165` | jwt | write | deny | writer | create/remove git worktrees on the filesystem |
 | /api | `server/http-routes-wiring.ts:139` | apikey-optional | middleware | n/a | service | optional API-key validation when configured |
 | /health | `server/http-routes-wiring.ts:117` | none | read | allow | service | public health/version/buildSha |
-| /mcp | `server/modules/mcp-gateway/mcp-gateway.transport.ts:346` | loopback+bearer-pat | mixed | allow-read-only | writer | the MCP gateway: 38 tools including session writes; loopback guard + bearer PAT + per-tool scopes |
+| /mcp | `server/modules/mcp-gateway/mcp-gateway.transport.ts:346` | loopback+bearer-pat | mixed | allow-read-only | writer | the MCP gateway: 39 tools including session writes; loopback guard + bearer PAT + per-tool scopes |
 | /oauth | `server/modules/oauth/oauth-server.mount.ts:202` | client-credentials | mixed | n/a | service | OAuth authorization-server endpoints: authorize document, token, revoke, jwks |
 | /oauth, /api/oauth/authorize, /mcp, /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource | `server/mcp-gateway-oauth-wiring.ts:258` | none | middleware | n/a | service | secret-free request log for OAuth/MCP surfaces; redacts state/code/challenge |
 | /oauth/register | `server/modules/oauth/oauth-clients.routes.ts:54` | none | write | deny | service | public dynamic client registration under an allowlist + scheme policy |
@@ -187,6 +187,7 @@ does not wire its deps.
 | draft_get | `server/modules/mcp-gateway/tools/sessions/mcp-draft.ts:67` | bearer-pat+scope | read | allow | writer | unsent composer text read |
 | draft_set | `server/modules/mcp-gateway/tools/sessions/mcp-draft.ts:68` | bearer-pat+scope | write | deny | writer | writes the caller unsent composer text |
 | draft_submit | `server/modules/mcp-gateway/tools/sessions/mcp-draft.ts:69` | bearer-pat+scope | write | deny | writer | submits composer text as a turn |
+| engineering_case_search | `server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts:42` | bearer-pat+scope | read | allow | writer | engineering case index search (verified solutions, failed experiments and decisions); read-only by construction |
 | knowledge_facts | `server/modules/mcp-gateway/tools/read/mcp-knowledge-facts.ts:44` | bearer-pat+scope | read | allow | writer | knowledge fact source read |
 | mcp_usage_stats | `server/modules/mcp-gateway/tools/read/mcp-usage-stats.ts:68` | bearer-pat+scope | read | allow | writer | MCP audit aggregation |
 | overview | `server/modules/mcp-gateway/tools/read/mcp-gateway.read-tools.ts:120` | bearer-pat+scope | read | allow | writer | project overview reading |
@@ -254,7 +255,7 @@ the inventory by the categories the shared-instance goal names explicitly.
 | /api/remote-access | rest | `server/http-routes-wiring.ts:350` | jwt | mixed | deny | cloud connector connect/poll/disconnect and config/token writes (outbound tunnel) |
 | /api/voice | rest | `server/http-routes-wiring.ts:357` | jwt | mixed | allow-read-only | voice listing; text-to-speech generation against an upstream model |
 | /api/voice-realtime | rest | `server/http-routes-wiring.ts:373` | jwt | write | deny | audio-in diagnosis and live round trips to the upstream model; journal/capture clears; speaker-model download |
-| /mcp | rest | `server/modules/mcp-gateway/mcp-gateway.transport.ts:346` | loopback+bearer-pat | mixed | allow-read-only | the MCP gateway: 38 tools including session writes; loopback guard + bearer PAT + per-tool scopes |
+| /mcp | rest | `server/modules/mcp-gateway/mcp-gateway.transport.ts:346` | loopback+bearer-pat | mixed | allow-read-only | the MCP gateway: 39 tools including session writes; loopback guard + bearer PAT + per-tool scopes |
 | /plugin-ws/ | ws | `server/modules/websocket/services/transport/websocket-server.service.ts:127` | jwt | write | deny | raw WebSocket proxy to a plugin localhost port |
 | /voice-realtime | ws | `server/modules/websocket/services/transport/websocket-server.service.ts:132` | jwt | write | deny | live voice audio to the upstream model; spend |
 
@@ -383,6 +384,6 @@ What remains for the next task (`未分类默认拒绝`):
 Add a row in the same change that adds a mount, a socket message or an MCP tool. The checker
 will name an unregistered entry by `file:line` and path, so the omission is mechanical rather
 than a review habit. The shipped counts are the baseline the next task starts from:
-51 REST mounts, 5 WebSocket paths, 18 inbound WebSocket message types, 38 MCP tools and 5
+51 REST mounts, 5 WebSocket paths, 18 inbound WebSocket message types, 39 MCP tools and 5
 process entries.
 
