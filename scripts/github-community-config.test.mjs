@@ -173,7 +173,11 @@ function validateDecisions(decisions) {
   return errors;
 }
 
-/** Deep clone a parsed JSON/JS structure for a false-form arm. */
+/**
+ * Deep clone a parsed JSON/JS structure for a false-form arm.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
