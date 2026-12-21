@@ -1,7 +1,7 @@
 ---
 id: gap-transcript-source-availability-ui
 title: 把 transcript source availability 渲染到 older-history bar 与消息面板
-status: ready
+status: done
 labels:
   - gap
 parent: null
