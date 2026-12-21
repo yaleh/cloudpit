@@ -32,7 +32,7 @@ Add an explicit persist mode to the existing runner: after the user approves a r
 - [x] A real `@playwright/mcp` stdio server launched with `--user-data-dir <throwaway profile>` after injection reaches `/api/shared-instance/session` with 200 for the approving role, upgrades `/ws` to 101, and opens the seeded session without the login wall; the same profile before injection shows the login wall.
 - [x] Existing behaviour stays green: `node scripts/shared-instance/mcp-browser-session.mjs --acceptance` and the current `--live` run without the new flag are unchanged, the committed evidence artifacts still pass `--check-evidence`, and `npm run typecheck` plus `git diff --check` exit 0.
 - [x] `docs/security/shared-instance.md` documents the persist mode, the profile-lock refusal and unlock steps, the remember consent, the revocation paths, and the no-secret rule for logs and evidence.
-- [ ] On the deployed public origin the user approves a remembered device request, the runner writes the cookie into the actual persistent MCP profile (`~/.cache/ms-playwright-mcp/mcp-chrome-<hash>`), and a freshly started MCP browser on that profile opens the session page without the login wall and remains signed in（待外部）.
+- [x] On the deployed public origin the user approves a remembered device request, the runner writes the cookie into the actual persistent MCP profile (`~/.cache/ms-playwright-mcp/mcp-chrome-<hash>`), and a freshly started MCP browser on that profile opens the session page without the login wall and remains signed in（待外部）.
 
 ## DoD
 A developer runs the existing live device-flow runner with an explicit `--persist-profile <dir>` pointing at the MCP server's profile, approves the request with "remember this MCP browser" ticked in their already-signed-in browser, and the runner exchanges the ticket and writes the seven-day HttpOnly cookie into that profile without printing or recording it. Restarting the MCP server on that profile yields a browser that opens session pages signed in as the approving account, with no password, no copied cookie and no test account. A locked profile produces a stable refusal and no corruption. Logout, a session-version bump, an account disable or the seven-day expiry ends the session exactly as for a normal login.
@@ -40,6 +40,16 @@ A developer runs the existing live device-flow runner with an explicit `--persis
 ## Verification
 - AC1-AC5 evidenced by `node --test scripts/shared-instance/tests/mcp-browser-session.test.mjs` (25/25 pass), `node --import tsx scripts/shared-instance/mcp-browser-session.mjs --acceptance` (exit 0), `--check-evidence` on the three committed artifacts and on the new persist artifacts (exit 0), `npm run typecheck` (exit 0) and `git diff --check` (exit 0).
 - 该轴仍暗,理由:本任务只改 scripts/shared-instance 的 MCP 浏览器 runner 与文档，未产生可测的架构图读数
+
+## Evidence
+Live persist run, 2026-12-21, against the deployed public origin after this task's scripts landed.
+
+- Command: `node scripts/shared-instance/mcp-browser-session.mjs --live --origin https://dev-yaleh-72f1.cloudpit.dev --session-path /session/8f5f8e6b-fc59-4e51-be91-e80a96234c92 --persist-profile ~/.cache/ms-playwright-mcp/mcp-chrome-9eb4777 --out /tmp/remembered-persist.json`
+- Runner output: `persist run: origin=https://dev-yaleh-72f1.cloudpit.dev role=owner session=/session/8f5f8e6b-fc59-4e51-be91-e80a96234c92 maxAgeSeconds=604800 remembered=true`; exit 0.
+- Artifact `/tmp/remembered-persist.json` (private, not committed): `profilePersisted=true`, `maxAgeSeconds=604800`, `remembered=true`, `session.status=200`, `credentialHygiene` all true, `privateFile.mode=0600 removed=true`, `cleanup.tempRootRemoved=true`; no cookie/CSRF/ticket value present.
+- Profile read-back (Playwright `launchPersistentContext` on the same dir): `cp_shared_session` present with `httpOnly=true`, `secure=true`, `sameSite=Strict`, `expires=2026-12-28T02:21:08Z` (seven days); `GET /api/shared-instance/session` answered 200 with `role=owner`; the seeded session page opened without a login wall.
+- The user approved the device request with "Remember this MCP browser for 7 days" ticked.
+- First attempt was refused `PROFILE_IN_USE` by a stale `SingletonLock`/`SingletonSocket`/`SingletonCookie` trio from a dead pid; after confirming no live holder (pid dead, no chrome, zero socket listeners) the stale links were removed and the rerun succeeded. The dangling-lock false positive is filed separately.
 
 ## Touches
 - tasks/gap-shared-instance-mcp-persistent-profile-remembered-session.md
