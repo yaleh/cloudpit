@@ -45,3 +45,11 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 ## ADR-007 暗轴记录
 
 - 该轴仍暗,理由:本任务只新增一条测试判据、一份证据 JSON 与 suite duration 基线的一行，未改任何运行时源码、包边界或依赖关系，L_D/L_G 无新读数。
+
+## Blocker
+
+**2026-12-21T10:47:59.076Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: not ok - server/modules/auth/tests/shared-instance-default-rollback.test.ts:   AssertionError [ERR_ASSERTION]: human-supplied production rollout evidence absent: docs/evidence/shared-instance-default-migration/rollout-exercise.json has productionRollout: null; the maintenance-window record (backup, build, restart, Owner/Writer/Reader, WebSocket, MCP, OAuth consent, Settings)
+- run_id：wk-prod-anchor
+- session_id：3bf65505-7049-4e73-bdca-ea7b21f437d0
