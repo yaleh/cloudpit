@@ -28,14 +28,26 @@ Proposal：在 `docs/development/docs.md` 与 `docs/user/screenshots.md` 记录�
 
 ## AC
 
-- [ ] AC1 `docs/development/docs.md` 与 `docs/user/screenshots.md` 均含 state 路径三条约束（`/home/`、登录名/live 项目名、/tmp 的 Temporary-group 后果）与一个推荐路径；`grep` 可查。
-- [ ] AC2 `node --test scripts/docs-check.test.mjs` 退出 0，含脱敏正控：`options.stateDir` 为 `/run/user/1004/…` 时 forbidden 扫描不再命中该路径，而同一输入未脱敏的副本命中（负控）。
-- [ ] AC3 manifest 或采集日志记录脱敏替换（`/work/state`），不丢真实读数映射。
-- [ ] AC4 `node scripts/docs-check.mjs --scope screenshots` 退出 0；`npm run typecheck`（scripts tsconfig）退出 0。
+- [x] AC1 `docs/development/docs.md` 与 `docs/user/screenshots.md` 均含 state 路径三条约束（`/home/`、登录名/live 项目名、/tmp 的 Temporary-group 后果）与一个推荐路径；`grep` 可查。
+- [x] AC2 `node --test scripts/docs-check.test.mjs` 退出 0，含脱敏正控：`options.stateDir` 为 `/run/user/1004/…` 时 forbidden 扫描不再命中该路径，而同一输入未脱敏的副本命中（负控）。
+- [x] AC3 manifest 或采集日志记录脱敏替换（`/work/state`），不丢真实读数映射。
+- [x] AC4 `node scripts/docs-check.mjs --scope screenshots` 退出 0；`npm run typecheck`（scripts tsconfig）退出 0。
 
 ## DoD
 
 文档写入两条目标文档；用一份真实 state 路径跑 forbidden 扫描：脱敏前命中、脱敏后放行，读数与替换记录写入 Evidence；docs-check 与 typecheck 真实退出 0。
+
+## Evidence
+
+- AC1（两条目标文档）：`docs/development/docs.md` 新增 `### State path constraints`，`docs/user/screenshots.md` 在 “Reproducing a capture” 下新增同款段落；两者各含 `/home/`、登录名/live 项目名（`claudecodeui`）、`/tmp` 的 Temporary-group 后果（引用 `classifyEphemeralProjectPath`，`server/shared/utils/workspace.ts`）与推荐路径 `/run/user/<uid>/docs-demo/state`（或 `/work/docs-demo/state`）。`grep -c '/home/\|/tmp\|classifyEphemeralProjectPath\|/run/user/<uid>\|/work/state'` 对两文件各返回 11。
+- AC2（脱敏正/负控）：`node --test scripts/docs-check.test.mjs` → 10/10 pass（含新增 `redaction turns a real state path clean while the un-redacted copy hits`）。负控：未脱敏页面 `cwd: /run/user/1004/docs-demo/state/projects` + `worktree: /data/home/yale/work/claudecodeui` 命中 `home-directory`；正控：`redactStatePaths(page,[stateDir,worktree]).text` 再扫描为空 `[]`，`replacements` 为 `[[stateDir,'/work/state',1],[worktree,'/work/state',1]]`（已 sort）。
+- AC3（替换记录）：`scripts/docs/capture-screenshots.mjs` 在 forbidden 扫描前调用 `redactStatePaths(text,[options.stateDir, options.root])`，把 `redactions` 写入 manifest 条目的 `forbiddenScan.redactions`（`{from,to:'/work/state',count}`）并写一行 `[capture] <slug>: redacted …` 采集日志；真实读数→脱敏映射保留。
+- AC4（门禁）：`node scripts/docs-check.mjs --scope screenshots` → `docs-check screenshots: ok (16 entries, files, readings and gallery)`，exit 0；`npm run typecheck`（root→server→scripts 三份 tsconfig）exit 0。
+- 真实 state 路径读数（DoD）：stateDir=`/data/home/yale/work/claudecodeui-worktrees/gap-release-screenshot-state-path-constraints/tmp/docs-demo/state`，页面含 cwd+transcript 虚线目录名+worktree；脱敏前命中 `home-directory×2, operator-login×3, live-project-claudecodeui×3, absolute-path×2`，脱敏后 `[]`，替换 3 条（stateDir、虚线 stateDir、worktree）全部 → `/work/state`。
+
+## ADR-007 暗轴
+
+该轴仍暗,理由:本任务只落地截图 state 路径的文档与通用脱敏，不测量 archguard L_D/L_G 依赖/架构轴
 
 ## Touches
 
@@ -45,3 +57,4 @@ Proposal：在 `docs/development/docs.md` 与 `docs/user/screenshots.md` 记录�
 - scripts/docs/capture-screenshots.mjs
 - scripts/docs/capture-state.mjs
 - scripts/docs-check.test.mjs
+- scripts/docs/manifest.mjs
