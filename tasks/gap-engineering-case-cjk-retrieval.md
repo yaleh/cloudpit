@@ -25,8 +25,10 @@ A sanitized Chinese fixture built from real task/goal title shapes is ingested t
 ## Touches
 
 - server/modules/observation/engineering-case-query.ts
+- server/modules/observation/engineering-case-query-normalize.ts (new)
 - server/modules/observation/tests/engineering-case-cjk-query.test.ts (new)
 - server/modules/observation/tests/fixtures/engineering-cases.zh.json (new)
 - scripts/benchmark-engineering-case-retrieval.mjs
+- scripts/suite-duration-baseline.tsv
 - docs/evidence/engineering-case-retrieval-zh.json (new)
 - tasks/gap-engineering-case-cjk-retrieval.md
