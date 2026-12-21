@@ -3,6 +3,12 @@
 All notable changes to Cloudpit will be documented in this file.
 
 
+## [3.3.2](https://github.com/yaleh/cloudpit/compare/v3.3.1...v3.3.2) (2026-12-21)
+
+### Bug Fixes
+
+* **release:** complete the /health pin sync and pre-publish gate ([1ebade1](https://github.com/yaleh/cloudpit/commit/1ebade178b2f4ed5a7862ac9dee87faa3c3a22fe))
+
 ## [3.3.1](https://github.com/yaleh/cloudpit/compare/v3.3.0...v3.3.1) (2026-12-21)
 
 ### New Features
