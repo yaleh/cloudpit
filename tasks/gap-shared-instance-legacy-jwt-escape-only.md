@@ -53,6 +53,7 @@ In multi-user mode the only authentication surfaces are the shared-instance cook
 - tasks/gap-shared-instance-legacy-jwt-escape-only.md
 - server/modules/auth/auth.module.ts
 - server/modules/auth/auth.routes.ts
+- server/modules/auth/legacy-auth.routes.ts (new)
 - server/http-routes-wiring.ts
 - server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts (new)
 - server/modules/auth/tests/shared-instance-single-user.test.ts
