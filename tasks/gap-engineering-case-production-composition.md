@@ -22,6 +22,8 @@ GOAL-073 只交付了 case index 的 contract、durable store、增量 ingest �
 
 A real process boot over a temporary data root ingests at least one observed object and one knowledge fact through the production composition, reads them back through the index's public surface, and shows reconcile/retention behavior across a simulated source removal; the wiring adds no transcript copy and no second store.
 
+该轴仍暗,理由:本任务只在既有 observation 包内新增一个叶子模块并接入启动组合，未改包边界、依赖方向或公开导出面，无 L_D/L_G 子包读数可记。
+
 ## Touches
 
 - server/main.ts
