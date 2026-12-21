@@ -24,10 +24,7 @@ function age(root, rel, days) {
 }
 
 /** @param {string} root @param {ReturnType<typeof analyze>} report @returns {Map<string, string>} */
-const actions = (root, report) => new Map(report.actions.map((a) => {
-  const full = path.join(root, a.rel);
-  return [a.rel, a.action];
-}));
+const actions = (root, report) => new Map(report.actions.map((a) => [a.rel, a.action]));
 
 test('retention classes: cited tmp is kept, uncited old tmp is deleted, newest backup wins', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'retention-'));
