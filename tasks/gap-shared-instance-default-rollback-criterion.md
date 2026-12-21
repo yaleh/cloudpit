@@ -48,14 +48,6 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 
 - 该轴仍暗,理由:本任务只新增一条测试判据、一份证据 JSON 与 suite duration 基线的一行，未改任何运行时源码、包边界或依赖关系，L_D/L_G 无新读数。
 
-## Blocker
-
-**2026-12-21T11:00:37.021Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：AC 未全勾（checked 2/3，剩余未勾 1）——续做只需验证并勾选 AC
-- run_id：wk-prod-anchor
-- session_id：27b24b15-3af6-44d2-92e3-6217e5048962
-
 ## Needs-Human
 
 **执行 2026-12-21T11:00:38.523Z — 连续修满重试上限仍不合格（标 needs-human）**
