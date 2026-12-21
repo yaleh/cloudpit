@@ -93,7 +93,34 @@ export async function openTab(page, name) {
 
 /** @typedef {{ slug: string, route: string, viewport: 'desktop'|'liveDesktop'|'mobile', theme: 'light'|'dark',
  *   state: string, visible?: string[], selector?: string, prepare?: (page: import('playwright').Page) => Promise<void>,
- *   onboarding?: boolean, manual?: boolean, origin?: string, substitutedFor?: string, reason?: string }} CaptureEntry */
+ *   readyMarker?: string, onboarding?: boolean, substitutedFor?: string, reason?: string }} CaptureEntry */
+
+/**
+ * How long a page may take to show its readiness marker before the capture is abandoned. An
+ * asynchronous surface that never settles must fail the run, not freeze a blank state into a PNG.
+ */
+export const READY_TIMEOUT_MS = 20_000;
+
+/**
+ * Waits until the entry's readiness marker is in the page's visible text and returns it, or
+ * `null` for an entry that declares no markers. The marker is the one piece of text that proves
+ * the page's asynchronous content has landed; polling `innerText` (the same predicate the capture
+ * asserts) avoids Playwright's visibility heuristics, and a timeout rejects so the caller records
+ * a failure instead of screenshotting the empty state. Diagnostics names `Reply suggestions`, a
+ * row of the feature health list the server reads asynchronously.
+ * @param {import('playwright').Page} page @param {CaptureEntry} entry @param {number} [timeoutMs]
+ * @returns {Promise<string | null>} the marker waited for, or null when the entry has none
+ */
+export async function waitForReady(page, entry, timeoutMs = READY_TIMEOUT_MS) {
+  const marker = entry.readyMarker ?? entry.visible?.[0] ?? null;
+  if (marker === null) return null;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if ((await page.locator('body').innerText()).includes(marker)) return marker;
+    if (Date.now() >= deadline) throw new Error(`Timeout ${timeoutMs}ms exceeded waiting for ${JSON.stringify(marker)}`);
+    await page.waitForTimeout(100);
+  }
+}
 
 /** Reproducible demo captures plus manual running-instance captures, in gallery order. */
 /** @type {CaptureEntry[]} */
@@ -206,7 +233,8 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'Settings dialog, Diagnostics section: feature health and recent failures',
-    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures'],
+    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures', 'Reply suggestions'],
+    readyMarker: 'Reply suggestions',
     prepare: (page) => openSettings(page, 'diagnostics'),
   },
   {

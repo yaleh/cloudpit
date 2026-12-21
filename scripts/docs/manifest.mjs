@@ -94,13 +94,43 @@ export const REQUIRED_ENTRY_FIELDS = [
   'origin',
 ];
 
-/** The visible-text patterns every capture forbids, regardless of origin. */
-export const SENSITIVE_PATTERNS = [
+/**
+ * Absolute filesystem paths printed by a page. Only multi-segment paths count: a slash command
+ * such as `/quay:init` is not a path, and requiring a second segment keeps it out. The isolated
+ * demo's sanctioned roots (`/work/`, `/run/user/`) are exempt, as is a URL's `//`. Kept as a
+ * function because "starts a path but is not a URL" is a boundary condition a global regex alone
+ * cannot express.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function absolutePathHits(text) {
+  /** @type {string[]} */
+  const hits = [];
+  for (const match of text.matchAll(/(^|[\s"'`(\[{=,;:])(\/(?:[\w.@+-]+\/)+[\w.@+-]+)/g)) {
+    const candidate = match[2];
+    if (candidate.startsWith('//')) continue;
+    if (candidate.startsWith('/work/') || candidate.startsWith('/run/user/')) continue;
+    hits.push(candidate);
+  }
+  return hits;
+}
+
+/**
+ * The visible-text patterns no capture may contain. `token-material` deliberately does not match
+ * the bare word "token"; see the module note. A rule is either a global regex or a `test`
+ * function for the boundary-sensitive absolute-path case.
+ * @typedef {{ name: string, pattern?: RegExp, test?: (text: string) => string[] }} ForbiddenRule
+ */
+/** @type {ForbiddenRule[]} */
+export const FORBIDDEN_PATTERNS = [
+  { name: 'home-directory', pattern: /\/home\//g },
+  { name: 'operator-login', pattern: /\byale\b/gi },
   { name: 'bearer-header', pattern: /Bearer\s/g },
   { name: 'api-key-prefix', pattern: /sk-[A-Za-z0-9]{8,}/g },
   { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{10,}\b/g },
   { name: 'hex-secret', pattern: /\b[A-Fa-f0-9]{40,}\b/g },
   { name: 'secret-assignment', pattern: /\b(?:token|secret|api[_-]?key)\s*[:=]\s*[A-Za-z0-9_-]{8,}/gi },
+  { name: 'absolute-path', test: absolutePathHits },
 ];
 
 /** Identity text is forbidden only in invented demo captures, not in user-approved live captures. */
@@ -127,12 +157,53 @@ export function sha256File(filePath) {
 export function scanForbiddenText(text, origin = 'isolated-demo') {
   /** @type {Array<{ pattern: string, match: string }>} */
   const hits = [];
-  for (const { name, pattern } of patternsForOrigin(origin)) {
-    for (const match of text.match(pattern) ?? []) {
-      hits.push({ pattern: name, match: match.slice(0, 80) });
+  for (const rule of FORBIDDEN_PATTERNS) {
+    const matches = rule.test ? rule.test(text) : rule.pattern ? (text.match(rule.pattern) ?? []) : [];
+    for (const match of matches) {
+      hits.push({ pattern: rule.name, match: String(match).slice(0, 80) });
     }
   }
   return hits;
+}
+
+/**
+ * Redacts the isolated demo's absolute state dir and worktree roots from a page's visible text
+ * BEFORE the forbidden scan, so the capture pipeline is not sensitive to WHERE the demo state
+ * lives.
+ *
+ * WHY. The page's transcript tool rows print the real `cwd` (`capture-state.mjs` leaves that row
+ * field alone so the server indexes the session under it), so a state dir under `/home/<login>/`
+ * prints the operator identity and a state dir under `/tmp` makes `classifyEphemeralProjectPath`
+ * (`server/shared/utils/workspace.ts`) file the project under the **Temporary** group, which
+ * hides the `home-overview` sidebar marker. Replacing each root (and its dashed transcript-dir
+ * spelling) with the sanctioned `/work/state` keeps the scan about the page's CONTENT, and the
+ * returned replacement list preserves the real reading -> redacted mapping for the manifest.
+ *
+ * @param {string} text
+ * @param {Array<string | null | undefined>} paths absolute roots (state dir, worktree)
+ * @returns {{ text: string, replacements: Array<{ from: string, to: string, count: number }> }}
+ */
+export function redactStatePaths(text, paths) {
+  /** @type {Set<string>} */
+  const forms = new Set();
+  for (const candidate of paths) {
+    if (typeof candidate !== 'string' || candidate.trim() === '') continue;
+    forms.add(candidate);
+    // Claude stores a project's transcripts under its path with non-alphanumerics dashed.
+    forms.add(candidate.replace(/[^a-zA-Z0-9]/g, '-'));
+  }
+  // Longest first: the state dir sits under the worktree, so its full spelling must win.
+  const ordered = [...forms].sort((left, right) => right.length - left.length);
+  let output = String(text);
+  /** @type {Array<{ from: string, to: string, count: number }>} */
+  const replacements = [];
+  for (const form of ordered) {
+    const count = output.split(form).length - 1;
+    if (count === 0) continue;
+    output = output.split(form).join('/work/state');
+    replacements.push({ from: form, to: '/work/state', count });
+  }
+  return { text: output, replacements };
 }
 
 /** Reads a manifest file, or null when it is absent/unreadable. */

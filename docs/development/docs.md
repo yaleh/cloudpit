@@ -32,7 +32,7 @@ node scripts/docs-check.mjs --self-test             # negative controls, real ch
 | `images` | Every relative image resolves to a non-empty PNG with a readable IHDR header. |
 | `facts` | Provider registry keys, locale directories, the package version in the documented `/health` example, the screenshot inventory, and forbidden old-narrative text all match the code. |
 | `i18n` | Every `docs/README.<locale>.md` translation matches the English README's heading levels, image references, relative-link set, provider table and sync banner. |
-| `screenshots` | `docs/screenshots/manifest.json` has the 18 fixed slugs and a valid origin for every image; every PNG header matches a supported viewport, hashes are distinct, readings agree, origin-specific forbidden text is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
+| `screenshots` | `docs/screenshots/manifest.json` has the 16 fixed slugs, every PNG header matches its viewport, hashes are distinct, readings agree, forbidden visible text (including absolute paths outside the demo roots `/work/` and `/run/user/`) is absent, and the gallery references every image. A freshness warning (never a failure) fires when the newest `capturedAt` is more than 60 days older than the latest git tag. |
 | `readme` | The root README has the 13-section layout, code-derived provider/settings/workspace lists, relative screenshots only, and no drift-prone counts or raw commit ids. |
 
 Findings name the file, line and target. `--self-test` drives bad-link, missing-image and
@@ -78,6 +78,28 @@ bearer tokens, API keys or secret material.
 preserves manual screenshots already in the manifest. `--only` refuses manual slugs so an isolated
 fixture cannot overwrite a live image with a blank or substituted state.
 
+### State path constraints
+
+The state directory (and the worktree root it is created under) is not free-form: the app paints
+the project path in the sidebar and the forbidden scan reads it. Three constraints apply:
+
+- **No `/home/` and no operator login name.** A state path under `/home/<login>/` prints the real
+  home directory and the operator's account name, both of which the forbidden scan rejects.
+- **No live project name.** A path that contains a live project's name (`claudecodeui`) names a
+  real project in a published screenshot.
+- **Not under `/tmp` (or `/var/tmp`).** `classifyEphemeralProjectPath` in
+  `server/shared/utils/workspace.ts` classifies a `/tmp`-rooted project as ephemeral, so the app
+  files it under the **Temporary** group; the `home-overview` sidebar then loses its project
+  marker and the capture fails its visible-marker check.
+
+Recommended: put the state under a demo-shaped, sanctioned root such as
+`/run/user/<uid>/docs-demo/state` or `/work/docs-demo/state`; both are exempt from the
+forbidden-path scan. As a safety net, `scripts/docs/capture-screenshots.mjs` redacts the state
+dir and the worktree root to `/work/state` before the forbidden scan and records every
+replacement under `forbiddenScan.redactions` in the manifest, so the pipeline does not fail merely
+because of where the state lives — but keeping the recommended layout keeps the manifest readings
+honest.
+
 1. **Seed the demo state.** From the repository root, with a clean tree:
 
    ```bash
@@ -105,12 +127,18 @@ fixture cannot overwrite a live image with a blank or substituted state.
      --source-sha "$(git rev-parse HEAD)"
    ```
 
-   The driver captures the 11 scripted demo entries:
-   `new-session`, `agents-settings`, `cockpit-stage`, `architecture`, `workspace-tabs`,
-   `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs` and
-   `cockpit-remote`. Each page asserts its visible markers, scans visible text for demo-only
-   identity and credential patterns, reads back the route/theme/viewport and rejects unexpected PNG
-   dimensions. The seven live entries are preserved from the existing manifest.
+   The driver walks all 16 entries in `scripts/docs/capture-plan.mjs`:
+   `home-overview`, `chat-hero`, `chat-dark`, `new-session`, `agents-settings`,
+   `resident-running`, `cockpit-stage`, `quay-panel`, `architecture`, `workspace-tabs`,
+   `inference-profiles`, `diagnostics`, `onboarding`, `mobile-chat`, `mobile-tabs`,
+   `cockpit-remote`. Each capture asserts its visible markers, scans visible text for forbidden
+   values (real home path, login name, live project names, absolute filesystem paths, token
+   material), reads back the page readings, and rejects unexpected PNG dimensions. A capture does
+   not sleep a fixed interval: it waits for the entry's readiness marker — for `diagnostics`, the
+   `Reply suggestions` feature row the page loads asynchronously — and abandons the page with
+   `ready-timeout` when the marker never appears, so an empty state is never photographed. The
+   forbidden scan rejects multi-segment absolute paths except the isolated demo roots (`/work/`,
+   `/run/user/`) and paths inside a URL; a slash command such as `/quay:init` is not a path.
 
 4. **Re-shoot one demo page only.** `--only` merges by slug; manual live slugs are refused by this
    driver, so it cannot replace a live screenshot with isolated fixture state:
@@ -138,10 +166,14 @@ fixture cannot overwrite a live image with a blank or substituted state.
    node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state" --json
    ```
 
-7. **Verify the manifest and gallery.** Every one of the 18 entries records `origin`, `file`,
-   `route`, `state`, `viewport`, `theme`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan`
-   and `sha256`; live entries also record `sourceBuildSha` and the capture method. The demo driver
-   refuses to write the manifest when its checks fail and preserves manual live entries. Then:
+6. **Verify the manifest and gallery.** Every PNG is written into a staging directory beside
+   `docs/screenshots`; only a fully green run swaps that directory (and the manifest inside it)
+   over the live one, so a page that fails leaves the previous PNGs and manifest byte-for-byte
+   unchanged and never publishes a partial set. The driver writes
+   `docs/screenshots/manifest.json` (`schema: docs-screenshots/v1`) with one entry per slug: `file`, `route`, `state`, `viewport`,
+   `theme`, `seed`, `sourceSha`, `capturedAt`, `readings`, `forbiddenScan` and `sha256` (plus
+   `substitutedFor` + `reason` where a surface cannot be produced live). `capture-screenshots.mjs`
+   refuses to write the manifest when any check fails. Then:
 
    ```bash
    npm run docs:check
@@ -151,6 +183,35 @@ fixture cannot overwrite a live image with a blank or substituted state.
    If a new screenshot is added, update `SCREENSHOT_SLUGS` in `scripts/docs/manifest.mjs`, the
    capture plan, and the gallery in `docs/user/screenshots.md` together; the `screenshots` and
    `facts` scopes name any file that is out of step.
+
+### Pinned-SHA capture (and the pause-the-driver alternative)
+
+A capture run against the live checkout races `acceptance-instance start`'s `candidate == worktree
+HEAD` check whenever a driver fast-forwards `develop` mid-run. `scripts/release/capture-screenshots-pinned.mjs`
+removes the race by pinning one immutable commit:
+
+- `git worktree add --detach <clean-path> <sha>`, defaulting to
+  `$XDG_RUNTIME_DIR/cloudpit-capture-<sha>` (a `/run/user/<uid>/…` path, so the state-path rules
+  above hold and the worktree itself is not `/home`, not `/tmp`, and not a live project name);
+- symlink the checkout's `node_modules` into the worktree;
+- assert the resolved worktree HEAD equals `--candidate` and fail closed, printing both SHAs, when
+  it does not;
+- run `docs-demo-seed` → `capture-state --prepare` → `acceptance-instance start` →
+  `capture-screenshots` **from inside the pinned worktree** (not the live checkout);
+- copy `docs/screenshots` (which carries the manifest) back to `--dest`, and
+- remove the worktree on every exit path, including a step failure or the SHA mismatch.
+
+```bash
+node scripts/release/capture-screenshots-pinned.mjs --sha <40-hex> \
+  [--candidate <40-hex>] [--clean-path <abs>] [--dest <abs>] \
+  [--quay-cli <abs>] [--settings-extra <abs-0600-json>] [--dry-run]
+```
+
+`--dry-run` stubs only the browser step, exercising create → symlink → copy-back → cleanup without a
+build or a browser. The alternative is to **pause the quay driver** — `quay driver stop --kind worker`
+and, if it is running, `quay driver stop --kind promotion` — capture on a quiescent checkout, then
+`quay driver start --kind worker` (and `promotion`) again. The pinned worktree is preferred: it needs
+no coordination with a running driver, and the detached HEAD cannot drift even if `develop` advances.
 
 ## Translation sync
 

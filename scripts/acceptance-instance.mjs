@@ -429,6 +429,10 @@ export function buildIsolatedEnv({ stateRoot, port, jwtSecret, binaries, extra =
     SERVER_PORT: String(port),
     CLAUDE_SESSION_SCOPE_SWEEP: 'off',
     JWT_SECRET: jwtSecret,
+    // The acceptance fixtures register/login through the LEGACY routes, so this isolated
+    // instance is the single-user escape hatch. Pin it explicitly: ADR-008 §1 flips the UNSET
+    // default to multi-user, whose boot preflight would also refuse this unprovisioned DB.
+    SHARED_INSTANCE: '0',
     ...extra,
   };
   const all = { ...mutable, ...fixed };

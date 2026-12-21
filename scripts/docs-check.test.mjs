@@ -1,9 +1,4 @@
-/**
- * Explicit criteria for the docs check (task docs-check-ci).
- *
- * HOW TO RUN: `node --test scripts/docs-check.test.mjs` (the task AC records this explicitly:
- * `scripts/*.test.mjs` are not selected by the suite's `--for-task` dispatch).
- */
+/** Explicit criteria for the docs check (task docs-check-ci). Run: `node --test scripts/docs-check.test.mjs`. */
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +8,11 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import { chromium } from 'playwright';
+
+import { CAPTURE_PLAN, waitForReady } from './docs/capture-plan.mjs';
+import { publishCaptures } from './docs/capture-screenshots.mjs';
+import { redactStatePaths, scanForbiddenText } from './docs/manifest.mjs';
 
 import { scanForbiddenText } from './docs/manifest.mjs';
 
@@ -62,17 +62,6 @@ function factsFixture(dir) {
   );
   write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
 }
-
-test('live screenshot origin allows local project identity but still rejects credentials', () => {
-  const localIdentity = '/data/home/yale/work/claudecodeui/projects/plantuml-js';
-  assert.deepEqual(scanForbiddenText(localIdentity, 'running-instance'), []);
-  assert.deepEqual(
-    scanForbiddenText('Authorization: Bearer abcdefghijklmnop', 'running-instance').map((hit) => hit.pattern),
-    ['bearer-header'],
-  );
-  assert.ok(scanForbiddenText(localIdentity, 'isolated-demo').length > 0);
-});
-
 test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots', () => {
   const result = spawnSync('npm', ['run', 'docs:check', '--silent'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
@@ -82,7 +71,6 @@ test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots'
   assert.match(result.stdout, /facts: ok \(7 providers, 12 locales, package v/);
   assert.match(result.stdout, /i18n: ok \(11 translations/);
 });
-
 test('node scripts/docs-check.mjs --self-test exits 0; negative controls are real', () => {
   const result = runCli(['--self-test']);
   assert.equal(result.status, 0, result.stderr);
@@ -92,7 +80,6 @@ test('node scripts/docs-check.mjs --self-test exits 0; negative controls are rea
     assert.match(result.stdout, new RegExp(`${arm}: exit 1 \\(expected 1\\)`));
   }
 });
-
 test('facts names provider, locale, translation, screenshot and version drift', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-facts-'));
   try {
@@ -126,7 +113,6 @@ test('facts names provider, locale, translation, screenshot and version drift', 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test('.github/workflows/docs.yml parses and runs npm run docs:check on the right paths', () => {
   const workflow = YAML.parse(fs.readFileSync(path.join(ROOT, '.github/workflows/docs.yml'), 'utf8'));
   const paths = ['README.md', 'docs/**', 'package.json'];
@@ -137,7 +123,6 @@ test('.github/workflows/docs.yml parses and runs npm run docs:check on the right
   const nodeStep = steps.find((/** @type {any} */ step) => step.uses?.startsWith('actions/setup-node'));
   assert.equal(nodeStep.with['node-version'], 22);
 });
-
 test('release hook keeps the /health example in sync with package.json', () => {
   const sync = path.join(ROOT, 'scripts', 'docs', 'sync-version.mjs');
   /** @param {string[]} args */
@@ -193,7 +178,6 @@ test('release hook keeps the /health example in sync with package.json', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test('scripts stay within 260 lines, import only Node built-ins/local modules, and docs pin the hooks', () => {
   const limited = [
     'scripts/docs-check.mjs',
@@ -226,4 +210,50 @@ test('scripts stay within 260 lines, import only Node built-ins/local modules, a
   assert.ok(releasing.includes('docs/development/docs.md'));
   assert.ok(releasing.includes('release-ff-main-after-publish'));
   assert.ok(releasing.includes('main 已 ff 到 release tag'));
+});
+test('forbidden scan names absolute paths and allows the demo root and URLs', () => {
+  assert.deepEqual(scanForbiddenText('write the bundle to /srv/secret before copying'), [{ pattern: 'absolute-path', match: '/srv/secret' }]);
+  assert.deepEqual(scanForbiddenText('the isolated root /work/northwind and /run/user/1004/state stay visible'), []);
+  assert.deepEqual(scanForbiddenText('run /quay:init in this project'), []);
+  assert.deepEqual(scanForbiddenText('see https://example.com/docs and http://127.0.0.1:3001/api'), []);
+});
+test('redaction turns a real state path clean while the un-redacted copy hits', () => {
+  const stateDir = '/run/user/1004/docs-demo/state', worktree = '/data/home/yale/work/claudecodeui';
+  const page = `cwd: ${stateDir}/projects\nworktree: ${worktree}`;
+  assert.ok(scanForbiddenText(page).some((hit) => hit.pattern === 'home-directory')); // negative control
+  const redacted = redactStatePaths(page, [stateDir, worktree]);
+  assert.deepEqual(scanForbiddenText(redacted.text), []); // positive control
+  assert.deepEqual(redacted.replacements.map((entry) => [entry.from, entry.to, entry.count]).sort(), [[stateDir, '/work/state', 1], [worktree, '/work/state', 1]].sort());
+});
+test('a page that fails after writing leaves docs/screenshots and the manifest byte-for-byte', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-atomic-'));
+  try {
+    write(path.join(dir, 'docs/screenshots/manifest.json'), '{"shots":[],"screenshots":[]}\n');
+    write(path.join(dir, 'docs/screenshots/old.png'), 'old-png');
+    /** @param {any} entry @param {string} staging */
+    const capture = async (entry, staging) => {
+      fs.writeFileSync(path.join(staging, `${entry.slug}.png`), 'new-png');
+      return { record: null, problems: entry.slug === 'two' ? ['marker missing'] : [], slug: entry.slug };
+    };
+    const result = await publishCaptures({ root: dir, out: 'docs/screenshots', manifest: 'docs/screenshots/manifest.json', entries: [{ slug: 'one' }, { slug: 'two' }], manifestFor: () => ({ shots: [] }), capture });
+    assert.equal(result.ok, false);
+    assert.equal(fs.readFileSync(path.join(dir, 'docs/screenshots/old.png'), 'utf8'), 'old-png');
+    assert.equal(fs.readFileSync(path.join(dir, 'docs/screenshots/manifest.json'), 'utf8'), '{"shots":[],"screenshots":[]}\n');
+    assert.ok(!fs.existsSync(path.join(dir, 'docs/screenshots/one.png')));
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'docs')), ['screenshots']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('diagnostics waits for the Reply suggestions row; an empty list times out', async () => {
+  const diagnostics = /** @type {any} */ (CAPTURE_PLAN.find((entry) => entry.slug === 'diagnostics'));
+  assert.ok(diagnostics?.visible?.includes('Reply suggestions'));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<ul><li>Reply suggestions</li></ul>');
+    assert.equal(await waitForReady(page, diagnostics, 5_000), 'Reply suggestions');
+    await page.setContent('<p>No diagnostic providers are registered.</p>');
+    await assert.rejects(waitForReady(page, diagnostics, 250), /Timeout/i);
+  } finally { await browser.close(); }
 });

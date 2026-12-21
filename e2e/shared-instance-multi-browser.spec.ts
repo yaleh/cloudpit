@@ -1048,6 +1048,10 @@ test('single-user settings show the full tab list and no role notice', async ({ 
         HOST: '127.0.0.1',
         SERVER_PORT: String(serverPort),
         JWT_SECRET: 'single-user-e2e-jwt-secret',
+        // This arm is the escape hatch: pin it explicitly instead of relying on the UNSET
+        // default, which ADR-008 §1 flips to multi-user. The fixture below registers through
+        // the legacy route, which a multi-user child does not mount.
+        SHARED_INSTANCE: '0',
       }),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
