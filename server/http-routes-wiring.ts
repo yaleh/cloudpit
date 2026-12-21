@@ -148,7 +148,7 @@ app.use('/api', validateApiKey);
 // router never sees.
 app.use('/api/auth', createAuthRequestLogger());
 
-// Authentication routes (public)
+// Authentication routes (public). Multi-user mounts only /status (ADR-008 §5 escape hatch).
 app.use('/api/auth', authRoutes);
 
 // The shared-instance gate is opt-in; a single-user install mounts nothing here.

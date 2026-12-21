@@ -503,11 +503,20 @@ decides re-exposure.
   is read-only and does **not** automatically rehash a bcrypt row — whether and when to upgrade is
   an explicit decision left to a later step. Switching a live bcrypt database to
   `SHARED_INSTANCE=1` therefore no longer locks the original Owner out.
-- **Legacy JWT disposition.** A legacy JWT is not a multi-user credential: in multi-user mode the
-  protected `/api` surfaces resolve only the `cp_shared_session` cookie or a CLI/MCP bearer token.
-  `/api/auth/*` keeps its public status/register/login routes only for the `SHARED_INSTANCE=0`
-  escape hatch. The flip either keeps them escape-hatch-only or retires them after the escape
-  window; either way they must never mint a credential the multi-user gate accepts.
+- **Legacy JWT disposition (escape hatch only).** A legacy JWT is not a multi-user credential: in
+  multi-user mode the protected `/api` surfaces resolve only the `cp_shared_session` cookie or a
+  CLI/MCP bearer token, and the WebSocket upgrade resolves that same shared Principal (the legacy
+  JWT resolves none). The legacy router is **mount-conditional** at composition time
+  (`server/modules/auth/auth.module.ts` → `createAuthRouter({ mountLegacyCredentialRoutes })`):
+  with `SHARED_INSTANCE=1` only `GET /api/auth/status` is registered — the credential-free reading —
+  and `register`/`login`/`refresh`/`user`/`logout`/`password` are **not mounted at all**, so they
+  answer 404 (the shared gate's public `/api/auth` handover finds no handler). There is no public
+  "first account becomes Owner" route; the Owner is provisioned out of band (ADR-008 §4), and
+  `/api/auth/register` stays 404 before and after provisioning. `SHARED_INSTANCE=0` keeps today's
+  routes byte-for-byte. The server test suite pins the escape hatch explicitly
+  (`scripts/server-suite.sh` exports `SHARED_INSTANCE=0`) so the single-user corpus does not depend
+  on which side of the default flip the tree is on; multi-user test files set `SHARED_INSTANCE=1`
+  at their own top.
 
 ## Explicit non-goals
 
@@ -526,6 +535,9 @@ npx playwright test e2e/shared-instance-multi-browser.spec.ts
 
 # The single-user escape-hatch regression (SHARED_INSTANCE=0 / unset until the flip lands).
 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts
+
+# AC-560: the legacy JWT router is mount-conditional (multi-user 404 vs SHARED_INSTANCE=0 200).
+npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts
 
 # The entry audit and its negative controls.
 node scripts/shared-instance/security-audit.mjs --check --write-doc docs/security/shared-instance-audit.md
