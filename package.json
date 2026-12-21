@@ -74,6 +74,7 @@
     "release": "./release.sh",
     "release:preflight": "node scripts/release/preflight.mjs",
     "release:rehearse": "node --test scripts/release/rehearse-release.test.mjs",
+    "release:update-local": "node scripts/release/update-local-instance.mjs",
     "version": "node scripts/docs/sync-version.mjs",
     "prepublishOnly": "npm run build",
     "postinstall": "node scripts/fix-node-pty.js",
