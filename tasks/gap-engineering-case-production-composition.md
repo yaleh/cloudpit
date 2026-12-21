@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-production-composition
 title: 把 engineering case index 接入生产组合：实例、增量 ingest 与 reconcile
-status: ready
+status: done
 labels:
   - gap
 parent: null

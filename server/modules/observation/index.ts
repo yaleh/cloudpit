@@ -205,6 +205,8 @@ export {
 // evidence refs and CURRENT source availability, and only a currently-readable, evidenced case
 // can report `verified`.
 export { createEngineeringCaseIndex } from './engineering-cases.js';
+// consumer: `server/main.ts`, which starts THE process-wide composition at boot (GOAL-073 production wiring).
+export { startEngineeringCaseComposition } from './engineering-case-composition.js';
 export { ENGINEERING_CASE_QUERY_MODES, queryEngineeringCases } from './engineering-case-query.js';
 export type {
   EngineeringCaseQuery,
