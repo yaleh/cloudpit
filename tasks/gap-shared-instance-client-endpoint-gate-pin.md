@@ -2,7 +2,7 @@
 id: gap-shared-instance-client-endpoint-gate-pin
 title: "Shared-instance: pin AC-557 census gate invariants (empty
   APP_UI/SETTINGS backlogs, deny-only backlog)"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
