@@ -2,7 +2,7 @@
 id: gap-shared-instance-default-rollback-criterion
 title: "Shared-instance: default-flip rollout criterion reads two-boot readings,
   WAL/SHM backup and build SHA"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
