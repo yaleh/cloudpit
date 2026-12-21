@@ -84,3 +84,11 @@ AC5（已满足）：在 worktree 上 `git diff develop -- scripts/docs/capture-
 ## Needs-Human
 
 AC2 不可满足：干净 develop（`b71bef384`；当前 `088329ec` 未改相关源码）的 AC-540 判据在 typecheck exit=0 后 suite exit=1（12 fails / 4 files），逐文件复跑仍红。两个确定性 develop 侧根因都不在本任务只读 Touches 内：(1) commit `0fe898358` 把 `engineering_case_search` 注册进 MCP 表却未更新 `docs/security/shared-instance-entry-inventory.json`（inventory `mcpTools=38`、源码 39，`grep engineering_case` 零命中）；(2) commit `083936c09` 给 `src/shared/api/requests.ts` 新增 `@/shared/websocketCredential` 导入，但 `scripts/asr-proxy-only-ssrf-check.test.mjs` 的 `SHIPPING_FILES` 未列 `src/shared/websocketCredential.ts`。需另立修复任务后再复跑判据；AC4 仍待 WIP 所有者 `screenshots.md 真实使用场景 [df7b92]` 提交或丢弃 WIP。
+
+## Blocker
+
+**2026-12-21T08:51:12.423Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 3/5，剩余未勾 2）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：3724cc6e-1d77-41ab-9e9a-c4ed63f39ac4
