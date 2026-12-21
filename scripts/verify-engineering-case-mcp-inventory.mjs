@@ -62,6 +62,7 @@ function checkStatic(root) {
 /** Builds the tsx probe that drives the real modules over a temp data root. */
 /** @param {string} root @returns {string} */
 function probeSource(root) {
+  /** @param {string} relative @returns {string} */
   const at = (relative) => JSON.stringify(path.join(root, relative));
   return [
     "import fs from 'node:fs';",
