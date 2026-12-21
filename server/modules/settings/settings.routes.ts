@@ -7,6 +7,7 @@ import {
   registerDshOwnerSessionRoot,
 } from '@/modules/providers/index.js';
 import { createInferenceSettingsRouter } from '@/modules/llm-gateway/index.js';
+import { readCommandReceiptRetentionDiagnostics } from '@/modules/command-receipts/index.js';
 import type { IProviderSettingsSurface } from '@/shared/interfaces.js';
 const dshSettingsRoutes = createDshSettingsRoutes({ onProfileSaved: registerDshOwnerSessionRoot });
 import type { createSettingsService } from './settings.service.js';
@@ -175,13 +176,9 @@ export function createSettingsRouter(
   router.patch('/cockpit/session-start', writeCockpitSessionStart(true));
 
   // The project-owned Codex upstream provider registry. GET reports each provider's fields and
-  // only whether its token file holds a secret (`tokenSet`); PUT is a full replacement guarded by
-  // the content hash it was based on (`expectedVersion` in the body, or `If-Match`), so a second
-  // editor's stale save is a 409 rather than a silent overwrite.
-  //
-  // The user-profile import lives at a sub-path: GET only READS the operator's `~/.codex` TOML
-  // blocks (never a secret value), and POST binds the named rows into the project file, carrying
-  // the same version proof as a save so a stale bind cannot overwrite a newer registry.
+  // only whether its token file holds a secret; PUT is a full replacement guarded by the content
+  // hash it was based on (a stale save is a 409). POST imports the operator's `~/.codex` TOML
+  // blocks (never a secret value) into the project file, carrying the same version proof.
   router.get('/codex/model-providers/import', respond(() => service.getCodexUserProviderImports()));
   router.post('/codex/model-providers/import', async (req, res, next) => {
     try {
@@ -256,5 +253,8 @@ export function createSettingsRouter(
   // DSH profile settings are service-instance-wide and share the route group's existing auth.
   router.use('/dsh', dshSettingsRoutes);
   router.use('/inference', createInferenceSettingsRouter()); // Settings → Inference (THSR-010 v2)
+  // gap-command-receipt-retention-observability: the retention sweep's operator reading — how many
+  // receipts exist, the oldest accept instant, the retention bound and the last sweep's outcome.
+  router.get('/command-receipts', respond(() => readCommandReceiptRetentionDiagnostics()));
   return router;
 }

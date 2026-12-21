@@ -62,6 +62,7 @@ function expectedOperations(path: string): readonly string[] {
   if (path.startsWith('/access-tokens') || path.startsWith('/credentials')
     || path.startsWith('/push/') || path.startsWith('/preferences')) return ['personal.'];
   if (path === '/mcp-gateway' || path === '/mcp-audit') return ['personal.'];
+  if (path === '/command-receipts') return ['metadata.read'];
   if (path === '/notification-preferences') return ['notificationPreferences.', 'metadata.read'];
   if (path.startsWith('/cockpit/')) return ['settings.manage'];
   if (path.startsWith('/codex/') || path.startsWith('/agy/') || path.startsWith('/dsh/')

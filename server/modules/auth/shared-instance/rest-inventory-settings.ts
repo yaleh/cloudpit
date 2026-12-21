@@ -42,6 +42,8 @@ export const SETTINGS_PARITY_ROWS: readonly RestInventoryRow[] = [
   ['/api/settings', 'POST', '/push/unsubscribe', 'write', 'personal.push.unsubscribe'],
   ['/api/settings', 'GET', '/mcp-gateway', 'read', 'personal.mcpGateway.read'],
   ['/api/settings', 'GET', '/mcp-audit', 'read', 'personal.mcpAudit.read'],
+  // Process-wide command-receipt retention readings (counts/timestamps, never a payload): a read.
+  ['/api/settings', 'GET', '/command-receipts', 'read', 'metadata.read'],
 
   // Provider settings: reads are metadata; writes and probes are Writer operations.
   ['/api/settings', 'GET', '/codex/model-providers/import', 'read', 'metadata.read'],
