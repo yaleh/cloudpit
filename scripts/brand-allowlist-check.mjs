@@ -264,6 +264,18 @@ export const BRAND_ALLOWLIST = [
     pattern: /CloudCLI UI/g,
     files: ['scripts/cloudpit-distribution-check.mjs', 'scripts/docs/i18n.mjs'],
   },
+  // The GitHub About description is required to end with the upstream attribution sentence,
+  // and the metadata checker's criterion feeds the OLD upstream description as a negative
+  // fixture. Both strings are attribution/negative control, not product copy, so the pair is
+  // file-scoped exactly like the distribution checker above.
+  {
+    name: 'github-about-attribution',
+    pattern: /CloudCLI/g,
+    files: [
+      'scripts/github-repo-metadata-check.mjs',
+      'scripts/github-repo-metadata-check.test.mjs',
+    ],
+  },
   // Third-party plugin repository URL and its i18n key: the upstream project is called
   // `CloudCLI-GLM-Usage`, and the key spelling is part of the locale contract.
   {
