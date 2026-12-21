@@ -1,7 +1,7 @@
 ---
 id: gap-command-receipt-retention-observability
 title: 调度 command receipt 保留期 sweep 并暴露诊断读数
-status: todo
+status: ready
 labels:
   - gap
 parent: null
