@@ -1,0 +1,89 @@
+{
+  "task": "gap-live-deploy-acceptance",
+  "generatedAt": "2026-12-21T05:50:36.862Z",
+  "url": "http://127.0.0.1:16165",
+  "root": "/data/home/yale/work/claudecodeui-worktrees/gap-live-deploy-acceptance",
+  "headSha": "65711140d78a16b24692c2b25e21deb9a9ab1b0a",
+  "health": {
+    "reachable": true,
+    "status": 200,
+    "buildSha": "65711140d78a16b24692c2b25e21deb9a9ab1b0a",
+    "builtAt": "2026-12-21T05:48:32.258Z",
+    "version": "3.3.0"
+  },
+  "clientBuildInfo": {
+    "gitSha": "65711140d78a16b24692c2b25e21deb9a9ab1b0a",
+    "builtAt": "2026-12-21T05:48:04.350Z"
+  },
+  "serverBuildInfo": {
+    "gitSha": "65711140d78a16b24692c2b25e21deb9a9ab1b0a",
+    "builtAt": "2026-12-21T05:48:32.258Z"
+  },
+  "compositionArtifact": "dist-server/server/cockpit-liaison-wiring.js",
+  "compositionSymbol": "createDurableCommandReceiptControl",
+  "capabilities": {
+    "sendRunId": "fd77edb9-6877-40fe-88f3-1aa5c5bb059e",
+    "sendDeliveryId": "948d3f33-a9cb-498e-8084-fe70aca7f3b8",
+    "receiptWritten": true,
+    "receiptState": "dispatching",
+    "runGetMiss": true,
+    "runGetCode": "RUN_NOT_FOUND",
+    "durableReceipt": {
+      "commandId": "7d20fa5a-e40f-42e2-955d-1e2b4288abb3",
+      "state": "dispatching",
+      "outcome": "pending",
+      "replayPolicy": "in-flight",
+      "deliveryId": "948d3f33-a9cb-498e-8084-fe70aca7f3b8",
+      "runId": "fd77edb9-6877-40fe-88f3-1aa5c5bb059e"
+    },
+    "sourceAvailability": {
+      "state": "available",
+      "identity": {
+        "provider": "claude",
+        "providerSessionId": "verify-live-deploy-scratch",
+        "transcriptPath": null,
+        "fileBacked": true
+      },
+      "readErrors": [],
+      "emptyIsAuthoritative": true
+    }
+  },
+  "checks": [
+    {
+      "name": "(1) /health buildSha equals the deployed HEAD",
+      "ok": true,
+      "detail": "buildSha=65711140d78a16b24692c2b25e21deb9a9ab1b0a head=65711140d78a16b24692c2b25e21deb9a9ab1b0a url=http://127.0.0.1:16165"
+    },
+    {
+      "name": "(2) client and server build-info name the same commit",
+      "ok": true,
+      "detail": "client=65711140d78a16b24692c2b25e21deb9a9ab1b0a server=65711140d78a16b24692c2b25e21deb9a9ab1b0a head=65711140d78a16b24692c2b25e21deb9a9ab1b0a"
+    },
+    {
+      "name": "(3) the running composition calls createDurableCommandReceiptControl",
+      "ok": true,
+      "detail": "dist-server/server/cockpit-liaison-wiring.js wires createDurableCommandReceiptControl"
+    },
+    {
+      "name": "(4a) session_send opens a run and names it",
+      "ok": true,
+      "detail": "runId=fd77edb9-6877-40fe-88f3-1aa5c5bb059e"
+    },
+    {
+      "name": "(4b) the accepted send wrote a durable receipt",
+      "ok": true,
+      "detail": "state=dispatching"
+    },
+    {
+      "name": "(4c) run_get reads details.durableReceipt back on a live-registry miss",
+      "ok": true,
+      "detail": "commandId=7d20fa5a-e40f-42e2-955d-1e2b4288abb3 state=dispatching outcome=pending replayPolicy=in-flight"
+    },
+    {
+      "name": "(5) a real history read carries sourceAvailability",
+      "ok": true,
+      "detail": "state=available provider=claude emptyIsAuthoritative=true"
+    }
+  ],
+  "verdict": "pass"
+}
