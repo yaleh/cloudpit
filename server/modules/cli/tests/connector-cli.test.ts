@@ -48,6 +48,9 @@ const TSX_CLI = path.join(APPLICATION_ROOT, 'node_modules', 'tsx', 'dist', 'cli.
 const SERVER_TSCONFIG = path.join(APPLICATION_ROOT, 'server', 'tsconfig.json');
 const CLI_ENTRY = path.join(APPLICATION_ROOT, 'server', 'modules', 'cli', 'cli.ts');
 const SHIM_PATH = path.join(APPLICATION_ROOT, 'scripts', 'connector.mjs');
+// The real CLI reads its client version from `package.json`; read the same file so a
+// release bump does not leave this assertion pinned to a stale literal.
+const PACKAGE_VERSION = (JSON.parse(readFileSync(path.join(APPLICATION_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
 
 const TUNNEL_TOKEN = 'tunnel-token-connector-cli-secret-1234';
 const INSTANCE_SECRET = 'instance-secret-connector-cli-5678';
@@ -804,7 +807,7 @@ if (waitFile) {
   const jsonLine = cliVersion.stdout.trim().split('\n').filter((line) => line.trim().length > 0).at(-1) ?? '';
   const parsed = JSON.parse(jsonLine) as Record<string, unknown>;
   assert.deepEqual(Object.keys(parsed), ['tag', 'sha', 'source', 'dirty', 'clientVersion', 'contract']);
-  assert.equal(parsed.clientVersion, '3.2.0');
+  assert.equal(parsed.clientVersion, PACKAGE_VERSION);
   assert.equal(parsed.contract, 'connector-api-v1.0.0');
   assert.ok(parsed.source === 'git' || parsed.source === 'package');
   assert.equal(typeof parsed.dirty, 'boolean');
