@@ -2,7 +2,7 @@
 id: gap-shared-instance-default-flip-rollout
 title: "Shared-instance: production rollout and rollback rehearsal for the
   multi-user default"
-status: ready
+status: needs-human
 labels:
   - gap
   - shared-instance
@@ -54,8 +54,19 @@ The multi-user default is rolled out with a rehearsed, evidenced rollback; an op
 
 ## Blocker
 
-**2026-12-21T14:58:08.155Z — worker 未落地（exited-not-landed）**
+**2026-12-21T15:13:40.273Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: __PERFILE__ duration_ms=282 typecheck passed=false end_ms=1797864614599 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
+- 未落地原因：step=suite: __PERFILE__ duration_ms=19559 lint passed=false end_ms=1797865623675 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=lint,static/lint]
 - run_id：wk-prod-anchor
-- session_id：79543894-77cb-4b17-a3bc-859b8e84469f
+- session_id：fca8765d-f933-4482-87d1-b606de833dcc
+
+## Needs-Human
+
+**执行 2026-12-21T15:13:41.979Z — 停派终止（失败无法归因，⛔ 不再重派）**
+
+- 阻碍原因：exited-not-landed：suite 红已归因到 1 个失败文件（static/lint）——这些红点没能被判为既存红（基线比较 / 落地未通过）⇒ 停止重派，⛔ 不再拿新会话撞同一堵墙：suite red was attributed to 1 failing file(s) (static/lint) but could not be cleared as pre-existing red in 2 consecutive rounds (bounded to at most one retry) — baseline comparison HARD RED (changed-assertion): this round's red set is not a subset of the baseline's — stopping instead of spending another worker session
+- 失败步/判词：step=suite: __PERFILE__ duration_ms=19559 lint passed=false end_ms=1797865623675 [baseline A/B: HARD RED (changed-assertion) — the task's red set is NOT a subset of the develop baseline red set: added=- changed=lint,static/lint]
+- run_id：wk-prod-anchor
+- session_id：fca8765d-f933-4482-87d1-b606de833dcc
+- suite 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-suite-gap-shared-instance-default-flip-rollout~wk-prod-anchor~1797865588235-2bd1bc.log
+- fan-in 日志：/data/home/yale/work/claudecodeui/.quay/fan-in-gap-shared-instance-default-flip-rollout-wk-prod-anchor.log
