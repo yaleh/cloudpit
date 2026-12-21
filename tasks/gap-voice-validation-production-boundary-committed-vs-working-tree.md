@@ -1,7 +1,7 @@
 ---
 id: gap-voice-validation-production-boundary-committed-vs-working-tree
 title: AC-531 判据回红：生产/媒体边界读共享检出的工作树，并发会话未提交 package.json 改动即误伤；改为已提交面为闸、未提交面具名披露
-status: todo
+status: ready
 labels:
   - gap
   - voice
