@@ -365,6 +365,10 @@ const readTools = {
     },
   },
   now: () => Date.now(),
+  // GOAL-073: `engineering_case_search` registers alongside the read table when a
+  // case index is wired, and (b) compares `tools/list` with the declaration keys.
+  // No probe calls the tool, so the source is never queried.
+  engineeringCases: { cases: { query: () => [] } },
 } as unknown as McpReadToolDeps;
 
 /** The write bag — every member present so all five tools register their REAL schemas. */

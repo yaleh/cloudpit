@@ -1,7 +1,7 @@
 ---
 id: gap-engineering-case-read-surface
 title: 为 engineering case index 提供只读 MCP 查询入口与授权分类
-status: ready
+status: done
 labels:
   - gap
 parent: null
