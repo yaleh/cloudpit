@@ -1,7 +1,7 @@
 ---
 id: gap-release-capture-pinned-worktree
 title: 发布截图在固定 SHA 的 detached worktree 中采集
-status: todo
+status: ready
 labels:
   - gap
   - P1
