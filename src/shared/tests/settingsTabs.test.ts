@@ -122,15 +122,31 @@ test('minRole "owner" is exactly the instance administration set', () => {
   );
 });
 
-test('visibleSettingsTabs answers every access mode: 17 / 11 / 17 / 6', () => {
-  assert.equal(visibleIds(SINGLE_USER).length, 17, 'single-user sees the full registry list');
+test('`requiresSharedInstance` marks exactly the shared-instance-only Users & Roles tab', () => {
+  const sharedOnly = SETTINGS_MAIN_TABS
+    .filter((tab) => tab.requiresSharedInstance === true)
+    .map((tab) => tab.id);
+  assert.deepEqual(sharedOnly, ['sharedInstanceUsers'], 'the shared-instance-only surface is a registry fact, not a second list');
+});
+
+test('visibleSettingsTabs answers every access mode: 16 / 11 / 17 / 6', () => {
+  assert.equal(
+    visibleIds(SINGLE_USER).length,
+    16,
+    'single-user sees the registry minus the shared-instance-only surfaces',
+  );
   assert.equal(visibleIds(SHARED_WRITER).length, 11, 'a shared writer sees its project + personal tabs');
   assert.equal(visibleIds(SHARED_OWNER).length, 17, 'an owner sees every tab');
   assert.equal(visibleIds(SHARED_READER).length, 6, 'a reader sees only the personal tabs');
 
-  assert.ok(visibleIds(SINGLE_USER).includes('sharedInstanceUsers'), 'single-user has no role restriction');
+  assert.ok(!visibleIds(SINGLE_USER).includes('sharedInstanceUsers'), 'single-user must not get the Owner account surface');
   assert.ok(!visibleIds(SHARED_WRITER).includes('sharedInstanceUsers'));
-  assert.ok(visibleIds(SHARED_OWNER).includes('sharedInstanceUsers'));
+  assert.ok(visibleIds(SHARED_OWNER).includes('sharedInstanceUsers'), 'an Owner still manages accounts from Users & Roles');
+  assert.deepEqual(
+    visibleIds(SINGLE_USER),
+    SETTINGS_MAIN_TABS.filter((tab) => !tab.requiresSharedInstance).map((tab) => tab.id),
+    'single-user is the registry minus exactly the shared-instance-only set',
+  );
   assert.deepEqual(
     [...visibleIds(SHARED_READER)].sort(),
     ['about', 'account', 'api', 'appearance', 'notifications', 'thisDevice'],
