@@ -2,7 +2,7 @@
 id: gap-shared-instance-default-rollback-criterion
 title: "Shared-instance: default-flip rollout criterion reads two-boot readings,
   WAL/SHM backup and build SHA"
-status: ready
+status: needs-human
 labels:
   - gap
   - shared-instance
@@ -50,15 +50,17 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 
 ## Blocker
 
-**2026-12-21T10:47:59.076Z — worker 未落地（exited-not-landed，suite 红）**
+**2026-12-21T11:00:37.021Z — worker 未落地（exited-not-landed）**
 
-- 未落地原因：step=suite: not ok - server/modules/auth/tests/shared-instance-default-rollback.test.ts:   AssertionError [ERR_ASSERTION]: human-supplied production rollout evidence absent: docs/evidence/shared-instance-default-migration/rollout-exercise.json has productionRollout: null; the maintenance-window record (backup, build, restart, Owner/Writer/Reader, WebSocket, MCP, OAuth consent, Settings)
+- 未落地原因：AC 未全勾（checked 2/3，剩余未勾 1）——续做只需验证并勾选 AC
 - run_id：wk-prod-anchor
-- session_id：3bf65505-7049-4e73-bdca-ea7b21f437d0
-- 后续（2026-12-21 第二轮）：该 suite 红已由「suite 车道报告 not-evaluated / 裸判据 fail-closed」的区分修掉；剩余红只剩 AC3 本身。
+- session_id：27b24b15-3af6-44d2-92e3-6217e5048962
 
-**2026-12-21 — 阻塞：生产 rollout 证据（AC3）只能由人写入**
+## Needs-Human
 
-- 缺失对象：`docs/evidence/shared-instance-default-migration/rollout-exercise.json` 的 `productionRollout`（人工维护窗：backup、build、restart、Owner/Writer/Reader + WebSocket + MCP + OAuth consent + Settings 读数）。
-- 本任务的机械部分（AC1/AC2）已真实走通；AC3 不是执行者可代写的：裸判据按设计 exit 1，suite 车道报告 `not-evaluated (待外部)`。
-- 解除条件：人写入并提交该记录后，裸判据转绿、勾 AC3，本任务方可 done。
+**执行 2026-12-21T11:00:38.523Z — 连续修满重试上限仍不合格（标 needs-human）**
+
+- 阻碍原因：worker-driver 连续 3 次 exited-not-landed 未落地（重试上限）
+- 失败步/判词：AC 未全勾（checked 2/3，剩余未勾 1）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：27b24b15-3af6-44d2-92e3-6217e5048962

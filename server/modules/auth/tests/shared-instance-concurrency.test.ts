@@ -316,7 +316,9 @@ test('AC4 — a Reader\'s concurrent REST and MCP writes are refused with no sid
 
 test('AC6 — single-user mode applies without a ledger row and is stable across reruns', async () => {
   const before = ledgerRowCount();
-  process.env.SHARED_INSTANCE = '';
+  // `0` is the explicit one-release escape hatch; blank/unset now resolve to the
+  // multi-user default (ADR-008), so single-user must be named.
+  process.env.SHARED_INSTANCE = '0';
   try {
     for (let run = 0; run < 2; run += 1) {
       let applied = 0;

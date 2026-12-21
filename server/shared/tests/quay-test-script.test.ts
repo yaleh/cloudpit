@@ -564,9 +564,43 @@ test('rerun dispatcher: static/<stage> reruns the static stages, never a positio
 test('rerun dispatcher: a real test file still goes to a positional server/client run', () => {
   const { worktree, mark } = writeRerunStubTree();
   try {
+    // The file must EXIST in the worktree: a named file that is absent is skipped (see the
+    // baseline-new-file test below), so pinning the routing needs a present file.
+    mkdirSync(path.join(worktree, 'server/shared/tests'), { recursive: true });
+    writeFileSync(path.join(worktree, 'server/shared/tests/some.test.ts'), '// stub\n');
     const r = runRerun(worktree, mark, ['server/shared/tests/some.test.ts']);
     assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
     assert.equal(readFileSync(mark, 'utf8'), `stop=unset\nargs=--root ${worktree} server/shared/tests/some.test.ts\n`);
+  } finally {
+    rmSync(worktree, { recursive: true, force: true });
+  }
+});
+
+test('rerun dispatcher: a named test file absent from the worktree is skipped, not failed (baseline new-file shape)', () => {
+  // The develop baseline A/B is handed the task's NEW failing test file; it does not exist on
+  // the baseline tree. Dispatching it made test.sh abort `test file not found` (exit 2), the
+  // whole baseline rerun read no-failure-signature-lines, and the driver wrote the develop set
+  // as not-evaluated. A file absent here cannot have failed here — skip it (exit 0) so the
+  // baseline evaluates cleanly and the task-side red is attributed as a must-fix.
+  const { worktree, mark } = writeRerunStubTree();
+  try {
+    const r = runRerun(worktree, mark, ['server/modules/auth/tests/brand-new.test.ts']);
+    assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+    assert.match(r.stderr, /not present in worktree — skipped/, `stderr:\n${r.stderr}`);
+    assert.equal(existsSync(mark), false, 'a skipped file must not invoke any runner');
+  } finally {
+    rmSync(worktree, { recursive: true, force: true });
+  }
+});
+
+test('rerun dispatcher: a missing file is skipped while the surviving present file still runs', () => {
+  const { worktree, mark } = writeRerunStubTree();
+  try {
+    mkdirSync(path.join(worktree, 'server/shared/tests'), { recursive: true });
+    writeFileSync(path.join(worktree, 'server/shared/tests/present.test.ts'), '// stub\n');
+    const r = runRerun(worktree, mark, ['server/modules/auth/tests/brand-new.test.ts', 'server/shared/tests/present.test.ts']);
+    assert.equal(r.status, 0, `stderr:\n${r.stderr}`);
+    assert.equal(readFileSync(mark, 'utf8'), `stop=unset\nargs=--root ${worktree} server/shared/tests/present.test.ts\n`, 'only the present file must reach a runner');
   } finally {
     rmSync(worktree, { recursive: true, force: true });
   }

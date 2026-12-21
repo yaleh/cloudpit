@@ -61,7 +61,7 @@ integrations.
 
 ![The Files view: the side tab strip and the project tree](../screenshots/workspace-tabs.png)
 
-![The same tab strip on a phone, scrollable](../screenshots/mobile-tabs.png)
+![The Files view on a phone, with the active-view header and bottom view picker](../screenshots/mobile-tabs.png)
 
 ## 常见问题（Common questions）
 

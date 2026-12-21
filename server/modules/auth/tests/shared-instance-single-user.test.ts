@@ -173,7 +173,7 @@ test('AC1: the resolver pins the explicit vocabulary and never reads ambient pro
   for (const value of ['0', 'false']) {
     assert.deepEqual(
       resolveSharedInstanceMode({ SHARED_INSTANCE: value }),
-      { enabled: false, source: 'default' },
+      { enabled: false, source: 'env' },
       `SHARED_INSTANCE=${JSON.stringify(value)} must resolve disabled`,
     );
   }
@@ -194,7 +194,7 @@ test('AC1: the resolver pins the explicit vocabulary and never reads ambient pro
   try {
     assert.deepEqual(
       resolveSharedInstanceMode({ SHARED_INSTANCE: '0' }),
-      { enabled: false, source: 'default' },
+      { enabled: false, source: 'env' },
       'an unset ambient SHARED_INSTANCE must not leak into an explicit record',
     );
   } finally {
@@ -210,6 +210,14 @@ test('AC3/AC4: an explicit SHARED_INSTANCE=0 keeps the shipped single-user auth,
   const status = await call('status', '/api/auth/status');
   assert.equal(status.status, 200);
   assert.deepEqual(status.body, { needsSetup: true, isAuthenticated: false });
+
+  // AC3/AC-560: the shared-instance surface is NOT mounted in the escape hatch. The
+  // POST login is the reliable mount reading (a GET can be absorbed by an SPA layer in
+  // a real server); here both are plain 404s.
+  const sharedLogin = await call('shared-login-404', '/api/shared-instance/login', json('POST', { username: USERNAME, password: PASSWORD }));
+  assert.equal(sharedLogin.status, 404, 'single-user mode must not mount the shared login');
+  const sharedSession = await call('shared-session-404', '/api/shared-instance/session');
+  assert.equal(sharedSession.status, 404, 'single-user mode must not mount the shared session');
 
   const firstRegister = await call('register-first', '/api/auth/register', json('POST', { username: USERNAME, password: PASSWORD }));
   assert.equal(firstRegister.status, 200);
@@ -280,7 +288,7 @@ test('AC3/AC4: an explicit SHARED_INSTANCE=0 keeps the shipped single-user auth,
 test('AC5: the convenience reader follows process.env with no sticky module state', () => {
   process.env.SHARED_INSTANCE = '0';
   assert.equal(isSharedInstanceEnabled(), false);
-  assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'default' });
+  assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'env' });
 
   process.env.SHARED_INSTANCE = '1';
   try {
@@ -293,5 +301,5 @@ test('AC5: the convenience reader follows process.env with no sticky module stat
   // Flipping back to the explicit '0' must flip a FRESH call back; nothing is
   // cached, and no cleanup leaves the variable unset.
   assert.equal(isSharedInstanceEnabled(), false);
-  assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'default' });
+  assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'env' });
 });

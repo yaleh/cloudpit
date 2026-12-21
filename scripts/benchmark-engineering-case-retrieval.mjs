@@ -10,7 +10,7 @@
  * public read surface (`index.query`). Nothing here re-implements the index or the query: this
  * file only measures it.
  *
- * WHAT IS REPORTED (per scenario and aggregated)
+ * WHAT IS REPORTED (per retrieval CLASS and aggregated)
  *   · recall@k             mean over queries of |expected sources in the top-k| / |expected|
  *   · sourceCorrectness    share of returned hits whose every sourceRef is a fixture source with
  *                          a complete availability reading — proves results link to real sources
@@ -18,12 +18,21 @@
  *   · duplicateRate        share of returned hits that repeat a caseKey inside one query
  *   · incrementalIngestCost counted reads on an incremental rebuild after one source changed
  *                          (considered / skipped / reingested / ingested / duplicates / readErrors)
+ *   · cjkCharacters        Han characters in the committed fixture (a CJK retrieval claim needs
+ *                          non-zero coverage; `requiresCjk: true` makes zero a red run)
+ *
+ * CLASSES, NOT ONE AGGREGATE: a scenario is either GATED (its recall must clear the floor) or
+ * DIAGNOSTIC (`gating: false`) — a class whose measured recall is the reading itself, e.g. the
+ * synonym/paraphrase gap an alias or embedding follow-up would have to close. `recallByClass`
+ * and `weakestRecallClass` name which class loses recall instead of hiding it in a mean.
  *
  * HARD INVARIANTS (a broken run is red, never a quiet zero):
  *   · no returned hit may say `verified` while one of its sources is currently unavailable;
  *   · every returned hit's sources must be fixture sources with complete availability;
  *   · each query is answered twice and must be byte-identical (stable ordering);
- *   · recall@k must stay above the measured floor and the fixture must not be vacuous.
+ *   · every GATED class and the gated aggregate must clear the measured floor; at least one
+ *     class must be gated, and the fixture must not be vacuous.
+
  *
  * The report is deterministic: it carries the fixture's SHA-256 and every source fingerprint,
  * contains no timestamp, temporary path or measured wall-clock, and is reproducible from the
@@ -59,8 +68,8 @@ const EXPECTED_SCENARIOS = 3;
  * @typedef {{ kind: string, ref: string, fingerprint?: string }} SourceRef
  * @typedef {{ source: SourceRef, kind: string, title: string, revision: string, observedAt: number, availability?: string, readErrors?: Array<{ source: string, message: string }>, summary: Record<string, unknown>, evidenceRefs?: SourceRef[] }} FixtureSource
  * @typedef {{ id: string, k?: number, query: Record<string, unknown>, expectedSources: string[] }} FixtureQuery
- * @typedef {{ scenario: string, queries: FixtureQuery[] }} FixtureScenario
- * @typedef {{ version: number, fixture: string, note: string, observedAt: number, sources: FixtureSource[], scenarios: FixtureScenario[], incrementalChanges: Record<string, { source: string }> }} Fixture
+ * @typedef {{ scenario: string, gating?: boolean, queries: FixtureQuery[] }} FixtureScenario
+ * @typedef {{ version: number, fixture: string, note: string, observedAt: number, requiresCjk?: boolean, sources: FixtureSource[], scenarios: FixtureScenario[], incrementalChanges: Record<string, { source: string }> }} Fixture
  * @typedef {{ kind: string, ref: string, address: string, availability: string }} SourceReading
  * @typedef {{ caseKey: string, state: string, verification: string, sourceRefs: SourceRef[], evidenceRefs: SourceRef[], sourceAvailability: SourceReading[] }} Hit
  * @typedef {{ considered: number, ingested: number, duplicates: number, skipped: number, readErrors: number, caseCount: number }} IngestSummary
@@ -77,6 +86,7 @@ function addressOf(ref) {
 function parseArgs(argv) {
   let fixture = DEFAULT_FIXTURE;
   let json = false;
+  let task = 'gap-engineering-case-query-benchmark';
   /** @type {string | null} */
   let out = null;
   for (let index = 0; index < argv.length; index += 1) {
@@ -88,19 +98,31 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg === '--json') {
       json = true;
+    } else if (arg === '--task') {
+      const value = argv[index + 1];
+      if (value === undefined) throw new Error('--task needs a task id');
+      task = value;
+      index += 1;
     } else if (arg === '--out') {
       const value = argv[index + 1];
       if (value === undefined) throw new Error('--out needs a path');
       out = value;
       index += 1;
     } else if (arg === '--help' || arg === '-h') {
-      process.stdout.write('usage: node scripts/benchmark-engineering-case-retrieval.mjs --fixture <path> [--json] [--out <path>]\n');
+      process.stdout.write('usage: node scripts/benchmark-engineering-case-retrieval.mjs --fixture <path> [--json] [--out <path>] [--task <id>]\n');
       process.exit(0);
     } else {
       throw new Error(`unknown argument: ${arg}`);
     }
   }
-  return { fixture, json, out };
+  return { fixture, json, out, task };
+}
+
+/** @param {string} text */
+function countCjkCharacters(text) {
+  let count = 0;
+  for (const character of text) if (/\p{Script=Han}/u.test(character)) count += 1;
+  return count;
 }
 
 /** @param {Fixture} fixture */
@@ -109,11 +131,15 @@ function validateFixture(fixture) {
   if (fixture.version !== 1) throw new Error(`unsupported fixture version: ${String(fixture.version)}`);
   if (!Array.isArray(fixture.sources) || fixture.sources.length < MIN_SOURCES) throw new Error(`the fixture must hold at least ${MIN_SOURCES} sources`);
   if (!Array.isArray(fixture.scenarios) || fixture.scenarios.length !== EXPECTED_SCENARIOS) throw new Error(`the fixture must declare exactly ${EXPECTED_SCENARIOS} scenarios`);
+  if (fixture.requiresCjk !== undefined && typeof fixture.requiresCjk !== 'boolean') throw new Error('`requiresCjk` must be a boolean when declared');
   const addresses = new Set(fixture.sources.map((source) => addressOf(source.source)));
   if (addresses.size !== fixture.sources.length) throw new Error('every fixture source must have a distinct address');
   let queries = 0;
+  let gated = 0;
   for (const scenario of fixture.scenarios) {
-    if (!Array.isArray(scenario.queries) || scenario.queries.length === 0) throw new Error(`scenario ${scenario.scenario} declares no queries`);
+    if (Array.isArray(scenario.queries) === false || scenario.queries.length === 0) throw new Error(`scenario ${scenario.scenario} declares no queries`);
+    if (scenario.gating !== undefined && typeof scenario.gating !== 'boolean') throw new Error(`scenario ${scenario.scenario} \`gating\` must be a boolean when declared`);
+    if (scenario.gating !== false) gated += 1;
     for (const query of scenario.queries) {
       queries += 1;
       if (query.expectedSources.length === 0) throw new Error(`query ${query.id} declares no expected sources`);
@@ -124,7 +150,8 @@ function validateFixture(fixture) {
     if (fixture.incrementalChanges[scenario.scenario] === undefined) throw new Error(`scenario ${scenario.scenario} has no incremental change`);
   }
   if (queries < MIN_QUERIES) throw new Error(`the fixture must declare at least ${MIN_QUERIES} queries`);
-  return { addresses, queries };
+  if (gated === 0) throw new Error('at least one scenario must be gated (`gating` absent or true); a fixture of diagnostics alone can never be green');
+  return { addresses, queries, gated };
 }
 
 /** @param {string[]} expected @param {Iterable<string>} found */
@@ -232,6 +259,10 @@ async function main() {
   const bytes = fs.readFileSync(fixturePath);
   const fixture = /** @type {Fixture} */ (JSON.parse(bytes.toString('utf8')));
   const { addresses, queries: queryCount } = validateFixture(fixture);
+  const cjkCharacters = countCjkCharacters(bytes.toString('utf8'));
+  if (fixture.requiresCjk === true && cjkCharacters === 0) {
+    throw new Error('the fixture declares `requiresCjk` but carries zero Han characters — a CJK retrieval reading would be vacuous');
+  }
 
   const { createEngineeringCaseIndex } = await loadIndexModule();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'engcase-benchmark-'));
@@ -260,16 +291,18 @@ async function main() {
       /** @type {QueryReading[]} */
       const readings = scenario.queries.map((query) => measureQuery(index, query, addresses));
       readingsAll = readingsAll.concat(readings);
+      const gating = scenario.gating !== false;
       // Re-measure the derived invariants from the readings (they are the report's own numbers).
       hitsTotal += readings.reduce((sum, reading) => sum + reading.hits, 0);
       sourceCorrectTotal += readings.reduce((sum, reading) => sum + reading.sourceCorrect, 0);
       staleTotal += readings.reduce((sum, reading) => sum + reading.stale, 0);
       duplicateTotal += readings.reduce((sum, reading) => sum + reading.duplicate, 0);
       verifiedFromUnavailableTotal += readings.reduce((sum, reading) => sum + reading.verifiedFromUnavailable, 0);
-      recallSamples.push(...readings.map((reading) => reading.recall));
+      if (gating) recallSamples.push(...readings.map((reading) => reading.recall));
       const cost = measureIncremental(createEngineeringCaseIndex, fixture, scenario, path.join(directory, `incremental-${position}`));
       return {
         scenario: scenario.scenario,
+        gating,
         queries: readings.length,
         recallAtK: mean(readings.map((reading) => reading.recall)),
         sourceCorrectness: readings.reduce((sum, reading) => sum + reading.sourceCorrect, 0) / Math.max(1, readings.reduce((sum, reading) => sum + reading.hits, 0)),
@@ -281,8 +314,14 @@ async function main() {
       };
     });
 
+    const recallByClass = Object.fromEntries(scenarios.map((scenario) => [scenario.scenario, scenario.recallAtK]));
+    const weakest = [...scenarios].sort((left, right) => left.recallAtK - right.recallAtK || left.scenario.localeCompare(right.scenario))[0];
     const metrics = {
       recallAtK: mean(recallSamples),
+      recallByClass,
+      weakestRecallClass: { class: weakest.scenario, recall: weakest.recallAtK, gating: weakest.gating },
+      gatedClasses: scenarios.filter((scenario) => scenario.gating).map((scenario) => scenario.scenario),
+      diagnosticClasses: scenarios.filter((scenario) => !scenario.gating).map((scenario) => scenario.scenario),
       sourceCorrectness: sourceCorrectTotal / Math.max(1, hitsTotal),
       staleResultRate: staleTotal / Math.max(1, hitsTotal),
       duplicateRate: duplicateTotal / Math.max(1, hitsTotal),
@@ -296,13 +335,22 @@ async function main() {
     if (metrics.verifiedFromUnavailableSources > 0) throw new Error(`${metrics.verifiedFromUnavailableSources} verified hit(s) rest on an unavailable source`);
     if (metrics.sourceCorrectness !== 1) throw new Error(`source correctness is ${metrics.sourceCorrectness}, expected every hit to link to a fixture source`);
     if (!metrics.stableOrdering) throw new Error('query ordering is not stable across two identical calls');
-    if (metrics.recallAtK < RECALL_FLOOR) throw new Error(`recall@k ${metrics.recallAtK.toFixed(3)} is below the ${RECALL_FLOOR} floor`);
+    for (const scenario of scenarios) {
+      if (scenario.gating && scenario.recallAtK < RECALL_FLOOR) {
+        throw new Error(`gated class ${scenario.scenario} recall@k ${scenario.recallAtK.toFixed(3)} is below the ${RECALL_FLOOR} floor (weakest class: ${weakest.scenario})`);
+      }
+    }
+    if (metrics.recallAtK < RECALL_FLOOR) throw new Error(`gated recall@k ${metrics.recallAtK.toFixed(3)} is below the ${RECALL_FLOOR} floor`);
 
     const report = {
       version: 1,
-      task: 'gap-engineering-case-query-benchmark',
-      fixture: { ...provenance, sources: fixture.sources.length, scenarios: scenarios.length, queries: queryCount },
-      recallDefinition: 'mean over queries of |expected sources in the top-k| / |expected sources|; k is per query',
+      task: options.task,
+      fixture: {
+        ...provenance, sources: fixture.sources.length, scenarios: scenarios.length, queries: queryCount,
+        cjkCharacters, requiresCjk: fixture.requiresCjk === true,
+      },
+      recallDefinition: 'mean over queries of |expected sources in the top-k| / |expected sources|; k is per query; gated recall@k means only `gating` classes whose recall must clear the floor',
+      classSemantics: 'gating:true classes must clear the recall floor; gating:false classes are diagnostic readings (e.g. the paraphrase/synonym gap) and are named in metrics.weakestRecallClass, never averaged away',
       ingest: {
         considered: ingest.considered, ingested: ingest.ingested, duplicates: ingest.duplicates,
         skipped: ingest.skipped, readErrors: ingest.readErrors, caseCount: ingest.caseCount,
@@ -317,11 +365,11 @@ async function main() {
     if (options.json) {
       process.stdout.write(text);
     } else {
-      process.stdout.write(`engineering case retrieval: ${fixture.sources.length} sources, ${queryCount} queries, ${scenarios.length} scenarios\n`);
+      process.stdout.write(`engineering case retrieval: ${fixture.sources.length} sources (${cjkCharacters} Han characters), ${queryCount} queries, ${scenarios.length} classes\n`);
       for (const scenario of scenarios) {
-        process.stdout.write(`  ${scenario.scenario}: recall@k=${scenario.recallAtK.toFixed(3)} sourceCorrectness=${scenario.sourceCorrectness.toFixed(3)} stale=${scenario.staleResultRate.toFixed(3)} duplicate=${scenario.duplicateRate.toFixed(3)} reingested=${scenario.incrementalIngestCost.reingested}/${scenario.incrementalIngestCost.considered}\n`);
+        process.stdout.write(`  ${scenario.scenario}${scenario.gating ? '' : ' (diagnostic)'}: recall@k=${scenario.recallAtK.toFixed(3)} sourceCorrectness=${scenario.sourceCorrectness.toFixed(3)} stale=${scenario.staleResultRate.toFixed(3)} duplicate=${scenario.duplicateRate.toFixed(3)} reingested=${scenario.incrementalIngestCost.reingested}/${scenario.incrementalIngestCost.considered}\n`);
       }
-      process.stdout.write(`  overall: recall@k=${metrics.recallAtK.toFixed(3)} sourceCorrectness=${metrics.sourceCorrectness.toFixed(3)} stale=${metrics.staleResultRate.toFixed(3)} duplicate=${metrics.duplicateRate.toFixed(3)}\n`);
+      process.stdout.write(`  gated recall@k=${metrics.recallAtK.toFixed(3)} weakest class=${metrics.weakestRecallClass.class} (${metrics.weakestRecallClass.recall.toFixed(3)}${metrics.weakestRecallClass.gating ? ', gated' : ', diagnostic'}); sourceCorrectness=${metrics.sourceCorrectness.toFixed(3)} stale=${metrics.staleResultRate.toFixed(3)} duplicate=${metrics.duplicateRate.toFixed(3)}\n`);
     }
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });

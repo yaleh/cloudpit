@@ -1,15 +1,15 @@
 # Shared Instance: multi-user mode
 
-Cloudpit is moving to a **shared multi-user workspace** as its default (ADR-008): one SQLite file,
+Cloudpit is a **shared multi-user workspace** by default (ADR-008): one SQLite file,
 three local roles — Reader, Writer and Owner — behind one server-side authorization gate. Projects,
 sessions, historical transcripts and live output are **shared**; there is no per-user project or
 session visibility ACL, and no project ACL, workspace, tenant partition or Pitlane is part of the
 mode. Only personal state (tokens, credentials, drafts, preferences, notifications) is isolated per
 account.
 
-> **Decision vs running code.** This page states the decision recorded in ADR-008. Until the
-> default-flip task in GOAL-070 lands, the running code still resolves an unset `SHARED_INSTANCE`
-> to single-user; the table below keeps both readings separate on purpose.
+> **Decision and running code agree.** This page states the decision recorded in ADR-008, and the
+> shipped `mode.ts` implements it: an unset `SHARED_INSTANCE` boots multi-user. Single-user is only
+> the explicit `SHARED_INSTANCE=0` escape hatch.
 
 - Enablement and operating steps: [Shared Instance operations](../operations/shared-instance.md)
 - The independent entry audit and its negative controls:
@@ -19,20 +19,19 @@ account.
 
 ## Enablement
 
-| `SHARED_INSTANCE` | Mode (ADR-008 decision) | Running code today |
-| --- | --- | --- |
-| unset, empty, anything else | **multi-user (default)** | single-user |
-| `1` or `true` (trimmed, case-insensitive) | multi-user | shared instance |
-| `0` or `false` (trimmed, case-insensitive) | single-user escape hatch, at least one release | single-user |
+| `SHARED_INSTANCE` | Mode |
+| --- | --- |
+| unset, empty, anything else | **multi-user (default)** |
+| `1` or `true` (trimmed, case-insensitive) | multi-user |
+| `0` or `false` (trimmed, case-insensitive) | single-user escape hatch, at least one release |
 
 The switch is read by `isSharedInstanceEnabled()` in
 `server/modules/auth/shared-instance/mode.ts` on every call, so it must be set on the **server
-process**. It is not a UI toggle and it cannot be turned on per request.
+process**. It is not a UI toggle and it cannot be turned off per request.
 
 **Session secret.** Multi-user cookies and browser-session tickets are signed with an HMAC key
-that must come from an explicit `SHARED_INSTANCE_SESSION_SECRET`. The decision removes the legacy
-`JWT_SECRET` fallback: an unset secret is a startup error in multi-user mode, not a silent reuse of
-the JWT key. (The running code still falls back today; the flip task changes it.)
+that must come from an explicit `SHARED_INSTANCE_SESSION_SECRET`. There is no legacy `JWT_SECRET`
+fallback: an unset secret is a startup error in multi-user mode, not a silent reuse of the JWT key.
 
 When the mode is off, `mountSharedInstanceRestGate` mounts nothing
 (`server/modules/auth/shared-instance-rest-wiring.ts`) and the existing JWT middleware, login flow,
@@ -283,8 +282,8 @@ Semantics:
   working until that password is explicitly changed.
 - **Rollback and backup.** Back up `auth.db` and its `-wal`/`-shm` siblings before a reset: a reset
   is irreversible and the plaintext cannot be recovered from the hash. Rolling back to single-user
-  (`SHARED_INSTANCE` unset) leaves the added columns and the audit table in place; the single-user
-  path ignores them.
+  (an explicit `SHARED_INSTANCE=0`) leaves the added columns and the audit table in place; the
+  single-user path ignores them.
 
 ## Isolated headless MCP browser handoff
 
@@ -503,11 +502,19 @@ decides re-exposure.
   is read-only and does **not** automatically rehash a bcrypt row — whether and when to upgrade is
   an explicit decision left to a later step. Switching a live bcrypt database to
   `SHARED_INSTANCE=1` therefore no longer locks the original Owner out.
-- **Legacy JWT disposition.** A legacy JWT is not a multi-user credential: in multi-user mode the
-  protected `/api` surfaces resolve only the `cp_shared_session` cookie or a CLI/MCP bearer token.
-  `/api/auth/*` keeps its public status/register/login routes only for the `SHARED_INSTANCE=0`
-  escape hatch. The flip either keeps them escape-hatch-only or retires them after the escape
-  window; either way they must never mint a credential the multi-user gate accepts.
+- **Legacy JWT disposition (escape hatch only).** A legacy JWT is not a multi-user credential: in
+  multi-user mode the protected `/api` surfaces resolve only the `cp_shared_session` cookie or a
+  CLI/MCP bearer token, and the WebSocket upgrade resolves that same shared Principal (the legacy
+  JWT resolves none). The legacy router is **mount-conditional** at composition time
+  (`server/modules/auth/auth.module.ts` → `createAuthRouter({ mountLegacyCredentialRoutes })`):
+  with `SHARED_INSTANCE=1` only `GET /api/auth/status` is registered — the credential-free reading —
+  and `register`/`login`/`refresh`/`user`/`logout`/`password` are **not mounted at all**, so they
+  answer 404 (the shared gate's public `/api/auth` handover finds no handler). There is no public
+  "first account becomes Owner" route; the Owner is provisioned out of band (ADR-008 §4), and
+  `/api/auth/register` stays 404 before and after provisioning. `SHARED_INSTANCE=0` keeps today's
+  routes byte-for-byte. Both server-suite entrypoints (`scripts/server-suite.sh` and the fan-in
+  harness `scripts/test.sh`) export `SHARED_INSTANCE=0`, so the single-user corpus does not depend on
+  the unset default; multi-user test files set `SHARED_INSTANCE=1` at their own top.
 
 ## Explicit non-goals
 
@@ -524,8 +531,14 @@ node scripts/shared-instance/final-acceptance.mjs
 # The three-browser Shared Instance acceptance on its own.
 npx playwright test e2e/shared-instance-multi-browser.spec.ts
 
-# The single-user escape-hatch regression (SHARED_INSTANCE=0 / unset until the flip lands).
+# The single-user escape-hatch regression (explicit SHARED_INSTANCE=0).
 npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts
+
+# The multi-user DEFAULT criterion (deleted SHARED_INSTANCE boots multi-user).
+npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-multiuser-default.test.ts
+
+# AC-560: the legacy JWT router is mount-conditional (multi-user 404 vs SHARED_INSTANCE=0 200).
+npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts
 
 # The entry audit and its negative controls.
 node scripts/shared-instance/security-audit.mjs --check --write-doc docs/security/shared-instance-audit.md

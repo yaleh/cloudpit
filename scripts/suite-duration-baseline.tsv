@@ -1108,3 +1108,13 @@
 # __PERFILE__ duration_ms=44725 on an isolated run, including four real server boots; the file is new,
 # so no green ledger round contains it yet).
 44725	server/modules/auth/tests/shared-instance-boot-preflight.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts
+# (gap-shared-instance-legacy-jwt-escape-only / AC-560, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms≈6288 on an isolated run (two spawned mode arms), tsx startup included;
+# the file is new, so no green ledger round contains it yet).
+6288	server/modules/auth/tests/shared-instance-legacy-auth-escape-only.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/observation/tests/engineering-case-cjk-query.test.ts
+# (gap-engineering-case-cjk-retrieval, measured 2026-12-21 in this worktree:
+# __PERFILE__ duration_ms=3342 on an isolated run (tsx startup included); the file is new, so no
+# green ledger round contains it yet).
+3342	server/modules/observation/tests/engineering-case-cjk-query.test.ts

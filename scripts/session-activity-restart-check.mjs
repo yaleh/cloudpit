@@ -245,6 +245,10 @@ function isolatedEnv(runtimeDir, homeDir) {
     ISOLATED_INSTANCE_STATE_DIR: path.join(runtimeDir, 'instance'),
     ISOLATED_INSTANCE_SOURCE_DB: path.join(runtimeDir, 'no-live-database.sqlite'),
     ISOLATED_INSTANCE_LOG_SETTLE_MS: '500',
+    // The isolated instance is driven through the legacy register/login flow, so it is the
+    // single-user escape hatch. Pin it explicitly: ADR-008 §1 flips the UNSET default to
+    // multi-user, and multi-user boot refuses an unprovisioned database.
+    SHARED_INSTANCE: '0',
   };
 }
 
@@ -319,6 +323,8 @@ function startServerDirect({ runtimeDir, homeDir, port, logName }) {
       DATABASE_PATH: path.join(runtimeDir, 'instance', 'auth.db'),
       SERVER_SETTINGS_PATH: path.join(runtimeDir, 'instance', 'server.settings.json'),
       CLAUDE_SESSION_SCOPE_SWEEP: 'off',
+      // Same escape-hatch pin as `isolatedEnv`: the restart leg reuses the legacy token.
+      SHARED_INSTANCE: '0',
     },
     stdio: ['ignore', logFd, logFd],
   });

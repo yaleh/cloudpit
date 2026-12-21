@@ -39,5 +39,8 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check path ownership
+        run: npm run check:tree
+
       - name: Run documentation checks
         run: npm run docs:check

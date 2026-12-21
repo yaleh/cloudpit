@@ -30,6 +30,11 @@
 //   6. Nothing under server/ or src/ references this tool: it is an operator-side probe, not a
 //      service dependency.
 //
+// SINGLE-USER ONLY (ADR-008 §5). The credential this tool mints is a LEGACY JWT: the multi-user
+// gate never accepts one, and a multi-user instance does not mount `/api/auth/*` at all. Run it
+// only against an instance started with `SHARED_INSTANCE=0`; a multi-user probe must provision an
+// account and use the shared-instance login (or a CLI/MCP bearer token) instead.
+//
 // Runs on bare `node` (no tsx): `tsx` is a devDependency, so a `npm install -g` production
 // install would not have it. Same reason scripts/release/*.js are plain JS.
 //

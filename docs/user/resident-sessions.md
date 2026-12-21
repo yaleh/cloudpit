@@ -54,11 +54,16 @@ disabled, with the title *"Shell is unavailable for resident sessions. Close res
 it."* — the terminal would otherwise attach to the very process resident mode exists to keep under
 the app's control.
 
+**Limit idle time.** The server's resident idle ceiling defaults to 24 hours. Operators can override
+it with `SESSION_HOST_RESIDENT_IDLE_TIMEOUT_MS` (milliseconds) before starting the server. It bounds
+how long an idle resident process is kept alive; it does not change the session's resident mode or
+erase its transcript. A process that has closed can be started again from the status dock.
+
 **Know the provider support.** Claude and Codex offer both lifecycles; Cursor and OpenCode are
 per-run; CodeBuddy, DeepSeek and Antigravity are resident-only. DeepSeek multiplexes one host
 process; the others own one host per session. See [Providers and models](./providers-and-models.md).
 
-![A resident session row in its real not-running state](../screenshots/resident-running.png)
+![A live Claude resident session with its process-running badge](../screenshots/resident-running.png)
 
 ## 常见问题（Common questions）
 

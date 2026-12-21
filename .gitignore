@@ -50,6 +50,9 @@ logs/
 # behind — which is exactly how scripts/__fixtures__/fan-in-suite-lint-failure.log went missing
 # while tasks/gap-quay-suite-attribution-regex-zero-coverage.md declared it as delivered.
 !scripts/__fixtures__/*.log
+# Captured server/ACP logs that ARE the evidence a task cites (e.g. the codebuddy ACP logs).
+# They are the reading itself, not runtime noise; keep them next to the ledger.
+!docs/evidence/**/*.log
 
 # Runtime data
 pids
@@ -86,6 +89,9 @@ __pycache__/
 
 # Output of 'npm pack'
 *.tgz
+# The vendored plantuml-js tarball is a pinned third-party artifact (vendor/ has its own
+# README/VENDOR.json contract), not an `npm pack` leftover.
+!vendor/**/*.tgz
 
 # Yarn Integrity file
 .yarn-integrity
@@ -161,7 +167,7 @@ tasks.json
 .archguard-staging-*
 
 # Translations
-!src/i18n/locales/*/tasks.json
+!src/modules/i18n/locales/*/tasks.json
 
 # Git worktrees
 .worktrees/
@@ -218,6 +224,9 @@ playwright-report/
 !/artifacts/live-voice
 /artifacts/live-voice/*
 !/artifacts/live-voice/composer-embedded
+# the OAuth-consent screenshots are declared deliverables of the consent-page tasks; unlike
+# the rest of artifacts/, they are not session byproducts.
+!/artifacts/oauth-consent*
 # tool state dirs of other agent CLIs, same family as the .claude/ rule already in this file
 /.codex/
 # backups of the secret-bearing .env — never meant to be committed

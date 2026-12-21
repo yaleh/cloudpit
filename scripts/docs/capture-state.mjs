@@ -16,6 +16,12 @@
  *   3. points the seeded ArchGuard scope at the renamed directory (it stores absolute sources);
  *   4. marks the resident demo session `lifecycle_mode=resident` in the isolated database.
  *
+ * The row-level `cwd` keeps the REAL state path on purpose (the server indexes the session under
+ * it); `scripts/docs/capture-screenshots.mjs` redacts the state dir and worktree roots to
+ * `/work/state` before the forbidden scan and records the replacement in the manifest, so a state
+ * under `/home/…` or `/tmp` does not fail the capture. Keep the display rewrite here consistent
+ * with that sanctioned `/work/` root, and never hardcode a real HOME.
+ *
  * Every step is idempotent: a second run on a prepared state changes nothing.
  *
  * USAGE

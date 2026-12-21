@@ -221,7 +221,7 @@ const specProcessEnv = (): Record<string, string> => {
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) baseEnv[key] = value;
   }
-  for (const name of ['DATABASE_PATH', 'HOST', 'SERVER_PORT', 'JWT_SECRET', 'NODE_OPTIONS', 'NO_COLOR']) {
+  for (const name of ['DATABASE_PATH', 'HOST', 'SERVER_PORT', 'JWT_SECRET', 'NODE_OPTIONS', 'NO_COLOR', 'SHARED_INSTANCE']) {
     delete baseEnv[name];
   }
   return baseEnv;
@@ -332,6 +332,10 @@ const bootState = async (state: GateState, dataDir: string, client: SharedClient
     CLAUDE_SESSION_SCOPE_SWEEP: 'off',
     FORCE_COLOR: '0',
     MCP_ENABLED: state.mcpEnabled,
+    // This spec is the single-user MCP surface: pin the escape hatch explicitly rather than
+    // relying on the UNSET default (ADR-008 §1 flips it to multi-user). A multi-user child would
+    // mount the shared login and 404 the legacy register the fixture below drives.
+    SHARED_INSTANCE: '0',
     // `<base>/mcp` must resolve to THIS state's origin, so the base is pinned to the loopback the server binds
     // rather than inherited from a deployer's `.env` (which may advertise a public https origin).
     PUBLIC_BASE_URL: `http://127.0.0.1:${serverPort}`,

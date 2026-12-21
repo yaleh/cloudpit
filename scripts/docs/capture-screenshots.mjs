@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Captures the sixteen documentation screenshots from a running isolated instance.
+ * Captures the reproducible isolated-demo entries; manual running-instance captures are preserved.
  *
  * WHY PLAYWRIGHT DIRECTLY. The task's plan says "MCP browser"; this worker's tool surface has no
  * Playwright MCP server, and a headless Chromium driven by the repo's own `playwright` dependency
@@ -22,8 +22,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-import { CAPTURE_PLAN, viewportOf } from './capture-plan.mjs';
-import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText } from './manifest.mjs';
+import { CAPTURE_PLAN, waitForReady, viewportOf } from './capture-plan.mjs';
+import { patternsForOrigin, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText, redactStatePaths } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
 import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
@@ -82,8 +82,13 @@ async function pruneAcceptanceProject(baseUrl, token) {
   return fixture.projectId;
 }
 
-/** @param {import('playwright').Browser} browser @param {any} entry @param {string} baseUrl @param {string} sourceSha @param {Record<string, any>} options */
-async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
+/**
+ * @param {import('playwright').Browser} browser @param {any} entry @param {string} baseUrl
+ * @param {string} sourceSha @param {Record<string, any>} options @param {string} outputDir
+ *   absolute staging directory; the live directory is only ever the rename target
+ */
+async function captureEntry(browser, entry, baseUrl, sourceSha, options, outputDir) {
+  const origin = entry.origin ?? 'isolated-demo';
   const viewport = viewportOf(entry);
   const context = await browser.newContext({
     viewport,
@@ -120,23 +125,34 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
       }
     }
     if (entry.prepare) await entry.prepare(page);
-    // The first marker doubles as the readiness wait: a lazy session list or an asynchronous
-    // graph request must land before the page is read, or a blank state would be captured.
-    if (entry.visible?.[0]) {
-      await page.getByText(entry.visible[0], { exact: false }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+    // The readiness marker is the deterministic wait: a lazy session list or an asynchronous
+    // feature table must land before the page is read, or a blank state would be captured. A
+    // marker that never appears abandons the page (record: null) instead of screenshotting it.
+    try {
+      await waitForReady(page, entry);
+    } catch {
+      const marker = entry.readyMarker ?? entry.visible?.[0] ?? 'ready';
+      return { record: null, problems: [...problems, `ready-timeout: ${marker}`], slug: entry.slug };
     }
-    await page.waitForTimeout(900);
 
     const text = await page.locator('body').innerText();
     for (const marker of entry.visible ?? []) {
       if (!text.includes(marker)) problems.push(`marker missing: ${marker}`);
     }
     if (entry.selector && (await page.locator(entry.selector).count()) === 0) problems.push(`selector missing: ${entry.selector}`);
-    const hits = scanForbiddenText(text);
+    // Redact the real state dir and worktree root before the forbidden scan: the page legitimately
+    // prints the transcript `cwd` under the state root, and a state under `/home/...` or `/tmp`
+    // must not fail the capture. The replacements are recorded in the manifest so the real
+    // reading -> redacted mapping is not lost.
+    const redacted = redactStatePaths(text, [options.stateDir, options.root]);
+    if (redacted.replacements.length > 0) {
+      process.stderr.write(`[capture] ${entry.slug}: redacted ${redacted.replacements.map((replacement) => `${replacement.from} -> ${replacement.to} (${replacement.count})`).join(', ')}\n`);
+    }
+    const hits = scanForbiddenText(redacted.text);
     if (hits.length > 0) problems.push(...hits.map((hit) => `forbidden:${hit.pattern}:${hit.match}`));
 
     const file = path.posix.join(options.out.replaceAll('\\', '/'), `${entry.slug}.png`);
-    const outputPath = path.join(options.root, file);
+    const outputPath = path.join(outputDir, `${entry.slug}.png`);
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     await page.screenshot({ path: outputPath, animations: 'disabled', caret: 'hide' });
     const header = readPngHeader(fs.readFileSync(outputPath));
@@ -169,8 +185,9 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
       seed: 'docs-demo/v1',
       sourceSha,
       capturedAt: new Date().toISOString(),
+      origin,
       readings: { ...readings, visible: entry.visible ?? [] },
-      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits },
+      forbiddenScan: { patterns: patternsForOrigin(origin).map((entryPattern) => entryPattern.name), hits, redactions: redacted.replacements },
       sha256: fs.existsSync(outputPath) ? sha256File(outputPath) : null,
     };
     if (entry.substitutedFor) {
@@ -185,56 +202,124 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options) {
   }
 }
 
+/**
+ * Captures every entry into a staging directory beside `out`, and only a fully green run swaps
+ * that directory over the live one. A page that fails leaves `docs/screenshots` and its manifest
+ * byte-for-byte untouched, so a half-finished run can never publish (or be committed) as a
+ * partial screenshot set. The staging directory is always removed, green or red.
+ *
+ * @param {{ root: string, out: string, manifest: string, entries: any[],
+ *   capture: (entry: any, outputDir: string) => Promise<{ record: any, problems: string[], slug: string }>,
+ *   manifestFor: (bySlug: Map<string, any>) => any }} input
+ * @returns {Promise<{ ok: boolean, problems: string[], manifest: any | null }>}
+ */
+export async function publishCaptures({ root, out, manifest, entries, capture, manifestFor }) {
+  const outDir = path.join(root, out);
+  const manifestPath = path.join(root, manifest);
+  fs.mkdirSync(path.dirname(outDir), { recursive: true });
+  const staging = fs.mkdtempSync(path.join(path.dirname(outDir), `.${path.basename(outDir)}.tmp-`));
+  try {
+    // A `--only` re-shoot merges by slug: seed the staging copy with the live set first.
+    if (fs.existsSync(outDir)) fs.cpSync(outDir, staging, { recursive: true });
+    const bySlug = new Map(readManifestEntries(readManifest(root, manifest)).map((/** @type {any} */ entry) => [entry.slug, entry]));
+    /** @type {string[]} */
+    const problems = [];
+    for (const entry of entries) {
+      const result = await capture(entry, staging);
+      if (result.record) bySlug.set(entry.slug, result.record);
+      problems.push(...result.problems.map((problem) => `${entry.slug}: ${problem}`));
+      const status = result.problems.length === 0 ? 'ok' : 'FAILED';
+      process.stderr.write(`[capture] ${entry.slug}: ${status}${result.problems.length ? ` (${result.problems.join('; ')})` : ''}\n`);
+    }
+    if (problems.length > 0) return { ok: false, problems, manifest: null };
+    const built = manifestFor(bySlug);
+    const manifestRel = path.relative(outDir, manifestPath);
+    const insideOut = manifestRel !== '' && !manifestRel.startsWith('..') && !path.isAbsolute(manifestRel);
+    if (insideOut) {
+      const stagedManifest = path.join(staging, manifestRel);
+      fs.mkdirSync(path.dirname(stagedManifest), { recursive: true });
+      fs.writeFileSync(stagedManifest, `${JSON.stringify(built, null, 2)}\n`);
+    }
+    const previous = `${staging}.previous`;
+    if (fs.existsSync(outDir)) fs.renameSync(outDir, previous);
+    try {
+      fs.renameSync(staging, outDir);
+    } catch (error) {
+      if (fs.existsSync(previous)) fs.renameSync(previous, outDir);
+      throw error;
+    }
+    fs.rmSync(previous, { recursive: true, force: true });
+    if (!insideOut) {
+      fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+      const tempManifest = `${manifestPath}.tmp-${process.pid}`;
+      fs.writeFileSync(tempManifest, `${JSON.stringify(built, null, 2)}\n`);
+      fs.renameSync(tempManifest, manifestPath);
+    }
+    return { ok: true, problems, manifest: built };
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   /** @type {Record<string, any>} */
   const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
+  const requested = options.only
+    ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug))
+    : CAPTURE_PLAN.filter((entry) => !entry.manual);
+  if (options.only) {
+    const manual = requested.filter((entry) => entry.manual).map((entry) => entry.slug);
+    if (manual.length > 0) throw new Error(`manual running-instance captures cannot be re-shot by this isolated-demo driver: ${manual.join(',')}`);
+    const unknown = options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug));
+    if (unknown.length > 0) throw new Error(`unknown slug in --only: ${unknown.join(',')}`);
+  }
+  const wanted = requested;
   options.token = await login(options.baseUrl, options.stateDir);
   // The resident marker can only be written once the server has created the isolated database.
   const databasePath = path.join(options.stateDir, 'cloudpit', 'auth.db');
   if (fs.existsSync(databasePath)) setResidentLifecycle(databasePath, RESIDENT_SESSION);
   if (!options.keepAcceptance) options.prunedAcceptanceProject = await pruneAcceptanceProject(options.baseUrl, options.token);
 
-  const existing = readManifest(options.root, options.manifest);
-  const bySlug = new Map(readManifestEntries(existing).map((/** @type {any} */ entry) => [entry.slug, entry]));
-  const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
-  if (options.only && wanted.length !== options.only.length) {
-    throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
-  }
-
-  /** @type {string[]} */
-  const problems = [];
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const entry of wanted) {
-      const result = await captureEntry(browser, entry, options.baseUrl, options.sourceSha, options);
-      if (result.record) bySlug.set(entry.slug, result.record);
-      problems.push(...result.problems.map((problem) => `${entry.slug}: ${problem}`));
-      const status = result.problems.length === 0 ? 'ok' : 'FAILED';
-      process.stderr.write(`[capture] ${entry.slug}: ${status}${result.problems.length ? ` (${result.problems.join('; ')})` : ''}\n`);
+    const result = await publishCaptures({
+      root: options.root,
+      out: options.out,
+      manifest: options.manifest,
+      entries: wanted,
+      capture: (entry, outputDir) => captureEntry(browser, entry, options.baseUrl, options.sourceSha, options, outputDir),
+      manifestFor: (bySlug) =>
+        buildManifest({
+          entries: CAPTURE_PLAN.map((entry) => bySlug.get(entry.slug)).filter(Boolean),
+          sourceSha: options.sourceSha,
+          sourceUrl: options.baseUrl,
+          generatedAt: new Date().toISOString(),
+        }),
+    });
+    if (!result.ok) {
+      process.stderr.write(`capture-screenshots: ${result.problems.length} problem(s); ${options.out} left unchanged\n`);
+      process.exitCode = 1;
+      return;
     }
+    const summary = { ok: true, captured: result.manifest.shots.length, manifest: options.manifest, prunedAcceptanceProject: options.prunedAcceptanceProject ?? null };
+    process.stdout.write(options.json ? `${JSON.stringify(summary)}\n` : `${JSON.stringify(summary, null, 2)}\n`);
   } finally {
     await browser.close();
   }
-
-  if (problems.length > 0) {
-    process.stderr.write(`capture-screenshots: ${problems.length} problem(s); manifest not written\n`);
-    process.exit(1);
-  }
-  const screenshots = CAPTURE_PLAN.map((entry) => bySlug.get(entry.slug)).filter(Boolean);
-  const manifest = buildManifest({
-    entries: screenshots,
-    sourceSha: options.sourceSha,
-    sourceUrl: options.baseUrl,
-    generatedAt: new Date().toISOString(),
-  });
-  const manifestPath = path.join(options.root, options.manifest);
-  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  const summary = { ok: true, captured: screenshots.length, manifest: options.manifest, prunedAcceptanceProject: options.prunedAcceptanceProject ?? null };
-  process.stdout.write(options.json ? `${JSON.stringify(summary)}\n` : `${JSON.stringify(summary, null, 2)}\n`);
 }
 
-main().catch((error) => {
-  process.stderr.write(`capture-screenshots: ${error instanceof Error ? error.message : String(error)}\n`);
-  process.exit(2);
-});
+/** Runs the driver only when this file is the entry point; importing it (tests) must stay inert. */
+function invokedDirectly() {
+  try {
+    return process.argv[1] !== undefined && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
+  main().catch((error) => {
+    process.stderr.write(`capture-screenshots: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(2);
+  });
+}

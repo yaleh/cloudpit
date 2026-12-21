@@ -6,14 +6,14 @@
     "restMounts": 51,
     "wsPaths": 5,
     "wsTypes": 18,
-    "mcpTools": 38,
+    "mcpTools": 39,
     "processEntries": 5,
-    "total": 117,
+    "total": 118,
     "byCategory": {
       "auth": 10,
       "file": 9,
       "implicit-launch": 20,
-      "mcp": 39,
+      "mcp": 40,
       "middleware": 6,
       "port-forward": 3,
       "proxy": 12,
@@ -249,6 +249,23 @@
       "line": 69,
       "anchor": "_TOOL_NAME = 'draft_submit'",
       "surface": "draft_submit"
+    },
+    {
+      "id": "mcp:engineering_case_search",
+      "kind": "mcp-tool",
+      "transport": "mcp",
+      "categories": [
+        "mcp"
+      ],
+      "authToday": "bearer-pat+scope",
+      "operationClass": "read",
+      "readerDecision": "allow",
+      "writerOwner": "writer",
+      "sideEffects": "engineering case index search (verified solutions, failed experiments, decisions); read-only by construction",
+      "file": "server/modules/mcp-gateway/tools/read/mcp-engineering-case-search.ts",
+      "line": 42,
+      "anchor": "ENGINEERING_CASE_SEARCH_TOOL_NAME = 'engineering_case_search'",
+      "surface": "engineering_case_search"
     },
     {
       "id": "mcp:knowledge_facts",

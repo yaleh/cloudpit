@@ -10,7 +10,8 @@ through that project's quay CLI and shows it beside the conversation:
 | Section | Reading |
 | --- | --- |
 | Status band | **Driver running** / **Driver idle** / **Driver stale** / **Not configured** / **Driver status unavailable**, plus ready, needs-human and in-flight counts and the suite state |
-| **TESTS** | The project's test command state |
+| **LOOP PULSE** | A packed, five-lane Gantt view of worker runs, with live windows from 1h to 24h and history windows of 7d or 30d |
+| **TESTS** | The project's test command state and recent suite runs |
 | **FAN-IN** | The merge/fan-in state |
 | **THIS SESSION** | Tasks and goals this conversation created or mentioned |
 | **TASK LEDGER** | The task list with each task's status and acceptance-criteria reading |
@@ -42,9 +43,15 @@ their stage (**Filed**, **Ready**, **In progress**, **Merged, pending release**,
 restart**, **Live**, **Blocked**, **Needs a person**, **Superseded**). Selecting a task opens its
 detail or sends its id into the conversation, depending on the surface.
 
-**Use the pulse panel.** The session header's pulse control opens **Loop pulse**: goals and tasks
-counts, in-flight tasks, a per-round strip and a time-window control. It is a read of the same
-store, not a second board.
+**Read the run timeline.** **LOOP PULSE** packs overlapping worker runs into five lanes. Choose a
+live window (**1h**, **3h**, **6h**, **12h**, or **24h**) or a history window (**7d** or **30d**).
+Hover a run bar for its task, state, duration and timestamps. The adjacent **TESTS** strip shows
+recent suite outcomes on the same time axis. Empty windows, unavailable run data and plugin
+compatibility errors are shown as distinct states; none should be read as a populated run history.
+
+**Use the pulse panel.** The session header's pulse control opens **Loop pulse**: task and goal
+counts, in-flight work, the run timeline and the test timeline. It is a read of the same store, not
+a second board.
 
 **Drive work.** The cockpit is where a fleet-level decision is made; the Quay tab is where a
 project's tasks are inspected. Both read through the project's quay CLI. The driver's own verbs
@@ -56,7 +63,7 @@ calls.
 project to install a project-scoped CLI."* Fix the CLI entrypoint or install the plugin, then
 refresh the panel.
 
-![The Quay side panel reading the demo board](../screenshots/quay-panel.png)
+![A live Quay board with worker-run Gantt lanes and test history](../screenshots/quay-panel.png)
 
 ## 常见问题（Common questions）
 

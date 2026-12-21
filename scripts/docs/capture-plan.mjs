@@ -91,36 +91,70 @@ export async function openTab(page, name) {
   await page.waitForTimeout(1800);
 }
 
-/** @typedef {{ slug: string, route: string, viewport: 'desktop'|'mobile', theme: 'light'|'dark',
+/** @typedef {{ slug: string, route: string, viewport: 'desktop'|'liveDesktop'|'mobile', theme: 'light'|'dark',
  *   state: string, visible?: string[], selector?: string, prepare?: (page: import('playwright').Page) => Promise<void>,
- *   onboarding?: boolean, substitutedFor?: string, reason?: string }} CaptureEntry */
+ *   readyMarker?: string, onboarding?: boolean, substitutedFor?: string, reason?: string,
+ *   manual?: boolean, origin?: 'isolated-demo'|'running-instance'|'running-instance-with-local-composer-state' }} CaptureEntry */
 
-/** The sixteen captures, in gallery order. */
+/**
+ * How long a page may take to show its readiness marker before the capture is abandoned. An
+ * asynchronous surface that never settles must fail the run, not freeze a blank state into a PNG.
+ */
+export const READY_TIMEOUT_MS = 20_000;
+
+/**
+ * Waits until the entry's readiness marker is in the page's visible text and returns it, or
+ * `null` for an entry that declares no markers. The marker is the one piece of text that proves
+ * the page's asynchronous content has landed; polling `innerText` (the same predicate the capture
+ * asserts) avoids Playwright's visibility heuristics, and a timeout rejects so the caller records
+ * a failure instead of screenshotting the empty state. Diagnostics names `Reply suggestions`, a
+ * row of the feature health list the server reads asynchronously.
+ * @param {import('playwright').Page} page @param {CaptureEntry} entry @param {number} [timeoutMs]
+ * @returns {Promise<string | null>} the marker waited for, or null when the entry has none
+ */
+export async function waitForReady(page, entry, timeoutMs = READY_TIMEOUT_MS) {
+  const marker = entry.readyMarker ?? entry.visible?.[0] ?? null;
+  if (marker === null) return null;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if ((await page.locator('body').innerText()).includes(marker)) return marker;
+    if (Date.now() >= deadline) throw new Error(`Timeout ${timeoutMs}ms exceeded waiting for ${JSON.stringify(marker)}`);
+    await page.waitForTimeout(100);
+  }
+}
+
+/** Reproducible demo captures plus manual running-instance captures, in gallery order. */
 /** @type {CaptureEntry[]} */
 export const CAPTURE_PLAN = [
   {
     slug: 'home-overview',
     route: '/',
-    viewport: 'desktop',
+    viewport: 'liveDesktop',
     theme: 'light',
-    state: 'Landing overview with the three demo projects and the fleet readings',
-    visible: ['Fleet overview', 'northwind-api', 'northwind-console', 'northwind-notes'],
+    state: 'Live fleet overview with running sessions and real project task readings',
+    visible: ['Fleet overview', 'Running', 'Task · goal'],
+    manual: true,
+    origin: 'running-instance',
   },
   {
     slug: 'chat-hero',
-    route: `/session/${DEMO_SESSIONS.hero}`,
-    viewport: 'desktop',
+    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
+    viewport: 'liveDesktop',
     theme: 'light',
-    state: 'Demo conversation with tool rows, thinking rows and the composer',
-    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
+    state: 'Live CodeBuddy conversation with browser-local frequent-input chips and composer',
+    visible: ['Untitled CodeBuddy Session', 'CodeBuddy', 'Frequent inputs'],
+    manual: true,
+    origin: 'running-instance',
   },
   {
     slug: 'chat-dark',
-    route: `/session/${DEMO_SESSIONS.hero}`,
+    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
     viewport: 'desktop',
     theme: 'dark',
-    state: 'The same conversation in the dark theme',
-    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
+    state: 'Live CodeBuddy draft in dark theme with the Polish action available; draft is not sent',
+    visible: ['Untitled CodeBuddy Session', 'Please verify retry behavior', 'Polish'],
+    manual: true,
+    origin: 'running-instance-with-local-composer-state',
   },
   {
     slug: 'new-session',
@@ -142,17 +176,13 @@ export const CAPTURE_PLAN = [
   },
   {
     slug: 'resident-running',
-    route: '/',
+    route: '/session/54687c42-2a4e-40c6-977b-d2d6209099ab',
     viewport: 'desktop',
     theme: 'light',
-    state: 'northwind-api expanded; the resident session row in its real, not-running state',
-    visible: ['Move the legacy handlers onto the shared router'],
-    selector: '[data-resident-state]',
-    prepare: (page) => expandProject(page, 'northwind-api'),
-    substitutedFor: 'a live running resident process',
-    reason:
-      'A running resident needs a provider process and model credential the isolated instance does not have; '
-      + 'the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running).',
+    state: 'Live Claude resident session with its actual process state and project conversation',
+    visible: ['发布与 user scope 安装流程', 'Resident'],
+    manual: true,
+    origin: 'running-instance',
   },
   {
     slug: 'cockpit-stage',
@@ -167,9 +197,10 @@ export const CAPTURE_PLAN = [
     route: `/session/${DEMO_SESSIONS.api}`,
     viewport: 'desktop',
     theme: 'light',
-    state: 'Quay side panel for northwind-api reading the demo board through the quay CLI',
-    visible: ['quay status', 'API-015'],
-    prepare: (page) => openTab(page, 'Quay'),
+    state: 'Live Quay project board with a populated twelve-hour worker-run Gantt and suite timeline',
+    visible: ['LOOP PULSE', 'TESTS', 'TASK LEDGER'],
+    manual: true,
+    origin: 'running-instance',
   },
   {
     slug: 'architecture',
@@ -203,7 +234,8 @@ export const CAPTURE_PLAN = [
     viewport: 'desktop',
     theme: 'light',
     state: 'Settings dialog, Diagnostics section: feature health and recent failures',
-    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures'],
+    visible: ['Diagnostics & Logs', 'Feature health', 'Recent failures', 'Reply suggestions'],
+    readyMarker: 'Reply suggestions',
     prepare: (page) => openSettings(page, 'diagnostics'),
   },
   {
@@ -228,7 +260,7 @@ export const CAPTURE_PLAN = [
     route: `/session/${DEMO_SESSIONS.hero}`,
     viewport: 'mobile',
     theme: 'light',
-    state: 'The Files view at 390x844, with the scrollable workspace tab strip',
+    state: 'The Files view at 390x844, with the active-view header and bottom view picker',
     visible: ['Project Files', 'package.json'],
     prepare: (page) => openTab(page, 'Files'),
   },
@@ -239,6 +271,26 @@ export const CAPTURE_PLAN = [
     theme: 'light',
     state: 'The cockpit phone remote: the input half of the same hub',
     visible: ['Phone remote', 'CONNECTED'],
+  },
+  {
+    slug: 'input-history',
+    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Live CodeBuddy conversation with its loaded Your inputs outline',
+    visible: ['Your inputs', 'Reply with exactly OK'],
+    manual: true,
+    origin: 'running-instance',
+  },
+  {
+    slug: 'provider-sessions',
+    route: '/',
+    viewport: 'desktop',
+    theme: 'light',
+    state: 'Live conversations filtered to CodeBuddy in claudecodeui beside current fleet work',
+    visible: ['Recent conversations', 'Untitled CodeBuddy Session', 'codebuddy'],
+    manual: true,
+    origin: 'running-instance',
   },
 ];
 

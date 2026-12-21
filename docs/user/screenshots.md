@@ -44,7 +44,7 @@ This capture demonstrates where polish starts; it does not show a model-generate
 The **Your inputs** outline for a real CodeBuddy session, loaded from its conversation history.
 This is transcript navigation, not a separate copy of the assistant conversation.
 
-![Conversation input history outline](../screenshots/input-history.png)
+![Your inputs outline for a real CodeBuddy session](../screenshots/input-history.png)
 
 ## Multiple coding agents in one project
 
@@ -52,7 +52,7 @@ The conversation list is filtered to real CodeBuddy sessions in `claudecodeui`; 
 beside it shows current work across Claude, Quay and other projects. These are separate provider
 sessions, not a claim that one session switches agents mid-conversation.
 
-![CodeBuddy sessions beside current fleet work](../screenshots/provider-sessions.png)
+![Provider sessions filtered to CodeBuddy in claudecodeui](../screenshots/provider-sessions.png)
 
 ## New session
 
@@ -143,7 +143,18 @@ The input half of the cockpit hub, opened by scanning the stage's code.
 ## Reproducing a capture
 
 The capture plan is `scripts/docs/capture-plan.mjs`; it names each route, viewport, theme and the
-clicks that reach the captured state. In outline:
+clicks that reach the captured state.
+
+The state directory and the worktree it lives under must not contain `/home/`, the operator's
+login name or a live project name, and must not sit under `/tmp` or `/var/tmp`:
+`classifyEphemeralProjectPath` (`server/shared/utils/workspace.ts`) files a `/tmp`-rooted project
+under the **Temporary** group, which drops the `home-overview` sidebar marker, and a home path
+leaks the operator identity. Use a demo-shaped root such as `/run/user/<uid>/docs-demo/state` or
+`/work/docs-demo/state`; `capture-screenshots.mjs` redacts the state dir and worktree root to
+`/work/state` before the forbidden scan and records the replacements under
+`forbiddenScan.redactions` in the manifest.
+
+In outline:
 
 ```bash
 # 1. Build the demo state and prepare it (renames the demo frontend, rewrites transcript paths).
@@ -165,6 +176,29 @@ node scripts/docs/capture-screenshots.mjs --base-url "http://127.0.0.1:<port>" \
 # 4. Validate.
 node scripts/docs-check.mjs --scope screenshots
 ```
+
+### Capturing at a pinned SHA
+
+A capture built against a checkout whose HEAD is still moving races its own `candidate == HEAD`
+check. `scripts/release/capture-screenshots-pinned.mjs` removes the race instead of the driver: it
+creates a detached `git worktree` at one commit in a clean path
+(`/run/user/<uid>/cloudpit-capture-<sha>`), symlinks `node_modules`, asserts the resolved HEAD equals
+`--candidate` (both SHAs are printed on a mismatch), runs the seed → prepare → start → capture chain
+from inside that worktree, copies `docs/screenshots` (with `manifest.json`) back to `--dest`, and
+removes the worktree on both the success and the failure path.
+
+```bash
+node scripts/release/capture-screenshots-pinned.mjs --sha "$(git rev-parse HEAD)" \
+  --quay-cli <absolute path to the quay CLI> --json
+# pinning-chain smoke test only (no browser/build):
+node scripts/release/capture-screenshots-pinned.mjs --sha "$(git rev-parse HEAD)" --dry-run --json
+```
+
+`--dry-run` replaces the browser pipeline with a marker capture, so create → symlink → copy-back →
+cleanup can be exercised in a temporary repository. The alternative is to **pause the quay driver**
+for the duration of a manual capture and resume it afterwards (see
+[`../development/docs.md`](../development/docs.md)); the pinned worktree is preferred because it
+needs no coordination with a running driver and cannot drift.
 
 The cockpit and cockpit-remote captures require the instance's server settings to carry
 `"cockpit": {"enabled": true, "fixtureCards": true}` and the quay panel requires

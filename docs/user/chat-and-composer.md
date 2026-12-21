@@ -23,11 +23,14 @@ provider).
 | --- | --- |
 | **Enter** | Send |
 | **Shift+Enter** | New line |
-| **Tab** | Cycle the permission mode |
+| **Tab** | Cycle the permission mode when no suggestion chip is active |
 | **/** at the start | Slash-command list |
 | **@** | File references |
 
-The hint line under the box states the same contract:
+When suggestion chips are visible, they take precedence over the composer shortcuts: **Tab** and
+**Shift+Tab** move through them, **Enter** accepts the selected chip, and **Esc** dismisses the
+suggestion surface. Accepted suggestion text fills the draft; it does not send a message. The hint
+line under the box states the normal composer contract:
 *"Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands"*. If you
 prefer **Ctrl+Enter** to send, turn on **Settings → This device → Send by Ctrl+Enter**; the hint
 then reads `Ctrl+Enter to send`.
@@ -60,8 +63,20 @@ names a reason (misconfigured, upstream error, rate limited, paused after repeat
 offers **Retry** or **Ignore for now**. The same service is covered in
 [Settings and diagnostics](./settings-and-diagnostics.md).
 
-**Polish a draft.** The **✦ Polish** chip rewrites the current draft; **Apply to draft** accepts it,
-**Polish again** retries.
+**Polish a draft.** The **✦ Polish** action proposes a rewrite of the current draft. Review the
+candidate before using **Apply to draft**; **Polish again** requests another candidate. Applying a
+rewrite changes the draft only. It does not send the message.
+
+**Reuse input history.** In an empty composer, **ArrowUp** recalls the most recently sent input in
+this conversation; repeated presses move farther back. **ArrowDown** moves forward through recalled
+entries and restores the draft that was present before recall. Typing a new draft leaves normal arrow
+key cursor movement intact. This history is browser-local and scoped to the current conversation.
+
+The **Frequent inputs** list instead offers recently used inputs across conversations in this
+browser; choosing one fills the current draft. The **Your inputs** outline button opens the ordered
+inputs for this conversation and can jump back to the corresponding message. The outline is a
+transcript navigation aid, not a replacement transcript. Selecting an entry from either surface
+fills or navigates; it does not send a message.
 
 **Read and manage the transcript.** Copy a message as Markdown or text (**Copy message**,
 **Copy as markdown**, **Copy as text**). **Read aloud** speaks an assistant message when voice is
@@ -76,9 +91,11 @@ keeps the original and continues from a copy.
 **Approvals.** A tool that needs permission raises **Grant permission for `<tool>`**; approving
 answers **Adds … to Allowed Tools.** and asks you to retry.
 
-![A conversation with thinking rows, tool rows and the composer](../screenshots/chat-hero.png)
+![A real CodeBuddy conversation with browser-local frequent-input chips](../screenshots/chat-hero.png)
 
-![The same conversation in the dark theme](../screenshots/chat-dark.png)
+![An unsent draft with the Polish action available in dark theme](../screenshots/chat-dark.png)
+
+![The current conversation's Your inputs history outline](../screenshots/input-history.png)
 
 ## 常见问题（Common questions）
 
