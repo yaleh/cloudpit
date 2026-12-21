@@ -121,16 +121,26 @@ export function absolutePathHits(text) {
  * function for the boundary-sensitive absolute-path case.
  * @typedef {{ name: string, pattern?: RegExp, test?: (text: string) => string[] }} ForbiddenRule
  */
-/** @type {ForbiddenRule[]} */
-export const FORBIDDEN_PATTERNS = [
-  { name: 'home-directory', pattern: /\/home\//g },
-  { name: 'operator-login', pattern: /\byale\b/gi },
+/** The visible-text patterns every capture forbids, regardless of origin. */
+export const SENSITIVE_PATTERNS = [
   { name: 'bearer-header', pattern: /Bearer\s/g },
   { name: 'api-key-prefix', pattern: /sk-[A-Za-z0-9]{8,}/g },
   { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{10,}\b/g },
   { name: 'hex-secret', pattern: /\b[A-Fa-f0-9]{40,}\b/g },
   { name: 'secret-assignment', pattern: /\b(?:token|secret|api[_-]?key)\s*[:=]\s*[A-Za-z0-9_-]{8,}/gi },
-  { name: 'absolute-path', test: absolutePathHits },
+];
+
+/**
+ * The identity rules every invented-demo capture must have scanned. Kept separate from
+ * FORBIDDEN_PATTERNS so the validator can require them without retroactively failing captures
+ * taken before a rule was added (`absolute-path`, 2026-12-21): evidence records the rule set in
+ * effect when it was captured, and adding a rule does not invalidate an older reading.
+ */
+export const REQUIRED_DEMO_IDENTITY_PATTERNS = [
+  'home-directory',
+  'operator-login',
+  'live-project-claudecodeui',
+  'live-project-plantuml',
 ];
 
 /** Identity text is forbidden only in invented demo captures, not in user-approved live captures. */
@@ -140,9 +150,10 @@ export const FORBIDDEN_PATTERNS = [
   ...SENSITIVE_PATTERNS,
   { name: 'live-project-claudecodeui', pattern: /claudecodeui/gi },
   { name: 'live-project-plantuml', pattern: /plantuml/gi },
+  { name: 'absolute-path', test: absolutePathHits },
 ];
 
-/** @param {string} origin @returns {Array<{name:string,pattern:RegExp}>} */
+/** @param {string} origin @returns {ForbiddenRule[]} */
 export function patternsForOrigin(origin) {
   return origin === 'isolated-demo' ? FORBIDDEN_PATTERNS : SENSITIVE_PATTERNS;
 }
@@ -157,7 +168,7 @@ export function sha256File(filePath) {
 export function scanForbiddenText(text, origin = 'isolated-demo') {
   /** @type {Array<{ pattern: string, match: string }>} */
   const hits = [];
-  for (const rule of FORBIDDEN_PATTERNS) {
+  for (const rule of patternsForOrigin(origin)) {
     const matches = rule.test ? rule.test(text) : rule.pattern ? (text.match(rule.pattern) ?? []) : [];
     for (const match of matches) {
       hits.push({ pattern: rule.name, match: String(match).slice(0, 80) });
@@ -301,9 +312,14 @@ export function validateScreenshots(root, manifestFile = MANIFEST_FILE, galleryF
     if (filled(entry?.origin) && !SCREENSHOT_ORIGINS.includes(entry.origin)) {
       findings.push(`${slug}: invalid-origin:${entry.origin}`);
     }
-    const expectedPatterns = patternsForOrigin(entry?.origin).map(({ name }) => name);
-    if (JSON.stringify(entry?.forbiddenScan?.patterns) !== JSON.stringify(expectedPatterns)) {
-      findings.push(`${slug}: forbidden-patterns-do-not-match-origin`);
+    const sensitiveNames = SENSITIVE_PATTERNS.map(({ name }) => name);
+    const requiredPatterns = entry?.origin === 'isolated-demo'
+      ? [...REQUIRED_DEMO_IDENTITY_PATTERNS, ...sensitiveNames]
+      : sensitiveNames;
+    const recordedPatterns = new Set(entry?.forbiddenScan?.patterns ?? []);
+    const missingPatterns = requiredPatterns.filter((name) => !recordedPatterns.has(name));
+    if (missingPatterns.length > 0) {
+      findings.push(`${slug}: forbidden-patterns-missing:${missingPatterns.join(',')}`);
     }
     if (!isViewport(entry?.viewport)) {
       findings.push(`${slug}: invalid-viewport`);

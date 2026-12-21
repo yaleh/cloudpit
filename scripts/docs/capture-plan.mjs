@@ -93,7 +93,8 @@ export async function openTab(page, name) {
 
 /** @typedef {{ slug: string, route: string, viewport: 'desktop'|'liveDesktop'|'mobile', theme: 'light'|'dark',
  *   state: string, visible?: string[], selector?: string, prepare?: (page: import('playwright').Page) => Promise<void>,
- *   readyMarker?: string, onboarding?: boolean, substitutedFor?: string, reason?: string }} CaptureEntry */
+ *   readyMarker?: string, onboarding?: boolean, substitutedFor?: string, reason?: string,
+ *   manual?: boolean, origin?: 'isolated-demo'|'running-instance'|'running-instance-with-local-composer-state' }} CaptureEntry */
 
 /**
  * How long a page may take to show its readiness marker before the capture is abandoned. An

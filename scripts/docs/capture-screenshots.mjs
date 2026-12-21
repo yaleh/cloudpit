@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { CAPTURE_PLAN, waitForReady, viewportOf } from './capture-plan.mjs';
-import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText, redactStatePaths } from './manifest.mjs';
+import { patternsForOrigin, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText, redactStatePaths } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
 import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
@@ -88,6 +88,7 @@ async function pruneAcceptanceProject(baseUrl, token) {
  *   absolute staging directory; the live directory is only ever the rename target
  */
 async function captureEntry(browser, entry, baseUrl, sourceSha, options, outputDir) {
+  const origin = entry.origin ?? 'isolated-demo';
   const viewport = viewportOf(entry);
   const context = await browser.newContext({
     viewport,
@@ -186,7 +187,7 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options, outputD
       capturedAt: new Date().toISOString(),
       origin,
       readings: { ...readings, visible: entry.visible ?? [] },
-      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits, redactions: redacted.replacements },
+      forbiddenScan: { patterns: patternsForOrigin(origin).map((entryPattern) => entryPattern.name), hits, redactions: redacted.replacements },
       sha256: fs.existsSync(outputPath) ? sha256File(outputPath) : null,
     };
     if (entry.substitutedFor) {
@@ -278,11 +279,6 @@ async function main() {
   const databasePath = path.join(options.stateDir, 'cloudpit', 'auth.db');
   if (fs.existsSync(databasePath)) setResidentLifecycle(databasePath, RESIDENT_SESSION);
   if (!options.keepAcceptance) options.prunedAcceptanceProject = await pruneAcceptanceProject(options.baseUrl, options.token);
-
-  const wanted = options.only ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug)) : CAPTURE_PLAN;
-  if (options.only && wanted.length !== options.only.length) {
-    throw new Error(`unknown slug in --only: ${options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug)).join(',')}`);
-  }
 
   const browser = await chromium.launch({ headless: true });
   try {

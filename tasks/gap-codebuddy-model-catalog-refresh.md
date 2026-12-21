@@ -39,7 +39,7 @@ depends_on: []
 - [x] **AC1 catalog-ready 刷新**：codebuddy 会话建立（`selectedSessionId` 变化触发 `loadSessionSelection`，或 `session/new` / `session/load` 完成且 `recordAvailableModels` 已写入）后，前端主动 `refreshProviderModelCatalog('codebuddy', {reason:'catalog-ready'})` 并经 `applyProviderCatalog` 合并 17 项。断言：只更新 codebuddy 行、不 clobber 其他 provider、单次会话建立最多一次有效合并、不产生无限刷新循环；`agy` 的 `refresh: true` 行为不变。
 - [x] **AC2 focus 白名单**：把 `useChatProviderState.ts:1277` 的 `=== 'agy'` 泛化为「运行时目录 provider 集合」并含 codebuddy，5s 节流与 `sessionSelectionReloadRef` 语义不变；agy 分支不回归。断言集合以 `src/shared/constants.ts` 的 descriptor/能力表为单一来源，不在 hook 里塞第二份 provider-id 分支。
 - [x] **AC3 冷启动提示**：catalog 只有兜底 1 行时，模型菜单/composer 显示可见的「模型列表待会话就绪 · 刷新」入口（或等价措辞），点击走 `refreshProviderModelCatalog`；断言用户不会把 1 行误认为全部可用模型，且提示在 17 项合并后消失。
-- [x] **AC4 真实页面判据（AGENTS.md）**：MCP 浏览器在真实运行应用打开/新建 codebuddy 会话并点开模型选择器，`browser_evaluate` 结构化读数写 `docs/evidence/gap-codebuddy-model-catalog-refresh.json`：菜单 OPTIONS 数量 ≥17、含两个 Hy4 flash、`GET /api/providers/codebuddy/models` 的 OPTIONS 与菜单行逐值一致、cold 与 ready 两态各一次；截 `tmp/codebuddy-model-catalog-cold.png` 与 `tmp/codebuddy-model-catalog-ready.png`。真实页面读数不以单测或纯 API 读数代替。
+- [x] **AC4 真实页面判据（AGENTS.md）**：MCP 浏览器在真实运行应用打开/新建 codebuddy 会话并点开模型选择器，`browser_evaluate` 结构化读数写 `docs/evidence/gap-codebuddy-model-catalog-refresh.json`：菜单 OPTIONS 数量 ≥17、含两个 Hy4 flash、`GET /api/providers/codebuddy/models` 的 OPTIONS 与菜单行逐值一致、cold 与 ready 两态各一次；截 `docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-cold.png` 与 `docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-ready.png`。真实页面读数不以单测或纯 API 读数代替。
 - [x] **AC5 label 去重**：`hy4flash` 与 `hy4flash-free` 不再是两个逐字相同的 "Hy4 flash" 标签（例如 `Hy4 flash (free)` 或在 label 内明示 credits 档），`value` 保持不变，`session/set_model` 仍只接受 advertised id，token/usage 计算不受影响。
 - [x] **AC6 静态与回归门**：`npm run typecheck` exit 0；`npx vitest run src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx` exit 0 且 tests>0；`npx vitest run src/modules/chat/tests/modelCatalogRefresh.test.tsx` 仍绿（agy 不回归）；`npx vitest run src/shared/tests/codebuddy-descriptor.test.tsx` 仍绿。记录命令/退出码/测试计数/实现 commit，遵守单文件有界执行。
 - [x] **AC7 负控制**：(a) 移除 catalog-ready 刷新并把 focus 白名单改回 `=== 'agy'` → 打开 codebuddy 会话后菜单仍停在 1 行 Hy4，AC1/AC4 红；(b) 删掉冷启动提示 → AC3 红；(c) 把 label 恢复成两个相同 "Hy4 flash" → AC5 红；(d) 把刷新写成无条件每帧执行 → AC1 的循环断言红。恢复后全绿。两臂真实输出贴 Evidence，负控用隔离夹具/一次性变异取得红读数，不改无关代码。
@@ -71,8 +71,8 @@ depends_on: []
 
 - 前端：任务 worktree 的 vite dev（:5199，`VITE_CACHE_DIR` 指向本 worktree 私有目录）；后端：正在运行的 :3001 真实应用数据。
 - 打开真实 codebuddy 会话 `cb4cc44a-3600-4719-b042-419b3ab5536f`，点开模型选择器。
-- cold：初次（非 refresh）catalog 读在网边界返回服务端记录的 1 行兜底。共享后端进程已是热的 17 行，故在网边界重建“冷进程”响应；其余（mount、会话选择、自动 catalog-ready refresh、菜单与 label）全走 shipped 代码。菜单 1 行 `Hy4` + 入口 `Model list waiting for the session · Refresh`；截图 `tmp/codebuddy-model-catalog-cold.png`。
-- ready：门控释放后 catalog-ready refresh 打到真实后端 → 菜单 17 行，含 `Hy4 flash (x0.00 credits)` 与 `Hy4 flash (x0.03 credits)`；入口消失；截图 `tmp/codebuddy-model-catalog-ready.png`。
+- cold：初次（非 refresh）catalog 读在网边界返回服务端记录的 1 行兜底。共享后端进程已是热的 17 行，故在网边界重建“冷进程”响应；其余（mount、会话选择、自动 catalog-ready refresh、菜单与 label）全走 shipped 代码。菜单 1 行 `Hy4` + 入口 `Model list waiting for the session · Refresh`；截图 `docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-cold.png`。
+- ready：门控释放后 catalog-ready refresh 打到真实后端 → 菜单 17 行，含 `Hy4 flash (x0.00 credits)` 与 `Hy4 flash (x0.03 credits)`；入口消失；截图 `docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-ready.png`。
 - `GET /api/providers/codebuddy/models`（页面内 fetch，17 值）与菜单行逐值一致（`menu_labels_equal_api_values=true`）。
 - 结构化读数：`docs/evidence/gap-codebuddy-model-catalog-refresh.json`（cold/ready/api/checks；`page_errors=[]`；`implementation_commit` 指向 `c17be993d`）。真实网络日志另见实现会话：`GET /api/providers/codebuddy/models?refresh=true&reason=catalog-ready` 200。
 
@@ -109,7 +109,7 @@ depends_on: []
 - src/modules/chat-composer/composer/menus/ComposerModelMenu.tsx
 - src/modules/chat/tests/codebuddyModelCatalogRefresh.test.tsx (new)
 - docs/evidence/gap-codebuddy-model-catalog-refresh.json (new)
-- tmp/codebuddy-model-catalog-cold.png (new)
-- tmp/codebuddy-model-catalog-ready.png (new)
+- docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-cold.png (new)
+- docs/evidence/gap-codebuddy-model-catalog-refresh/codebuddy-model-catalog-ready.png (new)
 - server/modules/providers/tests/claude-resident-permissions.test.ts (suite-hang repair: seed the session row the access predicate now requires; bound the parked answer)
 - tasks/gap-codebuddy-model-catalog-refresh.md (self)
