@@ -2,7 +2,7 @@
 id: gap-shared-instance-single-user-escape-hatch
 title: "Shared-instance: single-user escape hatch — pin the explicit
   SHARED_INSTANCE=0 arm"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
@@ -35,6 +35,17 @@ Related but distinct: `gap-shared-instance-multiuser-default-flip` (todo) flips 
 ## DoD
 
 On the merged tree the AC-561 criterion runs green with `SHARED_INSTANCE=0` set explicitly, reproducing today's single-user status/register/login/JWT/write behavior with no shared cookie or CSRF header; the mutation arm shows the same file reds when the explicit value is removed under a multi-user default, so the escape hatch no longer depends on unset. No production code changes, and the criterion stays green after `gap-shared-instance-multiuser-default-flip` lands.
+
+## Evidence
+
+Worktree `task/gap-shared-instance-single-user-escape-hatch`, verified after merging develop:
+
+- AC1 criterion `npx tsx --tsconfig server/tsconfig.json --test server/modules/auth/tests/shared-instance-single-user.test.ts`: exit 0 (3/3 pass), both before and after the develop merge.
+- AC4 mutation arm: with the `mode.ts` missing-value branch patched to `return { enabled: true, source: 'default' }`, the converted criterion exits 0 (the explicit `'0'` decides); the delete-based copy `shared-instance-single-user.mutation.test.ts` exits 1 naming the multi-user surface (`AssertionError: the surface arm runs under an explicit SHARED_INSTANCE=0`). `mode.ts` restored (sha `d6e0ed4f4345fd03646370f0dd7ab169ab9c6fd95378b09cdc3cf201cce89471`, `git diff --exit-code` clean), no `.mutation` file in `git status --porcelain`.
+- AC2: `grep -n "delete process.env.SHARED_INSTANCE"` lists only the in-test ambient-isolation line (its `finally` restores `'0'`); module-top is `process.env.SHARED_INSTANCE = '0'`.
+- AC5: `task-schema-check.js` exit 0 (N/A legacy — no schema marker); `quay task check --json` `ok:true`, `acChecked:5`, `reason: all AC and DoD checkboxes checked` (no missing/blocking sections; neither 0.38 nor 0.39 emits a literal `missing` key).
+- registry-bare-filename-scan: `--scan` 0 refs (exit 0); `--check`/`--check-delta` red is the known-sample canary on a non-quay-shaped root (carrier `plugin/scripts/quay-deliver.ts` absent on pristine develop too) — not a delta bare-pin.
+- anti-drift-touches-check: OK — 1 actual file, all within declared Touches.
 
 ## ADR-007 暗轴
 

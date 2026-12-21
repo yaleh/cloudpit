@@ -53,6 +53,7 @@ console.info = () => {};
 
 process.env.NODE_ENV = 'test';
 process.env.SHARED_INSTANCE = '1';
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'writer-role-probe-session-secret';
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'writer-role-probe-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'probe.db');
 

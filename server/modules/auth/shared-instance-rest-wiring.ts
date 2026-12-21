@@ -24,7 +24,7 @@ import type { Express } from 'express';
 
 import { accessTokensDb, githubIdentitiesDb, userDb } from '@/modules/database/index.js';
 
-import { createSharedInstanceAuth, JWT_SECRET } from './auth.middleware.js';
+import { createSharedInstanceAuth } from './auth.middleware.js';
 import { createSharedInstanceAuthRouter } from './auth.routes.js';
 import type { BcryptAdapter } from './auth.module.js';
 import { createPasswordVerifier } from './password/index.js';
@@ -37,6 +37,7 @@ import { createGithubOAuthConfigSource } from './shared-instance/github-oauth-co
 import { createSharedInstanceGithubRouter } from './shared-instance/github-routes.js';
 import { isSharedInstanceEnabled } from './shared-instance/mode.js';
 import { createPasswordChangeService } from './shared-instance/password-change.service.js';
+import { provisionOwnerCommand } from './shared-instance/preflight.js';
 import { createRestGate } from './shared-instance/rest-gate.js';
 import { createSessionService } from './shared-instance/sessions.js';
 import { createTokenService } from './shared-instance/tokens.js';
@@ -74,6 +75,51 @@ export type SharedInstanceRestWiring = {
 };
 
 /**
+ * The stable code a boot without an explicit shared-instance secret carries.
+ *
+ * The token is present in the operator-facing message (not only as an error
+ * property) so a spawned server's stderr and an in-process assertion read the
+ * same thing.
+ */
+export const SHARED_INSTANCE_SESSION_SECRET_MISSING = 'SHARED_INSTANCE_SESSION_SECRET_MISSING';
+
+/**
+ * Resolves the multi-user secret from its explicit variable only.
+ *
+ * ADR-008 §3: the cookie/browser-session key must be independent of the legacy
+ * single-user JWT key, so a leaked JWT cannot forge shared sessions and turning
+ * multi-user off cannot rotate the shared secret out from under anything. Only
+ * `SHARED_INSTANCE_SESSION_SECRET` is read; there is no JWT fallback.
+ *
+ * A secret alone cannot boot an unprovisioned instance, so the refusal names the
+ * Owner-provisioning command as well: the two preconditions are reported as one
+ * remedy. Throwing here (composition time) is what keeps the port from binding.
+ *
+ * @throws an Error whose `code` and message both carry
+ *   {@link SHARED_INSTANCE_SESSION_SECRET_MISSING} when the variable is unset or
+ *   whitespace-only.
+ */
+export function resolveSharedInstanceSessionSecret(env: NodeJS.ProcessEnv = process.env): string {
+  const secret = env.SHARED_INSTANCE_SESSION_SECRET;
+  if (typeof secret === 'string' && secret.trim() !== '') return secret;
+
+  const error = new Error(
+    `[ERROR] ${SHARED_INSTANCE_SESSION_SECRET_MISSING}: shared-instance mode requires an explicit SHARED_INSTANCE_SESSION_SECRET.\n`
+    + 'The legacy JWT key is never a fallback for the multi-user cookie/browser-session key (ADR-008 §3),\n'
+    + 'so this process will neither build its session services nor bind its port without one. Generate it,\n'
+    + 'set it in the server environment, and start again:\n'
+    + '  openssl rand -hex 32\n'
+    + '  SHARED_INSTANCE_SESSION_SECRET=<the 64-hex output from the previous command>\n'
+    + 'A secret alone cannot boot an unprovisioned instance: the database also needs at least one active\n'
+    + 'Owner account, created out of band with:\n'
+    + `  ${provisionOwnerCommand()}\n`
+    + 'A single-user install that does not want multi-user mode can start with SHARED_INSTANCE=0.',
+  );
+  (error as Error & { code?: string }).code = SHARED_INSTANCE_SESSION_SECRET_MISSING;
+  throw error;
+}
+
+/**
  * Builds the account/session/token services for shared-instance mode.
  *
  * The composition root calls this ONCE and hands the same wiring to the REST
@@ -90,7 +136,7 @@ export function createSharedInstanceServices(): SharedInstanceRestWiring | null 
   const verifier = createProductionPasswordVerifier();
   const accounts = createAccountService({ accounts: userDb, verifier });
   const credentials = createAccountCredentials({ accounts, store: userDb, verifier });
-  const sessionSecret = process.env.SHARED_INSTANCE_SESSION_SECRET ?? JWT_SECRET;
+  const sessionSecret = resolveSharedInstanceSessionSecret();
   const sessions = createSessionService({ accounts, secret: sessionSecret });
   const tokens = createTokenService({ tokens: accessTokensDb, accounts });
   const passwordChange = createPasswordChangeService({ credentials, sessions, accounts });

@@ -33,6 +33,7 @@ import type { NextFunction, Request as ExpressRequest, Response as ExpressRespon
 
 process.env.NODE_ENV = 'test';
 process.env.SHARED_INSTANCE = '1';
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'shared-instance-browser-session-criterion-secret';
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-browser-session-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'handoff.db');
 

@@ -1,7 +1,7 @@
 ---
 id: AC-559
 title: 显式 session secret 与 active-Owner 启动 preflight
-status: active
+status: achieved
 kind: criterion
 goal: GOAL-070
 criterion: npx tsx --tsconfig server/tsconfig.json --test
@@ -16,6 +16,11 @@ statusLog:
     to: active
     actor: goal-driver
     reason: "triage: activate"
+  - at: 2026-12-21T10:46:49.222Z
+    from: active
+    to: achieved
+    actor: goal-driver
+    reason: "I2: criterion pass"
 fidelity:
   verdict: faithful
   reason: "fidelity judge: faithful"
