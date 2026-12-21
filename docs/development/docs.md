@@ -73,6 +73,28 @@ Never capture the live `:3001` instance. The reproducible contract (route, viewp
 visible markers, selector) is the data list in `scripts/docs/capture-plan.mjs`; the capture driver
 is `scripts/docs/capture-screenshots.mjs`.
 
+### State path constraints
+
+The state directory (and the worktree root it is created under) is not free-form: the app paints
+the project path in the sidebar and the forbidden scan reads it. Three constraints apply:
+
+- **No `/home/` and no operator login name.** A state path under `/home/<login>/` prints the real
+  home directory and the operator's account name, both of which the forbidden scan rejects.
+- **No live project name.** A path that contains a live project's name (`claudecodeui`) names a
+  real project in a published screenshot.
+- **Not under `/tmp` (or `/var/tmp`).** `classifyEphemeralProjectPath` in
+  `server/shared/utils/workspace.ts` classifies a `/tmp`-rooted project as ephemeral, so the app
+  files it under the **Temporary** group; the `home-overview` sidebar then loses its project
+  marker and the capture fails its visible-marker check.
+
+Recommended: put the state under a demo-shaped, sanctioned root such as
+`/run/user/<uid>/docs-demo/state` or `/work/docs-demo/state`; both are exempt from the
+forbidden-path scan. As a safety net, `scripts/docs/capture-screenshots.mjs` redacts the state
+dir and the worktree root to `/work/state` before the forbidden scan and records every
+replacement under `forbiddenScan.redactions` in the manifest, so the pipeline does not fail merely
+because of where the state lives — but keeping the recommended layout keeps the manifest readings
+honest.
+
 1. **Seed the demo state.** From the repository root, with a clean tree:
 
    ```bash

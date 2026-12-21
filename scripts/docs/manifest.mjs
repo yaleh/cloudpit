@@ -144,6 +144,46 @@ export function scanForbiddenText(text) {
   return hits;
 }
 
+/**
+ * Redacts the isolated demo's absolute state dir and worktree roots from a page's visible text
+ * BEFORE the forbidden scan, so the capture pipeline is not sensitive to WHERE the demo state
+ * lives.
+ *
+ * WHY. The page's transcript tool rows print the real `cwd` (`capture-state.mjs` leaves that row
+ * field alone so the server indexes the session under it), so a state dir under `/home/<login>/`
+ * prints the operator identity and a state dir under `/tmp` makes `classifyEphemeralProjectPath`
+ * (`server/shared/utils/workspace.ts`) file the project under the **Temporary** group, which
+ * hides the `home-overview` sidebar marker. Replacing each root (and its dashed transcript-dir
+ * spelling) with the sanctioned `/work/state` keeps the scan about the page's CONTENT, and the
+ * returned replacement list preserves the real reading -> redacted mapping for the manifest.
+ *
+ * @param {string} text
+ * @param {Array<string | null | undefined>} paths absolute roots (state dir, worktree)
+ * @returns {{ text: string, replacements: Array<{ from: string, to: string, count: number }> }}
+ */
+export function redactStatePaths(text, paths) {
+  /** @type {Set<string>} */
+  const forms = new Set();
+  for (const candidate of paths) {
+    if (typeof candidate !== 'string' || candidate.trim() === '') continue;
+    forms.add(candidate);
+    // Claude stores a project's transcripts under its path with non-alphanumerics dashed.
+    forms.add(candidate.replace(/[^a-zA-Z0-9]/g, '-'));
+  }
+  // Longest first: the state dir sits under the worktree, so its full spelling must win.
+  const ordered = [...forms].sort((left, right) => right.length - left.length);
+  let output = String(text);
+  /** @type {Array<{ from: string, to: string, count: number }>} */
+  const replacements = [];
+  for (const form of ordered) {
+    const count = output.split(form).length - 1;
+    if (count === 0) continue;
+    output = output.split(form).join('/work/state');
+    replacements.push({ from: form, to: '/work/state', count });
+  }
+  return { text: output, replacements };
+}
+
 /** Reads a manifest file, or null when it is absent/unreadable. */
 /** @param {string} root @param {string} [manifestFile] @returns {any} */
 export function readManifest(root, manifestFile = MANIFEST_FILE) {

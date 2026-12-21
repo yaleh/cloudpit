@@ -145,7 +145,18 @@ The input half of the cockpit hub, opened by scanning the stage's code.
 ## Reproducing a capture
 
 The capture plan is `scripts/docs/capture-plan.mjs`; it names each route, viewport, theme and the
-clicks that reach the captured state. In outline:
+clicks that reach the captured state.
+
+The state directory and the worktree it lives under must not contain `/home/`, the operator's
+login name or a live project name, and must not sit under `/tmp` or `/var/tmp`:
+`classifyEphemeralProjectPath` (`server/shared/utils/workspace.ts`) files a `/tmp`-rooted project
+under the **Temporary** group, which drops the `home-overview` sidebar marker, and a home path
+leaks the operator identity. Use a demo-shaped root such as `/run/user/<uid>/docs-demo/state` or
+`/work/docs-demo/state`; `capture-screenshots.mjs` redacts the state dir and worktree root to
+`/work/state` before the forbidden scan and records the replacements under
+`forbiddenScan.redactions` in the manifest.
+
+In outline:
 
 ```bash
 # 1. Build the demo state and prepare it (renames the demo frontend, rewrites transcript paths).

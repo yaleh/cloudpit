@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 
 import { CAPTURE_PLAN, waitForReady } from './docs/capture-plan.mjs';
 import { publishCaptures } from './docs/capture-screenshots.mjs';
-import { scanForbiddenText } from './docs/manifest.mjs';
+import { redactStatePaths, scanForbiddenText } from './docs/manifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'scripts', 'docs-check.mjs');
@@ -60,7 +60,6 @@ function factsFixture(dir) {
   );
   write(path.join(dir, 'docs/screenshots/manifest.json'), JSON.stringify({ screenshots: [] }, null, 2));
 }
-
 test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots', () => {
   const result = spawnSync('npm', ['run', 'docs:check', '--silent'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
@@ -70,7 +69,6 @@ test('npm run docs:check exits 0 and covers links/images/facts/i18n/screenshots'
   assert.match(result.stdout, /facts: ok \(7 providers, 12 locales, package v/);
   assert.match(result.stdout, /i18n: ok \(11 translations/);
 });
-
 test('node scripts/docs-check.mjs --self-test exits 0; negative controls are real', () => {
   const result = runCli(['--self-test']);
   assert.equal(result.status, 0, result.stderr);
@@ -80,7 +78,6 @@ test('node scripts/docs-check.mjs --self-test exits 0; negative controls are rea
     assert.match(result.stdout, new RegExp(`${arm}: exit 1 \\(expected 1\\)`));
   }
 });
-
 test('facts names provider, locale, translation, screenshot and version drift', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-facts-'));
   try {
@@ -114,7 +111,6 @@ test('facts names provider, locale, translation, screenshot and version drift', 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test('.github/workflows/docs.yml parses and runs npm run docs:check on the right paths', () => {
   const workflow = YAML.parse(fs.readFileSync(path.join(ROOT, '.github/workflows/docs.yml'), 'utf8'));
   const paths = ['README.md', 'docs/**', 'package.json'];
@@ -125,7 +121,6 @@ test('.github/workflows/docs.yml parses and runs npm run docs:check on the right
   const nodeStep = steps.find((/** @type {any} */ step) => step.uses?.startsWith('actions/setup-node'));
   assert.equal(nodeStep.with['node-version'], 22);
 });
-
 test('release hook keeps the /health example in sync with package.json', () => {
   const sync = path.join(ROOT, 'scripts', 'docs', 'sync-version.mjs');
   /** @param {string[]} args */
@@ -181,7 +176,6 @@ test('release hook keeps the /health example in sync with package.json', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test('scripts stay within 260 lines, import only Node built-ins/local modules, and docs pin the hooks', () => {
   const limited = [
     'scripts/docs-check.mjs',
@@ -215,14 +209,20 @@ test('scripts stay within 260 lines, import only Node built-ins/local modules, a
   assert.ok(releasing.includes('release-ff-main-after-publish'));
   assert.ok(releasing.includes('main 已 ff 到 release tag'));
 });
-
 test('forbidden scan names absolute paths and allows the demo root and URLs', () => {
   assert.deepEqual(scanForbiddenText('write the bundle to /srv/secret before copying'), [{ pattern: 'absolute-path', match: '/srv/secret' }]);
   assert.deepEqual(scanForbiddenText('the isolated root /work/northwind and /run/user/1004/state stay visible'), []);
   assert.deepEqual(scanForbiddenText('run /quay:init in this project'), []);
   assert.deepEqual(scanForbiddenText('see https://example.com/docs and http://127.0.0.1:3001/api'), []);
 });
-
+test('redaction turns a real state path clean while the un-redacted copy hits', () => {
+  const stateDir = '/run/user/1004/docs-demo/state', worktree = '/data/home/yale/work/claudecodeui';
+  const page = `cwd: ${stateDir}/projects\nworktree: ${worktree}`;
+  assert.ok(scanForbiddenText(page).some((hit) => hit.pattern === 'home-directory')); // negative control
+  const redacted = redactStatePaths(page, [stateDir, worktree]);
+  assert.deepEqual(scanForbiddenText(redacted.text), []); // positive control
+  assert.deepEqual(redacted.replacements.map((entry) => [entry.from, entry.to, entry.count]).sort(), [[stateDir, '/work/state', 1], [worktree, '/work/state', 1]].sort());
+});
 test('a page that fails after writing leaves docs/screenshots and the manifest byte-for-byte', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-atomic-'));
   try {
@@ -243,7 +243,6 @@ test('a page that fails after writing leaves docs/screenshots and the manifest b
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test('diagnostics waits for the Reply suggestions row; an empty list times out', async () => {
   const diagnostics = /** @type {any} */ (CAPTURE_PLAN.find((entry) => entry.slug === 'diagnostics'));
   assert.ok(diagnostics?.visible?.includes('Reply suggestions'));

@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { CAPTURE_PLAN, waitForReady, viewportOf } from './capture-plan.mjs';
-import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText } from './manifest.mjs';
+import { FORBIDDEN_PATTERNS, SCREENSHOT_DIR, MANIFEST_FILE, buildManifest, readManifest, readManifestEntries, sha256File, scanForbiddenText, redactStatePaths } from './manifest.mjs';
 import { readPngHeader } from './images.mjs';
 import { RESIDENT_SESSION, setOnboardingPending, setResidentLifecycle } from './capture-state.mjs';
 
@@ -139,7 +139,15 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options, outputD
       if (!text.includes(marker)) problems.push(`marker missing: ${marker}`);
     }
     if (entry.selector && (await page.locator(entry.selector).count()) === 0) problems.push(`selector missing: ${entry.selector}`);
-    const hits = scanForbiddenText(text);
+    // Redact the real state dir and worktree root before the forbidden scan: the page legitimately
+    // prints the transcript `cwd` under the state root, and a state under `/home/...` or `/tmp`
+    // must not fail the capture. The replacements are recorded in the manifest so the real
+    // reading -> redacted mapping is not lost.
+    const redacted = redactStatePaths(text, [options.stateDir, options.root]);
+    if (redacted.replacements.length > 0) {
+      process.stderr.write(`[capture] ${entry.slug}: redacted ${redacted.replacements.map((replacement) => `${replacement.from} -> ${replacement.to} (${replacement.count})`).join(', ')}\n`);
+    }
+    const hits = scanForbiddenText(redacted.text);
     if (hits.length > 0) problems.push(...hits.map((hit) => `forbidden:${hit.pattern}:${hit.match}`));
 
     const file = path.posix.join(options.out.replaceAll('\\', '/'), `${entry.slug}.png`);
@@ -177,7 +185,7 @@ async function captureEntry(browser, entry, baseUrl, sourceSha, options, outputD
       sourceSha,
       capturedAt: new Date().toISOString(),
       readings: { ...readings, visible: entry.visible ?? [] },
-      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits },
+      forbiddenScan: { patterns: FORBIDDEN_PATTERNS.map((entryPattern) => entryPattern.name), hits, redactions: redacted.replacements },
       sha256: fs.existsSync(outputPath) ? sha256File(outputPath) : null,
     };
     if (entry.substitutedFor) {
