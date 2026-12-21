@@ -50,6 +50,26 @@ The security model, role matrix and audit ledger are described in
    mode. `0`/`false` selects the single-user escape hatch. (Until the flip task lands, the running
    code still needs `SHARED_INSTANCE=1` to mount the shared router.)
 
+   **Startup preflight.** Right after the idempotent migration and before the server binds its
+   port, multi-user boot proves the `users` table is readable and holds at least one
+   `role='owner' AND status='active'` account. Otherwise the process exits 1 without listening and
+   prints the exact remedy — the provisioning command from step 2:
+
+   ```
+   [ERROR] Shared-instance startup preflight failed: the database has no active Owner account (0 found).
+   A multi-user instance cannot start without an active Owner: there is no public bootstrap route,
+   and this process will not bind its port. Provision the account out of band, then start again:
+     node scripts/shared-instance/provision-accounts.mjs --database /path/to/auth.db --password '<initial-password>' --account owner:<username>
+   A single-user install that does not want multi-user mode can start with SHARED_INSTANCE=0.
+   ```
+
+   The preflight is a boot-path check, not a route: it is deliberately not part of the shared
+   services factory, so the shipped shared-instance tests can still mount the REST surface before
+   seeding accounts with a synthetic bootstrap principal. An upgraded single-user database already
+   passes — the migration promotes its existing row to `role='owner'`, `status='active'`, and the
+   account logs in through the shared login with its old password. `SHARED_INSTANCE=0` skips the
+   preflight entirely.
+
 4. Verify the mount. A `GET` is not a reliable discriminator: the SPA static layer answers unmatched
    GETs with `index.html`, so use a POST that only the shared router handles, or the shared
    session route:

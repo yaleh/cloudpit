@@ -174,7 +174,9 @@ account. Until the default-flip task lands, the running code still treats an uns
 - **Keep the data root private.** `auth.db` contains the account, API keys and OAuth tokens; back it
   up and restrict it like any other credential store.
 - **Multi-user is the target default.** Provision the first Owner out of band; startup fails closed
-  unless the database is readable and at least one active Owner exists. Set an explicit
+  unless the database is readable and at least one active Owner exists. A refused boot prints the
+  exact `node scripts/shared-instance/provision-accounts.mjs … --account owner:<username>` command
+  and binds no port. Set an explicit
   `SHARED_INSTANCE_SESSION_SECRET` — multi-user sessions do not fall back to the legacy JWT key.
   Reader browses, Writer performs the existing project operations, Owner manages accounts and
   revocation. Every entry point is refused server-side unless classified, and users are

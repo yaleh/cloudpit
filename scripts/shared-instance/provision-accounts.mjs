@@ -16,6 +16,10 @@
  * existing account is reported `exists` and left untouched (there is deliberately no
  * password-update verb here).
  *
+ * The multi-user startup preflight (`modules/auth/shared-instance/preflight.ts`) names
+ * this exact command in its fail-closed error: an instance with no active Owner never
+ * binds its port, and this script is how the operator gives it one.
+ *
  * Usage:
  *   node scripts/shared-instance/provision-accounts.mjs \
  *     --database <auth.db> --password <password> \
