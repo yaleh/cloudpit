@@ -23,29 +23,31 @@ restarted onto them.
 
 ## npm install
 
-Use the same prefix the package was installed into:
+Use the same prefix the package was installed into. npm 11.5+ skips dependency install scripts by
+default, so pass `--allow-scripts` for the native addons whose build scripts must run — `node-pty`,
+`better-sqlite3` and `bcrypt`:
 
 ```bash
 # user-owned prefix (nvm, ~/.npm-global): no sudo
-npm install -g @yalehwang/cloudpit@latest
+npm install -g @yalehwang/cloudpit@latest \
+  --allow-scripts=node-pty,better-sqlite3,bcrypt
 
 # system prefix (/usr/lib/node_modules): requires root
-sudo npm install -g @yalehwang/cloudpit@latest
+sudo npm install -g @yalehwang/cloudpit@latest \
+  --allow-scripts=node-pty,better-sqlite3,bcrypt
 ```
 
-On npm 11 the install-script policy skips native addon build scripts by default. The package ships
-prebuilds for the supported platforms; when a platform has no prebuild, allow the scripts
-explicitly:
-
-```bash
-npm install -g @yalehwang/cloudpit@latest \
-  --allow-scripts=@yalehwang/cloudpit,bcrypt,better-sqlite3,node-pty,onnxruntime-node,webrtcvad,protobufjs
-```
+On npm older than 11.5 the flag is unknown, so use the bare
+`npm install -g @yalehwang/cloudpit@latest`. The package ships prebuilds for the supported
+platforms, so the flag is usually harmless; it is what makes a platform without a prebuild build
+the addon instead of silently skipping it.
 
 `cloudpit update` checks the registry and, when a newer version exists, runs the global install.
 It only prints `Restart cloudpit to use the new version.` — the running process keeps the old code
-until you restart it. On npm 11 this command can skip the same native build scripts, so verify
-`cloudpit --version` and the native modules after an update.
+until you restart it. After a successful install it loads `node-pty`, `better-sqlite3` and
+`bcrypt` from the global npm root (`NODE_PATH="$(npm root -g)"`); if one cannot be loaded the
+update fails with `Native module verification failed...` and
+`errorCode: native-module-verification-failed` instead of reporting success.
 
 Restart:
 
@@ -63,14 +65,17 @@ depends on how the server was installed:
 
 | `installMode` | Command run |
 | --- | --- |
-| `npm` | `npm install -g @yalehwang/cloudpit@latest` |
+| `npm` (npm 11.5+) | `npm install -g @yalehwang/cloudpit@latest --allow-scripts=node-pty,better-sqlite3,bcrypt` |
+| `npm` (older npm) | `npm install -g @yalehwang/cloudpit@latest` |
 | `git` | `git checkout main && git pull && npm install` |
 
-Neither command builds. On a git install, run `npm run build` after it and before the restart.
-On npm 11 the `npm` command runs without `--allow-scripts`, so native addon build scripts may be
-skipped; the package's prebuilds usually cover it — verify `cloudpit --version` and the native
-modules after the update. The endpoint answers `success` with the message `Update completed. Please
-restart the server to apply changes.` — treat that message as the whole truth: nothing is live yet.
+The `npm` rows are chosen by probing `npm --version`. After a successful `npm` install the endpoint
+loads `node-pty`, `better-sqlite3` and `bcrypt` from the global npm root and answers `500` with
+`errorCode: "native-module-verification-failed"` when one cannot be loaded, so a skipped build
+script is never reported as success. Neither command builds. On a git install, run `npm run build`
+after it and before the restart. The endpoint answers `success` with the message `Update completed.
+Please restart the server to apply changes.` — treat that message as the whole truth: nothing is
+live yet.
 
 ## Source checkout
 

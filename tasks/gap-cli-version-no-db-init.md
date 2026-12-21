@@ -1,7 +1,7 @@
 ---
 id: gap-cli-version-no-db-init
 title: "`cloudpit --version` 在 DB 初始化前短路"
-status: ready
+status: done
 labels:
   - gap
   - defect
