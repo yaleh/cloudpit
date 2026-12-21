@@ -2,7 +2,7 @@
 id: gap-shared-instance-owner-startup-preflight
 title: "Shared-instance: fail-closed startup preflight for a readable DB and at
   least one active Owner"
-status: todo
+status: ready
 labels:
   - gap
   - shared-instance
