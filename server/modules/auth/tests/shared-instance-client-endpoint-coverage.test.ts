@@ -139,6 +139,18 @@ function backlogEntries(): BacklogShape[] {
     return { method: shape.slice(0, separator), path: shape.slice(separator + 1), owner };
   }));
 }
+/**
+ * AC-557's structural expect, not only a diagnostic reading: the app-UI and settings parity
+ * buckets must stay empty (an unclassified shape needs a route row, not a `gap-*` entry), and
+ * every entry that remains in the backlog must be an explicit `deny`/`hide` disposition. The
+ * census test calls this against the shipped backlog, so a regression that re-inserts a parity
+ * bucket entry or loses a disposition reds the criterion instead of hiding behind an owner.
+ */
+function findBacklogDispositionViolations(backlog: readonly BacklogShape[] = backlogEntries()): string[] {
+  return backlog
+    .filter((entry) => entry.owner !== 'deny' && entry.owner !== 'hide')
+    .map((entry) => `backlog entry ${entry.method} ${entry.path} must carry an explicit deny/hide disposition, saw ${entry.owner}`);
+}
 function findClientEndpointViolations(
   endpoints: readonly ClientEndpoint[],
   rules: readonly RestRouteRule[],
@@ -180,6 +192,12 @@ const { endpoints, unresolved } = collectClientEndpoints(CLIENT_API_DIR);
 
 test('AC1: every client-called /api shape is classified or owned by the backlog', (t) => {
   t.diagnostic(`client endpoints=${endpoints.length} backlog=${backlogEntries().length} unresolved=${unresolved.length}`);
+  // AC-557 structural invariant: the census may not lean on the parity buckets, and a backlog
+  // entry may not survive without an explicit deny/hide disposition (the pre-pin checker let a
+  // `gap-*` owned entry sit in APP_UI/SETTINGS_BACKLOG while this test stayed green).
+  assert.equal(APP_UI_BACKLOG.length, 0, 'the app-UI parity bucket must stay empty — classify the shape or move it to the deny backlog');
+  assert.equal(SETTINGS_BACKLOG.length, 0, 'the settings parity bucket must stay empty — classify the shape or move it to the deny backlog');
+  assert.deepEqual(findBacklogDispositionViolations(), [], 'every remaining backlog entry must be an explicit deny/hide disposition');
   assert.ok(endpoints.length >= 200, `expected the endpoint map to yield >= 200 unique shapes, saw ${endpoints.length}`);
   assert.deepEqual(findClientEndpointViolations(endpoints, fixtureRules), []);
   for (const shape of OAUTH_SHAPES) {
@@ -199,13 +217,20 @@ test('AC1: dynamic call sites are listed with file:line and a reason, never sile
     'requests.ts — the transport helper takes its URL as a parameter', 'requests.ts — the transport helper takes its URL as a parameter',
   ].sort());
 });
-test('AC2/AC3 non-vacuity: the checker names a missing consent row and a stale backlog entry', () => {
+test('AC1/AC2/AC3 non-vacuity: the checker names a missing consent row, a stale backlog entry and a mis-owned entry', () => {
   const withoutConsent = REST_ROUTE_RULES.filter((rule) => rule.mount !== '/api/oauth/authorize');
   assert.ok(findClientEndpointViolations(endpoints, withoutConsent).some((violation) => violation.includes('GET /api/oauth/authorize/context')));
   assert.ok(
     findClientEndpointViolations(endpoints, [STALE_BACKLOG_RULE, ...REST_ROUTE_RULES], STALE_BACKLOG)
       .some((violation) => violation.includes('stale backlog entry GET /api/voice/capture')),
   );
+  // The disposition invariant is not vacuous: a parity-bucket owner reds it by name.
+  assert.ok(
+    findBacklogDispositionViolations([{ method: 'GET', path: '/api/projects', owner: APP_UI }])
+      .some((violation) => violation.includes('backlog entry GET /api/projects') && violation.includes(APP_UI)),
+    'a gap-* parity bucket entry must red the deny/hide disposition invariant',
+  );
+  assert.deepEqual(findBacklogDispositionViolations([{ method: 'GET', path: '/api/voice/capture', owner: 'deny' }]), []);
 });
 type FakeResponse = { statusCode: number; body: { error?: { code?: string } }; status(code: number): FakeResponse; json(body: unknown): FakeResponse };
 function makeGate(principal: unknown): RequestHandler {

@@ -28,10 +28,10 @@ Proposal：新增测试 `scripts/release/rehearse-release.test.mjs`（由 test:s
 
 ## AC
 
-- [ ] AC1 `node --test scripts/release/rehearse-release.test.mjs` 退出 0：正臂 release commit 含 bump 的 `docs/admin/diagnostics.md`，日志含 `npm run docs:check`。
-- [ ] AC2 负控：删除 package.json 的 `version` 脚本 ⇒ 彩排失败（非零），测试断言。
-- [ ] AC3 负控：钩子改名 `before:npm:release`→`before:npm:publish` ⇒ 彩排失败，测试断言。
-- [ ] AC4 该测试被 `test:scripts` 拾取（`npm run test:scripts -- --test-name-pattern=rehearse` 或等价跑通）；`docs/operations/releasing.md` 记录彩排用法。
+- [x] AC1 `node --test scripts/release/rehearse-release.test.mjs` 退出 0：正臂 release commit 含 bump 的 `docs/admin/diagnostics.md`，日志含 `npm run docs:check`。
+- [x] AC2 负控：删除 package.json 的 `version` 脚本 ⇒ 彩排失败（非零），测试断言。
+- [x] AC3 负控：钩子改名 `before:npm:release`→`before:npm:publish` ⇒ 彩排失败，测试断言。
+- [x] AC4 该测试被 `test:scripts` 拾取（`npm run test:scripts -- --test-name-pattern=rehearse` 或等价跑通）；`docs/operations/releasing.md` 记录彩排用法。
 
 ## DoD
 
@@ -43,3 +43,19 @@ Proposal：新增测试 `scripts/release/rehearse-release.test.mjs`（由 test:s
 - scripts/release/rehearse-release.test.mjs (new)
 - docs/operations/releasing.md
 - package.json
+
+## Evidence
+
+（2026-12-21，worktree `gap-release-rehearsal-test`，实现 commit `3ac14ff74`）
+
+- 正臂：`node --test scripts/release/rehearse-release.test.mjs` 退出 0。release commit subject = `chore(release): v3.3.3`；`git show --name-only` 含 `docs/admin/diagnostics.md`；该文档 `"version"` = `3.3.3`（= bump 后 `package.json` 版本）；日志含 `✔ npm run docs:check`。
+- 负控 1（删除 `package.json` 的 `version` 脚本）：release-it 退出 1；日志含 `✖ npm run docs:check` 与 `docs/admin/diagnostics.md:19: version-mismatch-package-3.3.3`；release commit 未产生（HEAD 仍是 fixture baseline）。
+- 负控 2（`before:npm:release`→`before:npm:publish`）：release-it 退出 0（静默忽略未知钩子名），但日志不含 `npm run docs:check`；`verdict()` 返回 `ok=false`（gate 未运行 ⇒ 彩排判负）。
+- AC4 拾取：`node scripts/list-script-tests.mjs` 列出 `scripts/release/rehearse-release.test.mjs`；`node --test --test-name-pattern=rehearse --test-concurrency=16 "scripts/**/*.test.mjs"`（选项必须在 glob 之前——Node 24 会把后置选项忽略，故 `npm run test:scripts -- --test-name-pattern=…` 实为跑全量）退出 0，`tests 92 / pass 92 / fail 0`，其中 3 条为彩排用例；`npm run release:rehearse` 亦退出 0。
+- `npm run typecheck` 退出 0；`docs:check` 的 links/facts/i18n/screenshots/readme scope 均 ok。
+- `registry-bare-filename-scan.js --check` 退出 1：`RED: known-sample supervisor-bus-identity.sh not found by scan`，非本任务改动所致（本仓库不是 quay-shaped tree，develop 基线同样复现；driver 判 not-applicable）。
+- `anti-drift-touches-check.js` 退出 0：3 actual files，全部在 Touches 内。
+
+## ADR-007
+
+该轴仍暗,理由:仅新增 scripts/ 彩排测试与运营文档，未改模块分层或依赖边
