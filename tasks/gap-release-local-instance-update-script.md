@@ -1,7 +1,7 @@
 ---
 id: gap-release-local-instance-update-script
 title: 本机实例升级脚本（pull/build/restart/poll health）
-status: ready
+status: done
 labels:
   - gap
   - P2

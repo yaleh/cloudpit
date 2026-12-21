@@ -100,6 +100,34 @@ npm run preserver    # node scripts/promote-dist-server.mjs recover
 If a previous promotion stopped between its renames, that command puts `dist-server.old` back and
 exits 0. It is safe to run at any time.
 
+### Automated local update
+
+`scripts/release/update-local-instance.mjs` runs the source-checkout upgrade end to end and exits
+non-zero when the running process does not converge:
+
+```bash
+npm run release:update-local
+```
+
+It performs these steps, in order, and names the failing one:
+
+1. `git status --porcelain` — lists every dirty path and refuses to continue unless
+   `--allow-dirty` is passed (a shared checkout with unrelated WIP must not be updated under it).
+2. `git pull --ff-only` — never creates a merge commit.
+3. `npm ci` — only when the pull moved `package-lock.json`; an unchanged lockfile is skipped.
+4. `npm run build` — both bundles, through the normal entry points.
+5. `systemctl --user restart <unit>` — the unit defaults to `cloudpit-server.service`.
+6. Poll `/health` until `version` matches `package.json` and `buildSha` matches
+   `dist-server/build-info.json`. On timeout it prints the last reading and exits non-zero, which
+   is how a slow boot is told apart from a restart that did not take.
+
+Prerequisites:
+
+- Run it from the checkout the unit serves, or pass `--root <dir>`.
+- The checked-out branch has an upstream; the pull is fast-forward only.
+- Override the unit with `--service <unit>`, the endpoint with `--health-url <url>`, and the poll
+  budget with `--timeout-ms <n>` / `--poll-interval-ms <n>` (defaults `120000` / `2000`).
+
 ### Restart from inside a session
 
 A coding session opened through the web UI is a child of the server's cgroup. `systemctl --user
