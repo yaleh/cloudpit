@@ -198,7 +198,7 @@ function makeFixture(t, mutate) {
  * }} RehearsalResult
  */
 
-/** @param {string} dir @returns {string} */
+/** @param {string} dir @returns {string | null} */
 function readHealthVersion(dir) {
   const match = /"version"\s*:\s*"([^"]+)"/.exec(readFileSync(join(dir, DIAGNOSTICS_DOC), 'utf8'));
   return match?.[1] ?? null;
