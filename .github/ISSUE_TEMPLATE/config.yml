@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/yaleh/cloudpit#readme
+    about: Read the Cloudpit documentation and self-hosting guide before opening an issue.
+  - name: Security report
+    url: https://github.com/yaleh/cloudpit/security/advisories/new
+    about: Report a vulnerability privately through GitHub Security Advisories. Do not open a public issue.
