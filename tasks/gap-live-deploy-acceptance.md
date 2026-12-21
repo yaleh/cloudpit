@@ -1,7 +1,7 @@
 ---
 id: gap-live-deploy-acceptance
 title: 在真实服务上部署并验收 durable receipt、source availability 与 case 入口
-status: ready
+status: done
 labels:
   - gap
 parent: null
