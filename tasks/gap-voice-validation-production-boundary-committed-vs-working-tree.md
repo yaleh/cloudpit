@@ -82,7 +82,7 @@ earlier fix = `gap-voice-validation-scores-artifact-path-decouple-from-voxt`（d
 
 ## Touches
 
-- tasks/gap-voice-validation-production-boundary-committed-vs-working-tree.md (new)
+- tasks/gap-voice-validation-production-boundary-committed-vs-working-tree.md
 - experiments/voice-model-validation/production-boundary.mjs (new)
 - experiments/voice-model-validation/check-goal.mjs
 - experiments/voice-model-validation/tests/production-boundary.test.mjs (new)
