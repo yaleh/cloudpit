@@ -78,4 +78,7 @@ AC-166 的判据命令在合并树上通过（`pass 5`、`fail 0`），四条腿
 - AC4 假形态（临时移除 `SHARED_INSTANCE: '0'` 及其注释、不在继承环境提供该键）：exit 1，`ℹ pass 4 / ℹ fail 1`，stderr 逐字重现 `Error: [ERROR] SHARED_INSTANCE_SESSION_SECRET_MISSING`（日志 `/tmp/ac166-ac4-removal.log`）；恢复该行后 AC3 复绿。
 - AC5 不扩面：`git merge-base HEAD develop`=`4dca1d8ba466cbe1d30de70cc816311ae1401007`；`git diff --stat` ⇒ `server/modules/session-hosts/tests/resident-server-restart.test.ts | 6 ++++++`（仅 Touches 之一；任务文件由 `task_write` 单独提交）。`npm run typecheck`（tsc ×3）exit 0（日志 `/tmp/ac166-typecheck.log`）。判据字符串与 `goals/AC-166-…md` 的 `criterion`（折行拼接）逐字一致：`npx tsx --tsconfig server/tsconfig.json --test server/modules/session-hosts/tests/resident-server-restart.test.ts`。
 - 未改：四条腿断言、预算守卫常量（`budget-ms=240000`）、`cloudpit-session-` scope 前缀、`server/index.ts` 生产路径。
+- 合入 develop 无冲突（merge commit `8d5b0042e`）；`anti-drift-touches-check --merge-target develop` ⇒ exit 0，`1 actual file(s), all within declared Touches (2 glob(s))`。
+- `registry-bare-filename-scan.js --check --root <worktree>` ⇒ exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan (carrier plugin/scripts/quay-deliver.ts drifted or scanner broken)`：本仓 `plugin/scripts/` 只有 `runner-static-gate.ts`，缺 quay 的 `quay-deliver.ts` carrier 与该 sample，属仓形不匹配的既有读数（净 develop 树同红），不是本改动引入的 bare-pin；按既有结论记 not-applicable，未新建 carrier（那会越出 Touches）。
+- 能力/验证命令：`worker-driver --verify-run` ⇒ `classification: not-evaluated, reason: no-scoped-command-declared`（本任务无 scoped gate，fan-in 直跑全量 suite）。
 - 该轴仍暗,理由:本轮只改测试自起服务器的环境清理列表与一个字面量 SHARED_INSTANCE: '0'，server/ 层与依赖边未动，无新 L_D/L_G 读数。
