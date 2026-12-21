@@ -4,6 +4,11 @@ v3.3.1 is a patch release on top of [v3.3.0](./cloudpit-v3.3.0-release-notes.md)
 runtime code, no API and no database schema; it repairs the release/doc pipeline that v3.3.0
 exposed.
 
+> **Correction (v3.3.2).** The v3.3.1 tag shipped without the `package.json` `version` script and
+> used a non-existent `before:npm:publish` hook, so the synchronizer still did not run and Docs
+> Check remained red on `main`. v3.3.2 carries the working mechanism; this page is kept as
+> released.
+
 ## Fixes
 
 - **The `/health` version pin is back in sync.** v3.3.0 shipped `docs/admin/diagnostics.md` pinned
@@ -11,7 +16,7 @@ exposed.
   `version` lifecycle script — `npm version` (inside release-it) always executes it, unlike
   `after:version:bump`, which never fires because `@release-it/conventional-changelog` disables
   the core version plugin. This release's `chore(release)` commit carries the 3.3.1 example.
-- **Publishing is gated on the docs check.** release-it's `before:npm:publish` hook runs
+- **Publishing is gated on the docs check.** release-it's `before:npm:release` hook runs
   `npm run docs:check`, so a stale version pin — or any other docs failure — aborts before npm,
   GitHub or the tag move.
 - **v3.3.0's release notes are corrected.** The "no data migration" sentence was wrong: 3.3.0

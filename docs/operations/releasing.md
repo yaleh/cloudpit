@@ -23,7 +23,7 @@ must satisfy.
    `yaleh`. `npm version` (invoked by release-it) runs the `version` lifecycle script
    `node scripts/docs/sync-version.mjs`, which rewrites the `/health` example in
    `docs/admin/diagnostics.md` to the new version before the commit, tag and publish. release-it's
-   `before:npm:publish` hook then runs `npm run docs:check`; a failure there aborts the release
+   `before:npm:release` hook then runs `npm run docs:check`; a failure there aborts the release
    before anything is published. The sync deliberately does not depend on a release-it hook:
    `@release-it/conventional-changelog` disables the core version plugin, so
    `after:version:bump` never fires.
@@ -74,7 +74,7 @@ force-push" rules). A rejected `git push yaleh main` fails the job; that is expe
 - [ ] Documentation is current per [`docs/development/docs.md`](../development/docs.md):
       `npm run docs:check` exits 0, and screenshots were recaptured if the release changed a UI
       surface. The `/health` example is bumped by `scripts/docs/sync-version.mjs` from the
-      `version` lifecycle script, and `before:npm:publish` runs `npm run docs:check`; the check,
+      `version` lifecycle script, and `before:npm:release` runs `npm run docs:check`; the check,
       not the synchronizer, remains the release gate.
 - [ ] `CHANGELOG.md` contains the new version.
 - [ ] Desktop assets, if any, are attached by the **Desktop Release** workflow.

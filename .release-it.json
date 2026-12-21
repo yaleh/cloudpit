@@ -18,7 +18,7 @@
   },
   "hooks": {
     "before:init": ["npm run build"],
-    "before:npm:publish": ["npm run docs:check"]
+    "before:npm:release": ["npm run docs:check"]
   },
   "plugins": {
     "@release-it/conventional-changelog": {
