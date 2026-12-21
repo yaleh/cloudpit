@@ -1,7 +1,7 @@
 ---
 id: gap-shared-instance-profile-lock-stale-symlink
 title: Persist injector must treat a dangling Chromium singleton lock as stale
-status: ready
+status: done
 labels:
   - gap
   - defect
