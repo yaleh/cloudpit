@@ -65,3 +65,19 @@ export type {
   DurableCommandReceiptRepositoryOptions,
   PriorBootAdjudication,
 } from './durable-command-receipt-repository.js';
+// The retention SCHEDULE (boot + interval sweep) and the diagnostics reading the settings surface
+// reports. The production accessor is the ONE handle, owned in a closure, so the reader and the
+// scheduler cannot disagree about the last sweep.
+export {
+  DEFAULT_COMMAND_RECEIPT_SWEEP_INTERVAL_MS,
+  readCommandReceiptRetentionDiagnostics,
+  startCommandReceiptRetention,
+  startProductionCommandReceiptRetention,
+} from './durable-command-receipt-retention.js';
+export type {
+  CommandReceiptRetention,
+  CommandReceiptRetentionDiagnostics,
+  CommandReceiptRetentionOptions,
+  CommandReceiptRetentionSource,
+  CommandReceiptSweepOutcome,
+} from './durable-command-receipt-retention.js';

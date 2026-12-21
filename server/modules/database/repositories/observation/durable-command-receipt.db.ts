@@ -194,6 +194,14 @@ export const durableCommandReceiptDb = {
     return row.count;
   },
 
+  /** The earliest `created_at` (accept instant, epoch ms) across all receipts, or null when empty. */
+  oldestCreatedAt(): number | null {
+    const row = getConnection()
+      .prepare('SELECT MIN(created_at) AS oldest FROM command_receipts')
+      .get() as { oldest: number | null };
+    return row.oldest;
+  },
+
   countTransitions(commandId: string): number {
     const row = getConnection()
       .prepare('SELECT COUNT(*) AS count FROM command_receipt_transitions WHERE command_id = ?')

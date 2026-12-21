@@ -163,9 +163,11 @@ test('release hook keeps the /health example in sync with package.json', () => {
     assert.match(again.stdout, /already at 9\.9\.9/);
     assert.equal(fs.readFileSync(diagnostics(dir), 'utf8'), before);
 
-    // release-it must actually invoke the synchronizer after the bump.
+    // release-it must actually invoke the synchronizer after the bump. The hook is
+    // `after:bump`, not `after:version:bump`: @release-it/conventional-changelog
+    // disables the core version plugin, so only the plugin-agnostic hook fires.
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, '.release-it.json'), 'utf8'));
-    const commands = [config.hooks['after:version:bump'] ?? []].flat();
+    const commands = [config.hooks['after:bump'] ?? []].flat();
     assert.ok(commands.some((/** @type {string} */ command) => command.includes('scripts/docs/sync-version.mjs')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -21,7 +21,9 @@ import { createSessionControlLedger, createSessionControlPeerDelivery } from './
 import {
     createCommandReceiptReadPort,
     createDurableCommandReceiptRepository,
+    startProductionCommandReceiptRetention,
 } from './modules/command-receipts/index.js';
+import { resolveCommandReceiptRetentionMs } from './modules/settings/command-receipts.settings.js';
 import {
     buildRunGet,
     createUiOpenSessionRateLimiter,
@@ -89,23 +91,21 @@ const uiNavigationToolDeps: UiNavigationToolDeps = {
     resolveClientName,
 };
 
-// AC-549: the durable command facts for this process. `run_get` and the peer-delivery arm read the SAME table the decorated control service writes at accept time (one store).
-const durableCommandReceipts = createDurableCommandReceiptRepository({ bootId: BOOT_ID });
+// AC-549: the durable command facts for this process (one store). gap-command-receipt-retention-observability:
+// the retention bound comes from the SERVER settings file; the ONE boot+interval sweep is deferred off boot.
+const commandReceiptRetention = resolveCommandReceiptRetentionMs();
+for (const problem of commandReceiptRetention.problems) {
+    console.warn(`[WARN] Command receipt retention: ${problem}`);
+}
+const durableCommandReceipts = createDurableCommandReceiptRepository({ bootId: BOOT_ID, retentionMs: commandReceiptRetention.retentionMs });
 const commandReceiptReads = createCommandReceiptReadPort(durableCommandReceipts);
+startProductionCommandReceiptRetention({ source: durableCommandReceipts, retentionMs: commandReceiptRetention.retentionMs, startupDelayMs: 2_000 });
 
-// The services `run_get` (AC-248) and the bounded-wait half of `session_send` (AC-249)
-// answer from: the process run registry, the activity store, the providers' sessions
-// history reader, and the wall clock plus a real sleeper. Bound to one object because both
-// tools read the identical services, and a second copy would be two things to keep in step.
-//
-// It carries the run registry explicitly because the VOICE control plane (AC-312) reaches
-// this object through `createVoiceRealtimeLiveExecutor`, which takes the FULL deps — not
-// `createMcpGatewayModule`'s input, which fills `runs` from the websocket barrel. The
-// gateway is handed the same object and overlays the identical `chatRunRegistry`, so both
-// callers read one registry.
-//
-// Defined HERE, above the WebSocket server rather than beside the gateway mount below,
-// because the voice handler is constructed before the gateway mount. One object, two callers.
+// The services `run_get` (AC-248) and `session_send`'s bounded wait (AC-249) answer from: the run
+// registry, the activity store, the sessions history reader, a wall clock and a real sleeper. It
+// carries `runs` explicitly because the voice executor takes the FULL deps; the gateway overlays the
+// identical `chatRunRegistry`, so both callers read one registry. Defined here (above the WebSocket
+// server) because the voice handler is constructed before the gateway mount. One object, two callers.
 const mcpRunGetDeps: McpRunGetDeps = {
     runs: chatRunRegistry,
     activity: activityStore,
