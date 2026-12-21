@@ -23,8 +23,8 @@ function age(root, rel, days) {
   fs.utimesSync(path.join(root, rel), when, when);
 }
 
-/** @param {string} root @param {ReturnType<typeof analyze>} report @returns {Map<string, string>} */
-const actions = (root, report) => new Map(report.actions.map((a) => [a.rel, a.action]));
+/** @param {ReturnType<typeof analyze>} report @returns {Map<string, string>} */
+const actions = (report) => new Map(report.actions.map((a) => [a.rel, a.action]));
 
 test('retention classes: cited tmp is kept, uncited old tmp is deleted, newest backup wins', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'retention-'));
@@ -49,7 +49,7 @@ test('retention classes: cited tmp is kept, uncited old tmp is deleted, newest b
     age(root, '.deploy-backups/2026-12-20', 1);
 
     const report = analyze(root, { now: NOW, active: [] });
-    const byRel = actions(root, report);
+    const byRel = actions(report);
     assert.equal(byRel.get('tmp/cited'), 'keep', 'a citation protects tmp output');
     assert.equal(byRel.get('tmp/old'), 'delete');
     assert.equal(byRel.get('tmp/new'), 'keep');
@@ -64,7 +64,7 @@ test('retention classes: cited tmp is kept, uncited old tmp is deleted, newest b
       now: NOW,
       active: [{ kind: 'archguard', pid: '1', cmd: 'archguard mcp' }],
     });
-    const busyRel = actions(root, busy);
+    const busyRel = actions(busy);
     assert.equal(busyRel.get('.archguard/cache'), 'keep', 'a running refresh protects its cache');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
