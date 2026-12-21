@@ -72,6 +72,7 @@
     "lint:fix": "oxlint src/ server/ scripts/ shared/ --fix",
     "start": "npm run build && npm run server",
     "release": "./release.sh",
+    "release:preflight": "node scripts/release/preflight.mjs",
     "version": "node scripts/docs/sync-version.mjs",
     "prepublishOnly": "npm run build",
     "postinstall": "node scripts/fix-node-pty.js",

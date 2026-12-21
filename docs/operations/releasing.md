@@ -65,6 +65,46 @@ force-push" rules). A rejected `git push yaleh main` fails the job; that is expe
 - If the push is rejected, the release itself already succeeded (tag, GitHub Release, npm); only
   the `main` fast-forward is pending.
 
+## Preflight before dispatching the workflow
+
+`scripts/release/preflight.mjs` is the mechanical check that used to be done by hand. It is a
+reader only: it never pushes, tags, publishes or edits a file. Run it from the repository root
+while preparing `v<target>`:
+
+```bash
+npm run release:preflight -- --target <target>
+```
+
+It asserts, one check at a time (a failure names the reading and the fix):
+
+- `branch` — the checkout is on `develop`, unless an explicit `--branch <name>` override admits a
+  release-branch flow. The override only relaxes the branch *name*.
+- `head-identity` — `HEAD`, local `develop` and `yaleh/develop` are the same commit. This is the
+  check that would have caught `git push yaleh develop` being a silent no-op from a checkout on
+  another branch.
+- `distribution-version` — `NEW_VERSION` in `scripts/cloudpit-distribution-check.mjs` equals the
+  target.
+- `workflow-increment` — `on.workflow_dispatch.inputs.increment.default` in
+  `.github/workflows/release.yml` equals the target, so a dispatch without editing the field
+  cannot re-release an old version.
+- `release-notes` — `docs/operations/cloudpit-v<target>-release-notes.md` exists.
+- `migration-statement` — when `git diff <previous-tag>..HEAD -- migrations server/modules/database`
+  is non-empty, the notes must mention a migration/schema change and must not contain
+  "no data migration" (the v3.3.0 statement that shipped alongside a real migration).
+- `tag-absent` — the target tag `v<target>` does not exist yet.
+- `docs-check` / `sync-version` — `npm run docs:check` and
+  `node scripts/docs/sync-version.mjs --check` both exit 0; either non-zero fails the preflight.
+
+When every check passes it prints the exact commands to run:
+
+```bash
+git push yaleh HEAD:develop
+gh workflow run release.yml --repo yaleh/cloudpit --ref develop -f increment=<target>
+```
+
+`--json` prints the same readings machine-readably; `--no-gates` skips the two repository gates
+for diagnostics only. Exit codes: `0` all pass, `1` one or more failures, `2` usage error.
+
 ## Release checklist
 
 - [ ] The **Release** workflow run is green end to end.
