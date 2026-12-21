@@ -52,6 +52,7 @@ import type { FileTreeServices } from '@/shared/types.js';
 process.env.NODE_ENV = 'test';
 process.env.SHARED_INSTANCE = '1';
 process.env.JWT_SECRET = 'shared-instance-reader-criterion-secret';
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'shared-instance-reader-shared-session-secret';
 delete process.env.VITE_IS_PLATFORM;
 
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-reader-'));

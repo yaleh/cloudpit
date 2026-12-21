@@ -1,11 +1,12 @@
 /**
- * AC-538 criterion: shared-instance mode is OPT-IN.
+ * AC-561 criterion: the single-user escape hatch is an EXPLICIT `SHARED_INSTANCE=0`.
  *
- * GOAL-067 adds a shared-instance gate (Principal/role/CSRF, MU-02..MU-11). This
- * file pins the other half of that contract: with `SHARED_INSTANCE` unset, the
- * single-user install Cloudpit ships today must behave exactly as it does now —
- * one account, no login wall beyond it, no role/account requirement, no CSRF and
- * no new cookie.
+ * GOAL-070 flips the default to multi-user (AC-558). This file pins the other
+ * half of that contract: an install that sets `SHARED_INSTANCE=0` must keep the
+ * single-user behavior Cloudpit ships today — one account, no login wall beyond
+ * it, no role/account requirement, no CSRF and no new cookie — regardless of
+ * what the unset default resolves to. The file therefore asserts only explicit
+ * values; the unset/empty/unknown default is AC-558's criterion, not this one.
  *
  * What is real here:
  *
@@ -21,8 +22,9 @@
  *
  * Only the activity store is a stand-in: its snapshot is a pinned reading, so the
  * session route's 200 does not depend on a live run. The resolver is exercised
- * directly for the default and env branches, plus a mutation arm in the task
- * record (flipping the default to enabled reds this file).
+ * directly for the explicit environment vocabulary, plus a mutation arm in the
+ * task record (flipping the missing-value branch to enabled must not red the
+ * explicit `= '0'` arm, while a `delete`-based copy reds it).
  */
 
 import assert from 'node:assert/strict';
@@ -45,7 +47,10 @@ const TEST_JWT_SECRET = 'shared-instance-single-user-criterion-secret';
 // aliased modules come in dynamically (below) so these assignments are seen.
 process.env.JWT_SECRET = TEST_JWT_SECRET;
 delete process.env.VITE_IS_PLATFORM;
-delete process.env.SHARED_INSTANCE;
+// The escape hatch is explicit: this arm runs with `SHARED_INSTANCE=0`, not with
+// the variable unset, so it keeps pinning single-user behavior after the default
+// flips to multi-user (AC-558).
+process.env.SHARED_INSTANCE = '0';
 
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'shared-instance-single-user-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
@@ -162,42 +167,44 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-test('AC1: the resolver is explicit-only and never reads ambient process.env', () => {
-  const disabled = [
-    {},
-    { SHARED_INSTANCE: '' },
-    { SHARED_INSTANCE: '0' },
-    { SHARED_INSTANCE: 'false' },
-    { SHARED_INSTANCE: 'yes' },
-    { SHARED_INSTANCE: '   ' },
-  ];
-  for (const env of disabled) {
+test('AC1: the resolver pins the explicit vocabulary and never reads ambient process.env', () => {
+  // Explicit values only: the unset/empty/unknown default is AC-558's criterion,
+  // not this file's.
+  for (const value of ['0', 'false']) {
     assert.deepEqual(
-      resolveSharedInstanceMode(env),
+      resolveSharedInstanceMode({ SHARED_INSTANCE: value }),
       { enabled: false, source: 'default' },
-      `SHARED_INSTANCE=${JSON.stringify(env)} must resolve disabled`,
+      `SHARED_INSTANCE=${JSON.stringify(value)} must resolve disabled`,
     );
   }
 
-  assert.deepEqual(resolveSharedInstanceMode({ SHARED_INSTANCE: '1' }), { enabled: true, source: 'env' });
-  assert.deepEqual(resolveSharedInstanceMode({ SHARED_INSTANCE: 'true' }), { enabled: true, source: 'env' });
-  assert.deepEqual(resolveSharedInstanceMode({ SHARED_INSTANCE: '  TRUE  ' }), { enabled: true, source: 'env' });
+  for (const value of ['1', 'true']) {
+    assert.deepEqual(
+      resolveSharedInstanceMode({ SHARED_INSTANCE: value }),
+      { enabled: true, source: 'env' },
+      `SHARED_INSTANCE=${JSON.stringify(value)} must resolve enabled`,
+    );
+  }
 
-  // The pure resolver must ignore the ambient environment even when it says on.
-  process.env.SHARED_INSTANCE = '1';
+  // Ambient-isolation arm: the pure resolver must ignore the ambient
+  // environment, so deleting it cannot change what an explicit record resolves
+  // to. Restore the explicit '0' (never leave it unset — the surface arm below
+  // reads `process.env`).
+  delete process.env.SHARED_INSTANCE;
   try {
-    assert.equal(
-      resolveSharedInstanceMode({}).enabled,
-      false,
-      'an ambient SHARED_INSTANCE must not leak into an explicit empty env',
+    assert.deepEqual(
+      resolveSharedInstanceMode({ SHARED_INSTANCE: '0' }),
+      { enabled: false, source: 'default' },
+      'an unset ambient SHARED_INSTANCE must not leak into an explicit record',
     );
   } finally {
-    delete process.env.SHARED_INSTANCE;
+    process.env.SHARED_INSTANCE = '0';
   }
 });
 
-test('AC3/AC4: default mode keeps the shipped single-user auth, JWT and write behavior', async () => {
-  assert.equal(resolveSharedInstanceMode(process.env).enabled, false, 'SHARED_INSTANCE is unset for this arm');
+test('AC3/AC4: an explicit SHARED_INSTANCE=0 keeps the shipped single-user auth, JWT and write behavior', async () => {
+  assert.equal(process.env.SHARED_INSTANCE, '0', 'the surface arm runs under an explicit SHARED_INSTANCE=0');
+  assert.equal(resolveSharedInstanceMode(process.env).enabled, false);
   assert.equal(isSharedInstanceEnabled(), false);
 
   const status = await call('status', '/api/auth/status');
@@ -271,7 +278,7 @@ test('AC3/AC4: default mode keeps the shipped single-user auth, JWT and write be
 });
 
 test('AC5: the convenience reader follows process.env with no sticky module state', () => {
-  delete process.env.SHARED_INSTANCE;
+  process.env.SHARED_INSTANCE = '0';
   assert.equal(isSharedInstanceEnabled(), false);
   assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'default' });
 
@@ -280,10 +287,11 @@ test('AC5: the convenience reader follows process.env with no sticky module stat
     assert.equal(isSharedInstanceEnabled(), true);
     assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: true, source: 'env' });
   } finally {
-    delete process.env.SHARED_INSTANCE;
+    process.env.SHARED_INSTANCE = '0';
   }
 
-  // Removing the variable must flip a FRESH call back; nothing is cached.
+  // Flipping back to the explicit '0' must flip a FRESH call back; nothing is
+  // cached, and no cleanup leaves the variable unset.
   assert.equal(isSharedInstanceEnabled(), false);
   assert.deepEqual(resolveSharedInstanceMode(process.env), { enabled: false, source: 'default' });
 });

@@ -44,6 +44,7 @@ const TEST_JWT_SECRET = 'gap-ws-gate-wiring-criterion-secret';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = TEST_JWT_SECRET;
 process.env.SHARED_INSTANCE = '1';
+process.env.SHARED_INSTANCE_SESSION_SECRET = 'shared-instance-ws-gate-wiring-criterion-secret';
 
 const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'gap-ws-gate-wiring-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'auth.db');
