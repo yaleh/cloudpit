@@ -1,7 +1,7 @@
 ---
 id: gap-goal-070-role-surface-exit-ac
 title: GOAL-070 退出条件 2–6 无在域 AC 覆盖：提议新增「角色面矩阵」AC（建议 AC-563），交人裁定
-status: todo
+status: needs-human
 labels:
   - gap
 parent: null
