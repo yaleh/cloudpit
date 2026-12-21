@@ -1,0 +1,136 @@
+{
+  "schema": "voice-tse-realtse-causal/candidates@1",
+  "model_id": "realtse-tfmap_context_causal_100",
+  "created_utc": "2026-12-22T00:00:00Z",
+  "model": {
+    "id": "realtse-tfmap_context_causal_100",
+    "checkpoint_dir": "tfmap_context_causal_100",
+    "model_class": "TSE_BSRNN_SPK",
+    "features": {
+      "tfmap": true,
+      "context": true,
+      "spkemb": false,
+      "usef": false,
+      "listen": false
+    },
+    "separator": {
+      "causal": true,
+      "feature_dim": 128,
+      "num_repeat": 6,
+      "sr": 16000,
+      "stride": 128,
+      "win": 512,
+      "nband": 32
+    },
+    "resample_rate": 16000,
+    "api": "wesep.load_model_local(model_dir) -> Extractor; Extractor.extract_speech_from_pcm(pcm_mix, sr, pcm_enroll, sr) (full-sequence only; no incremental state API)",
+    "cli_api": "python evaluate.py --pretrain MODEL_DIR --mixture MIX --enroll REF --output OUT",
+    "output_norm_default": true,
+    "output_norm_used": false,
+    "bounded_streaming": {
+      "contract": "as-of-this-run bounded adapter carries the six unidirectional per-band LSTM (h,c) states + a 512-sample STFT/OLA buffer; per step reads only the new samples of the chunk + fixed state",
+      "chunk_ms": [20, 40, 80, 160],
+      "chunk_samples": [320, 640, 1280, 2560],
+      "frame_hop_samples": 128,
+      "algorithmic_lookahead_samples": 256,
+      "stft": "torch.stft/istft center=True (win//2=256 samples of lookahead)",
+      "tolerances": {
+        "full_chunk_max_abs": 1e-3,
+        "full_chunk_rel_rms": 1e-4,
+        "full_chunk_si_sdri_db": 1e-2,
+        "future_leak_max_abs": 1e-4
+      }
+    },
+    "evaluation": {
+      "delay_samples": 0,
+      "output_norm": false,
+      "wavform_norm": true,
+      "vad": false,
+      "dither": 1.0,
+      "sample_seed": 42,
+      "note": "output_norm (peak-normalise to 0.9) is disabled so the raw model output is scored; the fixed delay is pre-registered, never searched; a fixed torch seed makes the dither in the speaker frontend reproducible per clip."
+    }
+  },
+  "source": {
+    "repo": "https://github.com/REAL-TSE/wesep-real-tse",
+    "revision": "d9ed77d788e9bc8ca08d15854defe404e4593773",
+    "commit_date": "2026-11-07T01:26:04+08:00",
+    "files": {
+      "evaluate.py": "c9c6ecb314e5f47a2ae874bddcc45cfd615d99061a50fffaa0c6f577429fa24e",
+      "wesep/cli/extractor.py": "0e7d46020db1fc5574128250554474b35a491bcc915a3dc6d3cab84cd98f8d19",
+      "wesep/models/tse_bsrnn_spk.py": "adc95703638ce4ca62637eef95fba832d5469e79d8b0f4cd8d0a26c0b5a07d9d",
+      "wesep/modules/separator/bsrnn.py": "db77ef6facb7366909e82211044f4be7c0c60d67b03a5509ae528e379ea1c4f1",
+      "wesep/modules/speaker/spk_frontend.py": "122826da5ca24e363545828123b0fe605146bcb6b2f2ab5a7169317bd0b409ce",
+      "wesep/modules/speaker/encoder.py": "97ef5c84f7464fe317dfbbb921a4d3168c900b8b27619c38df8dad161cdb3f13",
+      "README.md": "fc05a7d0de5e3765eb3c3f5367cad379444407c2ed629f57bcd31f16f5366b94"
+    },
+    "api_stateful_audit": "The official Extractor exposes only full-sequence inference. The only cross-frame operator in the causal path is the per-band unidirectional time LSTM BSNet.band_rnn; norm (cLN), band_comm (band axis), TF-Map (per mix frame vs fixed enrollment), speaker-context cross-attention (per mix frame) and the complex masker (1-wide convs) are all per-frame. A bounded adapter therefore carries the six (h,c) states + a win-sized STFT buffer with O(1) state."
+  },
+  "auxiliary_sources": [
+    {
+      "repo": "https://github.com/wenet-e2e/wespeaker",
+      "revision": "8f53b6485d9f88a207bd17e7f8dba899495ec794",
+      "role": "ECAPA_TDNN_GLOB_c512 builder used by the context feature (spkemb disabled)",
+      "provenance": "commit pinned by the REAL-TSE README install line",
+      "files": {
+        "wespeaker/models/speaker_model.py": "5122d218b2f1b25eeb489c0cf7771594438c35f0b6265e6234ef6d9ab4e7a5e7",
+        "wespeaker/models/ecapa_tdnn.py": "a671c9944b77752eff3feb274f885ea1bd257ff745d5634093e42548bd194ecb"
+      }
+    }
+  ],
+  "bundle": {
+    "url": "https://drive.google.com/uc?export=download&id=1M4UqK2A2EeHmQ0pCevYqBgaYn3RvklgC",
+    "filename": "real-tse-ckpt.zip",
+    "sha256": "0a7e44050b1235db209181d7cda29ac93487fbb981ec768d3062b3243c49ce98",
+    "bytes": 1048798335,
+    "publisher_digest": null,
+    "publisher_digest_note": "The public Google Drive bundle publishes no checksum or signature. The SHA-256 above is computed from the downloaded archive itself; it is a reproducibility pin, not a publisher attestation."
+  },
+  "checkpoint": {
+    "id": "tfmap_context_causal_100",
+    "members": {
+      "tfmap_context_causal_100/config.yaml": {
+        "sha256": "786230c34b7f40f4a23eb1dd791d917010e74443a7e8125eee7e9f14fae0224b",
+        "bytes": 2431
+      },
+      "tfmap_context_causal_100/avg_model.pt": {
+        "sha256": "97c01b79b0cf1a5b914a4a3bc1113c1864752ebdd320f528e77a53202447fef2",
+        "bytes": 278268439
+      }
+    }
+  },
+  "license": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0 (REAL-TSE README statement)",
+    "third_party": "WeSpeaker ECAPA-TDNN weights remain subject to their applicable upstream licence; no separate WeSpeaker weight licence is shipped here.",
+    "evidence": [
+      "REAL-TSE README.md (pinned at the source commit, sha256 fc05a7d0de5e3765eb3c3f5367cad379444407c2ed629f57bcd31f16f5366b94) states the inference code and model parameters are Apache-2.0, with third-party pretrained parameters (including the WeSpeaker ECAPA-TDNN weights) remaining under their upstream licenses.",
+      "The repository has no separate LICENSE/NOTICE file at the pinned commit; the README statement is the licence evidence."
+    ],
+    "public_download_is_not_a_licence_grant": false
+  },
+  "parent_baseline": {
+    "experiment": "experiments/voice-tse-realtse-offline",
+    "run_root": "~/.local/share/claudecodeui/voice-tse-realtse-offline/same-corpus-v1",
+    "model_id": "realtse-tfmap_context_100",
+    "role": "read-only offline tfmap_context_100 quality baseline; the causal-vs-offline comparison is a DIFFERENT pretrained checkpoint, not attributable to causality alone",
+    "run_pins": {
+      "run_manifest.json": "a541fd9afe1fc945bfdd1c70b14e13b1154e838e24fb8609bf40bb54f2bb9aa2",
+      "summary.json": "f6ac410e6a34f7d3a358fcf1ff57223c52f6c439546df1672ce078bb4dd5ae0b",
+      "baseline_paired.json": "ae59b34e8a3d54da4d453bef11e22a044a470b979f63f4e1730e0ff9beeb76ce",
+      "hash_manifest.json": "58740e4d6a8d4e06ee6428b5e7642ea85600de2dfa8198b75f09ac3734e8db70",
+      "contract.json": "345343798f19b2be93be90daa258fe1342be57cc0768f37194c697e1cef22184",
+      "preregistration.json": "183bc2fcc764c174319b246aed47602035212d107a603eed0111c80b820d16f5"
+    },
+    "checkpoint_members": {
+      "tfmap_context_100/config.yaml": "6244ae88c64a1830c30542b8b90337256334601abd2d30c763d664cff34d2db0",
+      "tfmap_context_100/avg_model.pt": "0447f4abe3d033620eef8a7a345c3f75226e36ce896c6a51a8cf9bd75d028215"
+    }
+  },
+  "asr": {
+    "model_dir": "/home/yale/work/sv-probe/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+    "files": ["model.int8.onnx", "tokens.txt"],
+    "role": "non-ground-truth same-crop clean-ASR text-agreement proxy",
+    "not_gt": true
+  }
+}

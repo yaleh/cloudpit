@@ -1,0 +1,24 @@
+# Pinned dependency lock for experiments/voice-tse-realtse-offline.
+#
+# The AC commands run under ``python3 -I`` which ignores PYTHONPATH and the
+# user site-packages.  The harness re-execs once with the private dependency
+# dir on PYTHONPATH; ``--prepare`` installs exactly these pins into
+# ``~/.local/share/claudecodeui/voice-tse-realtse-offline/pydeps``.
+#
+# CPU only: torch/torchaudio are the +cpu wheels.  No GPU runtime is created.
+# The pins mirror the already-integrated voice-tse-model-compare environment so
+# the reused baselines and this model are scored by the same NumPy/SciPy stack.
+
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+silero-vad==6.3
+sherpa-onnx==2.0.4
+einops==0.8.2
+pyyaml==6.0.5
+
+# --- pinned source checkouts (not pip packages) ---
+# wesep-real-tse  d9ed77d788e9bc8ca08d15854defe404e4593773
+# wespeaker       8f53b6485d9f88a207bd17e7f8dba899495ec794
