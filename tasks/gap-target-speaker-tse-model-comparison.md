@@ -40,14 +40,14 @@ extra:
 
 ## AC
 
-- [ ] AC1：`python3 -I -m unittest discover -s experiments/voice-tse-model-compare/tests -p test_compare.py -v` exit 0，覆盖 manifest/source/output 缺失与篡改拒收、5 个参考窗口及 float32 PCM 哈希不符拒收、禁止自动注册/上传、采样率/抗混叠/带宽/增益/固定延迟与长度对齐计分、ASR proxy 标签、MeanFlow 评分前准入及 admitted 后全量要求；mock/复制输入/随机权重/复用 VoxLock 不能满足真实全量新 backend 验证。-I 下 sibling import 必须显式限定可信源码路径，不加入下载目录为隐式 cwd。
-- [ ] AC2：`python3 -I experiments/voice-tse-model-compare/run_compare.py --prepare --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0；新私有 run 的 prepare/preregistration JSON 验证钉死 manifest SHA、5 clean+20 mixtures、5 个原参考及其窗口/PCM hash、8 user+12 corpus 分组和所有旧 WAV hash；保存候选官方来源/许可证据、固定 source commit、已下载 config/weights 哈希和实际依赖锁；MeanFlow 完成评分前兼容性/资源/许可准入判定，或明确 not-evaluated 原因，不看质量分数。新 run 不覆盖旧产物，重复 prepare 仅校验复用或明确拒绝覆盖。
-- [ ] AC3：`python3 -I experiments/voice-tse-model-compare/run_compare.py --run --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0；WeSep 与 USEF 两个新真实 backend 各生成 20 条输出，每个各含全部 8 条 user；MeanFlow admitted 时第三个 backend 亦必须 20/20，未准入仅允许预注册原因对应 not-evaluated 行。记录 CPU 执行、checkpoint 成功加载/身份、输入/参考/输出哈希及真实推理收据；无假推理、无静默替代、无输入样本排除。两个必测 backend 的任何资源/权重/运行依赖缺失均不得返回成功实验。
-- [ ] AC4：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --require-real-full-run` exit 0；机器校验至少 2 个指定新 backend、各 20/20 且各 user 8/8、其余 corpus 12/12，及 admitted MeanFlow 全量；拒收测试 fixture、mock、占位 provenance、随机/漏加载 predictor 权重、缺失/篡改产物、blocked 状态。复算全部文件/PCM 哈希、逐样本 SI-SDRi/raw-scale SNR/retention/projection-leakage、长度/采样率/dtype/增益/延迟元数据与所有配对/分组汇总；unit tests 绿不能替代此真实全量判据。
-- [ ] AC5：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-scoring` exit 0；验证 USEF native 8 kHz matched metrics 与 16 kHz common-bandwidth baseline、WeSep normalization 实际开关/变换、仅预声明延迟且无 oracle lag；ASR 使用验证过的 same-crop 人工 GT 或明确 non-GT clean-ASR text-agreement proxy，拒绝旧 full-transcript WER/CER 作为真值；summary 独立呈现 20/8/12 及 by-SNR/model 配对，不误称 pure SNR dose response、target-absent 结果或穷尽全域 SOTA。
-- [ ] AC6：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-private --check-readonly --check-no-audio-in-repo` exit 0；所有新参考/输出音频/权重/源码下载/报告在仓库外新 root，目录 0700 文件 0600；旧 manifest、全部来源/混音/参考和旧输出前后哈希相同，所有旧代码/报告未编辑。检查 tracked、staged、untracked 范围无本实验私有音频/权重，勿把既有仓库 fixtures 当新产物；保留私有 run manifest、5 参考、20 wav/已评 backend、汇总/哈希与听音指南，不写入 git。
-- [ ] AC7：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-execution` exit 0；检查串行模型运行、<=4 inference threads、实际 CPU/deps/model 身份、评分前数值 disk/time/memory 限额与 checkpoint、所有资产先获取/推理与离线 SenseVoice 阶段禁网证据，零上传/外部音频 API/交互等待。AC1 中隔离超限/缺权重/网络企图用例必须保留 blocked 报告且真实完成 verifier 返回非 0，续跑不破坏已完成产物。
-- [ ] AC8：`python3 -I experiments/voice-tse-model-compare/run_compare.py --check --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0，等价执行 AC4–AC7 所有严格检查；README 包含一次全自动 `--prepare --run --check` 命令、分阶段/续跑命令、预算与许可边界及正确读表方式。候选来源/权重许可、paper-rank evidence、实测结果、MeanFlow admitted/not-evaluated 和精确原因均可由 JSON 及文档交叉核对。所有 AC 均在最终代码提交上执行并记录命令、退出码、runID、代码与产物身份。
+- [x] AC1：`python3 -I -m unittest discover -s experiments/voice-tse-model-compare/tests -p test_compare.py -v` exit 0，覆盖 manifest/source/output 缺失与篡改拒收、5 个参考窗口及 float32 PCM 哈希不符拒收、禁止自动注册/上传、采样率/抗混叠/带宽/增益/固定延迟与长度对齐计分、ASR proxy 标签、MeanFlow 评分前准入及 admitted 后全量要求；mock/复制输入/随机权重/复用 VoxLock 不能满足真实全量新 backend 验证。-I 下 sibling import 必须显式限定可信源码路径，不加入下载目录为隐式 cwd。
+- [x] AC2：`python3 -I experiments/voice-tse-model-compare/run_compare.py --prepare --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0；新私有 run 的 prepare/preregistration JSON 验证钉死 manifest SHA、5 clean+20 mixtures、5 个原参考及其窗口/PCM hash、8 user+12 corpus 分组和所有旧 WAV hash；保存候选官方来源/许可证据、固定 source commit、已下载 config/weights 哈希和实际依赖锁；MeanFlow 完成评分前兼容性/资源/许可准入判定，或明确 not-evaluated 原因，不看质量分数。新 run 不覆盖旧产物，重复 prepare 仅校验复用或明确拒绝覆盖。
+- [x] AC3：`python3 -I experiments/voice-tse-model-compare/run_compare.py --run --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0；WeSep 与 USEF 两个新真实 backend 各生成 20 条输出，每个各含全部 8 条 user；MeanFlow admitted 时第三个 backend 亦必须 20/20，未准入仅允许预注册原因对应 not-evaluated 行。记录 CPU 执行、checkpoint 成功加载/身份、输入/参考/输出哈希及真实推理收据；无假推理、无静默替代、无输入样本排除。两个必测 backend 的任何资源/权重/运行依赖缺失均不得返回成功实验。
+- [x] AC4：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --require-real-full-run` exit 0；机器校验至少 2 个指定新 backend、各 20/20 且各 user 8/8、其余 corpus 12/12，及 admitted MeanFlow 全量；拒收测试 fixture、mock、占位 provenance、随机/漏加载 predictor 权重、缺失/篡改产物、blocked 状态。复算全部文件/PCM 哈希、逐样本 SI-SDRi/raw-scale SNR/retention/projection-leakage、长度/采样率/dtype/增益/延迟元数据与所有配对/分组汇总；unit tests 绿不能替代此真实全量判据。
+- [x] AC5：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-scoring` exit 0；验证 USEF native 8 kHz matched metrics 与 16 kHz common-bandwidth baseline、WeSep normalization 实际开关/变换、仅预声明延迟且无 oracle lag；ASR 使用验证过的 same-crop 人工 GT 或明确 non-GT clean-ASR text-agreement proxy，拒绝旧 full-transcript WER/CER 作为真值；summary 独立呈现 20/8/12 及 by-SNR/model 配对，不误称 pure SNR dose response、target-absent 结果或穷尽全域 SOTA。
+- [x] AC6：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-private --check-readonly --check-no-audio-in-repo` exit 0；所有新参考/输出音频/权重/源码下载/报告在仓库外新 root，目录 0700 文件 0600；旧 manifest、全部来源/混音/参考和旧输出前后哈希相同，所有旧代码/报告未编辑。检查 tracked、staged、untracked 范围无本实验私有音频/权重，勿把既有仓库 fixtures 当新产物；保留私有 run manifest、5 参考、20 wav/已评 backend、汇总/哈希与听音指南，不写入 git。
+- [x] AC7：`python3 -I experiments/voice-tse-model-compare/check_compare.py --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1 --check-execution` exit 0；检查串行模型运行、<=4 inference threads、实际 CPU/deps/model 身份、评分前数值 disk/time/memory 限额与 checkpoint、所有资产先获取/推理与离线 SenseVoice 阶段禁网证据，零上传/外部音频 API/交互等待。AC1 中隔离超限/缺权重/网络企图用例必须保留 blocked 报告且真实完成 verifier 返回非 0，续跑不破坏已完成产物。
+- [x] AC8：`python3 -I experiments/voice-tse-model-compare/run_compare.py --check --out "$HOME/.local/share/claudecodeui/voice-tse-model-compare" --run-id same-corpus-v1` exit 0，等价执行 AC4–AC7 所有严格检查；README 包含一次全自动 `--prepare --run --check` 命令、分阶段/续跑命令、预算与许可边界及正确读表方式。候选来源/权重许可、paper-rank evidence、实测结果、MeanFlow admitted/not-evaluated 和精确原因均可由 JSON 及文档交叉核对。所有 AC 均在最终代码提交上执行并记录命令、退出码、runID、代码与产物身份。
 
 ## DoD
 
@@ -70,3 +70,34 @@ MeanFlow 因预注册兼容性/资源/许可规则未准入时，必须有 not-e
 ## ADR-007 dark-axis record
 
 该轴仍暗,理由:本任务只新增 experiments/voice-tse-model-compare/ 下独立 Python 研究实验及候选/依赖契约，不改 TS 产品依赖图或服务端架构机制；不得虚构 L_D/L_G 量化读数，最终 Evidence 仍须报告实际实验与检查结果。
+
+## Evidence
+
+- 最终代码提交：`429d77f5f`（任务分支 `task/gap-target-speaker-tse-model-comparison`），全部 AC 在该提交上执行。
+- runID：`same-corpus-v1`；私有 root：`~/.local/share/claudecodeui/voice-tse-model-compare/same-corpus-v1`（仓库外，目录 0700 / 文件 0600）。
+- 冻结 manifest SHA-256：`e89dff7e648908c69140dbea68e3eeebd2955151d717417a2ed0ac2a0b603b54`（与钉死值一致）；contract SHA-256：`e9e6a9841ee44ad4ed5ca56a5501e0d29562e0092486710554b81b6eaaf1b859`。
+- 冻结语料：5 clean + 20 mixtures + 5 显式参考（窗口 + float32 PCM hash 全部重算一致）；分组 user=8 / corpus=12；全部旧 WAV（clean/mix/separated/interferer）hash 一致。
+
+### AC 执行（在最终提交上，逐条命令 + 退出码）
+- AC1 `python3 -I -m unittest discover -s experiments/voice-tse-model-compare/tests -p test_compare.py -v` → exit 0（26 tests OK）。
+- AC2 `run_compare.py --prepare --out … --run-id same-corpus-v1` → exit 0。
+- AC3 `run_compare.py --run …` → exit 0。
+- AC4 `check_compare.py --require-real-full-run` → exit 0。
+- AC5 `check_compare.py --check-scoring` → exit 0。
+- AC6 `check_compare.py --check-private --check-readonly --check-no-audio-in-repo` → exit 0。
+- AC7 `check_compare.py --check-execution` → exit 0。
+- AC8 `run_compare.py --check …`（等价 AC4–AC7 全部严格检查）→ exit 0，failures=[]。
+
+### 真实全量推理结果（20 条 / 每个 backend，8 user + 12 corpus）
+- WeSep 2024 BSRNN+ECAPA（原生 16 kHz，output_norm=False 原始尺度）：n=20 mean=+15.705 min=+7.486 max=+22.262 dB SI-SDRi。
+- USEF-TFGridNet WHAMR!（native 8 kHz matched）：n=20 mean=+0.724 min=-37.150 max=+17.962 dB SI-SDRi；另记 16 kHz common-bandwidth 读数（8 kHz 输出上采样、不恢复高频，仅披露）。
+- 只读复用 Round-1 VoxLock（标记 reused，非新 backend）：n=20 mean=+7.629 min=-15.075 max=+18.551 dB SI-SDRi。
+- 负迁移/未胜 baseline 如实保留，不据此隐藏或筛选模型。
+
+### 条件准入与执行 provenance
+- MeanFlow-TSE：status=`not-evaluated`，precise_reason=`weight-license-unverifiable`。blocker：weight licence unverifiable: the repository LICENSE is MIT for the *code* only; the checkpoints are distributed via Google Drive with no separate weight licence / model card. Public download is not a licence grant, so the weight terms cannot be established.
+- 源码固定 commit：wesep `4c899c49c300a83f9cfd0d06a4acde7894abae0c`、wespeaker `820acb41d3ea1ffe2c465375189d7578f4553996`（v1.2.0）、usef `bdaeb3609735b3a9dbedd1b0625343826f2cb5fe`；MeanFlow 源码 `3955bed963d7c08bf7b9fbd6d99fea821e990c14`（未准入，不下载权重）。
+- 权重 SHA 全部校验：wesep tar `a129b824…`（成员 avg_model.pt/config.yaml 亦校验）、usef `temp_best.pth.tar` `2ef45e02…` + config `88567179…`。
+- 依赖（live）：torch=2.5.1+cpu torchaudio=2.5.1+cpu numpy=2.5.5 scipy=1.18.1 sherpa_onnx=2.0.4；CPU-only。
+- 执行：串行（wesep→usef，时间窗不重叠），threads=4（torch 实测 4）；socket guard installed 且 self_test_blocked=True（推理阶段禁网、零上传、无外部音频 API、非交互）。
+- 只读：Round-1 代码/音频/manifest/report 前后 hash 一致（readonly_snapshot 全绿）；实验音频/权重/源码均在仓库外，git tracked/staged/untracked 无本实验私有媒体。
