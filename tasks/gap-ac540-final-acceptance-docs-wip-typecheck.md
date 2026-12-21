@@ -2,7 +2,7 @@
 id: gap-ac540-final-acceptance-docs-wip-typecheck
 title: AC-540 最终验收门红：共享检出未提交 docs 截图 WIP 的 TS7006（capture-screenshots.mjs
   slug），干净树复验并交 WIP 所有者修复
-status: todo
+status: ready
 labels:
   - gap
   - typecheck
