@@ -440,9 +440,12 @@ server's launch arguments); by default it is `~/.cache/ms-playwright-mcp/mcp-chr
   `profilePersisted`, the expiry/Max-Age and the `remembered` flag).
 - **Profile lock / restart.** A profile currently held by a running browser is refused with the
   stable `PROFILE_IN_USE` code before anything is written; no lock file is deleted or rewritten.
-  To apply the change, close the MCP browser (or stop the MCP server), rerun the command, then
-  restart the MCP server on the same profile. A stale lock whose owning process is gone is
-  reclaimed by Chromium automatically.
+  The holder is decided from `SingletonLock` itself (a symlink to `<hostname>-<pid>`): only a
+  live same-host pid counts. A **dangling** lock — its pid is gone — is stale, and so are the
+  `SingletonSocket` / `SingletonCookie` leftovers beside it; they need **no manual deletion**,
+  and Chromium reclaims them on launch. To apply the change against a genuinely live holder,
+  close the MCP browser (or stop the MCP server), rerun the command, then restart the MCP server
+  on the same profile.
 - **Revocation.** A persisted cookie is an ordinary shared-instance session: logout, a
   `session_version` bump (revocation or password change), a role change, an account disable, or
   expiry (seven days remembered / fifteen minutes standard) ends it through the same live checks

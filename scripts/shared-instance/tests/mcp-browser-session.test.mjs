@@ -33,8 +33,8 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
@@ -958,6 +958,79 @@ test('injectSessionCookie writes a readable HttpOnly cookie, refuses a held prof
   }
 });
 
+/** A pid that is not in /proc right now, so a lock naming it is provably stale. */
+function deadPid() {
+  let pid = 2_000_000;
+  while (existsSync(`/proc/${pid}`)) pid += 1;
+  return pid;
+}
+
+/**
+ * Seed the trio a browser dying without cleanup leaves behind: `SingletonLock` is a
+ * symlink to `<hostname>-<pid>` (dangling — the target is text, not a path), and the
+ * socket/cookie entries are dangling links too. None of them points at a live process.
+ */
+async function seedStaleSingletonTrio(profileDir, pid = deadPid()) {
+  await symlink(`${os.hostname()}-${pid}`, path.join(profileDir, 'SingletonLock'));
+  await symlink(`/tmp/.org.chromium.Chromium.${pid}`, path.join(profileDir, 'SingletonSocket'));
+  await symlink(`${pid}`, path.join(profileDir, 'SingletonCookie'));
+  return pid;
+}
+
+test('a stale dangling lock and its socket/cookie leftovers do not block injection', { timeout: 180_000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-stale-lock-'));
+  const profile = path.join(directory, 'profile');
+  await mkdir(profile, { recursive: true });
+  const stalePid = await seedStaleSingletonTrio(profile);
+  const origin = 'https://127.0.0.1:8443';
+  const cookieValue = 'eyJ1c2VySWQiOjJ9.' + 'C'.repeat(43);
+  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  try {
+    // A dead-pid lock reads free even though the socket/cookie leftovers exist on disk.
+    assert.equal(profileLockIsLive(profile), null, `a dead-pid lock (${stalePid}) with leftovers must read free`);
+    const result = await injectSessionCookie({ profileDir: profile, origin, cookieName: 'cp_shared_session', cookieValue, expiresAt, executablePath: findChromium() });
+    assert.equal(result.expiresAt, Math.floor(expiresAt / 1000));
+    assert.ok(result.maxAgeSeconds > 0);
+    assert.ok(!JSON.stringify(result).includes(cookieValue), 'the injector must not return the cookie value');
+
+    const reopened = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChromium() });
+    try {
+      const [cookie] = (await reopened.cookies(origin)).filter((entry) => entry.name === 'cp_shared_session');
+      assert.ok(cookie, 'the cookie must read back from the stale-lock profile');
+      assert.equal(cookie.value, cookieValue);
+      assert.equal(cookie.httpOnly, true);
+      assert.equal(cookie.secure, true);
+      assert.equal(cookie.sameSite, 'Strict');
+      assert.equal(cookie.expires, Math.floor(expiresAt / 1000));
+    } finally {
+      await reopened.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('an existing but unparseable lock is still refused conservatively', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-bad-lock-'));
+  const profile = path.join(directory, 'profile');
+  await mkdir(profile, { recursive: true });
+  try {
+    await writeFile(path.join(profile, 'SingletonLock'), 'not-a-chromium-lock');
+    assert.equal(profileLockIsLive(profile), 'SingletonLock', 'an unparseable lock must read held');
+    await assert.rejects(
+      injectSessionCookie({ profileDir: profile, origin: 'https://127.0.0.1:8443', cookieName: 'cp_shared_session', cookieValue: 'eyJ4IjoxfQ.' + 'D'.repeat(43), expiresAt: Date.now() + 60_000, executablePath: findChromium() }),
+      (error) => error.code === PROFILE_IN_USE && /in use by a running browser/.test(error.message),
+    );
+
+    // A lock naming another host is equally not proof of a local holder: refuse.
+    await rm(path.join(profile, 'SingletonLock'));
+    await symlink(`some-other-host-${deadPid()}`, path.join(profile, 'SingletonLock'));
+    assert.equal(profileLockIsLive(profile), 'SingletonLock', 'a foreign-host lock must read held');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('persist mode writes a remembered/standard cookie into the named profile with no secret in the artifact', { timeout: 300_000 }, async () => {
   const server = await buildHttpsOrigin();
   const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-persist-mode-'));
@@ -968,6 +1041,9 @@ test('persist mode writes a remembered/standard cookie into the named profile wi
     ]) {
       const profile = path.join(directory, `profile-${tier.name}`);
       await mkdir(profile, { recursive: true });
+      // The runner must reclaim a trio left by an earlier browser that died uncleanly.
+      const stalePid = await seedStaleSingletonTrio(profile);
+      assert.equal(profileLockIsLive(profile), null, `${tier.name}: the seeded stale lock (pid ${stalePid}) must read free`);
       const artifact = await runLiveSession({
         origin: server.origin,
         sessionPath: `/session/${LIVE_SESSION_ID}`,

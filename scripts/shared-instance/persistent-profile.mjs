@@ -54,30 +54,38 @@ function pidAlive(pid) {
 /**
  * Returns the name of a lock file a LIVE browser currently holds, or null when the
  * profile is free (or only carries a stale lock — a dead pid — which Chromium reclaims).
+ *
+ * Chromium writes `SingletonLock` as a symlink whose *target text* is `<hostname>-<pid>`,
+ * not a real path, so a plain `existsSync` follows the (usually dangling) link and reports
+ * the lock as absent; the leftover `SingletonSocket`/`SingletonCookie` then look present.
+ * "In use" is therefore decided from the lock entry itself with a non-following `lstat`
+ * and its parsed pid's liveness — never from whether a socket/cookie leftover exists.
+ * Those leftovers are stale exactly when the lock is, and Chromium reclaims them itself.
  * @param {string} profileDir
  * @returns {string | null}
  */
 export function profileLockIsLive(profileDir) {
   const lock = path.join(profileDir, 'SingletonLock');
-  if (existsSync(lock)) {
-    let target = null;
-    try {
-      target = lstatSync(lock).isSymbolicLink() ? readlinkSync(lock) : null;
-    } catch {
-      target = null;
-    }
-    // Chromium's lock is a symlink to `<hostname>-<pid>`; only a same-host live pid
-    // proves the profile is held. Anything else (foreign/unknown) is refused safely.
-    const match = typeof target === 'string' ? /^(.+)-(\d+)$/.exec(target) : null;
-    if (match !== null && match[1] === os.hostname()) {
-      return pidAlive(Number(match[2])) ? 'SingletonLock' : null;
-    }
-    return 'SingletonLock';
+  let entry;
+  try {
+    // `throwIfNoEntry: false` makes an absent lock return undefined instead of
+    // throwing, so the non-following probe never conflates "absent" with "unreadable".
+    entry = lstatSync(lock, { throwIfNoEntry: false });
+  } catch {
+    return 'SingletonLock'; // cannot inspect the entry ⇒ conservative refusal
   }
-  for (const name of SINGLETON_FILES) {
-    if (name !== 'SingletonLock' && existsSync(path.join(profileDir, name))) return name;
+  if (entry === undefined) return null; // no lock at all ⇒ free
+  let target = null;
+  try {
+    target = entry.isSymbolicLink() ? readlinkSync(lock) : null;
+  } catch {
+    target = null;
   }
-  return null;
+  // Only a same-host live pid proves the profile is held. An unparseable lock, a
+  // regular file, or a foreign host is refused conservatively; a dead pid is stale.
+  const match = typeof target === 'string' ? /^(.+)-(\d+)$/.exec(target) : null;
+  if (match === null || match[1] !== os.hostname()) return 'SingletonLock';
+  return pidAlive(Number(match[2])) ? 'SingletonLock' : null;
 }
 
 /**
