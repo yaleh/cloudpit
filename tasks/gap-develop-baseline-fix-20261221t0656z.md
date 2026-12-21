@@ -43,7 +43,7 @@ develop 基线已经连续 **2** 次求值非 clean（起点 `2026-12-21T06:56:2
 - [ ] 真实落地：上述真实求值发生在本次修复合并进 develop 之后（基线重跑使用 develop 树的 `scripts/quay-rerun-failed.sh`），且本任务的优先信号随之消失（待外部）
 
 ## 验证记录
-- ADR-007 暗轴：该轴仍暗,理由:本任务只修基线 A/B 重跑脚本对「被测树中缺失文件」的处理，不触碰 archguard 的 L_D/L_G 结构轴（无 goal_ac 绑定）。
+- 该轴仍暗,理由:本任务只修基线 A/B 重跑脚本对「被测树中缺失文件」的处理，不触碰 archguard 的 L_D/L_G 结构轴（无 goal_ac 绑定）。
 - 根因：develop 求值 state=not-evaluated（baseline-side-signatures-unevaluable: no-failure-signature-lines）。任务 `gap-shared-instance-default-rollback-criterion` 引入的新测试 `server/modules/auth/tests/shared-instance-default-rollback.test.ts`（commit 6b2ce3ef5，仅存在于该任务分支，develop 上没有）被作为任务侧失败文件交给 baseline 重跑；`scripts/quay-rerun-failed.sh` 把它派发给 `scripts/test.sh`，后者以 `test file not found` 退出 2，整轮 baseline 重跑没有失败署名行 ⇒ not-evaluated。
 - 修复：`scripts/quay-rerun-failed.sh` 对「被测树中不存在的具名 test/spec/e2e 文件」跳过（对该文件退出贡献 0，stderr 记录 `not present in worktree — skipped`）；存在文件照常派发。全部缺失时退出 0，驱动按空失败署名集判 develop 干净，并把任务侧红归为 must-fix（新文件永远不可能是 baseline-red）。
 - A/B 复现（在 develop 树上用缺失文件跑调度器）：旧脚本退出 1（`test file not found ... exit=2`）；修复后退出 0（`... not present in worktree — skipped`）。
