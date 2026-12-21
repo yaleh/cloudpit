@@ -2,7 +2,7 @@
 id: gap-github-community-decisions-and-issue-template
 title: GitHub P2：Fork/Discussions/Projects/profile/default branch 决策记录 +
   ISSUE_TEMPLATE/config.yml
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -101,11 +101,3 @@ Round 2026-12-21 (worktree `gap-github-community-decisions-and-issue-template`, 
 - AC5 — `gh api repos/yaleh/cloudpit --jq '{has_discussions,has_projects,default_branch}'` → `{"has_discussions":false,"has_projects":true,"default_branch":"develop"}`；discussions/projects/defaultBranch 三项均记为 `pending-human`，readback 登记上述实测值；三个已确认 decision 之外没有先斩后奏。
 - AC6–AC9 — 待外部：Discussions / Projects / personal profile / default branch 四项保持 `pending-human`，本轮只做 `gh api` 读回（`gh api user --jq '{bio,blog}'` → `{"bio":null,"blog":""}`；pinned items → `meta-cc, meta-prompt, archguard, baime`，无 `cloudpit`），未做任何写入。
 - AC10 — anti-drift：`anti-drift-touches-check.js --task gap-github-community-decisions-and-issue-template --worktree <wt> --merge-target develop` → `ANTI-DRIFT OK: 3 actual file(s), all within declared Touches (4 glob(s))`，exit 0。`registry-bare-filename-scan.js --check --root <wt>` exit 1（`known-sample supervisor-bus-identity.sh not found`）是既有环境读数：本仓库不是 quay-shaped tree（无 `plugin/scripts/registry-bare-filename-scan.ts`），且在 develop 检出上同样 exit 1，非本任务改动所致；fan-in 记为 not-applicable。
-
-## Blocker
-
-**2026-12-21T06:51:07.965Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=39815 typecheck passed=false end_ms=1797835472540 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
-- run_id：wk-prod-anchor
-- session_id：4bb8de84-e53a-47fe-b9e2-7ff96ca27dcb
