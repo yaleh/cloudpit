@@ -44,12 +44,15 @@ import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT_PATH = fileURLToPath(new URL('../mcp-browser-session.mjs', import.meta.url));
+const PERSIST_PROFILE_PATH = fileURLToPath(new URL('../persistent-profile.mjs', import.meta.url));
 const ROOT = path.resolve(path.dirname(SCRIPT_PATH), '../..');
 const PASSWORD = 'hbs-throwaway-password';
 const LIVE_SESSION_ID = 'hbs-live-seeded-session';
+const PERSIST_TASK_ID = 'gap-shared-instance-mcp-persistent-profile-remembered-session';
 const {
   checkEvidence,
   checkLiveEvidence,
+  checkPersistProfileEvidence,
   parseEvaluateResult,
   normalizeLiveOrigin,
   normalizeSessionPath,
@@ -57,8 +60,13 @@ const {
   evaluateFramePolicy,
   awaitDeviceTicket,
   exchangeTicketFile,
+  createMcpClient,
+  findChromium,
+  findPlaywrightMcp,
   runLiveSession,
 } = await import(pathToFileURL(SCRIPT_PATH).href);
+const { injectSessionCookie, profileLockIsLive, PROFILE_IN_USE } = await import(pathToFileURL(PERSIST_PROFILE_PATH).href);
+const { chromium } = await import('playwright');
 
 /** A complete artifact: every contract clause holds. */
 function validArtifact() {
@@ -663,7 +671,7 @@ async function login(origin, username) {
 }
 
 /** Approves a device request from the given already-signed-in role; returns what the page showed. */
-async function approveDevice(origin, session, userCode) {
+async function approveDevice(origin, session, userCode, { remember } = {}) {
   const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf, origin, 'content-type': 'application/json' };
   const lookup = await fetch(`${origin}/api/shared-instance/device/lookup`, {
     method: 'POST',
@@ -676,10 +684,40 @@ async function approveDevice(origin, session, userCode) {
   const decision = await fetch(`${origin}/api/shared-instance/device/decision`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ userCode, decision: 'approve', userId: 1, role: 'owner' }),
+    body: JSON.stringify({ userCode, decision: 'approve', userId: 1, role: 'owner', ...(remember === undefined ? {} : { remember }) }),
   });
   if (decision.status !== 200) throw new Error(`device decision answered ${decision.status}: ${await decision.text()}`);
   return { shown, decided: (await decision.json()).request };
+}
+
+/** Logs in, mints a one-time grant, and exchanges it; returns the exchanged cookie facts. */
+async function mintExchangedCookie(origin, username) {
+  const session = await login(origin, username);
+  const grant = await fetch(`${origin}/api/shared-instance/browser-session/grant`, {
+    method: 'POST',
+    headers: { cookie: session.cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (grant.status !== 201) throw new Error(`grant answered ${grant.status}: ${await grant.text()}`);
+  const { ticket } = await grant.json();
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-ticket-'));
+  try {
+    const file = path.join(directory, 'ticket');
+    await writeFile(file, ticket, { mode: 0o600 });
+    const exchanged = await exchangeTicketFile(origin, file);
+    if (exchanged.status !== 200) throw new Error(`exchange answered ${exchanged.status}`);
+    return exchanged;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+/** Waits (bounded) for a shut-down browser's singleton lock to clear before injection. */
+async function waitForProfileUnlocked(profileDir, attempts = 100) {
+  for (let index = 0; index < attempts; index += 1) {
+    if (profileLockIsLive(profileDir) === null) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
 }
 
 test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as each role', { timeout: 300_000 }, async (t) => {
@@ -769,5 +807,274 @@ test('live mode connects an isolated MCP browser to a throwaway HTTPS origin as 
     }
   } finally {
     await server.close();
+  }
+});
+
+// ─────────────── persistent-profile injector + persist-mode evidence ───────────────
+
+function validPersistArtifact(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    task: PERSIST_TASK_ID,
+    probe: 'persistent-profile',
+    generatedAt: '2026-12-21T00:00:00.000Z',
+    buildSha: '4ce936de50efdb2afed03943990d01bd704ea693',
+    origin: 'https://127.0.0.1:8443',
+    database: { throwaway: true, productionData: false, seededSessionId: LIVE_SESSION_ID },
+    session: { path: `/session/${LIVE_SESSION_ID}`, status: 200 },
+    grant: { role: 'writer' },
+    persistProfile: { profilePersisted: true, cookieExpiresAt: 1_800_000_000, maxAgeSeconds: 604800, remembered: true },
+    credentialHygiene: { argv: true, env: true, stdout: true, stderr: true, mcpCalls: true, logs: true, evidence: true },
+    privateFile: { mode: '0600', removed: true },
+    cleanup: { tempRootRemoved: true },
+    ...overrides,
+  };
+}
+
+test('a complete redacted persist artifact passes; every required fact is enforced', () => {
+  assert.deepEqual(checkPersistProfileEvidence(validPersistArtifact()), []);
+  const standard = validPersistArtifact();
+  standard.persistProfile = { profilePersisted: true, cookieExpiresAt: 1_800_000_000, maxAgeSeconds: 900, remembered: false };
+  assert.deepEqual(checkPersistProfileEvidence(standard), []);
+  const cases = {
+    'wrong task': (a) => { a.task = 'gap-shared-instance-mcp-device-flow'; },
+    'wrong probe': (a) => { a.probe = 'device-flow'; },
+    'non-throwaway database': (a) => { a.database.throwaway = false; },
+    'production data': (a) => { a.database.productionData = true; },
+    'non-https origin': (a) => { a.origin = 'http://127.0.0.1:8443'; },
+    'session path wrong': (a) => { a.session.path = '/'; },
+    'role wrong': (a) => { a.grant.role = 'root'; },
+    'not persisted': (a) => { a.persistProfile.profilePersisted = false; },
+    'expiry missing': (a) => { delete a.persistProfile.cookieExpiresAt; },
+    'max age missing': (a) => { delete a.persistProfile.maxAgeSeconds; },
+    'remembered not boolean': (a) => { a.persistProfile.remembered = 'yes'; },
+    'tier mismatch': (a) => { a.persistProfile.maxAgeSeconds = 900; a.persistProfile.remembered = true; },
+    'outlives seven days': (a) => { a.persistProfile.maxAgeSeconds = 8 * 24 * 60 * 60; },
+    'hygiene leak': (a) => { a.credentialHygiene.stdout = false; },
+    'private file not private': (a) => { a.privateFile.mode = '0644'; },
+    'private file not removed': (a) => { a.privateFile.removed = false; },
+    'temp root not removed': (a) => { a.cleanup.tempRootRemoved = false; },
+  };
+  for (const [name, mutate] of Object.entries(cases)) {
+    const artifact = validPersistArtifact();
+    mutate(artifact);
+    assert.ok(checkPersistProfileEvidence(artifact).length > 0, `${name} must red the persist checker`);
+  }
+});
+
+test('a persist artifact carrying a cookie value or a secret key is refused', () => {
+  const cookieValue = 'eyJ1c2VySWQiOjEsInZlcnNpb24iOjF9.' + 'A'.repeat(43);
+  assert.ok(checkPersistProfileEvidence(validPersistArtifact({ note: cookieValue })).some((e) => /secret-shaped/.test(e)), 'a raw cookie value must red the checker');
+  assert.ok(checkPersistProfileEvidence(validPersistArtifact({ cookieValue: 'x' })).some((e) => /forbidden key/.test(e)), 'a cookie key must red the checker');
+  assert.ok(checkPersistProfileEvidence(validPersistArtifact({ profileLockSecret: 'x' })).some((e) => /forbidden key/.test(e)), 'a profile lock secret key must red the checker');
+});
+
+test('--check-evidence exits 0 for a good persist file and 1 for one carrying a cookie', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-evidence-'));
+  try {
+    const good = path.join(directory, 'good.json');
+    await writeFile(good, JSON.stringify(validPersistArtifact()));
+    const goodRun = execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', good], { encoding: 'utf8' });
+    assert.match(goodRun, /persist evidence ok/);
+    const bad = path.join(directory, 'bad.json');
+    await writeFile(bad, JSON.stringify({ ...validPersistArtifact(), note: 'cp_shared_session=abc.def' }));
+    assert.throws(
+      () => execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', bad], { encoding: 'utf8' }),
+      (error) => error.status === 1 && /secret-shaped|forbidden key/.test(String(error.stderr)),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('--persist-profile is only valid with --live', () => {
+  assert.throws(
+    () => execFileSync(process.execPath, [SCRIPT_PATH, '--acceptance', '--persist-profile', path.join(os.tmpdir(), 'x')], { encoding: 'utf8' }),
+    (error) => error.status === 2 && /--persist-profile is only valid with --live/.test(String(error.stderr)),
+  );
+  const help = execFileSync(process.execPath, [SCRIPT_PATH, '--help'], { encoding: 'utf8' });
+  assert.match(help, /--persist-profile <dir>/);
+});
+
+test('injectSessionCookie writes a readable HttpOnly cookie, refuses a held profile, and never logs the value', { timeout: 180_000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-inject-'));
+  const profile = path.join(directory, 'profile');
+  await mkdir(profile, { recursive: true });
+  const origin = 'https://127.0.0.1:8443';
+  const cookieValue = 'eyJ1c2VySWQiOjF9.' + 'A'.repeat(43);
+  const expiresAt = Date.now() + 15 * 60 * 1000;
+  try {
+    const originalOut = process.stdout.write;
+    const originalErr = process.stderr.write;
+    let captured = '';
+    let result;
+    process.stdout.write = (chunk, ...rest) => { captured += String(chunk); return originalOut.call(process.stdout, chunk, ...rest); };
+    process.stderr.write = (chunk, ...rest) => { captured += String(chunk); return originalErr.call(process.stderr, chunk, ...rest); };
+    try {
+      result = await injectSessionCookie({ profileDir: profile, origin, cookieName: 'cp_shared_session', cookieValue, expiresAt, executablePath: findChromium() });
+    } finally {
+      process.stdout.write = originalOut;
+      process.stderr.write = originalErr;
+    }
+    assert.ok(result.maxAgeSeconds > 0 && result.maxAgeSeconds <= 15 * 60 + 5);
+    assert.equal(result.expiresAt, Math.floor(expiresAt / 1000));
+    assert.ok(!JSON.stringify(result).includes(cookieValue), 'the injector must not return the cookie value');
+    assert.ok(!captured.includes(cookieValue), 'the injector must not log the cookie value');
+
+    const reopened = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChromium() });
+    try {
+      const [cookie] = (await reopened.cookies(origin)).filter((entry) => entry.name === 'cp_shared_session');
+      assert.ok(cookie, 'the cookie must read back from the reopened profile');
+      assert.equal(cookie.value, cookieValue);
+      assert.equal(cookie.httpOnly, true);
+      assert.equal(cookie.secure, true);
+      assert.equal(cookie.sameSite, 'Strict');
+      assert.equal(cookie.expires, Math.floor(expiresAt / 1000));
+    } finally {
+      await reopened.close();
+    }
+
+    const held = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChromium() });
+    try {
+      assert.notEqual(profileLockIsLive(profile), null, 'a launched context must hold the singleton lock');
+      await assert.rejects(
+        injectSessionCookie({ profileDir: profile, origin, cookieName: 'cp_shared_session', cookieValue: 'eyJ4IjoxfQ.' + 'B'.repeat(43), expiresAt: Date.now() + 60_000, executablePath: findChromium() }),
+        (error) => error.code === PROFILE_IN_USE && /in use by a running browser/.test(error.message),
+      );
+    } finally {
+      await held.close();
+    }
+
+    await waitForProfileUnlocked(profile);
+    const after = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChromium() });
+    try {
+      const [cookie] = (await after.cookies(origin)).filter((entry) => entry.name === 'cp_shared_session');
+      assert.equal(cookie?.value, cookieValue, 'the refusal must leave the profile readable');
+    } finally {
+      await after.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('persist mode writes a remembered/standard cookie into the named profile with no secret in the artifact', { timeout: 300_000 }, async () => {
+  const server = await buildHttpsOrigin();
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-persist-mode-'));
+  try {
+    for (const tier of [
+      { name: 'remembered', remember: true, expectedSeconds: 7 * 24 * 60 * 60 },
+      { name: 'standard', remember: false, expectedSeconds: 15 * 60 },
+    ]) {
+      const profile = path.join(directory, `profile-${tier.name}`);
+      await mkdir(profile, { recursive: true });
+      const artifact = await runLiveSession({
+        origin: server.origin,
+        sessionPath: `/session/${LIVE_SESSION_ID}`,
+        persistProfile: profile,
+        quiet: true,
+        ignoreHttpsErrors: true,
+        onDeviceReady: async ({ userCode }) => {
+          const session = await login(server.origin, 'writer');
+          await approveDevice(server.origin, session, userCode, { remember: tier.remember });
+        },
+      });
+      assert.equal(artifact.task, PERSIST_TASK_ID);
+      assert.equal(artifact.probe, 'persistent-profile');
+      assert.equal(artifact.grant.role, 'writer');
+      assert.equal(artifact.persistProfile.profilePersisted, true);
+      assert.equal(artifact.persistProfile.remembered, tier.remember);
+      assert.ok(Math.abs(artifact.persistProfile.maxAgeSeconds - tier.expectedSeconds) <= 30, `${tier.name}: maxAge ~ ${tier.expectedSeconds} (saw ${artifact.persistProfile.maxAgeSeconds})`);
+      assert.ok(!JSON.stringify(artifact).includes('cp_shared_session='), `${tier.name}: no raw cookie pair in the artifact`);
+
+      await waitForProfileUnlocked(profile);
+      const reopened = await chromium.launchPersistentContext(profile, { headless: true, executablePath: findChromium() });
+      try {
+        const [cookie] = (await reopened.cookies(server.origin)).filter((entry) => entry.name === 'cp_shared_session');
+        assert.ok(cookie, `${tier.name}: the cookie must be readable after the runner exits`);
+        assert.equal(cookie.httpOnly, true);
+        assert.equal(cookie.secure, true);
+        assert.equal(cookie.sameSite, 'Strict');
+        const remaining = cookie.expires - Math.floor(Date.now() / 1000);
+        assert.ok(Math.abs(remaining - tier.expectedSeconds) <= 30, `${tier.name}: remaining ~ ${tier.expectedSeconds} (saw ${remaining})`);
+      } finally {
+        await reopened.close();
+      }
+
+      const file = path.join(directory, `artifact-${tier.name}.json`);
+      await writeFile(file, JSON.stringify(artifact));
+      const goodRun = execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', file], { encoding: 'utf8' });
+      assert.match(goodRun, /persist evidence ok/);
+
+      const badFile = path.join(directory, `bad-${tier.name}.json`);
+      await writeFile(badFile, JSON.stringify({ ...artifact, note: 'cp_shared_session=abc.def' }));
+      assert.throws(
+        () => execFileSync(process.execPath, [SCRIPT_PATH, '--check-evidence', badFile], { encoding: 'utf8' }),
+        (error) => error.status === 1,
+      );
+    }
+  } finally {
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a persisted profile opens the seeded session without the login wall', { timeout: 300_000 }, async () => {
+  const server = await buildHttpsOrigin();
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'pp-user-data-'));
+  const profile = path.join(directory, 'profile');
+  await mkdir(profile, { recursive: true });
+  const mcpJs = findPlaywrightMcp();
+  const chromiumPath = findChromium();
+  assert.ok(mcpJs, 'the @playwright/mcp cli must be resolvable');
+  assert.ok(chromiumPath, 'a chromium build must be resolvable');
+  const probeSource = `async () => {
+    const identity = await fetch('/api/shared-instance/session', { credentials: 'include' });
+    const body = await identity.json().catch(() => ({}));
+    const wsOpened = await new Promise((resolve) => {
+      const url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws';
+      let opened = false;
+      let settled = false;
+      let socket;
+      const finish = () => { if (settled) return; settled = true; try { socket?.close(); } catch {} resolve(opened); };
+      try { socket = new WebSocket(url); } catch { finish(); return; }
+      const timer = setTimeout(finish, 5000);
+      socket.onopen = () => { opened = true; clearTimeout(timer); finish(); };
+      socket.onerror = () => { clearTimeout(timer); finish(); };
+      socket.onclose = () => { clearTimeout(timer); finish(); };
+    });
+    return { identityStatus: identity.status, role: body.principal?.role ?? null, wsOpened, path: location.pathname };
+  }`;
+  const browse = async () => {
+    const mcp = createMcpClient({ cliPath: mcpJs, userDataDir: profile, executablePath: chromiumPath, cwd: directory, ignoreHttpsErrors: true });
+    try {
+      await mcp.initialize();
+      const navigate = await mcp.callTool('browser_navigate', { url: `${server.origin}/session/${LIVE_SESSION_ID}` });
+      const navigateError = navigate?.error?.message ?? (navigate?.result?.isError ? JSON.stringify(navigate.result).slice(0, 300) : null);
+      if (navigateError) throw new Error(`browser_navigate failed: ${navigateError}`);
+      const evaluated = await mcp.callTool('browser_evaluate', { function: probeSource });
+      if (evaluated?.error?.message) throw new Error(`browser_evaluate failed: ${evaluated.error.message}`);
+      return parseEvaluateResult(evaluated);
+    } finally {
+      await mcp.close();
+    }
+  };
+  try {
+    const before = await browse();
+    assert.equal(before.identityStatus, 401, 'before injection the profile is signed out (login wall)');
+    assert.equal(before.wsOpened, false, 'before injection /ws must not upgrade');
+
+    await waitForProfileUnlocked(profile);
+    const exchanged = await mintExchangedCookie(server.origin, 'writer');
+    await injectSessionCookie({ profileDir: profile, origin: server.origin, cookieName: 'cp_shared_session', cookieValue: exchanged.cookie, expiresAt: exchanged.expiresAt, executablePath: chromiumPath });
+
+    const after = await browse();
+    assert.equal(after.identityStatus, 200, 'after injection the profile is signed in');
+    assert.equal(after.role, 'writer');
+    assert.equal(after.wsOpened, true, '/ws must upgrade 101 with the persisted cookie');
+    assert.equal(after.path, `/session/${LIVE_SESSION_ID}`);
+  } finally {
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });

@@ -40,6 +40,15 @@
  *     `method path` / frame type was confirmed for this run AND shown to the user on
  *     the approval page. The device code is never printed, logged or stored in argv.
  *
+ *   --live --persist-profile <dir> --origin <https-origin> --session-path </session/<id>>
+ *     Persist mode: after the user approves the device request, exchange the ticket and
+ *     write the resulting HttpOnly cookie into the caller-named persistent Playwright
+ *     profile (`<dir>`, the MCP server's `--user-data-dir`) with `addCookies` on a
+ *     persistent context, then close it so the cookie is flushed. The value stays in
+ *     process memory; the artifact records only `profilePersisted`, the expiry/Max-Age
+ *     and the approval's `remembered` flag. A profile held by a running browser is
+ *     refused with the stable `PROFILE_IN_USE` code and left untouched.
+ *
  * The device code, ticket and cookie are never passed in argv, a URL, the
  * environment, MCP tool arguments, stdout or logs: the runner polls the public
  * origin itself, reads the approved ticket from that HTTPS response, writes it to a
@@ -80,6 +89,11 @@ const LIVE_PROBE = 'live-origin';
 /** The server-mediated transport this runner now uses (gap-shared-instance-mcp-device-flow). */
 const DEVICE_TASK_ID = 'gap-shared-instance-mcp-device-flow';
 const DEVICE_PROBE = 'device-flow';
+/** Persist mode writes the exchanged cookie into a caller-named persistent profile. */
+const PERSIST_TASK_ID = 'gap-shared-instance-mcp-persistent-profile-remembered-session';
+const PERSIST_PROBE = 'persistent-profile';
+/** A persisted session at or above one hour can only be the seven-day remembered tier. */
+const REMEMBERED_TIER_THRESHOLD_SECONDS = 60 * 60;
 /** A live ticket is a base64url secret; anything shorter is malformed. */
 const LIVE_TICKET_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
 /** Only navigation, reads and subscription frames are safe by default. */
@@ -120,7 +134,7 @@ function usage(message) {
     + '       node scripts/shared-instance/mcp-browser-session.mjs --check-evidence <artifact>\n'
     + '       node scripts/shared-instance/mcp-browser-session.mjs --live --origin <https-origin> '
     + '--session-path </session/<id>> [--out <artifact>] [--allow-mutation <METHOD:path>]... '
-    + '[--allow-frame <type>]... [--ignore-https-errors] [--quiet]\n',
+    + '[--allow-frame <type>]... [--persist-profile <dir>] [--ignore-https-errors] [--quiet]\n',
   );
   process.exit(2);
 }
@@ -137,6 +151,7 @@ function parseArgs(argv) {
     sessionPath: null,
     allowMutations: [],
     allowFrames: [],
+    persistProfile: null,
     ignoreHttpsErrors: false,
     quiet: false,
   };
@@ -164,6 +179,10 @@ function parseArgs(argv) {
       const value = argv[++index];
       if (!value) usage('--allow-frame needs a frame type');
       options.allowFrames.push(value);
+    } else if (arg === '--persist-profile') {
+      const value = argv[++index];
+      if (!value) usage('--persist-profile needs a directory');
+      options.persistProfile = value;
     } else if (arg === '--ignore-https-errors') options.ignoreHttpsErrors = true;
     else if (arg === '--quiet') options.quiet = true;
     else if (arg === '--out') options.out = argv[++index];
@@ -179,6 +198,9 @@ function parseArgs(argv) {
     if (!options.origin) usage('--live needs --origin <https-origin>');
     if (!options.sessionPath) usage('--live needs --session-path </session/<id>>');
   }
+  if (options.persistProfile !== null && options.mode !== 'live') {
+    usage('--persist-profile is only valid with --live');
+  }
   return options;
 }
 
@@ -186,10 +208,13 @@ function parseArgs(argv) {
 
 /**
  * Rejects a key or string that could carry a credential. Applied recursively, so a
- * field added later cannot smuggle a secret into the committed artifact.
+ * field added later cannot smuggle a secret into the committed artifact. `allowedKeys`
+ * exempts a key NAME that is itself an ordinary fact (e.g. a cookie's expiry
+ * timestamp, `cookieExpiresAt`) — its VALUE is still scanned for secrets.
  * @param {unknown} value @param {string[]} errors @param {string} where
+ * @param {Set<string>} [allowedKeys]
  */
-function scanSecrets(value, errors, where) {
+function scanSecrets(value, errors, where, allowedKeys = new Set()) {
   if (typeof value === 'string') {
     for (const pattern of SECRET_VALUE) {
       if (pattern.test(value)) errors.push(`${where}: secret-shaped value (${pattern.source})`);
@@ -197,13 +222,13 @@ function scanSecrets(value, errors, where) {
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((entry, index) => scanSecrets(entry, errors, `${where}[${index}]`));
+    value.forEach((entry, index) => scanSecrets(entry, errors, `${where}[${index}]`, allowedKeys));
     return;
   }
   if (value === null || typeof value !== 'object') return;
   for (const [key, entry] of Object.entries(value)) {
-    if (FORBIDDEN_KEY.test(key)) errors.push(`${where}.${key}: forbidden key name`);
-    scanSecrets(entry, errors, `${where}.${key}`);
+    if (FORBIDDEN_KEY.test(key) && !allowedKeys.has(key)) errors.push(`${where}.${key}: forbidden key name`);
+    scanSecrets(entry, errors, `${where}.${key}`, allowedKeys);
   }
 }
 
@@ -332,12 +357,21 @@ function checkEvidenceFile(file) {
     fail(`cannot read evidence ${file}: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
+  const isPersist = artifact?.task === PERSIST_TASK_ID || artifact?.probe === PERSIST_PROBE;
   const isLive = artifact?.task === LIVE_TASK_ID || artifact?.probe === LIVE_PROBE
     || artifact?.task === DEVICE_TASK_ID || artifact?.probe === DEVICE_PROBE;
-  const errors = isLive ? checkLiveEvidence(artifact) : checkEvidence(artifact);
+  const errors = isPersist
+    ? checkPersistProfileEvidence(artifact)
+    : isLive
+      ? checkLiveEvidence(artifact)
+      : checkEvidence(artifact);
   if (errors.length > 0) {
     for (const error of errors) fail(error);
     process.exit(1);
+  }
+  if (isPersist) {
+    say(`persist evidence ok: origin=${artifact.origin} role=${artifact.grant.role} session=${artifact.session.path} maxAgeSeconds=${artifact.persistProfile.maxAgeSeconds} remembered=${artifact.persistProfile.remembered}`);
+    process.exit(0);
   }
   if (isLive) {
     const device = artifact?.task === DEVICE_TASK_ID || artifact?.probe === DEVICE_PROBE;
@@ -694,6 +728,68 @@ export function checkDeviceFlowEvidence(artifact) {
   return errors;
 }
 
+/**
+ * The persist-mode artifact contract (gap-shared-instance-mcp-persistent-profile-remembered-session).
+ *
+ * Persist mode writes the exchanged cookie into a caller-named persistent profile and
+ * records only non-secret facts: that the profile was persisted, the cookie's expiry
+ * (unix seconds) and Max-Age, and whether the approving user granted the remembered
+ * (seven-day) or standard (fifteen-minute) tier. The cookie value itself must never
+ * appear — a cookie-shaped value or a `cookie`/`secret`/`token` key reds the checker.
+ * @param {unknown} artifact
+ * @returns {string[]}
+ */
+export function checkPersistProfileEvidence(artifact) {
+  const errors = [];
+  if (!isObject(artifact)) return ['artifact: not an object'];
+  if (artifact.schemaVersion !== 1) errors.push('schemaVersion: must be 1');
+  if (artifact.task !== PERSIST_TASK_ID) errors.push('task: wrong id');
+  if (artifact.probe !== PERSIST_PROBE) errors.push(`probe: must be ${PERSIST_PROBE}`);
+  if (typeof artifact.buildSha !== 'string' || !/^[0-9a-f]{7,40}$/.test(artifact.buildSha)) errors.push('buildSha: must be a commit sha');
+  if (artifact.database?.throwaway !== true) errors.push('database.throwaway: must be true');
+  if (artifact.database?.productionData !== false) errors.push('database.productionData: must be false');
+  if (typeof artifact.origin !== 'string' || !/^https:\/\//.test(artifact.origin)) errors.push('origin: must be the selected https origin');
+  if (!isObject(artifact.session) || !/^\/session\/[A-Za-z0-9_-]+$/.test(String(artifact.session?.path ?? ''))) {
+    errors.push('session.path: must name the seeded /session/<id>');
+  }
+  if (!isObject(artifact.grant) || !['reader', 'writer', 'owner'].includes(artifact.grant?.role)) {
+    errors.push('grant.role: must name the issuing role');
+  }
+
+  const persist = artifact.persistProfile;
+  if (!isObject(persist)) errors.push('persistProfile: missing');
+  else {
+    if (persist.profilePersisted !== true) errors.push('persistProfile.profilePersisted: must be true');
+    if (!(typeof persist.cookieExpiresAt === 'number' && Number.isFinite(persist.cookieExpiresAt) && persist.cookieExpiresAt > 0)) {
+      errors.push('persistProfile.cookieExpiresAt: must be a unix-seconds timestamp');
+    }
+    if (!(typeof persist.maxAgeSeconds === 'number' && Number.isFinite(persist.maxAgeSeconds) && persist.maxAgeSeconds > 0)) {
+      errors.push('persistProfile.maxAgeSeconds: must be a positive number of seconds');
+    }
+    if (typeof persist.remembered !== 'boolean') errors.push('persistProfile.remembered: must be a boolean');
+    if (persist.maxAgeSeconds > 7 * 24 * 60 * 60 + 60) errors.push('persistProfile.maxAgeSeconds: a persisted session cannot outlive seven days');
+    if (persist.remembered !== (persist.maxAgeSeconds > REMEMBERED_TIER_THRESHOLD_SECONDS)) {
+      errors.push('persistProfile.remembered: must match the lifetime tier');
+    }
+  }
+
+  const hygiene = artifact.credentialHygiene;
+  if (!isObject(hygiene)) errors.push('credentialHygiene: missing');
+  else {
+    for (const surface of ['argv', 'env', 'stdout', 'stderr', 'mcpCalls', 'logs', 'evidence']) {
+      if (hygiene[surface] !== true) errors.push(`credentialHygiene.${surface}: a credential was found`);
+    }
+  }
+
+  if (artifact.privateFile?.mode !== '0600' || artifact.privateFile?.removed !== true) errors.push('privateFile: must be a deleted 0600 file');
+  if (artifact.cleanup?.tempRootRemoved !== true) errors.push('cleanup.tempRootRemoved: the temp root must be removed');
+
+  // `cookieExpiresAt` is an ordinary fact (a timestamp); its value is still scanned.
+  scanSecrets(artifact, errors, 'artifact', new Set(['cookieExpiresAt']));
+  scanUserContent(artifact, errors, 'artifact');
+  return errors;
+}
+
 /** Rejects keys that would carry user-specific content into the committed artifact. */
 function scanUserContent(value, errors, where) {
   if (Array.isArray(value)) {
@@ -762,8 +858,12 @@ export function findPlaywrightMcp(env = process.env) {
 }
 
 /** A minimal MCP stdio client speaking newline-delimited JSON-RPC. */
-function createMcpClient({ cliPath, storageStatePath, initScriptPath, executablePath, cwd, ignoreHttpsErrors = false }) {
-  const args = [cliPath, '--headless', '--isolated', '--no-sandbox'];
+export function createMcpClient({ cliPath, storageStatePath, initScriptPath, executablePath, userDataDir, cwd, ignoreHttpsErrors = false }) {
+  const args = [cliPath, '--headless', '--no-sandbox'];
+  // A persisted profile (`--user-data-dir`) and an isolated throwaway profile cannot
+  // both apply: with a named directory the browser reads/writes that profile.
+  if (userDataDir) args.push('--user-data-dir', userDataDir);
+  else args.push('--isolated');
   if (ignoreHttpsErrors) args.push('--ignore-https-errors');
   if (executablePath) args.push('--executable-path', executablePath);
   if (storageStatePath) args.push('--storage-state', storageStatePath);
@@ -1714,6 +1814,72 @@ async function nodeLiveProbe({ origin, sessionPath, exchanged, allowedRequests, 
 }
 
 /**
+ * Persist mode: write the exchanged cookie into the caller-named persistent profile,
+ * then return the redacted persist artifact. The cookie value stays in process memory
+ * (exchange response → injector); the artifact records only expiry/Max-Age/role and
+ * the approval's `remembered` tier. The named profile is deliberately NOT removed.
+ */
+async function persistExchangedCookie({ persistDir, tempRoot, origin, sessionPath, exchanged, ticketMode, ticketRemoved, deviceCode, ticket, out }) {
+  const { injectSessionCookie } = await import('./persistent-profile.mjs');
+  const injected = await injectSessionCookie({
+    profileDir: persistDir,
+    origin,
+    cookieName: SESSION_COOKIE,
+    cookieValue: exchanged.cookie,
+    expiresAt: exchanged.expiresAt,
+    executablePath: findChromium(),
+  });
+  const artifact = {
+    schemaVersion: 1,
+    task: PERSIST_TASK_ID,
+    probe: PERSIST_PROBE,
+    generatedAt: new Date().toISOString(),
+    buildSha: gitHead() ?? '0000000',
+    origin,
+    database: { throwaway: true, productionData: false, seededSessionId: sessionPath.split('/').pop() },
+    session: { path: sessionPath, status: 200 },
+    grant: { role: exchanged.role },
+    persistProfile: {
+      profilePersisted: true,
+      cookieExpiresAt: injected.expiresAt,
+      maxAgeSeconds: injected.maxAgeSeconds,
+      remembered: injected.maxAgeSeconds > REMEMBERED_TIER_THRESHOLD_SECONDS,
+    },
+    credentialHygiene: {},
+    privateFile: { mode: ticketMode, removed: ticketRemoved },
+    cleanup: { tempRootRemoved: false },
+  };
+  const secretValues = [deviceCode, ticket, exchanged.cookie, exchanged.csrfToken]
+    .filter((value) => typeof value === 'string' && value.length > 0);
+  const logs = LOG_BUFFER.join('\n');
+  artifact.credentialHygiene = {
+    argv: !containsSecret(process.argv.join(' '), secretValues),
+    env: !containsSecret(JSON.stringify(process.env), secretValues),
+    stdout: !containsSecret(logs, secretValues),
+    stderr: !containsSecret(logs, secretValues),
+    mcpCalls: true,
+    logs: !containsSecret(logs, secretValues),
+    evidence: true,
+  };
+  await rm(tempRoot, { recursive: true, force: true });
+  artifact.cleanup = { tempRootRemoved: !existsSync(tempRoot) };
+
+  const errors = checkPersistProfileEvidence(artifact);
+  if (errors.length > 0) {
+    for (const error of errors) fail(`persist artifact: ${error}`);
+    throw new Error('the persist artifact failed its own evidence check');
+  }
+  if (out) {
+    const outPath = path.resolve(out);
+    await mkdir(path.dirname(outPath), { recursive: true });
+    await writeFile(outPath, `${JSON.stringify(artifact, null, 2)}\n`);
+    say(`wrote ${outPath}`);
+  }
+  say(`persist run: origin=${origin} role=${exchanged.role} session=${sessionPath} maxAgeSeconds=${injected.maxAgeSeconds} remembered=${artifact.persistProfile.remembered}`);
+  return artifact;
+}
+
+/**
  * Drives one live-origin handoff through the server-mediated device flow. The runner
  * starts a request against the selected public HTTPS origin, prints the verification
  * URI and user code, and polls that SAME origin over HTTPS — no loopback intake and
@@ -1727,9 +1893,14 @@ export async function runLiveSession(options = {}) {
   const sessionPath = normalizeSessionPath(options.sessionPath);
   const allowMutations = Array.isArray(options.allowMutations) ? options.allowMutations : [];
   const allowFrames = Array.isArray(options.allowFrames) ? options.allowFrames : [];
+  // Persist mode targets the caller-named profile (the MCP server's `--user-data-dir`)
+  // instead of a throwaway one; only the ticket file stays under the temp root.
+  const persistDir = typeof options.persistProfile === 'string' && options.persistProfile.length > 0
+    ? path.resolve(options.persistProfile)
+    : null;
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'hbs-live-'));
-  const profileDir = path.join(tempRoot, 'profile');
-  await mkdir(profileDir, { recursive: true });
+  const profileDir = persistDir ?? path.join(tempRoot, 'profile');
+  if (persistDir === null) await mkdir(profileDir, { recursive: true });
   const ticketDir = path.join(tempRoot, 'tickets');
   await mkdir(ticketDir, { recursive: true });
   let mcp = null;
@@ -1768,6 +1939,20 @@ export async function runLiveSession(options = {}) {
     ticketMode = exchanged.mode;
     ticketRemoved = !existsSync(ticketFile);
     if (exchanged.status !== 200) throw new Error(`live exchange answered ${exchanged.status}`);
+    if (persistDir !== null) {
+      return await persistExchangedCookie({
+        persistDir,
+        tempRoot,
+        origin,
+        sessionPath,
+        exchanged,
+        ticketMode,
+        ticketRemoved,
+        deviceCode: started.deviceCode,
+        ticket: approved.ticket,
+        out: options.out,
+      });
+    }
     const storageState = path.join(profileDir, 'live.state.json');
     await writeStorageState(storageState, origin, exchanged);
     const csrfBridge = path.join(profileDir, 'csrf-bridge.js');

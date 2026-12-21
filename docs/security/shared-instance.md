@@ -409,6 +409,50 @@ Writer and Owner, using real Playwright MCP. A real run against the deployed pub
 only be initiated from the operator's own authenticated browser session; it is not reachable
 from an executor that does not hold that session.
 
+### Persist mode (`--persist-profile`, remembered MCP browser)
+
+The daily MCP server keeps a **persistent** Playwright profile (`--user-data-dir`), so a
+throwaway profile that is deleted on exit leaves it signed out. Persist mode writes an approved
+session cookie into that named profile once, so a freshly started MCP browser opens session pages
+already signed in — no password, no copied cookie, no test account.
+
+```bash
+node scripts/shared-instance/mcp-browser-session.mjs --live \
+  --origin https://cloudpit.example.com \
+  --session-path /session/<current-session-id> \
+  --persist-profile ~/.cache/ms-playwright-mcp/mcp-chrome-<hash> \
+  --out docs/evidence/shared-instance-headless-browser-session/persist-latest.json
+```
+
+Find the profile with `ps -o args= -C node | grep -o -- '--user-data-dir[= ][^ ]*'` (the MCP
+server's launch arguments); by default it is `~/.cache/ms-playwright-mcp/mcp-chrome-<hash>`.
+
+- **Consent.** Persist mode only reuses a normal device-flow approval. On the authorization page
+  the operator approves as their own account and role; ticking **"Remember this MCP browser for
+  7 days"** grants the remembered (seven-day) tier, approving without it grants the standard
+  fifteen-minute tier. A runner cannot choose, request or upgrade its own lifetime.
+- **What it writes.** After the exchange, the runner launches the named profile as a persistent
+  Chromium context, hands the exchanged HttpOnly cookie to `addCookies` (`HttpOnly`,
+  `SameSite=Strict`, `Secure`), reads it back to prove the attributes and expiry, and closes the
+  context so the cookie is flushed. This is the **only** profile state it changes: it adds one
+  cookie and touches nothing else. The cookie value stays in process memory — never in argv, the
+  environment, MCP JSON-RPC, a log, or the evidence artifact (which records only
+  `profilePersisted`, the expiry/Max-Age and the `remembered` flag).
+- **Profile lock / restart.** A profile currently held by a running browser is refused with the
+  stable `PROFILE_IN_USE` code before anything is written; no lock file is deleted or rewritten.
+  To apply the change, close the MCP browser (or stop the MCP server), rerun the command, then
+  restart the MCP server on the same profile. A stale lock whose owning process is gone is
+  reclaimed by Chromium automatically.
+- **Revocation.** A persisted cookie is an ordinary shared-instance session: logout, a
+  `session_version` bump (revocation or password change), a role change, an account disable, or
+  expiry (seven days remembered / fifteen minutes standard) ends it through the same live checks
+  as a normal login. Re-mint by approving a new device request.
+
+`--acceptance`, `--check-evidence`, and the read-only default are unchanged: without
+`--persist-profile` the runner still builds a throwaway isolated profile and deletes it, and the
+persist artifact is validated by `--check-evidence` exactly like the device-flow artifact (any
+cookie-shaped value or `cookie`/`secret`/`token` key reds it).
+
 ## Audit ledger
 
 `shared_instance_approval_ledger` is an append-only SQLite table. Its `BEFORE UPDATE` and
