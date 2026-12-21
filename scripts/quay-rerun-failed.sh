@@ -84,18 +84,36 @@ run_static_stages() {
   QUAY_TEST_STOP_AFTER=stages bash scripts/test.sh --root "$WORKTREE"
 }
 
+# A named file that is absent from the tested worktree cannot have failed there. This is the
+# baseline (A/B) side's normal shape: a task-side red on a NEW test/e2e file it introduced is
+# handed to the develop baseline, where the file does not exist yet. Dispatching it anyway makes
+# test.sh abort with `test file not found` (exit 2), the whole baseline rerun reads
+# `no-failure-signature-lines`, and the driver records the develop set as `not-evaluated`
+# (`baseline-side-signatures-unevaluable`) instead of evaluating it — poisoning every later
+# fan-in's develop-red reading. Skipping the absent file is the honest reading: there is no red
+# to launder, and the surviving files (present on the baseline) are still evaluated. When ALL
+# named files are absent the loop exits 0 with no failures, which the driver reads as a clean
+# baseline and attributes the task-side red as a must-fix (a new file is never baseline-red).
 for f in "${FILES[@]}"; do
   case "$f" in
     e2e/*.spec.ts)
-      echo "quay-rerun-failed: $f -> playwright (e2e lane runner)" >&2
-      node_modules/.bin/playwright test "$f"
+      if [ ! -e "$f" ]; then
+        echo "quay-rerun-failed: $f not present in worktree — skipped (nothing to rerun here)" >&2
+      else
+        echo "quay-rerun-failed: $f -> playwright (e2e lane runner)" >&2
+        node_modules/.bin/playwright test "$f"
+      fi
       ;;
     static/*)
       run_static_stages "$f"
       ;;
     *.test.*|*.spec.*)
-      echo "quay-rerun-failed: $f -> scripts/test.sh (server/client lanes)" >&2
-      bash scripts/test.sh --root "$WORKTREE" "$f"
+      if [ ! -e "$f" ]; then
+        echo "quay-rerun-failed: $f not present in worktree — skipped (nothing to rerun here)" >&2
+      else
+        echo "quay-rerun-failed: $f -> scripts/test.sh (server/client lanes)" >&2
+        bash scripts/test.sh --root "$WORKTREE" "$f"
+      fi
       ;;
     *)
       # A named non-test path can only come from a static-stage attribution (test.sh names the
