@@ -2,7 +2,7 @@
 id: gap-shared-instance-attachment-upload-rest-parity
 title: "shared-instance: classify the composer attachment upload as a Writer
   operation"
-status: todo
+status: ready
 labels:
   - gap
   - defect
