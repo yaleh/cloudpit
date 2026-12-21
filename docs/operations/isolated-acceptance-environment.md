@@ -36,6 +36,9 @@ node scripts/acceptance-instance.mjs status --state-dir "$PWD/tmp/isolated-accep
 node scripts/acceptance-instance.mjs stop   --state-dir "$PWD/tmp/isolated-acceptance-environment/state" --json
 ```
 
+`start` also accepts `--settings-extra <abs-0600-json>`; see
+[Extra boot settings](#extra-boot-settings---settings-extra).
+
 ## Where things live
 
 | What | Path / value |
@@ -47,7 +50,7 @@ node scripts/acceptance-instance.mjs stop   --state-dir "$PWD/tmp/isolated-accep
 | Private fleet home | `<state>/quay-fleet/` (`QUAY_FLEET_HOME`) |
 | Fixture project | `<state>/projects/acceptance-fixture-project/` |
 | Fixture transcript | `<state>/home/.claude/projects/<encoded>/<session>.jsonl` |
-| Private settings | `<state>/home/.config/cloudpit/server.settings.json` (forced `residentRestore.enabled=false`) |
+| Private settings | `<state>/home/.config/cloudpit/server.settings.json` (mode `0600`; forced `residentRestore.enabled=false`, shallow-merged with `--settings-extra` when given) |
 | Credentials / JWT secret | `<state>/credentials.json`, `<state>/secrets.json` (both mode `0600`) |
 | Build snapshots | `<state>/snapshots/<candidate>-<tree>[-r<ts>]/` (`dist-server/`, `dist/`, `public/`) |
 | Service unit | `cloudpit-acceptance-<nonce>.service` (transient systemd **user service**) |
@@ -79,6 +82,38 @@ The evidence records, for every one of those keys, its value, `realpath` and whe
 is inside the private state root. `scripts/verify-acceptance-instance.mjs --check-evidence` fails
 if any of them escapes, if the DB is not the generated fixture DB, if a permission is wider than
 `0700`/`0600`, or if a credential variable appears in the unit environment.
+
+## Extra boot settings (`--settings-extra`)
+
+Some captures need server settings beyond the isolation base — the cockpit screenshot needs
+`cockpit.enabled` / `cockpit.fixtureCards`, the quay panel needs `quay.entrypoints`. Pass them at
+`start` time instead of editing the file and restarting the transient unit by hand:
+
+```bash
+chmod 600 /tmp/extra-settings.json   # the flag requires mode 0600
+node scripts/acceptance-instance.mjs start \
+  --worktree "$(git rev-parse --show-toplevel)" \
+  --state-dir "$PWD/tmp/isolated-acceptance-environment/state" \
+  --candidate "$(git rev-parse HEAD)" \
+  --settings-extra /tmp/extra-settings.json --json
+```
+
+The file must be an absolute path, mode `0600`, at most 256 KiB, and a JSON object whose
+top-level keys are settings **blocks** (objects). Underscore-prefixed annotation keys are skipped;
+unknown blocks are allowed (the server ignores what it does not read). Invalid JSON, a non-object
+document, a scalar block, an empty document and any other shape fail closed with a named error
+before anything is built or spawned.
+
+The validated document is **shallow-merged** over `{residentRestore:{enabled:false}}` and written
+to the private settings path with mode `0600` before the server boots. One isolation invariant is
+re-applied after the merge: `residentRestore.enabled` is always `false`, so an extra document can
+add knobs but cannot bring the boot-time resident restore pass back. Other `residentRestore`
+fields from the extra are kept.
+
+`instance.json` records `settingsExtra: {path, sha256, keys}`. The hash is over a canonical
+(key-sorted, whitespace-free) encoding, so the same settings re-saved with a different key order
+or indentation hash identically. Omitting the flag writes exactly the previous isolation artifact
+(`{residentRestore:{enabled:false}}`), byte for byte.
 
 ## Candidate and build identity
 
@@ -149,11 +184,18 @@ process. The limits are requested and then **read back** with `systemctl show`:
 | `TasksMax` | `512` (override `ACCEPTANCE_TASKS_MAX`) | `instance.resources.tasksMax` |
 
 The manifest `<state>/instance.json` binds the nonce to the unit, InvocationID, MainPID, procStart
-and control group. `stop` refuses — without signalling anything — when the InvocationID, MainPID or
-procStart no longer match, when the unit name is not the one the nonce owns, or when the state
-directory does not match the manifest. A second `stop` is an idempotent no-op. Residuals are
-counted only for this instance's unit/cgroup; a foreign unit or the production unit is never
-touched.
+and control group. Ownership is proved by the **unit name**, which embeds the state root's nonce:
+
+- A `systemctl --user restart <unit>` keeps the name but changes InvocationID, MainPID and
+  procStart. `stop --state-dir` treats that drift as a restart of the unit it owns, re-anchors
+  the manifest to the current identity (recording `restartObserved`), and stops it. This is what
+  makes the documented hand-restart flow stoppable.
+- A unit name other than the one the nonce owns is refused with `unit-not-owned`; a manifest
+  bound to another state directory is refused with `manifest-invalid`. Both fail **before** any
+  signal is sent, and neither the production unit nor any foreign unit is touched.
+
+A second `stop` is an idempotent no-op. Residuals are counted only for this instance's current
+unit/cgroup.
 
 ## Failure arms
 

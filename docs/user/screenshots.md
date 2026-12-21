@@ -125,9 +125,13 @@ clicks that reach the captured state. In outline:
 node scripts/docs-demo-seed.mjs --state-dir "$PWD/tmp/docs-demo/state" --json
 node scripts/docs/capture-state.mjs --state-dir "$PWD/tmp/docs-demo/state" --prepare --json
 
-# 2. Start the isolated instance on that state.
+# 2. Start the isolated instance on that state. Pass the settings the captured pages need at
+#    boot: the cockpit captures need cockpit.enabled/fixtureCards, the quay panel needs
+#    quay.entrypoints. The file must be absolute and mode 0600.
+chmod 600 /tmp/docs-demo-server-settings.json
 node scripts/acceptance-instance.mjs start --worktree "$PWD" \
-  --state-dir "$PWD/tmp/docs-demo/state" --candidate "$(git rev-parse HEAD)" --json
+  --state-dir "$PWD/tmp/docs-demo/state" --candidate "$(git rev-parse HEAD)" \
+  --settings-extra /tmp/docs-demo-server-settings.json --json
 
 # 3. Capture (the driver prunes the acceptance instance's own fixture project first).
 node scripts/docs/capture-screenshots.mjs --base-url "http://127.0.0.1:<port>" \
@@ -137,8 +141,14 @@ node scripts/docs/capture-screenshots.mjs --base-url "http://127.0.0.1:<port>" \
 node scripts/docs-check.mjs --scope screenshots
 ```
 
-The cockpit and cockpit-remote captures require the instance's server settings file to carry
+The cockpit and cockpit-remote captures require the instance's server settings to carry
 `"cockpit": {"enabled": true, "fixtureCards": true}` and the quay panel requires
-`"quay": {"entrypoints": {"<project root>": "<absolute path to the quay CLI>"}}`; both are read at
-boot, so restart the isolated server by hand in the state root with that file in place. The
-manifest records the source URL each capture came from.
+`"quay": {"entrypoints": {"<project root>": "<absolute path to the quay CLI>"}}`. Put both blocks
+in the `--settings-extra` file named at start; the launcher merges them into the private settings
+file before boot, so no hand edit or restart is needed. The file must be an absolute JSON object
+of settings blocks with mode `0600`, and `residentRestore.enabled` stays forced off. The manifest
+records the source URL each capture came from.
+
+If you do restart the transient unit by hand afterwards, `stop --state-dir` still stops it: a
+same-unit restart is recognised by the unit name (which carries the state root's nonce), while a
+foreign unit name or a manifest from another state directory is refused before any signal.
