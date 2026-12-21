@@ -310,7 +310,12 @@ function loadCapabilityReadings() {
   return JSON.parse(line.slice('__READINGS__'.length));
 }
 
-/** @param {Record<string, unknown>} capabilities */
+/**
+ * The readings are a dynamic JSON snapshot emitted by the child probe; the checks narrow each field
+ * with a runtime `typeof` before trusting it, so the parameter type is deliberately open.
+ * @param {Record<string, any>} capabilities
+ * @param {Check[]} checks
+ */
 function checkCapabilities(capabilities, checks) {
   const sendRunId = capabilities.sendRunId;
   checks.push({
@@ -412,6 +417,7 @@ async function main() {
   });
 
   // (4)+(5) the capability probe over the shipped modules.
+  /** @type {Record<string, any>} */
   let capabilities = {};
   try {
     const readings = loadCapabilityReadings();
