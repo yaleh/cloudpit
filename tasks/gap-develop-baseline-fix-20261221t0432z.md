@@ -32,12 +32,20 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-21T04:32:3
 ## Touches
 - tasks/gap-develop-baseline-fix-20261221t0432z.md
 - server/modules/cli/tests/connector-cli.test.ts
+- server/shared/tests/architecture-ratchet.baseline.json
 - server/shared/tests/architecture-ratchet-pin-freshness.test.ts
 - server/shared/tests/architecture-ratchet.test.ts
 
 ## AC（draft）
-- [ ] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
+- [x] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
 ## DoD（draft）
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
+
+## 验证记录
+该轴仍暗,理由:本任务只重录 lineBudget 基线与 un-pin 版本断言，不涉及 archguard L_D/L_G 结构轴（无 goal_ac 绑定）。
+
+- 三个红文件全绿（21/21）：`npx tsx --test --tsconfig server/tsconfig.json server/shared/tests/architecture-ratchet.test.ts server/shared/tests/architecture-ratchet-pin-freshness.test.ts server/modules/cli/tests/connector-cli.test.ts` → pass 21 / fail 0。
+- 根因：v3.3.0 release prep 在 `redactDiagnosticsText` 加入 home 目录折叠（`server/modules/diagnostics/diagnostics.service.ts` 287→297）却未重录 lineBudget pin；connector-cli AC5 仍钉 `3.2.0`，而 `package.json` 已是 `3.3.0`。
+- 修复：baseline 重录 312780→312790（RECORDED CHANGE 段记录 diagnostics +10 / CommandPalette -3 / Settings +3），connector 版本断言改为读 `package.json`（不再随 release 漂移）。
