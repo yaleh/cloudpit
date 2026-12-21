@@ -219,6 +219,7 @@ const ATTRIBUTION_FILES = ['README.md', 'NOTICE'];
  * @param {(rel: string) => string} readFile @returns {string[]}
  */
 function scanVisibleBrand(readFile) {
+  /** @type {string[]} */
   const hits = [];
   for (const rel of BRAND_SURFACE) {
     readFile(rel)
@@ -411,6 +412,7 @@ test('R13 control: brand and attribution detection turn red on a real mutated co
   // files that is mutated the way a careless upstream re-sync (or a deleted notice) would change it.
   const tmp = mkdtempSync(join(tmpdir(), 'fork-brand-guard-'));
   try {
+    /** @param {string} rel @returns {string} */
     const readAt = (rel) => readFileSync(join(tmp, rel), 'utf8');
     const seed = () => {
       for (const rel of [...BRAND_SURFACE, ...ATTRIBUTION_FILES]) {
