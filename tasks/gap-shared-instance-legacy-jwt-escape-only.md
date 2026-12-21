@@ -2,7 +2,7 @@
 id: gap-shared-instance-legacy-jwt-escape-only
 title: "Shared-instance: mount legacy JWT auth routes only for the single-user
   escape hatch"
-status: ready
+status: done
 labels:
   - gap
   - shared-instance
