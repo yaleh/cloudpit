@@ -36,11 +36,11 @@ develop 基线已经连续 **3** 次求值非 clean（起点 `2026-12-21T04:32:3
 - server/shared/tests/architecture-ratchet-pin-freshness.test.ts
 - server/shared/tests/architecture-ratchet.test.ts
 
-## AC（draft）
+## Acceptance Criteria
 - [x] `node --test <上面列出的红文件>` 在 develop 上全绿（待本任务）
 - [ ] `.quay/develop-red-set.json` 的下一次真实求值写出 `state: "clean"` 且 `consecutiveNonClean: 0`（待外部）
 
-## DoD（draft）
+## Definition of Done
 - [ ] 真实落地：上面那次真实求值发生在修复提交之后，且本任务的优先信号不再越线（待外部）
 
 ## 验证记录
