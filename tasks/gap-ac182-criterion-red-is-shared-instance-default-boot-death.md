@@ -3,7 +3,7 @@ id: gap-ac182-criterion-red-is-shared-instance-default-boot-death
 title: AC-182
   判据红是进程测试自起服务器继承共享实例默认在多用户模式下启动即死（SHARED_INSTANCE_SESSION_SECRET_MISSING，exit
   1）：bootServer 显式钉 SHARED_INSTANCE=0 并清掉继承键，判据命令与心跳断言逐字不动
-status: ready
+status: done
 labels:
   - gap
   - defect
