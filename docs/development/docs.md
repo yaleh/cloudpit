@@ -55,7 +55,7 @@ Facts are read from the code on every run; no literal count is stored in the che
   translation file or state-table row; a translation file without a locale fails naming that file.
 - **Version** comes from `package.json`. The JSON example in `docs/admin/diagnostics.md` must show
   the same version. **Bumping the version** fails naming `docs/admin/diagnostics.md` — and
-  release-it's `after:version:bump` hook runs `node scripts/docs/sync-version.mjs` to rewrite that
+  release-it's `after:bump` hook runs `node scripts/docs/sync-version.mjs` to rewrite that
   one field into the `chore(release)` commit. The synchronizer fails closed (the release aborts
   before publish) when the document or `package.json` cannot be read; it never relaxes the pin.
 - **Screenshots** come from `docs/screenshots/*.png` and `manifest.json`. A PNG without a manifest
@@ -165,7 +165,7 @@ checker without `npm ci`; local and CI invoke the same command.
 The release checklist lives in [`docs/operations/releasing.md`](../operations/releasing.md). It
 requires:
 
-- release-it's `after:version:bump` hook runs `node scripts/docs/sync-version.mjs`, which updates
+- release-it's `after:bump` hook runs `node scripts/docs/sync-version.mjs`, which updates
   the `/health` example in `docs/admin/diagnostics.md` to the newly bumped `package.json` version
   before the release commit, tag and npm publish;
 - a green `npm run docs:check` — the authoritative gate after the bump — (and fresh screenshots

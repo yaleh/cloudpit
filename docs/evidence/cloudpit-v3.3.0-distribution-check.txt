@@ -1,0 +1,22 @@
+# Cloudpit v3.3.0 — distribution check
+
+command: GITHUB_TOKEN="$(gh auth token)" node scripts/cloudpit-distribution-check.mjs --release --version 3.3.0 --json
+capturedAt: 2026-12-21T04:15:02Z
+exitCode: 0
+
+```json
+{
+  "source": "release",
+  "version": "3.3.0",
+  "exitCode": 0,
+  "checks": [
+    "old-package",
+    "new-package",
+    "tarball-bin",
+    "repository",
+    "desktop-assets",
+    "ownership"
+  ],
+  "violations": []
+}
+```

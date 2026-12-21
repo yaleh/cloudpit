@@ -24,6 +24,8 @@
  * Consumers: `diagnostics.routes.ts` (the HTTP face), `diagnostics-bundle.ts`
  * (the plain-text rendering) and the diagnostics service criterion.
  */
+import os from 'node:os';
+
 import { errorMessage } from '@/shared/utils.js';
 import { applyRedactionRules, type RedactionRule } from '@/shared/logging/index.js';
 
@@ -134,11 +136,19 @@ const REDACTION_RULES: readonly RedactionRule[] = [
  * Scrubs one monitored string. Exported because the routing layer also scrubs
  * request-derived text; every consumer of a reading goes through it.
  *
+ * THE HOME DIRECTORY IS ALSO A LEAK. A feature's `configSource` names the settings
+ * file it read, and that file lives under the server's home. The diagnostics page
+ * and bundle must not print the operator's absolute home path (it is also what the
+ * documentation screenshot forbidden-scan rejects), so the server's home prefix is
+ * folded to `~` after the secret rules run.
+ *
  * Consumers: `diagnostics-bundle.ts` (the whole document) and this file's wire
  * mapping.
  */
 export function redactDiagnosticsText(text: string): string {
-  return applyRedactionRules(text, REDACTION_RULES);
+  const redacted = applyRedactionRules(text, REDACTION_RULES);
+  const home = os.homedir();
+  return home && home !== '/' ? redacted.split(home).join('~') : redacted;
 }
 
 // --------------------------- STATE DERIVATION ---------------------------
