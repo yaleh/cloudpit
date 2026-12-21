@@ -51,12 +51,12 @@ GitHub 仓库的 About 段仍与上游 `siteboon/claudecodeui` 的 description �
 
 ## AC
 
-- [ ] `node --test scripts/release/tests/fork-release-workflows.test.mjs` 退出 0，输出含新增读数 `brand.user_visible_hits=0` 与 `attribution.exact=2`。
-- [ ] 同一测试文件内的 false-form 真实运行：向临时副本注入 `CloudCLI Local Server Runtime` 时检测函数返回非空命中，删除 README 或 NOTICE 的精确归属串时返回缺失；正臂在真实树上返回零命中。
-- [ ] 精确归属串逐字存在：`test "$(grep -cF 'CloudCLI UI (https://github.com/siteboon/claudecodeui)' README.md)" -eq 1 && test "$(grep -cF 'CloudCLI UI (https://github.com/siteboon/claudecodeui)' NOTICE)" -eq 1` 退出 0。
-- [ ] 兼容面未被误改：`test "$(grep -h 'CLOUDCLI_SEMANTICS_BUILD_REQUIRED' .github/workflows/desktop-release.yml .github/workflows/desktop-macos-branch-build.yml .github/workflows/desktop-windows-branch-build.yml | wc -l)" -eq 4` 退出 0；`cloudcli` 协议/scheme 与上游服务名不在本任务 diff 内。
-- [ ] README 结构未被破坏：`node scripts/docs-check.mjs --scope readme` 退出 0。
-- [ ] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件。
+- [x] `node --test scripts/release/tests/fork-release-workflows.test.mjs` 退出 0，输出含新增读数 `brand.user_visible_hits=0` 与 `attribution.exact=2`。
+- [x] 同一测试文件内的 false-form 真实运行：向临时副本注入 `CloudCLI Local Server Runtime` 时检测函数返回非空命中，删除 README 或 NOTICE 的精确归属串时返回缺失；正臂在真实树上返回零命中。
+- [x] 精确归属串逐字存在：`test "$(grep -cF 'CloudCLI UI (https://github.com/siteboon/claudecodeui)' README.md)" -eq 1 && test "$(grep -cF 'CloudCLI UI (https://github.com/siteboon/claudecodeui)' NOTICE)" -eq 1` 退出 0。
+- [x] 兼容面未被误改：`test "$(grep -h 'CLOUDCLI_SEMANTICS_BUILD_REQUIRED' .github/workflows/desktop-release.yml .github/workflows/desktop-macos-branch-build.yml .github/workflows/desktop-windows-branch-build.yml | wc -l)" -eq 4` 退出 0；`cloudcli` 协议/scheme 与上游服务名不在本任务 diff 内。
+- [x] README 结构未被破坏：`node scripts/docs-check.mjs --scope readme` 退出 0。
+- [x] anti-drift：`git diff --name-only develop...HEAD` 只列出 `## Touches` 声明的文件。
 
 ## DoD
 
@@ -73,3 +73,7 @@ GitHub 仓库的 About 段仍与上游 `siteboon/claudecodeui` 的 description �
 - NOTICE
 - scripts/release/tests/fork-release-workflows.test.mjs
 - tasks/gap-github-visible-brand-workflows-and-attribution.md
+
+## 验证记录
+
+该轴仍暗,理由:本次只改三个 GitHub release workflow 的用户可见品牌串与 README/NOTICE 归属声明，无代码结构变更、无 L_D/L_G 架构读数可采（ArchGuard 轴向对文档/workflow 名称变更不适用）。
