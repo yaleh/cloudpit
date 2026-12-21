@@ -1114,3 +1114,8 @@
 # __PERFILE__ duration_ms=3342 on an isolated run (tsx startup included); the file is new, so no
 # green ledger round contains it yet).
 3342	server/modules/observation/tests/engineering-case-cjk-query.test.ts
+# APPENDED AFTER ROUND 1925: server/modules/auth/tests/e2e-shared-server-single-user.test.ts
+# (gap-ac173-criterion-red-is-shared-instance-default-boot-death, measured 2026-12-21 in this
+# worktree: duration_ms=2573 wall on an isolated run, tsx startup included; the file is new, so
+# no green ledger round contains it yet).
+2573	server/modules/auth/tests/e2e-shared-server-single-user.test.ts

@@ -4702,6 +4702,21 @@ export default defineConfig({
         SERVER_PORT: String(serverPort),
         HOST: '127.0.0.1',
         DATABASE_PATH: path.join(dataDir, 'auth.db'),
+        // THE SHARED-INSTANCE MODE, PINNED TO THE SINGLE-USER ESCAPE HATCH — A VALUE, NOT AN
+        // OMISSION, for the same merge rule the `RESIDENT_RUN_IS_TURN` entry below spells out:
+        // Playwright MERGES `webServer.env` onto `process.env`, so leaving this key out would hand
+        // the throwaway server whatever the invoking shell exported — and with nothing exported it
+        // takes the shipped multi-user DEFAULT (ADR-008, `resolveSharedInstanceMode`: unset, blank or
+        // unknown resolves ENABLED). That default is fatal to this pair: a fresh run has no Owner and
+        // no `SHARED_INSTANCE_SESSION_SECRET`, so `server/main.ts` exits 1 with
+        // `SHARED_INSTANCE_SESSION_SECRET_MISSING` before `/health` ever answers, and the whole
+        // criterion dies at boot with zero assertions run (`test-results/.last-run.json` reports
+        // `failedTests: []`). `'0'` is the one-release single-user spelling and makes the world this
+        // server runs in independent of the operator's environment. It is a LITERAL, never
+        // `process.env.SHARED_INSTANCE`; the static criterion
+        // `server/modules/auth/tests/e2e-shared-server-single-user.test.ts` pins this env block
+        // (anchor: the `DATABASE_PATH` line above) and reds if the key is deleted or reads ambient.
+        SHARED_INSTANCE: '0',
         // HOME already isolates the derived provider roots; naming them
         // explicitly keeps the preflight reading (HOME / CODEX_HOME /
         // CLAUDE_CONFIG_DIR) true even if a future default changes.
