@@ -45,3 +45,13 @@ AC-562 从「测试文件不存在」变成一条真实证据判据：它解析�
 ## ADR-007 暗轴记录
 
 - 该轴仍暗,理由:本任务只新增一条测试判据、一份证据 JSON 与 suite duration 基线的一行，未改任何运行时源码、包边界或依赖关系，L_D/L_G 无新读数。
+
+## Blocker
+
+**2026-12-21T10:37:06.205Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=merge-develop: Auto-merging scripts/suite-duration-baseline.tsv
+CONFLICT (content): Merge conflict in scripts/suite-duration-baseline.tsv
+Automatic merge failed; fix conflicts and then commit the result.
+- run_id：wk-prod-anchor
+- session_id：d14f4f09-0457-4026-93c9-e44e233c9473
