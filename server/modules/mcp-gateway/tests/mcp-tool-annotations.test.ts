@@ -119,6 +119,10 @@ const authorizeWithPrincipal: RequestHandler = (_req, res, next) => {
  */
 const readTools = {
   draft: {},
+  // GOAL-073: `engineering_case_search` is registered alongside the stage-3 table
+  // when a case index is wired, so this mount supplies one to keep `tools/list`
+  // equal to the annotation table's keys. No handler runs during `tools/list`.
+  engineeringCases: { cases: { query: () => [] } },
   // knowledge-application-fact-contract: `knowledge_facts` is registered
   // alongside the stage-3 table when a fact source is wired, so this mount
   // supplies one to keep `tools/list` equal to the annotation table's keys. The
@@ -290,6 +294,9 @@ test('(c) the read-only set is the read tools plus approvals_list and draft_get;
     // Registered alongside the stage-3 table under the same `cloudcli:read`
     // scope; it reads stored state and the event stream and mutates neither.
     'knowledge_facts',
+    // GOAL-073: the engineering case search reads the durable case index and
+    // mutates nothing, so it joins the read-only set alongside the stage-3 table.
+    'engineering_case_search',
     'cockpit_cards',
     'cockpit_card',
     'cockpit_card_brief',

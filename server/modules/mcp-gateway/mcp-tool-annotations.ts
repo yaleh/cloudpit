@@ -68,17 +68,8 @@
  * | `session_steer`       | none   | false    | true        | false      | true      | rewrites the turn in flight; its original input is superseded |
  * | `project_create`      | none   | false    | false       | true       | false     | additive: registers a directory as a project; a repeat answers the same id |
  *
- * AC6 (metadata only, enforcement untouched) is discharged by the shape of the
- * change: the only edits are this table, the optional `annotations` field the
- * audit wrapper forwards to `registerTool`, and the one call site that reads a
- * name off this table. No scope, no `requiredScopes`, no principal check and no
- * handler body is touched — `withMcpAudit` still decides `denied`/`ok`/`error`
- * from `requiredScopes` alone.
- *
- * Consumers: `mcp-gateway.transport.ts` (whose one `audited` seam attaches
- * {@link readMcpToolAnnotations} to every registration) and this module's
- * criterion, which drives a real mount and compares `tools/list` against
- * {@link MCP_TOOL_ANNOTATIONS}.
+ * AC6: annotations are metadata only — `withMcpAudit` still decides from
+ * `requiredScopes` alone. Consumers: the transport's audited seam and this criterion.
  */
 
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
@@ -129,6 +120,10 @@ export type McpGatewayToolName =
   // it mutates nothing, drives no provider agent, and a repeat reads the same
   // fact.
   | 'knowledge_facts'
+  // GOAL-073: `engineering_case_search` registers alongside the stage-3 read table
+  // through its own deps bag and reads the durable case index without mutating it.
+  // It is a metadata read under the same closed-world profile as `knowledge_facts`.
+  | 'engineering_case_search'
   // gap-mcp-session-steer-tool: `session_steer`, registered alongside the five
   // AC-249 write tools (it is not one of them) under the write table's
   // `cloudcli:session:control` scope, so it is named here.
@@ -249,6 +244,11 @@ export const MCP_TOOL_ANNOTATIONS: Record<McpGatewayToolName, ToolAnnotations> =
   // them, asks no browser and starts no provider process, and a repeat over an
   // unchanged store reads the same fact.
   knowledge_facts: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  // GOAL-073: reads the durable engineering case index (a derived, local store) and
+  // stores nothing; a repeat over an unchanged index reads the same page, so the
+  // call is idempotent and the world stays closed. Its `verification` field is a
+  // reading of the stored cases, not an action.
+  engineering_case_search: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   // replaces that stored text. It discards the user's unsent draft — text they
   // produced and nothing can restore — so it is marked destructive (the
   // conservative side: an extra confirmation costs a prompt, a missing one loses

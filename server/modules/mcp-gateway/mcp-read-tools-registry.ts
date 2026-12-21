@@ -1,35 +1,20 @@
 /**
  * The stage-3 read-tool REGISTRAR — the one place the read tool set is wired.
  *
- * Proposal `docs/proposals/mcp-gateway-tool-architecture.md` stage 2 (routine
- * finding `cycle-mcp-gateway-intra-package-scc`): this function used to live in
- * `mcp-gateway.read-tools.ts`, which forced the tool-table module to import
- * every tool IMPLEMENTATION while each implementation imported the table's
- * helpers and types back — one file-level cycle covering 23 files.
+ * Proposal `docs/proposals/mcp-gateway-tool-architecture.md` stage 2: this function
+ * used to live in `mcp-gateway.read-tools.ts`, forcing the table module and every
+ * tool implementation to import each other back (one file-level cycle, 23 files).
  *
- * The registrar is the AGGREGATION point, so it may depend on everything: the
- * table (`MCP_STAGE3_READ_TOOLS` / `TOOL_BODIES`) and each feature module. What
- * it must NOT be is a dependency OF those modules — nothing inside this package
- * imports this file. Its only consumers are the package barrel (`index.ts`) and
- * the transport, both of which sit above the tool modules, plus `server/index.ts`
- * through the barrel.
+ * The registrar is the AGGREGATION point, so it may depend on everything, while
+ * nothing inside this package imports it: contract leaves ← tool implementations ←
+ * this registrar ← barrel/transport. A future tool adds its implementation module
+ * and one line here; it never adds an edge back.
  *
- * The dependency direction is therefore: contract leaves (`@/shared/mcp-contract`,
- * `./mcp-read-contract.ts`, `./mcp-tool-schemas.ts`) ← tool implementations ←
- * this registrar ← barrel/transport. A future tool adds its implementation
- * module and one line here; it does not add an edge from an implementation back
- * into the registrar.
- *
- * ARCHITECTURE NOTE (routine finding `mcp-gateway-high-fanout`, rechecked
- * 2026-12-04): the routine's package-fanOut instrument counts this registrar's
- * edges into the sibling `mcp-gateway/tools/*` subpackages as "cross-package"
- * even though they stay inside the `mcp-gateway` module. That aggregation is
- * deliberate — it is the stage-2 inversion that broke the 23-file import cycle
- * — so moving the registrar into a subpackage would only re-attribute the same
- * edges, not reduce coupling. The real reduction (gateway root on contracts
- * only; composition root wires the tools) is the four-layer target in
- * `docs/proposals/mcp-gateway-tool-architecture.md`, whose stage 0 is a human
- * adjudication and is not implemented.
+ * The package-fanOut instrument counts these sibling-subpackage edges as
+ * cross-package; moving the registrar into a subpackage would only re-attribute
+ * the same edges, not reduce coupling (the aggregation IS the stage-2 inversion).
+ * The real reduction is the proposal's four-layer target, whose stage 0 is a
+ * human adjudication and is not implemented.
  */
 
 import type { McpRunGetRegistration } from './tools/read/mcp-run-get.js';
@@ -69,6 +54,9 @@ import {
   MCP_KNOWLEDGE_FACTS_OUTPUT_SCHEMA,
   registerMcpKnowledgeFactsTool,
 } from './tools/read/mcp-knowledge-facts.js';
+import type { McpEngineeringCaseSearchDeps } from './tools/read/mcp-engineering-case-search.js';
+// GOAL-073's read tool: registered alongside the stage-3 table when the case index is supplied.
+import { ENGINEERING_CASE_SEARCH_DESCRIPTION, ENGINEERING_CASE_SEARCH_TOOL_NAME, isEngineeringCaseSearchWired, MCP_ENGINEERING_CASE_SEARCH_INPUT_SCHEMA, MCP_ENGINEERING_CASE_SEARCH_OUTPUT_SCHEMA, registerMcpEngineeringCaseSearchTool } from './tools/read/mcp-engineering-case-search.js';
 import type { McpActivityReader } from './tools/read/mcp-overview-tools.js';
 import type { McpQuayRunner } from './tools/read/mcp-overview-tools.js';
 import type { McpReadToolDepsBase, McpReadToolSeam } from './tools/shared/mcp-read-contract.js';
@@ -115,6 +103,8 @@ export type McpReadToolDeps = McpReadToolDepsBase & {
    * name is not part of the frozen stage-3 table.
    */
   knowledgeFacts?: McpKnowledgeFactsDeps;
+  /** GOAL-073's engineering case index; absent means the tool is not registered at all. */
+  engineeringCases?: McpEngineeringCaseSearchDeps;
 };
 
 /**
@@ -174,6 +164,7 @@ export function registerMcpReadTools(seam: McpReadToolSeam, deps: McpReadToolDep
   const knowledgeFactsDeps: McpKnowledgeFactsDeps | null = isKnowledgeFactsWired(deps)
     ? deps.knowledgeFacts
     : null;
+  const engineeringCasesDeps: McpEngineeringCaseSearchDeps | null = isEngineeringCaseSearchWired(deps) ? deps.engineeringCases : null;
   const table = new Map<string, (typeof MCP_STAGE3_READ_TOOLS)[number]>(
     MCP_STAGE3_READ_TOOLS.map((tool) => [tool.name, tool]),
   );
@@ -299,6 +290,15 @@ export function registerMcpReadTools(seam: McpReadToolSeam, deps: McpReadToolDep
       requiredScope: KNOWLEDGE_FACTS_REQUIRED_SCOPE,
       inputSchema: MCP_KNOWLEDGE_FACTS_INPUT_SCHEMA,
       outputSchema: MCP_KNOWLEDGE_FACTS_OUTPUT_SCHEMA,
+    });
+  }
+
+  // GOAL-073: registered ALONGSIDE the frozen stage-3 table, only when the case
+  // index is supplied; its deps bag is ONE read-only `query` verb.
+  if (engineeringCasesDeps !== null) {
+    registerMcpEngineeringCaseSearchTool(seam, engineeringCasesDeps, {
+      name: ENGINEERING_CASE_SEARCH_TOOL_NAME, description: ENGINEERING_CASE_SEARCH_DESCRIPTION, requiredScope: READ_SCOPE,
+      inputSchema: MCP_ENGINEERING_CASE_SEARCH_INPUT_SCHEMA, outputSchema: MCP_ENGINEERING_CASE_SEARCH_OUTPUT_SCHEMA,
     });
   }
 }
