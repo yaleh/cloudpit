@@ -27,6 +27,7 @@ A real process boot over a temporary data root ingests at least one observed obj
 - server/main.ts
 - server/modules/observation/index.ts
 - server/modules/observation/engineering-cases.ts
+- server/modules/observation/engineering-case-composition.ts (new)
 - server/modules/observation/tests/engineering-case-composition.test.ts (new)
 - scripts/verify-engineering-case-composition.mjs (new)
 - tasks/gap-engineering-case-production-composition.md
