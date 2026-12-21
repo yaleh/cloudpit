@@ -11,6 +11,7 @@
  *     server/modules/diagnostics/tests/diagnostics-service.test.ts
  */
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import test from 'node:test';
 
 import { renderDiagnosticsBundle } from '../diagnostics-bundle.js';
@@ -212,6 +213,12 @@ test('(d) redaction removes key-shaped strings from features, failures and the b
   assert.equal(subject.recentFailures(50)[0]?.httpStatus, 502);
   assert.equal(subject.recentFailures(50)[0]?.requestId, 'abcd1234');
   assert.equal(redactDiagnosticsText('nothing secret here'), 'nothing secret here');
+  // The operator's home prefix is folded to `~`: the page and bundle may name a
+  // settings file, never the absolute home directory it lives under.
+  assert.equal(
+    redactDiagnosticsText(`default:${os.homedir()}/.config/cloudpit/reply-suggestions.settings.json`),
+    'default:~/.config/cloudpit/reply-suggestions.settings.json',
+  );
 });
 
 test('(e) a provider that throws is degraded, and its failure does not break the other rows', () => {

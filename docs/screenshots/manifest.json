@@ -1,8 +1,8 @@
 {
   "schema": "docs-screenshots/v1",
-  "generatedAt": "2026-12-16T11:17:39.048Z",
-  "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-  "sourceUrl": "http://127.0.0.1:6331",
+  "generatedAt": "2026-12-21T03:50:11.843Z",
+  "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+  "sourceUrl": "http://127.0.0.1:28731",
   "shots": [
     {
       "slug": "home-overview",
@@ -15,11 +15,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:17:39.026Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:48:58.560Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -47,7 +47,7 @@
         ],
         "hits": []
       },
-      "sha256": "b5fe80e915c7b994473f8163e833390e28a74525a91f47f55c76ecf7408d547c"
+      "sha256": "c099e5ecb631c0961fdc96ff292a12f4a39894f2dca53c7fa1f31d4839bf991e"
     },
     {
       "slug": "chat-hero",
@@ -60,11 +60,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:35.734Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:02.439Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -90,7 +90,7 @@
         ],
         "hits": []
       },
-      "sha256": "ba37fdec16eb4674be083f68f69f766d096cd45742b86fbcb74e68263d2baee2"
+      "sha256": "0f69f06ba104310aa2918d9c90de33d87b82a04ab4764b0524d467e1bd3c0a4f"
     },
     {
       "slug": "chat-dark",
@@ -103,11 +103,11 @@
       },
       "theme": "dark",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:39.611Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:06.405Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "dark",
         "viewport": {
           "width": 1440,
@@ -133,7 +133,7 @@
         ],
         "hits": []
       },
-      "sha256": "f9c2a0fffe1ebdf07cceb7a09067c0bc72426b303deb056bd920c1309048cce3"
+      "sha256": "2c4382a0501de375671c8f2a59ef07b479903c2a989b2f774cc0a98c8c0f2897"
     },
     {
       "slug": "new-session",
@@ -146,11 +146,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:46.642Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:13.334Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -176,7 +176,7 @@
         ],
         "hits": []
       },
-      "sha256": "413338c80b7c5af8dacbfd27145552654294f537afe27881580855a533301b4b"
+      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7"
     },
     {
       "slug": "agents-settings",
@@ -189,11 +189,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:17:05.138Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:18.822Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -220,7 +220,7 @@
         ],
         "hits": []
       },
-      "sha256": "6fb58c212039f8bc67d62dabc053904765ace292f280a6cb8ce0afbfe50fc91d"
+      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6"
     },
     {
       "slug": "resident-running",
@@ -233,11 +233,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:57.366Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:24.165Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -262,7 +262,7 @@
         ],
         "hits": []
       },
-      "sha256": "a1a1e3f82e35baee314f14d23b52ac9aebca61179559bc283449001a8bcacd2b",
+      "sha256": "2f18d8f7d8d20dfc1f3543e02797c6d23a2fa8cf012c836977b2a113d170c2da",
       "substitutedFor": "a live running resident process",
       "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
     },
@@ -277,11 +277,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:01.237Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:28.075Z",
       "readings": {
         "route": "/cockpit?view=cards",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -307,7 +307,7 @@
         ],
         "hits": []
       },
-      "sha256": "48ed9b5892876503ebf2125b6315e5e9552c99f746a77aa3993bc59a4c6f7f7b"
+      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128"
     },
     {
       "slug": "quay-panel",
@@ -320,11 +320,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:06.958Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:33.817Z",
       "readings": {
         "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -350,7 +350,7 @@
         ],
         "hits": []
       },
-      "sha256": "fca77e50cf0ebd63e180a76a0899d48affd268b0ab4d2ff5299cde2366aee830"
+      "sha256": "63602d887c2d5bfce1483e9811a5bfe942ded5a0653cba2da2735290b5041d91"
     },
     {
       "slug": "architecture",
@@ -363,11 +363,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:10.826Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:37.780Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41/architecture",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -394,7 +394,7 @@
         ],
         "hits": []
       },
-      "sha256": "cd12dfa0849fcdaf5b68125af22c47793e442c3e7d2802706c78c9d0ccb62d91"
+      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c"
     },
     {
       "slug": "workspace-tabs",
@@ -407,11 +407,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:16.520Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:43.475Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -438,7 +438,7 @@
         ],
         "hits": []
       },
-      "sha256": "f367a7a9403d691ff7ff39f21c82afa352fc7f44c45f74686e9bcf4172b83b37"
+      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690"
     },
     {
       "slug": "inference-profiles",
@@ -451,11 +451,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:22.015Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:48.953Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -482,7 +482,7 @@
         ],
         "hits": []
       },
-      "sha256": "7a14c331518865f74e8ef702e918fbf0060a0ad34ad7ce75401746341d9a08cf"
+      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c"
     },
     {
       "slug": "diagnostics",
@@ -495,11 +495,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:27.515Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:54.454Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -526,7 +526,7 @@
         ],
         "hits": []
       },
-      "sha256": "9a90e21da5ef867aa9049d8712c284f1313ee66c6f38bfbe2bf32cbe4564e3ae"
+      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962"
     },
     {
       "slug": "onboarding",
@@ -539,11 +539,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:31.453Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:58.320Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -581,11 +581,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:35.333Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:02.171Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 390,
@@ -611,7 +611,7 @@
         ],
         "hits": []
       },
-      "sha256": "8eea0712fcd88d2e6ef67f142dc335eb1eb6badb08fd2def76786dd07826ce21"
+      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f"
     },
     {
       "slug": "mobile-tabs",
@@ -624,11 +624,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:41.078Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:07.934Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 390,
@@ -654,7 +654,7 @@
         ],
         "hits": []
       },
-      "sha256": "380967d0775b9b9ffd67b8fb285010a3dbedb08829815eefee0f904a511a289c"
+      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af"
     },
     {
       "slug": "cockpit-remote",
@@ -667,11 +667,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:44.943Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:11.806Z",
       "readings": {
         "route": "/cockpit/remote",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -712,11 +712,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:17:39.026Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:48:58.560Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -744,7 +744,7 @@
         ],
         "hits": []
       },
-      "sha256": "b5fe80e915c7b994473f8163e833390e28a74525a91f47f55c76ecf7408d547c"
+      "sha256": "c099e5ecb631c0961fdc96ff292a12f4a39894f2dca53c7fa1f31d4839bf991e"
     },
     {
       "slug": "chat-hero",
@@ -757,11 +757,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:35.734Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:02.439Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -787,7 +787,7 @@
         ],
         "hits": []
       },
-      "sha256": "ba37fdec16eb4674be083f68f69f766d096cd45742b86fbcb74e68263d2baee2"
+      "sha256": "0f69f06ba104310aa2918d9c90de33d87b82a04ab4764b0524d467e1bd3c0a4f"
     },
     {
       "slug": "chat-dark",
@@ -800,11 +800,11 @@
       },
       "theme": "dark",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:39.611Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:06.405Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "dark",
         "viewport": {
           "width": 1440,
@@ -830,7 +830,7 @@
         ],
         "hits": []
       },
-      "sha256": "f9c2a0fffe1ebdf07cceb7a09067c0bc72426b303deb056bd920c1309048cce3"
+      "sha256": "2c4382a0501de375671c8f2a59ef07b479903c2a989b2f774cc0a98c8c0f2897"
     },
     {
       "slug": "new-session",
@@ -843,11 +843,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:46.642Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:13.334Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -873,7 +873,7 @@
         ],
         "hits": []
       },
-      "sha256": "413338c80b7c5af8dacbfd27145552654294f537afe27881580855a533301b4b"
+      "sha256": "b55e2c8ed6e500e33620dcb1538d735e1968208a09e3730951193a6cbd31e4f7"
     },
     {
       "slug": "agents-settings",
@@ -886,11 +886,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:17:05.138Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:18.822Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -917,7 +917,7 @@
         ],
         "hits": []
       },
-      "sha256": "6fb58c212039f8bc67d62dabc053904765ace292f280a6cb8ce0afbfe50fc91d"
+      "sha256": "68e1ac149b0e76ad524b1a51187f2de9fb2e4ce4a85b18a1bb51c0359684a7e6"
     },
     {
       "slug": "resident-running",
@@ -930,11 +930,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:14:57.366Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:24.165Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -959,7 +959,7 @@
         ],
         "hits": []
       },
-      "sha256": "a1a1e3f82e35baee314f14d23b52ac9aebca61179559bc283449001a8bcacd2b",
+      "sha256": "2f18d8f7d8d20dfc1f3543e02797c6d23a2fa8cf012c836977b2a113d170c2da",
       "substitutedFor": "a live running resident process",
       "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
     },
@@ -974,11 +974,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:01.237Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:28.075Z",
       "readings": {
         "route": "/cockpit?view=cards",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1004,7 +1004,7 @@
         ],
         "hits": []
       },
-      "sha256": "48ed9b5892876503ebf2125b6315e5e9552c99f746a77aa3993bc59a4c6f7f7b"
+      "sha256": "800f402a135f0e02840948f30c8c2c95abda7724409d15474bfe5304c8337128"
     },
     {
       "slug": "quay-panel",
@@ -1017,11 +1017,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:06.958Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:33.817Z",
       "readings": {
         "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1047,7 +1047,7 @@
         ],
         "hits": []
       },
-      "sha256": "fca77e50cf0ebd63e180a76a0899d48affd268b0ab4d2ff5299cde2366aee830"
+      "sha256": "63602d887c2d5bfce1483e9811a5bfe942ded5a0653cba2da2735290b5041d91"
     },
     {
       "slug": "architecture",
@@ -1060,11 +1060,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:10.826Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:37.780Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41/architecture",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1091,7 +1091,7 @@
         ],
         "hits": []
       },
-      "sha256": "cd12dfa0849fcdaf5b68125af22c47793e442c3e7d2802706c78c9d0ccb62d91"
+      "sha256": "4976c2f38c5d5df4711032cdffa644272dd4275d9275ebb503dbd48474631d8c"
     },
     {
       "slug": "workspace-tabs",
@@ -1104,11 +1104,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:16.520Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:43.475Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1135,7 +1135,7 @@
         ],
         "hits": []
       },
-      "sha256": "f367a7a9403d691ff7ff39f21c82afa352fc7f44c45f74686e9bcf4172b83b37"
+      "sha256": "efce335a4285bfd5335abdb019b739db1caa4c0a5390b6bda9d45c612c2d3690"
     },
     {
       "slug": "inference-profiles",
@@ -1148,11 +1148,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:22.015Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:48.953Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1179,7 +1179,7 @@
         ],
         "hits": []
       },
-      "sha256": "7a14c331518865f74e8ef702e918fbf0060a0ad34ad7ce75401746341d9a08cf"
+      "sha256": "28688bc69f8037c1add348fa3db4d76365c6e57825da51b55060dde92915756c"
     },
     {
       "slug": "diagnostics",
@@ -1192,11 +1192,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:27.515Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:54.454Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1223,7 +1223,7 @@
         ],
         "hits": []
       },
-      "sha256": "9a90e21da5ef867aa9049d8712c284f1313ee66c6f38bfbe2bf32cbe4564e3ae"
+      "sha256": "771156e79a474085701b297245a72283b05a1467037c731384f3cc69920f6962"
     },
     {
       "slug": "onboarding",
@@ -1236,11 +1236,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:31.453Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:49:58.320Z",
       "readings": {
         "route": "/",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
@@ -1278,11 +1278,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:35.333Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:02.171Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 390,
@@ -1308,7 +1308,7 @@
         ],
         "hits": []
       },
-      "sha256": "8eea0712fcd88d2e6ef67f142dc335eb1eb6badb08fd2def76786dd07826ce21"
+      "sha256": "4fb1b0b9034f04899c9399aa42423cf85e6b2ea9eb0639d3e36c94e58980c47f"
     },
     {
       "slug": "mobile-tabs",
@@ -1321,11 +1321,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:41.078Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:07.934Z",
       "readings": {
         "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 390,
@@ -1351,7 +1351,7 @@
         ],
         "hits": []
       },
-      "sha256": "380967d0775b9b9ffd67b8fb285010a3dbedb08829815eefee0f904a511a289c"
+      "sha256": "e61b94bb122d143873f119837d93ec7eb5f15491d300e95d26cb0c6060e8e6af"
     },
     {
       "slug": "cockpit-remote",
@@ -1364,11 +1364,11 @@
       },
       "theme": "light",
       "seed": "docs-demo/v1",
-      "sourceSha": "a0a180254b0b9edfdec5829e597ffd6529fb1094",
-      "capturedAt": "2026-12-16T11:15:44.943Z",
+      "sourceSha": "423115446cc0c08d70ebd9c0608b633b922edf63",
+      "capturedAt": "2026-12-21T03:50:11.806Z",
       "readings": {
         "route": "/cockpit/remote",
-        "url": "http://127.0.0.1:6331",
+        "url": "http://127.0.0.1:28731",
         "theme": "light",
         "viewport": {
           "width": 1440,
