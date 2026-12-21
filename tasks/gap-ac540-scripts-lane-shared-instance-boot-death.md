@@ -81,3 +81,11 @@ AC-540 的判据命令在合并树上自洽地通过：typecheck → 全量 suit
 ## ADR-007 dark axis
 
 该轴仍暗,理由:本任务只改 scripts 相进程测试的环境清理与逃生字面量，不动 server/src/shared 的模块边界或导入图，没有可读的 L_D/L_G 增删读数。
+
+## Blocker
+
+**2026-12-21T16:54:37.446Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：AC 未全勾（checked 0/5，剩余未勾 5）——续做只需验证并勾选 AC
+- run_id：wk-prod-anchor
+- session_id：f6515468-2c95-47bd-a3d0-e27ea91b4b05
