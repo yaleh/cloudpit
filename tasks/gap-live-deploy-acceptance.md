@@ -1,7 +1,7 @@
 ---
 id: gap-live-deploy-acceptance
 title: 在真实服务上部署并验收 durable receipt、source availability 与 case 入口
-status: ready
+status: done
 labels:
   - gap
 parent: null
@@ -55,12 +55,3 @@ depends_on:
 ## ADR-007
 
 该轴仍暗,理由:本任务只新增验收脚本与证据，无架构/分层变更，未产出 archguard 双轴数值读数
-
-## Blocker
-
-**2026-12-21T06:01:41.641Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=40839 typecheck passed=false end_ms=1797832486469 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
-- run_id：wk-prod-anchor
-- session_id：06b89bb1-d8bf-4b29-931a-6294afb6ba15
-- 本轮处置：该 typecheck 红已修复（见 Verification 末两条），工作树内 `npm run typecheck` 已绿，可重新进入 fan-in。
