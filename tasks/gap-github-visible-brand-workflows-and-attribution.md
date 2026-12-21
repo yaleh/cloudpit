@@ -1,7 +1,7 @@
 ---
 id: gap-github-visible-brand-workflows-and-attribution
 title: GitHub P0：三个 release workflow 的 CloudCLI→Cloudpit 品牌替换 + README/NOTICE 精确归属声明
-status: needs-human
+status: ready
 labels:
   - gap
 parent: null
