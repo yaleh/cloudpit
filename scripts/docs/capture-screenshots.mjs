@@ -266,10 +266,8 @@ async function main() {
   const options = { ...parseArgs(process.argv.slice(2)), root: REPO_ROOT };
   const requested = options.only
     ? CAPTURE_PLAN.filter((entry) => options.only.includes(entry.slug))
-    : CAPTURE_PLAN.filter((entry) => !entry.manual);
+    : CAPTURE_PLAN;
   if (options.only) {
-    const manual = requested.filter((entry) => entry.manual).map((entry) => entry.slug);
-    if (manual.length > 0) throw new Error(`manual running-instance captures cannot be re-shot by this isolated-demo driver: ${manual.join(',')}`);
     const unknown = options.only.filter((/** @type {string} */ slug) => !CAPTURE_PLAN.some((entry) => entry.slug === slug));
     if (unknown.length > 0) throw new Error(`unknown slug in --only: ${unknown.join(',')}`);
   }
