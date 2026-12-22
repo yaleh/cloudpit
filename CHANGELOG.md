@@ -3,6 +3,86 @@
 All notable changes to Cloudpit will be documented in this file.
 
 
+## [4.0.0](https://github.com/yaleh/cloudpit/compare/v3.3.2...v4.0.0) (2026-12-22)
+
+### New Features
+
+* **acceptance:** merge --settings-extra before boot and stop same-unit restarts ([62abec2](https://github.com/yaleh/cloudpit/commit/62abec21cb66e81cbad0a5b7fe82f8669f6b5085))
+* **auth:** make multi-user the shared-instance default ([f1b3e67](https://github.com/yaleh/cloudpit/commit/f1b3e67b49136af78511b901aec24096621bdbb6))
+* **docs:** redact demo state paths before the screenshot forbidden scan ([ec14924](https://github.com/yaleh/cloudpit/commit/ec1492466289363030c12f7f60d550b824dbbee2))
+* **experiments:** add voice TSE round-1 offline separation experiment ([5688835](https://github.com/yaleh/cloudpit/commit/5688835af646c32ab2bee05c57543bf2aae6c4d2))
+* **experiments:** bounded CPU streaming eval of REAL-TSE causal checkpoint ([c257acb](https://github.com/yaleh/cloudpit/commit/c257acbfc0f7ace35fb31dd2b20383ad5d2a7313))
+* **experiments:** compare WeSep and USEF TSE on the frozen Round-1 corpus ([429d77f](https://github.com/yaleh/cloudpit/commit/429d77f5fd4393d33555f2627050875bdb0b8ede))
+* **experiments:** evaluate REAL-TSE tfmap_context_100 on frozen corpus ([c751eee](https://github.com/yaleh/cloudpit/commit/c751eee455078dc09560f5de21b1390b9cde13de))
+* **observation:** normalize engineering case queries for CJK retrieval ([934c7bb](https://github.com/yaleh/cloudpit/commit/934c7bb5f52cce02375e2aa309426d71d3959c31))
+* **release:** add local instance update script ([6a4bde4](https://github.com/yaleh/cloudpit/commit/6a4bde4b97acee48c1d92bbf34f2f2aa1dccd5ba))
+* **release:** add mechanical release preflight gate ([7dfe922](https://github.com/yaleh/cloudpit/commit/7dfe922758150f6537317d4c089be8b2ef591970))
+* **release:** capture screenshots from a SHA-pinned detached worktree ([dbb8b94](https://github.com/yaleh/cloudpit/commit/dbb8b94e1f8157d1e98994b4b6e6d984f0390809))
+* **shared-instance:** fail-closed Owner startup preflight ([3286fc4](https://github.com/yaleh/cloudpit/commit/3286fc4d15a955bf18018aa0ed7075def7531176))
+
+### Bug Fixes
+
+* **cli:** short-circuit --version before env and database init ([809760b](https://github.com/yaleh/cloudpit/commit/809760b5d3d23d43a3701e2a8522e96ca5462ec0))
+* **docs:** drop dead manual-capture filter from isolated screenshot driver ([1b77a10](https://github.com/yaleh/cloudpit/commit/1b77a10020a29d020c79d0f11674feda033ebbf4))
+* **docs:** repair the merged screenshot capture pipeline ([75608df](https://github.com/yaleh/cloudpit/commit/75608dfee33072c7433c7fd4e1162494e040f205))
+* **docs:** stage screenshot captures and fail on an unready page ([96641eb](https://github.com/yaleh/cloudpit/commit/96641eb2848056b453c7432edef02058334158b9))
+* **e2e:** pin the shared webServer pair to single-user ([ca9010c](https://github.com/yaleh/cloudpit/commit/ca9010c171e11da36f29a334741d14892ea92798))
+* **lint:** drop unused `full` binding in retention-sweep test ([69aa5b6](https://github.com/yaleh/cloudpit/commit/69aa5b65ab7c611bf7a40516032f6c7aa102eb00))
+* **release:** complete the /health pin sync and pre-publish gate ([f6b80fd](https://github.com/yaleh/cloudpit/commit/f6b80fd650603737b75543063cfa7ce2a732d7bd))
+* **release:** prepare Cloudpit v4.0.0 gates and version pins ([aefb633](https://github.com/yaleh/cloudpit/commit/aefb63398eb93babaa7ffcd1c2c4b5fd452aa0ba))
+* **settings:** hide the shared-instance Users & Roles tab in single-user mode ([da1d6c1](https://github.com/yaleh/cloudpit/commit/da1d6c1de81fcda9ad2bddd2b7591ccc1517fa3e))
+* **shared-instance:** allow writer attachment uploads and name refusals ([9bb7cbf](https://github.com/yaleh/cloudpit/commit/9bb7cbf9998dc9482b5642b30f619f12b391ed66))
+* **shared-instance:** close the two AC-540 develop reds (MCP inventory + ASR fixture) ([9d1cfd4](https://github.com/yaleh/cloudpit/commit/9d1cfd4d9c4ef373b9d135663d418cbff5ddf5aa))
+* **shared-instance:** mount legacy JWT auth only for the single-user escape hatch ([1198d20](https://github.com/yaleh/cloudpit/commit/1198d20c8927e5d1307181e1b7530878ef5e70fe))
+* **suite:** skip worktree-absent files in the rerun dispatcher ([3a22446](https://github.com/yaleh/cloudpit/commit/3a22446f0bb128085b30a0c5da7791a7f63d14ca))
+* **system:** make in-app npm update allow native addon scripts ([d65734e](https://github.com/yaleh/cloudpit/commit/d65734eadd6647a3c7d205b0bb6deee661c3d7f1))
+* **tasks:** resolve Touches paths for gap-develop-baseline-fix-20261221t1421z ([eb41053](https://github.com/yaleh/cloudpit/commit/eb4105301035c2ff3ea86b3e3c5694ff6f602102))
+* **test:** drop an unused variable that reds the suite lint stage ([ed78029](https://github.com/yaleh/cloudpit/commit/ed7802996782dd33cec29291bfbbdc75e5fc5ea3))
+* **test:** pin SHARED_INSTANCE=0 in the resident-restart boot environment ([d80599c](https://github.com/yaleh/cloudpit/commit/d80599c7fb943d0c33c365840b282c14d5aa9bd8))
+* **tests:** name the single-user escape hatch in ledger criteria ([b25b909](https://github.com/yaleh/cloudpit/commit/b25b90914acc07019a191abadd83f0c659fa3c2d))
+* **tree:** scope the tmp gate to concrete paths and correct retention notes ([def4288](https://github.com/yaleh/cloudpit/commit/def4288ac1f8e13ad0a08e0f1c0af31282f7fe2c))
+* **voice-validation:** gate committed boundary and disclose uncommitted WIP ([7009e9c](https://github.com/yaleh/cloudpit/commit/7009e9cc41d213a91be3a8481ae474bb6740bd66))
+* **websocket-tests:** boot activity-heartbeat server as explicit single-user ([90b9102](https://github.com/yaleh/cloudpit/commit/90b91026561169bbc05f650987af6b6c3ab3eb4b))
+
+### Refactoring
+
+* **auth:** extract legacy JWT credential routes into their own leaf ([7cd0a1e](https://github.com/yaleh/cloudpit/commit/7cd0a1ec5602aa3b86f6819384eda1059bd9db64))
+
+### Documentation
+
+* describe live screenshot captures beside the isolated demo set ([dcc6e26](https://github.com/yaleh/cloudpit/commit/dcc6e26febbe2d65215485b7298742df7eae1bd0))
+* **evidence:** record the 2026-12-21 run and re-home cited evidence ([251276e](https://github.com/yaleh/cloudpit/commit/251276ec731c93c1d7a1e305149b89b1c7840cf6))
+* **evidence:** record the v3.3.2 distribution check ([7dc610e](https://github.com/yaleh/cloudpit/commit/7dc610e4bb36914dd77b39df9c09f04181fd139c))
+* **proposals:** reconcile transcript browsing proposal with shipped policy ([270dc0c](https://github.com/yaleh/cloudpit/commit/270dc0c1fbceb773ae5308d826a91c3db9b6e2b9))
+* publish live product screenshots ([8887ab0](https://github.com/yaleh/cloudpit/commit/8887ab0934149c3093fd2e24fa201d540dbc7e96))
+* **screenshots:** recapture the five affected images from the isolated instance ([a3bc4c2](https://github.com/yaleh/cloudpit/commit/a3bc4c2a678accdf1655a728313e0d7be65365ca))
+* **screenshots:** restore the sixteen isolated-demo captures ([57e33d0](https://github.com/yaleh/cloudpit/commit/57e33d04f8e4170dbf2e0d26588d6f2ac6170453))
+* **shared-instance:** record the isolated two-boot rollout/rollback evidence ([c330f8a](https://github.com/yaleh/cloudpit/commit/c330f8a5bddb24b9e341c98df98debef8f06bfe3))
+* **tasks:** record gap-release-preflight-script acceptance evidence ([469c0e4](https://github.com/yaleh/cloudpit/commit/469c0e468d7d4cc779296b8a15c41e7da268d554))
+
+### Maintenance
+
+* **evidence:** key the zh retrieval evidence by its task id ([1c5d8d2](https://github.com/yaleh/cloudpit/commit/1c5d8d2066ef5055015ce7ef1e2c8d27ba21811b))
+* **tasks:** add the merged-tree reading to the ac173 evidence ([f932c47](https://github.com/yaleh/cloudpit/commit/f932c47284e00b2c683939727b20642cf2b9c079))
+* **tasks:** record AC ticks and evidence for the ac173 shared-pair pin ([be7e6af](https://github.com/yaleh/cloudpit/commit/be7e6afcda92198a9bb9077b98a938e4e48aaa42))
+* **tasks:** record gap-engineering-case-cjk-retrieval AC evidence on the task branch ([856e140](https://github.com/yaleh/cloudpit/commit/856e1403a8c23256e38551d2e38ae75762b8e0bb))
+* **tasks:** sync gap-in-app-update-npm-allow-scripts AC/evidence ([29981e5](https://github.com/yaleh/cloudpit/commit/29981e572f470ce1ff4a57c8a3b35bfbffc07b8c))
+* **tree:** drop the unused plugins/starter submodule ([953810a](https://github.com/yaleh/cloudpit/commit/953810aba3aa8e03f2c8c68918e2b5d99fa94d6a))
+* **tree:** enforce path ownership with a hygiene check ([02ef8e2](https://github.com/yaleh/cloudpit/commit/02ef8e27af09e8fece6218a15065af5daf147cba))
+* **tree:** gate live-task tmp citations and add retention sweep ([7e9a47b](https://github.com/yaleh/cloudpit/commit/7e9a47b2ce4f648e62ee5c1168994737b4c00352))
+* **tree:** gate typecheck and docs CI on the hygiene check ([05b4bd8](https://github.com/yaleh/cloudpit/commit/05b4bd876b2c3c3fbe94b8c787278e8516a5ad4c))
+
+### Tests
+
+* **auth:** pin explicit SHARED_INSTANCE=0 single-user escape hatch ([2b3f200](https://github.com/yaleh/cloudpit/commit/2b3f2009b76c352d1a38aaa3b87d037007999ea0))
+* **auth:** report the rollout production arm as not-evaluated in the suite lane ([a154bbe](https://github.com/yaleh/cloudpit/commit/a154bbee28f144b9a7e6f664ec03fab4e8b097cd))
+* pin AC-557 census backlog invariants in the client endpoint gate ([b5d584d](https://github.com/yaleh/cloudpit/commit/b5d584d33fd1384d4fcefeccba7124841efe9995))
+* **release:** rehearse release-it in a throwaway clone ([3ac14ff](https://github.com/yaleh/cloudpit/commit/3ac14ff745228d6a223693cd4559e06b9150d70d))
+* **release:** type readHealthVersion as string | null ([6ca42de](https://github.com/yaleh/cloudpit/commit/6ca42de462f1869f86bf5f9dc612efe5e975d9b8))
+* **shared-instance:** joint boot preflight criterion for explicit secret + active Owner ([171db05](https://github.com/yaleh/cloudpit/commit/171db0519112cfd313e6ffbce052f164a33e4f99))
+* **shared-instance:** pin the default rollout/rollback evidence criterion ([6b2ce3e](https://github.com/yaleh/cloudpit/commit/6b2ce3ef5004818aa57c6ed03eac0caaaa70bb45))
+* **shared:** pin single-user mode in the Cloudpit runtime criterion ([e173e25](https://github.com/yaleh/cloudpit/commit/e173e257443d30114c66cc1843bb40f4c4b3b04b))
+
 ## [3.3.2](https://github.com/yaleh/cloudpit/compare/v3.3.1...v3.3.2) (2026-12-21)
 
 ### Bug Fixes
