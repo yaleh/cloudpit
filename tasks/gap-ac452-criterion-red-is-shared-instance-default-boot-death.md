@@ -94,3 +94,11 @@ ADR-007：该轴仍暗,理由:本任务只在判据文件两处 spawn env 清理
 
 - tasks/gap-ac452-criterion-red-is-shared-instance-default-boot-death.md
 - server/shared/tests/cloudpit-runtime-flip.test.ts
+
+## Blocker
+
+**2026-12-22T01:31:52.172Z — worker 未落地（exited-not-landed）**
+
+- 未落地原因：step=suite: suite never started (0/719 files) — suite never started (0/719 files) — the round produced no terminal file at all, so this is a deterministic cause and lowering the suite concurrency cannot change it; needs a code/config fix, see plugin/scripts/full-suite-runner.ts
+- run_id：wk-prod-anchor
+- session_id：0a43a816-efdd-4dc0-a44a-e28c4b5ec797
