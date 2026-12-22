@@ -3,7 +3,7 @@ id: gap-ac452-criterion-red-is-shared-instance-default-boot-death
 title: AC-452
   判据红是自起服务器工装继承共享实例默认在多用户模式下启动即死（SHARED_INSTANCE_SESSION_SECRET_MISSING，exit
   1）：两处 spawn env 显式钉 SHARED_INSTANCE=0 并清继承键，16 条断言逐字不动
-status: todo
+status: ready
 labels:
   - gap
   - defect
