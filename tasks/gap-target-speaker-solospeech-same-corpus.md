@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-solospeech-same-corpus
 title: SoloSpeech 完整模型同冻结语料增量评估：固定显式参考与既有榜单配对
-status: ready
+status: needs-human
 labels:
   - gap
 parent: null
@@ -18,7 +18,7 @@ depends_on:
 根据用户试用 HF SoloSpeech demo 效果良好后提出的追加要求，在完全相同的冻结 Round1 语料和用户已确认的显式参考上，新增独立、CPU-only 的 SoloSpeech 完整模型实验。以用户试用的 `https://huggingface.co/spaces/OpenSound/SoloSpeech` 为工作流契约，不用简化版替代；完整跑全部 20 mixtures，以其中跨录音 user 8 条作为主要判断，保留 corpus 12 条及总体/按 SNR 的配对结果。模型不必胜过 baseline，负迁移也是有效结果；不宣称实时、全域 SOTA 或产品可部署。
 
 <!-- dedup-ref -->
-`gap-target-speaker-tse-model-comparison` 当前 ready，coordinator 的 fresh worker-dispatch 确认其在飞（workerPid=1615105，startedAt=1797872934392）；不扩展、改写它的代码、AC、报告或执行范围。本任务通过顶层 depends_on 链接它，只读消费其已集成且可校验的 evaluator/report baseline；`gap-target-speaker-separation-round1` 已 done，只提供冻结输入与旧 VoxLock 输出。SoloSpeech 及同机制关键词查重未发现重复。Granularity 决策：none found；coordinator instrument 已对本任务七个准确 experiments/voice-tse-solospeech 文件运行检查，返回 peers=[]、mentions=[]，本 agent 的逐路径 ABI 查询亦无匹配。保持独立是因为比较任务已 dispatched/in-flight 且本增量消费其交付，不是因为 LOC。
+`gap-target-speaker-tse-model-comparison` 当前 ready，coordinator 的 fresh worker-dispatch 确认其在飞（workerPid=1615105，startedAt=1797872934392）；不扩展、改写它的代码、AC、报告或执行范围。本任务通过顶层 depends_on 链接它，只读消费其已集成且可校验的 evaluator/report baseline；`gap-target-speaker-separation-round1` 已 done，只提供冻结输入与旧 VoxLock 输出。SoloSpeech 及同机制关键词查重未发现重复。Granularity 决策：none found；coordinator instrument 已对本任务七个 experiments/voice-tse-solospeech 文件运行检查，返回 peers=[]、mentions=[]，本 agent 的逐路径 ABI 查询亦无匹配。保持独立是因为比较任务已 dispatched/in-flight 且本增量消费其交付，不是因为 LOC。
 
 所有新参考副本、模型资产、环境、音频、逐样本结果和报告只留仓库/工作树外的新私有 run。旧输入、参考、代码和报告只读；不重新录音、重混、选择参考、自动注册或训练，不做 Voice Input/Settings/产品接线，不上传真实/合成音频、嵌入或权重，不调用外部音频 API，不创建任何 GPU runtime。
 
@@ -70,3 +70,7 @@ depends_on:
 ## ADR-007 dark-axis record
 
 该轴仍暗,理由:本任务只新增 experiments/voice-tse-solospeech/ 独立 Python 研究实验、候选和依赖契约，不修改 TS 产品依赖图或服务端架构机制；不得虚构 L_D/L_G 读数，最终 Evidence 只记录可复核的真实实验与检查结果。
+
+## 放弃记录
+
+用户请求放弃（2026-12-22）：完整 CPU SoloSpeech 流程过慢，已停止并保留 9/20 部分产物。任务不再派发；除非用户重新立案，否则不恢复。
