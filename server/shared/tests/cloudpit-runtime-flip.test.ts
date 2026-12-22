@@ -883,6 +883,13 @@ test('AC (runtime): a fresh HOME boots the entry against <HOME>/.cloudpit/auth.d
   delete childEnv.CLOUDPIT_HOME;
   delete childEnv.CLOUDCLI_HOME;
   delete childEnv.SERVER_SETTINGS_PATH;
+  // Multi-user is the shipped shared-instance default (ADR-008), so an unset OR inherited
+  // switch would boot this child into the shared-instance gate and it would exit before the
+  // port binds. This criterion asserts the single-user onboarding state, so it clears the
+  // inherited switch/secret and names the one-user escape hatch explicitly.
+  delete childEnv.SHARED_INSTANCE;
+  delete childEnv.SHARED_INSTANCE_SESSION_SECRET;
+  Object.assign(childEnv, { SHARED_INSTANCE: '0' });
 
   const child = spawn(tsxPath, ['--tsconfig', 'server/tsconfig.json', 'server/index.ts'], {
     cwd: APPLICATION_ROOT,
@@ -984,6 +991,12 @@ async function runBootstrapProbe(
   delete childEnv.CLOUDPIT_HOME;
   delete childEnv.CLOUDCLI_HOME;
   delete childEnv.SERVER_SETTINGS_PATH;
+  // The probe evaluates the composition root in a fresh HOME; the shared-instance gate would
+  // resolve the multi-user default from an inherited or unset switch and fail before the root
+  // is evaluated, so the inherited switch/secret are cleared and single-user is named.
+  delete childEnv.SHARED_INSTANCE;
+  delete childEnv.SHARED_INSTANCE_SESSION_SECRET;
+  Object.assign(childEnv, { SHARED_INSTANCE: '0' });
 
   const child = spawn(tsxPath, ['--input-type=module', '--eval', script], {
     cwd: APPLICATION_ROOT,

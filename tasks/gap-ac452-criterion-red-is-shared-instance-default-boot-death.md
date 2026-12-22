@@ -87,6 +87,7 @@ AC-452 的判据命令在合并树上真实通过（`tests 16 / pass 16 / fail 0
 - AC4（临时删掉两行 `Object.assign(childEnv, { SHARED_INSTANCE: '0' })`，`env -u SHARED_INSTANCE`，继承里没有该键）：exit 1；`ℹ tests 16 / ℹ pass 14 / ℹ fail 2`；子进程重新 `SHARED_INSTANCE_SESSION_SECRET_MISSING`，两条红 `✖ … (21583.087535ms)` / `✖ … (22235.651582ms)`（`/tmp/ac452-no-pin.log`）。恢复这两行后复跑 ⇒ exit 0，`tests 16 / pass 16 / fail 0`（AC3 那次读数）。
 - AC5：`git diff --stat`（实现提交）= `server/shared/tests/cloudpit-runtime-flip.test.ts | 13 +++++++++++++`（1 file changed, 13 insertions(+)），未命中 Touches 之外的文件；`npm run typecheck` ⇒ exit 0（`tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json`，tree-hygiene-check: clean）。
 
+- 第三轮续做（2026-12-22，worktree 分支 HEAD 合并 develop 后）：逐字复跑判据命令 ⇒ exit 0，`ℹ tests 16 / ℹ pass 16 / ℹ fail 0`；`git diff --stat develop..HEAD` 仅 `server/shared/tests/cloudpit-runtime-flip.test.ts | 13 +++++++++++++`；`npm run typecheck` exit 0；anti-drift `ANTI-DRIFT OK`（1 actual file，均在 Touches）。前两轮 fan-in 的 `suite-watchdog: ABORT guard=silence` 经复现定位为宿主负载伪影：同轮最长先行文件 `quay-test-script.test.ts` 在 load5≈68 时 >240s 静默越阈触发整轮 incomplete，而 load5≈16 时同文件 145s/27 腿全绿——非本判据变更所致，未改任何断言/超时/scope/生产路径。
 ADR-007：该轴仍暗,理由:本任务只在判据文件两处 spawn env 清理列表新增 13 行、无生产架构/依赖/层级变化。
 
 ## Touches
