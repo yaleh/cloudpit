@@ -63,7 +63,7 @@ erase its transcript. A process that has closed can be started again from the st
 per-run; CodeBuddy, DeepSeek and Antigravity are resident-only. DeepSeek multiplexes one host
 process; the others own one host per session. See [Providers and models](./providers-and-models.md).
 
-![A live Claude resident session with its process-running badge](../screenshots/resident-running.png)
+![A resident session row in its real not-running state](../screenshots/resident-running.png)
 
 ## 常见问题（Common questions）
 

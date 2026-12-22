@@ -91,10 +91,10 @@ export async function openTab(page, name) {
   await page.waitForTimeout(1800);
 }
 
-/** @typedef {{ slug: string, route: string, viewport: 'desktop'|'liveDesktop'|'mobile', theme: 'light'|'dark',
+/** @typedef {{ slug: string, route: string, viewport: 'desktop'|'mobile', theme: 'light'|'dark',
  *   state: string, visible?: string[], selector?: string, prepare?: (page: import('playwright').Page) => Promise<void>,
  *   readyMarker?: string, onboarding?: boolean, substitutedFor?: string, reason?: string,
- *   manual?: boolean, origin?: 'isolated-demo'|'running-instance'|'running-instance-with-local-composer-state' }} CaptureEntry */
+ *   origin?: 'isolated-demo' }} CaptureEntry */
 
 /**
  * How long a page may take to show its readiness marker before the capture is abandoned. An
@@ -123,38 +123,32 @@ export async function waitForReady(page, entry, timeoutMs = READY_TIMEOUT_MS) {
   }
 }
 
-/** Reproducible demo captures plus manual running-instance captures, in gallery order. */
+/** The sixteen reproducible isolated-demo captures, in gallery order. */
 /** @type {CaptureEntry[]} */
 export const CAPTURE_PLAN = [
   {
     slug: 'home-overview',
     route: '/',
-    viewport: 'liveDesktop',
+    viewport: 'desktop',
     theme: 'light',
-    state: 'Live fleet overview with running sessions and real project task readings',
-    visible: ['Fleet overview', 'Running', 'Task · goal'],
-    manual: true,
-    origin: 'running-instance',
+    state: 'Landing overview with the three demo projects and the fleet readings',
+    visible: ['Fleet overview', 'northwind-api', 'northwind-console', 'northwind-notes'],
   },
   {
     slug: 'chat-hero',
-    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
-    viewport: 'liveDesktop',
+    route: `/session/${DEMO_SESSIONS.hero}`,
+    viewport: 'desktop',
     theme: 'light',
-    state: 'Live CodeBuddy conversation with browser-local frequent-input chips and composer',
-    visible: ['Untitled CodeBuddy Session', 'CodeBuddy', 'Frequent inputs'],
-    manual: true,
-    origin: 'running-instance',
+    state: 'Demo conversation with tool rows, thinking rows and the composer',
+    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
   },
   {
     slug: 'chat-dark',
-    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
+    route: `/session/${DEMO_SESSIONS.hero}`,
     viewport: 'desktop',
     theme: 'dark',
-    state: 'Live CodeBuddy draft in dark theme with the Polish action available; draft is not sent',
-    visible: ['Untitled CodeBuddy Session', 'Please verify retry behavior', 'Polish'],
-    manual: true,
-    origin: 'running-instance-with-local-composer-state',
+    state: 'The same conversation in the dark theme',
+    visible: ['The composer loses focus right after I send a message', 'Composer.tsx'],
   },
   {
     slug: 'new-session',
@@ -176,13 +170,17 @@ export const CAPTURE_PLAN = [
   },
   {
     slug: 'resident-running',
-    route: '/session/54687c42-2a4e-40c6-977b-d2d6209099ab',
+    route: '/',
     viewport: 'desktop',
     theme: 'light',
-    state: 'Live Claude resident session with its actual process state and project conversation',
-    visible: ['发布与 user scope 安装流程', 'Resident'],
-    manual: true,
-    origin: 'running-instance',
+    state: 'northwind-api expanded; the resident session row in its real, not-running state',
+    visible: ['Move the legacy handlers onto the shared router'],
+    selector: '[data-resident-state]',
+    prepare: (page) => expandProject(page, 'northwind-api'),
+    substitutedFor: 'a live running resident process',
+    reason:
+      'A running resident needs a provider process and model credential the isolated instance does not have; '
+      + 'the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running).',
   },
   {
     slug: 'cockpit-stage',
@@ -197,10 +195,9 @@ export const CAPTURE_PLAN = [
     route: `/session/${DEMO_SESSIONS.api}`,
     viewport: 'desktop',
     theme: 'light',
-    state: 'Live Quay project board with a populated twelve-hour worker-run Gantt and suite timeline',
-    visible: ['LOOP PULSE', 'TESTS', 'TASK LEDGER'],
-    manual: true,
-    origin: 'running-instance',
+    state: 'Quay side panel for northwind-api reading the demo board through the quay CLI',
+    visible: ['quay status', 'API-015'],
+    prepare: (page) => openTab(page, 'Quay'),
   },
   {
     slug: 'architecture',
@@ -271,26 +268,6 @@ export const CAPTURE_PLAN = [
     theme: 'light',
     state: 'The cockpit phone remote: the input half of the same hub',
     visible: ['Phone remote', 'CONNECTED'],
-  },
-  {
-    slug: 'input-history',
-    route: '/session/01a29398-90b3-7fe8-bc4c-80610404733f',
-    viewport: 'desktop',
-    theme: 'light',
-    state: 'Live CodeBuddy conversation with its loaded Your inputs outline',
-    visible: ['Your inputs', 'Reply with exactly OK'],
-    manual: true,
-    origin: 'running-instance',
-  },
-  {
-    slug: 'provider-sessions',
-    route: '/',
-    viewport: 'desktop',
-    theme: 'light',
-    state: 'Live conversations filtered to CodeBuddy in claudecodeui beside current fleet work',
-    visible: ['Recent conversations', 'Untitled CodeBuddy Session', 'codebuddy'],
-    manual: true,
-    origin: 'running-instance',
   },
 ];
 

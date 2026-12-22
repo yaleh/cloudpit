@@ -63,7 +63,7 @@ calls.
 project to install a project-scoped CLI."* Fix the CLI entrypoint or install the plugin, then
 refresh the panel.
 
-![A live Quay board with worker-run Gantt lanes and test history](../screenshots/quay-panel.png)
+![The Quay side panel reading the demo board](../screenshots/quay-panel.png)
 
 ## 常见问题（Common questions）
 

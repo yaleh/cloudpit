@@ -1,142 +1,148 @@
 {
   "schema": "docs-screenshots/v1",
-  "generatedAt": "2026-12-21T08:55:59.333Z",
-  "sourceSha": "2093f82489f61ff4aaa2d9ae66aedb0ab900b715",
-  "sourceUrl": "http://127.0.0.1:28731",
+  "generatedAt": "2026-12-22T02:18:31.513Z",
+  "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+  "sourceUrl": "http://127.0.0.1:17547",
   "shots": [
     {
       "slug": "home-overview",
       "file": "docs/screenshots/home-overview.png",
       "route": "/",
-      "state": "Live fleet overview showing running sessions, recently ended sessions and project task/goal readings",
+      "state": "Landing overview with the three demo projects and the fleet readings",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceUrl": "http://localhost:3001",
-      "captureMethod": "chrome-devtools-mcp",
-      "capturedAt": "2026-12-21T06:26:16.337Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:16.237Z",
+      "origin": "isolated-demo",
       "readings": {
         "route": "/",
-        "url": "http://localhost:3001",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 1000
+          "height": 900
         },
         "title": "Cloudpit",
         "visible": [
           "Fleet overview",
-          "Running",
-          "Recently ended",
-          "Task · goal"
+          "northwind-api",
+          "northwind-console",
+          "northwind-notes"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "6da798de956c4703ea0f226b0e3a2704f2f07f0fd527d779c1bf05bad34b9f9d"
+      "sha256": "2b08d080fcc6b9d157ff6555d177be9e9a4720f012ad8df21c8b5bc7e517cd0b"
     },
     {
       "slug": "chat-hero",
       "file": "docs/screenshots/chat-hero.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Live CodeBuddy conversation with browser-local frequent-input chips above the composer",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "Demo conversation with tool rows, thinking rows and the composer",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceUrl": "http://localhost:3001",
-      "captureMethod": "chrome-devtools-mcp",
-      "capturedAt": "2026-12-21T06:36:36.278Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:19.252Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://localhost:3001",
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 1000
+          "height": 900
         },
-        "title": "Untitled CodeBuddy Session",
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
         "visible": [
-          "Untitled CodeBuddy Session",
-          "CodeBuddy",
-          "好，就按你说的来",
-          "先等等，我再想想"
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "d5f8d6c9bcaa96338211010c97df84e54b1ea2349365abbf242549abd51487bc"
+      "sha256": "a6030626489f0e163d1d136af1fbf918f2568dcf2f22edc41f56ba4251b137ea"
     },
     {
       "slug": "chat-dark",
       "file": "docs/screenshots/chat-dark.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Unsent local draft with the Polish action visible; no rewrite request was issued",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "The same conversation in the dark theme",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "dark",
-      "seed": "running-instance-with-local-composer-state",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:21.656Z",
-      "origin": "running-instance-with-local-composer-state",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:22.237Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://127.0.0.1:3001",
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:17547",
         "theme": "dark",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Untitled CodeBuddy Session",
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
         "visible": [
-          "Untitled CodeBuddy Session",
-          "Please verify retry behavior",
-          "Polish"
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "dc01185ef2911052f2d1a9fdc9e31bf838fa0bf63483cf54f08acd788638a0a5"
+      "sha256": "6ea4aa659c1c947ca9a2d79889494b464b35593df24afe8780b964eed1508762"
     },
     {
       "slug": "new-session",
@@ -230,45 +236,49 @@
     {
       "slug": "resident-running",
       "file": "docs/screenshots/resident-running.png",
-      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-      "state": "Live Claude Resident session with the running process badge and project conversation",
+      "route": "/",
+      "state": "northwind-api expanded; the resident session row in its real, not-running state",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:28.779Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:26.667Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-        "url": "http://127.0.0.1:3001",
+        "route": "/",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "发布与 user scope 安装流程",
+        "title": "northwind-api - Cloudpit",
         "visible": [
-          "发布与 user scope 安装流程",
-          "Resident"
+          "Move the legacy handlers onto the shared router"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "d03945983ca273b924a17e8e38bfea31556243f01675022941eac203b5fb6edf"
+      "sha256": "abd6c382c2b2252a4465b85e65eef51528d85257d28d264925cabfda6f3cb452",
+      "substitutedFor": "a live running resident process",
+      "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
     },
     {
       "slug": "cockpit-stage",
@@ -317,46 +327,48 @@
     {
       "slug": "quay-panel",
       "file": "docs/screenshots/quay-panel.png",
-      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-      "state": "Live Quay board with the populated 12h worker-run Gantt, test timeline, task ledger and stage goals",
+      "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+      "state": "Quay side panel for northwind-api reading the demo board through the quay CLI",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T08:00:08.901Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:31.510Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-        "url": "http://127.0.0.1:3001",
+        "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Quay",
+        "title": "Move the legacy handlers onto the shared router. Start with the projects routes.",
         "visible": [
-          "LOOP PULSE",
-          "TESTS",
-          "TASK LEDGER"
+          "quay status",
+          "API-015"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "281676a775ce6b51a1980ac7d25b89d7c4f47ad81c60268725c1ba438912b5c8"
+      "sha256": "ef18d0f238451f1ab0ffbee5e3523a43b13a62029f0c0372ba0fd1d909bebe5d"
     },
     {
       "slug": "architecture",
@@ -712,94 +724,6 @@
       },
       "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74",
       "origin": "isolated-demo"
-    },
-    {
-      "slug": "input-history",
-      "file": "docs/screenshots/input-history.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Loaded Your inputs outline for an actual CodeBuddy transcript input",
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
-      "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:59:59.733Z",
-      "origin": "running-instance",
-      "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://127.0.0.1:3001",
-        "theme": "light",
-        "viewport": {
-          "width": 1440,
-          "height": 900
-        },
-        "title": "Untitled CodeBuddy Session",
-        "visible": [
-          "Your inputs",
-          "Reply with exactly OK"
-        ]
-      },
-      "forbiddenScan": {
-        "patterns": [
-          "bearer-header",
-          "api-key-prefix",
-          "jwt",
-          "hex-secret",
-          "secret-assignment"
-        ],
-        "hits": []
-      },
-      "sha256": "b747fe8ea6fe9db6ebbd50df18bf42fb7c440988821be9a4ef4cc3cd7a5bdc46"
-    },
-    {
-      "slug": "provider-sessions",
-      "file": "docs/screenshots/provider-sessions.png",
-      "route": "/",
-      "state": "Conversations filtered to real CodeBuddy sessions in claudecodeui beside live fleet work across projects",
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
-      "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:25.888Z",
-      "origin": "running-instance",
-      "readings": {
-        "route": "/",
-        "url": "http://127.0.0.1:3001",
-        "theme": "light",
-        "viewport": {
-          "width": 1440,
-          "height": 900
-        },
-        "title": "Cloudpit",
-        "visible": [
-          "Recent conversations",
-          "Untitled CodeBuddy Session",
-          "codebuddy",
-          "Fleet overview"
-        ]
-      },
-      "forbiddenScan": {
-        "patterns": [
-          "bearer-header",
-          "api-key-prefix",
-          "jwt",
-          "hex-secret",
-          "secret-assignment"
-        ],
-        "hits": []
-      },
-      "sha256": "25eda004a05d092e26b70f9e5a0a3b690e2a71c7bb43c12dcf6938ec480d8b67"
     }
   ],
   "screenshots": [
@@ -807,135 +731,141 @@
       "slug": "home-overview",
       "file": "docs/screenshots/home-overview.png",
       "route": "/",
-      "state": "Live fleet overview showing running sessions, recently ended sessions and project task/goal readings",
+      "state": "Landing overview with the three demo projects and the fleet readings",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceUrl": "http://localhost:3001",
-      "captureMethod": "chrome-devtools-mcp",
-      "capturedAt": "2026-12-21T06:26:16.337Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:16.237Z",
+      "origin": "isolated-demo",
       "readings": {
         "route": "/",
-        "url": "http://localhost:3001",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 1000
+          "height": 900
         },
         "title": "Cloudpit",
         "visible": [
           "Fleet overview",
-          "Running",
-          "Recently ended",
-          "Task · goal"
+          "northwind-api",
+          "northwind-console",
+          "northwind-notes"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "6da798de956c4703ea0f226b0e3a2704f2f07f0fd527d779c1bf05bad34b9f9d"
+      "sha256": "2b08d080fcc6b9d157ff6555d177be9e9a4720f012ad8df21c8b5bc7e517cd0b"
     },
     {
       "slug": "chat-hero",
       "file": "docs/screenshots/chat-hero.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Live CodeBuddy conversation with browser-local frequent-input chips above the composer",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "Demo conversation with tool rows, thinking rows and the composer",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceBuildSha": "943b5f024adfb3e7896f0a2dcde907c69ce1a017",
-      "sourceUrl": "http://localhost:3001",
-      "captureMethod": "chrome-devtools-mcp",
-      "capturedAt": "2026-12-21T06:36:36.278Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:19.252Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://localhost:3001",
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
-          "height": 1000
+          "height": 900
         },
-        "title": "Untitled CodeBuddy Session",
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
         "visible": [
-          "Untitled CodeBuddy Session",
-          "CodeBuddy",
-          "好，就按你说的来",
-          "先等等，我再想想"
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "d5f8d6c9bcaa96338211010c97df84e54b1ea2349365abbf242549abd51487bc"
+      "sha256": "a6030626489f0e163d1d136af1fbf918f2568dcf2f22edc41f56ba4251b137ea"
     },
     {
       "slug": "chat-dark",
       "file": "docs/screenshots/chat-dark.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Unsent local draft with the Polish action visible; no rewrite request was issued",
+      "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+      "state": "The same conversation in the dark theme",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "dark",
-      "seed": "running-instance-with-local-composer-state",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:21.656Z",
-      "origin": "running-instance-with-local-composer-state",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:22.237Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://127.0.0.1:3001",
+        "route": "/session/6f3a1c72-2c4e-4a1b-9d31-7f0e2a5b9c41",
+        "url": "http://127.0.0.1:17547",
         "theme": "dark",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Untitled CodeBuddy Session",
+        "title": "The composer loses focus right after I send a message. Can you find out why?",
         "visible": [
-          "Untitled CodeBuddy Session",
-          "Please verify retry behavior",
-          "Polish"
+          "The composer loses focus right after I send a message",
+          "Composer.tsx"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "dc01185ef2911052f2d1a9fdc9e31bf838fa0bf63483cf54f08acd788638a0a5"
+      "sha256": "6ea4aa659c1c947ca9a2d79889494b464b35593df24afe8780b964eed1508762"
     },
     {
       "slug": "new-session",
@@ -1029,45 +959,49 @@
     {
       "slug": "resident-running",
       "file": "docs/screenshots/resident-running.png",
-      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-      "state": "Live Claude Resident session with the running process badge and project conversation",
+      "route": "/",
+      "state": "northwind-api expanded; the resident session row in its real, not-running state",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:28.779Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:26.667Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-        "url": "http://127.0.0.1:3001",
+        "route": "/",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "发布与 user scope 安装流程",
+        "title": "northwind-api - Cloudpit",
         "visible": [
-          "发布与 user scope 安装流程",
-          "Resident"
+          "Move the legacy handlers onto the shared router"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "d03945983ca273b924a17e8e38bfea31556243f01675022941eac203b5fb6edf"
+      "sha256": "abd6c382c2b2252a4465b85e65eef51528d85257d28d264925cabfda6f3cb452",
+      "substitutedFor": "a live running resident process",
+      "reason": "A running resident needs a provider process and model credential the isolated instance does not have; the captured row is the same session with lifecycle_mode=resident in the isolated database, reporting its real state (not running)."
     },
     {
       "slug": "cockpit-stage",
@@ -1116,46 +1050,48 @@
     {
       "slug": "quay-panel",
       "file": "docs/screenshots/quay-panel.png",
-      "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-      "state": "Live Quay board with the populated 12h worker-run Gantt, test timeline, task ledger and stage goals",
+      "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+      "state": "Quay side panel for northwind-api reading the demo board through the quay CLI",
       "viewport": {
         "width": 1440,
         "height": 900
       },
       "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T08:00:08.901Z",
-      "origin": "running-instance",
+      "seed": "docs-demo/v1",
+      "sourceSha": "57e33d04f8e4170dbf2e0d26588d6f2ac6170453",
+      "capturedAt": "2026-12-22T02:18:31.510Z",
+      "origin": "isolated-demo",
       "readings": {
-        "route": "/session/54687c42-2a4e-40c6-977b-d2d6209099ab",
-        "url": "http://127.0.0.1:3001",
+        "route": "/session/c41e7a90-6d3b-4f82-8a15-2e9b7c0d4a63",
+        "url": "http://127.0.0.1:17547",
         "theme": "light",
         "viewport": {
           "width": 1440,
           "height": 900
         },
-        "title": "Quay",
+        "title": "Move the legacy handlers onto the shared router. Start with the projects routes.",
         "visible": [
-          "LOOP PULSE",
-          "TESTS",
-          "TASK LEDGER"
+          "quay status",
+          "API-015"
         ]
       },
       "forbiddenScan": {
         "patterns": [
+          "home-directory",
+          "operator-login",
           "bearer-header",
           "api-key-prefix",
           "jwt",
           "hex-secret",
-          "secret-assignment"
+          "secret-assignment",
+          "live-project-claudecodeui",
+          "live-project-plantuml",
+          "absolute-path"
         ],
-        "hits": []
+        "hits": [],
+        "redactions": []
       },
-      "sha256": "281676a775ce6b51a1980ac7d25b89d7c4f47ad81c60268725c1ba438912b5c8"
+      "sha256": "ef18d0f238451f1ab0ffbee5e3523a43b13a62029f0c0372ba0fd1d909bebe5d"
     },
     {
       "slug": "architecture",
@@ -1511,94 +1447,6 @@
       },
       "sha256": "5534c58d48e4b8779ffc4e40386c93bcbffb94c2c536999789598603a436ee74",
       "origin": "isolated-demo"
-    },
-    {
-      "slug": "input-history",
-      "file": "docs/screenshots/input-history.png",
-      "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-      "state": "Loaded Your inputs outline for an actual CodeBuddy transcript input",
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
-      "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:59:59.733Z",
-      "origin": "running-instance",
-      "readings": {
-        "route": "/session/01a29398-90b3-7fe8-bc4c-80610404733f",
-        "url": "http://127.0.0.1:3001",
-        "theme": "light",
-        "viewport": {
-          "width": 1440,
-          "height": 900
-        },
-        "title": "Untitled CodeBuddy Session",
-        "visible": [
-          "Your inputs",
-          "Reply with exactly OK"
-        ]
-      },
-      "forbiddenScan": {
-        "patterns": [
-          "bearer-header",
-          "api-key-prefix",
-          "jwt",
-          "hex-secret",
-          "secret-assignment"
-        ],
-        "hits": []
-      },
-      "sha256": "b747fe8ea6fe9db6ebbd50df18bf42fb7c440988821be9a4ef4cc3cd7a5bdc46"
-    },
-    {
-      "slug": "provider-sessions",
-      "file": "docs/screenshots/provider-sessions.png",
-      "route": "/",
-      "state": "Conversations filtered to real CodeBuddy sessions in claudecodeui beside live fleet work across projects",
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
-      "theme": "light",
-      "seed": "live-instance",
-      "sourceSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceBuildSha": "c137fbd5924208e333e83d22b34a36dfc9196a84",
-      "sourceUrl": "http://127.0.0.1:3001",
-      "captureMethod": "playwright-local",
-      "capturedAt": "2026-12-21T07:55:25.888Z",
-      "origin": "running-instance",
-      "readings": {
-        "route": "/",
-        "url": "http://127.0.0.1:3001",
-        "theme": "light",
-        "viewport": {
-          "width": 1440,
-          "height": 900
-        },
-        "title": "Cloudpit",
-        "visible": [
-          "Recent conversations",
-          "Untitled CodeBuddy Session",
-          "codebuddy",
-          "Fleet overview"
-        ]
-      },
-      "forbiddenScan": {
-        "patterns": [
-          "bearer-header",
-          "api-key-prefix",
-          "jwt",
-          "hex-secret",
-          "secret-assignment"
-        ],
-        "hits": []
-      },
-      "sha256": "25eda004a05d092e26b70f9e5a0a3b690e2a71c7bb43c12dcf6938ec480d8b67"
     }
   ]
 }

@@ -3,7 +3,7 @@
 Cloudpit's documentation is plain Markdown with relative links — no static-site generator, no
 generated HTML. This page is the contributor's contract for keeping it current:
 
-- the 18 product screenshots: 11 repeatable demo captures plus 7 per-entry live captures;
+- the 16 product screenshots and how to regenerate them;
 - the screenshot manifest and gallery;
 - the provider, locale and version fact pins;
 - translation sync for the 11 README translations;
@@ -65,18 +65,17 @@ Facts are read from the code on every run; no literal count is stored in the che
 - **Forbidden old narrative** (stale commit/changed-file counts and the retired upstream product
   name) must not return to product Markdown; the finding names the file and line.
 
-## Maintaining the 18 screenshots
+## Regenerating the 16 screenshots
 
-The manifest has 11 reproducible demo entries and 7 manually captured entries from the running
-instance. Each record's `origin` is authoritative. Demo captures use a private HOME, database and
-port from `scripts/acceptance-instance.mjs` and `scripts/docs-demo-seed.mjs`; live captures use the
-real project/service and may display local project names. Neither origin may display credentials,
-bearer tokens, API keys or secret material.
+Every image is captured from a running **isolated demo instance** — a private HOME, database and
+port produced by `scripts/acceptance-instance.mjs` and filled by `scripts/docs-demo-seed.mjs`.
+Never capture the live `:3001` instance: it carries the operator's real projects, conversations,
+paths and credentials. The manifest's `origin` is a closed set with exactly one member,
+`isolated-demo`, so a producer that tries to record any other origin fails `docs-check`.
 
-`scripts/docs/capture-plan.mjs` records the route, viewport, theme and markers for all 18 entries.
-`scripts/docs/capture-screenshots.mjs` runs only entries without `manual: true`; a full demo refresh
-preserves manual screenshots already in the manifest. `--only` refuses manual slugs so an isolated
-fixture cannot overwrite a live image with a blank or substituted state.
+`scripts/docs/capture-plan.mjs` records the route, viewport, theme and markers for all 16 entries.
+`scripts/docs/capture-screenshots.mjs` writes a staging directory beside `docs/screenshots` and
+only swaps it in when every capture is green, so a failed run never publishes a partial set.
 
 ### State path constraints
 
@@ -140,8 +139,8 @@ honest.
    forbidden scan rejects multi-segment absolute paths except the isolated demo roots (`/work/`,
    `/run/user/`) and paths inside a URL; a slash command such as `/quay:init` is not a path.
 
-4. **Re-shoot one demo page only.** `--only` merges by slug; manual live slugs are refused by this
-   driver, so it cannot replace a live screenshot with isolated fixture state:
+4. **Re-shoot one page only.** `--only` merges by slug into the existing manifest, so the other
+   15 PNGs and entries stay untouched:
 
    ```bash
    node scripts/docs/capture-screenshots.mjs --base-url http://127.0.0.1:<port> \
@@ -149,18 +148,7 @@ honest.
      --only architecture
    ```
 
-5. **Refresh a live entry from the running service.** Use an isolated/read-only browser identity,
-   set the manifest viewport, open the route and interact only with view/filter controls. Do not send
-   a chat message, start/stop a resident process or trigger a paid Polish request for a screenshot.
-   Save directly to the listed PNG path, read `/health` for `sourceBuildSha`, record the real route,
-   visible markers, theme and `capturedAt`, and set the entry's origin to `running-instance` (or
-   `running-instance-with-local-composer-state` for an unsent draft/composer fixture). Keep token and
-   secret scans enabled; the live origin only permits project names and paths. Review the resulting
-   pixels for text rendered in canvas or images, which `innerText` cannot scan. The checked-in live
-   entries are `home-overview`, `chat-hero`, `chat-dark`, `resident-running`, `quay-panel`,
-   `input-history` and `provider-sessions`.
-
-6. **Stop the instance** when done:
+5. **Stop the instance** when done:
 
    ```bash
    node scripts/acceptance-instance.mjs stop --state-dir "$PWD/tmp/docs-demo/state" --json
