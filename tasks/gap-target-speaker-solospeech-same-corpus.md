@@ -1,7 +1,7 @@
 ---
 id: gap-target-speaker-solospeech-same-corpus
 title: SoloSpeech 完整模型同冻结语料增量评估：固定显式参考与既有榜单配对
-status: todo
+status: ready
 labels:
   - gap
 parent: null
