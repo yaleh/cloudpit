@@ -1,7 +1,7 @@
 ---
 id: gap-screenshots-restore-isolated-16
 title: 恢复 AC-523：截图 manifest 回到 16 张隔离实例采集，非隔离来源改由 docs-check 判红
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -99,11 +99,3 @@ goal_ac: AC-523
 **ADR-007 dark axis.**
 
 该轴仍暗,理由:本条只回退截图与文档层，未触碰 src/server 代码，架构循环/关系读数对本条无可比变化面。
-
-## Blocker
-
-**2026-12-22T02:29:34.131Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=suite: __PERFILE__ duration_ms=38055 typecheck passed=false end_ms=1797906150762 [baseline A/B: HARD RED (task-introduced-red) — the task's red set is NOT a subset of the develop baseline red set: added=typecheck,static/typecheck changed=-]
-- run_id：wk-prod-anchor
-- session_id：213e139f-88e3-467e-b28c-d8b274992802
