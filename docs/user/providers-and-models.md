@@ -60,8 +60,6 @@ budgets. It is separate from the agent credentials on the **Agents** page.
 
 ![The New Session provider card and its model picker](../screenshots/new-session.png)
 
-![Live CodeBuddy sessions in the same project alongside active fleet work](../screenshots/provider-sessions.png)
-
 ![Settings → Inference: one provider, two fixed profiles](../screenshots/inference-profiles.png)
 
 ## 常见问题（Common questions）

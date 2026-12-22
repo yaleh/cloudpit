@@ -1,58 +1,34 @@
 # Screenshots
 
-This gallery deliberately mixes two kinds of evidence. `isolated-demo` images use the private
-HOME, database and invented projects created by `scripts/acceptance-instance.mjs` and
-`scripts/docs-demo-seed.mjs`. `running-instance` images show the actual local Cloudpit service,
-including real project names, tasks and provider sessions. The screenshots are direct browser
-captures; their pixels are not composited or retouched.
+Every image on this page was captured from a running **isolated demo instance** — a private HOME,
+database and port produced by `scripts/acceptance-instance.mjs` and filled by
+`scripts/docs-demo-seed.mjs`. No live project, conversation, path or credential appears in any
+capture, and the images are not retouched or composed from live screenshots.
 
 The machine-readable source of truth is [`manifest.json`](../screenshots/manifest.json),
-read by `node scripts/docs-check.mjs --scope screenshots`. Every entry records its origin, route,
-state, viewport, theme, source build/commit, capture time, capture method, visible markers and
-credential-material scan.
-Live captures may show local project identities, but bearer tokens, API keys and secret material
-remain forbidden. The `chat-dark` image is an unsent draft with the **Polish** action visible; no
-rewrite request or chat message was sent for that screenshot.
+read by `node scripts/docs-check.mjs --scope screenshots`. Each entry records the route, the state
+the page was in, the viewport, the theme, the seed version, the source commit, the browser readings
+taken on the captured page, and the forbidden-text scan result.
 
-- Standard desktop captures are **1440×900**; the live Home and light composer captures are **1440×1000**; phone captures are **390×844**.
-- Demo captures use locale `en-US`, timezone `UTC`, reduced motion and device scale factor 1.
-- Demo project names are invented; live captures are labelled individually and may show local names.
+- Desktop captures are **1440×900**; phone captures are **390×844**.
+- Locale `en-US`, timezone `UTC`, reduced motion, device scale factor 1.
+- The demo projects are invented (`northwind-console`, `northwind-api`, `northwind-notes`).
 
 ## Home overview
 
-A live fleet overview with current running sessions and project-level task readings. The captured
-service build is recorded per entry in the manifest.
+The landing page: every project, what is running, what just ended and the fleet's task readings.
 
-![Live Home overview with active sessions and task counts](../screenshots/home-overview.png)
+![Home overview](../screenshots/home-overview.png)
 
 ## A conversation
 
-A real CodeBuddy conversation in the `claudecodeui` project. The composer shows frequent-input
-chips from that browser's local input history; selecting one fills the draft without sending it.
+A demo conversation with thinking rows, tool rows and the composer, in the light theme.
 
-![CodeBuddy conversation with frequent input chips](../screenshots/chat-hero.png)
+![Conversation, light theme](../screenshots/chat-hero.png)
 
-## Draft polish
+## The same conversation, dark theme
 
-The same CodeBuddy session in dark theme with an unsent draft and the **Polish** action visible.
-This capture demonstrates where polish starts; it does not show a model-generated candidate.
-
-![Unsent draft with the Polish action available](../screenshots/chat-dark.png)
-
-## Input history
-
-The **Your inputs** outline for a real CodeBuddy session, loaded from its conversation history.
-This is transcript navigation, not a separate copy of the assistant conversation.
-
-![Your inputs outline for a real CodeBuddy session](../screenshots/input-history.png)
-
-## Multiple coding agents in one project
-
-The conversation list is filtered to real CodeBuddy sessions in `claudecodeui`; the fleet overview
-beside it shows current work across Claude, Quay and other projects. These are separate provider
-sessions, not a claim that one session switches agents mid-conversation.
-
-![Provider sessions filtered to CodeBuddy in claudecodeui](../screenshots/provider-sessions.png)
+![Conversation, dark theme](../screenshots/chat-dark.png)
 
 ## New session
 
@@ -68,11 +44,11 @@ The settings dialog's Agents section, on the built-in model library every model 
 
 ## A resident session
 
-A real Claude resident session with the **Resident** status in the header and its project
-conversation open. This is a live process state, not the isolated demo's substituted not-running
-row. The manifest records the source build and capture time.
+The resident lifecycle is visible on the session row. The isolated instance has no provider
+process, so the row reports its real state — resident, not running — rather than claiming a live
+resident. The manifest records this substitution and its reason.
 
-![Live Resident Claude session](../screenshots/resident-running.png)
+![Resident session](../screenshots/resident-running.png)
 
 ## Cockpit
 
@@ -84,11 +60,10 @@ for the demo.
 
 ## Quay panel
 
-The live Quay project panel with a populated **12h** worker-run Gantt, five packed lanes, suite
-history, task ledger and stage goals. The screenshot preserves the service's actual readings,
-including its fan-in status, rather than substituting a clean demo board.
+The Quay side panel reading the demo board (`API-014` ready, `API-015` needs human) through the
+project's quay CLI.
 
-![Live Quay task Gantt, suite history and task board](../screenshots/quay-panel.png)
+![Quay panel](../screenshots/quay-panel.png)
 
 ## Architecture
 

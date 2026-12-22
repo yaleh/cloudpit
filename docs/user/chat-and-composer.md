@@ -91,11 +91,9 @@ keeps the original and continues from a copy.
 **Approvals.** A tool that needs permission raises **Grant permission for `<tool>`**; approving
 answers **Adds … to Allowed Tools.** and asks you to retry.
 
-![A real CodeBuddy conversation with browser-local frequent-input chips](../screenshots/chat-hero.png)
+![A conversation with thinking rows, tool rows and the composer](../screenshots/chat-hero.png)
 
-![An unsent draft with the Polish action available in dark theme](../screenshots/chat-dark.png)
-
-![The current conversation's Your inputs history outline](../screenshots/input-history.png)
+![The same conversation in the dark theme](../screenshots/chat-dark.png)
 
 ## 常见问题（Common questions）
 

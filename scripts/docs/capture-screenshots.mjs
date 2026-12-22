@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Captures the reproducible isolated-demo entries; manual running-instance captures are preserved.
+ * Captures the sixteen documentation screenshots from a running isolated instance.
  *
  * WHY PLAYWRIGHT DIRECTLY. The task's plan says "MCP browser"; this worker's tool surface has no
  * Playwright MCP server, and a headless Chromium driven by the repo's own `playwright` dependency

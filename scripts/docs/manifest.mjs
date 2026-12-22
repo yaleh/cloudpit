@@ -45,7 +45,7 @@ export const MANIFEST_SCHEMA = 'docs-screenshots/v1';
 export const MANIFEST_ENTRIES_KEY = 'shots';
 export const LEGACY_ENTRIES_KEY = 'screenshots';
 
-/** The fixed inventory. Every image has an explicit origin in its manifest entry. */
+/** The fixed inventory. Exactly these sixteen, no more and no fewer. */
 export const SCREENSHOT_SLUGS = [
   'home-overview',
   'chat-hero',
@@ -63,20 +63,19 @@ export const SCREENSHOT_SLUGS = [
   'mobile-chat',
   'mobile-tabs',
   'cockpit-remote',
-  'input-history',
-  'provider-sessions',
 ];
 
-export const SCREENSHOT_ORIGINS = [
-  'isolated-demo',
-  'running-instance',
-  'running-instance-with-local-composer-state',
-];
+/**
+ * The closed origin set. There is exactly ONE: every published screenshot is captured from the
+ * isolated demo instance. A live capture is not a legal origin, so a producer that tries to
+ * publish one fails `docs-check` here instead of silently widening the acceptance surface (the
+ * goal forbids capturing the live `:3001` instance).
+ */
+export const SCREENSHOT_ORIGINS = ['isolated-demo'];
 
-/** The closed viewport set; every PNG header is compared to one of these exact sizes. */
+/** The only two viewports a screenshot may use. The PNG's own header is compared to this. */
 export const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
-  liveDesktop: { width: 1440, height: 1000 },
   mobile: { width: 390, height: 844 },
 };
 
