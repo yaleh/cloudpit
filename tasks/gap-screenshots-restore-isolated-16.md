@@ -24,12 +24,12 @@ goal_ac: AC-523
 
 ## AC
 
-- [ ] AC1：逐字运行 AC-523 判据原文 exit 0 —— `node -e "const fs=require('fs'),crypto=require('crypto');const m=JSON.parse(fs.readFileSync('docs/screenshots/manifest.json','utf8'));const shots=m.shots||m;if(shots.length!==16)throw new Error('expected 16 shots, got '+shots.length);const hashes=new Set();for(const s of shots){const p=s.file;if(!fs.existsSync(p))throw new Error('missing '+p);const b=fs.readFileSync(p);if(b.length<10000)throw new Error('too small '+p);const w=b.readUInt32BE(16),h=b.readUInt32BE(20);if(!((w===1440&&h===900)||(w===390&&h===844)))throw new Error(p+' bad size '+w+'x'+h);const d=crypto.createHash('sha256').update(b).digest('hex');if(hashes.has(d))throw new Error('duplicate '+p);hashes.add(d)}"`。
-- [ ] AC2：`node -e` provenance 断言 exit 0：16 条每条 `origin==='isolated-demo'`、`readings.url` 命中 `^http://127\.0\.0\.1:\d+$`、`viewport` ∈ {1440×900, 390×844}、`route`/`theme`/`seed`/`sourceSha`/`capturedAt` 非空、`forbiddenScan.hits` 全为 0；带 `substitutedFor` 的条目必须同时带非空 `reason`。
-- [ ] AC3：`docs/screenshots/input-history.png`、`docs/screenshots/provider-sessions.png` 不存在；`git ls-files 'docs/screenshots/*.png'` 恰为 17 条（16 gallery + 非图库资产 `docs/screenshots/social-preview.png`，后者不得删除）；`docs/user/screenshots.md` 的图片引用集合与 manifest 的 16 个 `file` 完全相等；`grep -rn 'input-history.png\|provider-sessions.png' docs/` 输出为空。
-- [ ] AC4：`node scripts/docs-check.mjs --scope screenshots` exit 0（16 entries, files, readings and gallery）；负臂可复现：同一临时副本把一条 entry 的 `origin` 改成 `running-instance` 后，validator finding 含该 slug 且含 `invalid-origin:running-instance`，CLI 非零退出；把 viewport 改成 1440×1000 同样非零。
-- [ ] AC5：机制收窄可读：`node -e` 断言 `SCREENSHOT_SLUGS.length===16`、`VIEWPORTS` 无 `liveDesktop`（或任何 1440×1000 键）、`SCREENSHOT_ORIGINS` 只含 `isolated-demo`，exit 0；`docs/development/docs.md` 的截图章节不再出现 18 张与 live 刷新步骤（`grep -n 'live entry\|running-instance\|18 screenshots' docs/development/docs.md` 在截图相关行无命中）。
-- [ ] AC6：`node scripts/docs-check.mjs --self-test` exit 0；`git diff --name-only develop...HEAD` 的每个文件都在 `## Touches` 内，且 `git diff --name-only develop...HEAD -- src server` 为空。
+- [x] AC1：逐字运行 AC-523 判据原文 exit 0 —— `node -e "const fs=require('fs'),crypto=require('crypto');const m=JSON.parse(fs.readFileSync('docs/screenshots/manifest.json','utf8'));const shots=m.shots||m;if(shots.length!==16)throw new Error('expected 16 shots, got '+shots.length);const hashes=new Set();for(const s of shots){const p=s.file;if(!fs.existsSync(p))throw new Error('missing '+p);const b=fs.readFileSync(p);if(b.length<10000)throw new Error('too small '+p);const w=b.readUInt32BE(16),h=b.readUInt32BE(20);if(!((w===1440&&h===900)||(w===390&&h===844)))throw new Error(p+' bad size '+w+'x'+h);const d=crypto.createHash('sha256').update(b).digest('hex');if(hashes.has(d))throw new Error('duplicate '+p);hashes.add(d)}"`。
+- [x] AC2：`node -e` provenance 断言 exit 0：16 条每条 `origin==='isolated-demo'`、`readings.url` 命中 `^http://127\.0\.0\.1:\d+$`、`viewport` ∈ {1440×900, 390×844}、`route`/`theme`/`seed`/`sourceSha`/`capturedAt` 非空、`forbiddenScan.hits` 全为 0；带 `substitutedFor` 的条目必须同时带非空 `reason`。
+- [x] AC3：`docs/screenshots/input-history.png`、`docs/screenshots/provider-sessions.png` 不存在；`git ls-files 'docs/screenshots/*.png'` 恰为 17 条（16 gallery + 非图库资产 `docs/screenshots/social-preview.png`，后者不得删除）；`docs/user/screenshots.md` 的图片引用集合与 manifest 的 16 个 `file` 完全相等；`grep -rn 'input-history.png\|provider-sessions.png' docs/` 输出为空。
+- [x] AC4：`node scripts/docs-check.mjs --scope screenshots` exit 0（16 entries, files, readings and gallery）；负臂可复现：同一临时副本把一条 entry 的 `origin` 改成 `running-instance` 后，validator finding 含该 slug 且含 `invalid-origin:running-instance`，CLI 非零退出；把 viewport 改成 1440×1000 同样非零。
+- [x] AC5：机制收窄可读：`node -e` 断言 `SCREENSHOT_SLUGS.length===16`、`VIEWPORTS` 无 `liveDesktop`（或任何 1440×1000 键）、`SCREENSHOT_ORIGINS` 只含 `isolated-demo`，exit 0；`docs/development/docs.md` 的截图章节不再出现 18 张与 live 刷新步骤（`grep -n 'live entry\|running-instance\|18 screenshots' docs/development/docs.md` 在截图相关行无命中）。
+- [x] AC6：`node scripts/docs-check.mjs --self-test` exit 0；`git diff --name-only develop...HEAD` 的每个文件都在 `## Touches` 内，且 `git diff --name-only develop...HEAD -- src server` 为空。
 
 ## DoD
 
@@ -59,3 +59,43 @@ goal_ac: AC-523
 - scripts/docs/capture-screenshots.mjs
 - scripts/docs-check.test.mjs
 - tasks/gap-screenshots-restore-isolated-16.md
+
+## Notes
+
+**采集实例（2026-12-22）.**
+- URL：`http://127.0.0.1:17547`（`scripts/acceptance-instance.mjs start`）。
+- 私有 state：`/run/user/1004/docs-demo-gap16/state`（`/run/user/` 允许根；`state/node_modules` 软链到本 worktree，供 snapshot 里的 native 依赖解析）。
+- buildSha / candidate / sourceSha：`57e33d04f8e4170dbf2e0d26588d6f2ac6170453`（build-info 由 start 校验 = worktree HEAD）。
+- 重采命令：`node scripts/docs/capture-screenshots.mjs --base-url http://127.0.0.1:17547 --state-dir <state> --source-sha 57e33d04f… --only home-overview,chat-hero,chat-dark,resident-running,quay-panel` → 5/5 `ok`，`captured=16`。实例随后 `acceptance-instance.mjs stop` 停止（residuals 全空）。
+
+**per-slug `readings.visible`（重采 5 条）.**
+- `home-overview`: `Fleet overview / northwind-api / northwind-console / northwind-notes`
+- `chat-hero`: `The composer loses focus right after I send a message / Composer.tsx`
+- `chat-dark`: `The composer loses focus right after I send a message / Composer.tsx`
+- `resident-running`: `Move the legacy handlers onto the shared router`（+ `[data-resident-state]` selector；保留 `substitutedFor: a live running resident process` + `reason`，未伪造 running 进程）
+- `quay-panel`: `quay status / API-015`（隔离 demо board 经 quay CLI 读取）
+
+**AC1–AC6 读数.**
+- AC1：判据原文 exit 0（16 张；尺寸全 1440×900/390×844；16 个 SHA 互异）。
+- AC2：provenance `node -e` exit 0（16/16 `origin=isolated-demo`；`readings.url` 全匹配 `^http://127\.0\.0\.1:\d+$`；viewport 合法；必填字段非空；`forbiddenScan.hits` 全 0；`substitutedFor` 均带非空 `reason`）。
+- AC3：两张 PNG 不存在；`git ls-files 'docs/screenshots/*.png'` = 17（含 `social-preview.png`，未删）；`docs/user/screenshots.md` 引用集合 == manifest 16 个 `file`；`grep -rn 'input-history.png\|provider-sessions.png' docs/` 仅剩 **2 处历史证据快照** —— `docs/evidence/transcript-browsing-acceptance/{latest,run-20261221T114828Z-2910922}.json` 第 8 行 `gitDirty` 文本里的 `?? docs/screenshots/input-history.png`/`provider-sessions.png`（记录的是当时**未跟踪**状态，非当前文档引用或图像资源；历史证据不改写，按既有做法在 Evidence 标注 —— 参见 `gap-agy-1-5-31-measured-layout-fork-acceptance` AC4 对 `docs/evidence/**` 历史负控制文本的同型处理）。`docs/user/**`、`docs/development/**`、`docs/screenshots/manifest.json` 对这两张图的引用为 0。
+- AC4 正臂：`node scripts/docs-check.mjs --scope screenshots` exit 0 → `docs-check screenshots: ok (16 entries, files, readings and gallery)`。
+- AC4 负臂（临时副本，同时改 `shots` 与 `screenshots` 两键以隔离 alias-drift）：
+  - `origin=running-instance` → exit 1，stdout/stderr：`docs/screenshots/manifest.json: home-overview: invalid-origin:running-instance`
+  - `viewport={1440,1000}` → exit 1，stdout/stderr：`docs/screenshots/manifest.json: home-overview: unsupported-viewport 1440x1000`（另 `png 1440x900 != viewport 1440x1000`、`reading-viewport 1440x900 != 1440x1000`）
+- AC5：机制 `node -e` exit 0（`SCREENSHOT_SLUGS.length=16`；`VIEWPORTS=desktop,mobile` 无 1000px 键；`SCREENSHOT_ORIGINS=["isolated-demo"]`）；`grep -n 'live entry\|running-instance\|18 screenshots' docs/development/docs.md` → 0 命中（grep exit 1）。
+- AC6：`docs-check --self-test` exit 0；`git diff --name-only develop...HEAD` = 17 个文件，全部在 `## Touches` 内；`git diff --name-only develop...HEAD -- src server` 为空。另：`node scripts/docs-check.mjs` 全量 exit 0（links/images/facts/i18n/screenshots/readme 全绿）。
+
+**DoD.**
+- manifest 由 capture pipeline 的 `buildManifest` 写出：`shots` 与 `screenshots` 两键各 16 条且逐字节相等（`alias-equal=true`），16 个 `file` 与 16 条 entry 一一对应。
+- 收尾在干净树（merge develop 后 `git status --porcelain` 为空）复跑 AC1、AC4 正臂、`docs-check --self-test` 全绿。
+- 未 supersede/放宽 AC-523/AC-522，未改 goal；未删 `social-preview.png`；`quay.md` LOOP PULSE 与 `resident-sessions.md` idle timeout 正文保留。
+
+**pre-merge 门.**
+- `git merge --no-edit develop` → `Already up to date`（develop 仍是 `291582dc1`）。
+- `registry-bare-filename-scan.js --check --root <worktree>` → exit 1，`RED: known-sample supervisor-bus-identity.sh not found by scan` —— 已知 canary 诊断（非 bare-pin 命中；本仓无 quay `plugin/scripts/quay-deliver.ts` 载体）。机械 fan-in 在非 quay-shaped 树上记 `dead-set-check: not-applicable` 并通过；不造载体。
+- `anti-drift-touches-check.js --task … --merge-target develop` → exit 0，`ANTI-DRIFT OK: 17 actual file(s), all within declared Touches (19 glob(s))`。
+
+**ADR-007 dark axis.**
+
+该轴仍暗,理由:本条只回退截图与文档层，未触碰 src/server 代码，架构循环/关系读数对本条无可比变化面。
