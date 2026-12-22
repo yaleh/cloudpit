@@ -3,7 +3,7 @@ id: gap-ac452-criterion-red-is-shared-instance-default-boot-death
 title: AC-452
   判据红是自起服务器工装继承共享实例默认在多用户模式下启动即死（SHARED_INSTANCE_SESSION_SECRET_MISSING，exit
   1）：两处 spawn env 显式钉 SHARED_INSTANCE=0 并清继承键，16 条断言逐字不动
-status: ready
+status: done
 labels:
   - gap
   - defect
@@ -93,13 +93,3 @@ ADR-007：该轴仍暗,理由:本任务只在判据文件两处 spawn env 清理
 
 - tasks/gap-ac452-criterion-red-is-shared-instance-default-boot-death.md
 - server/shared/tests/cloudpit-runtime-flip.test.ts
-
-## Blocker
-
-**2026-12-22T01:48:34.753Z — worker 未落地（exited-not-landed）**
-
-- 未落地原因：step=merge-develop: Auto-merging tasks/gap-ac452-criterion-red-is-shared-instance-default-boot-death.md
-CONFLICT (content): Merge conflict in tasks/gap-ac452-criterion-red-is-shared-instance-default-boot-death.md
-Automatic merge failed; fix conflicts and then commit the result.
-- run_id：wk-prod-anchor
-- session_id：675a229a-c142-4e25-ace1-7c80030b2469
