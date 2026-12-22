@@ -11,6 +11,8 @@ extra:
 depends_on:
   - gap-target-speaker-tse-model-comparison
 ---
+> **RETREATED / 搁置（用户要求放弃：完整 CPU SoloSpeech 运行过慢，停在 9/20，部分产物保留）**
+
 ## Proposal
 
 根据用户试用 HF SoloSpeech demo 效果良好后提出的追加要求，在完全相同的冻结 Round1 语料和用户已确认的显式参考上，新增独立、CPU-only 的 SoloSpeech 完整模型实验。以用户试用的 `https://huggingface.co/spaces/OpenSound/SoloSpeech` 为工作流契约，不用简化版替代；完整跑全部 20 mixtures，以其中跨录音 user 8 条作为主要判断，保留 corpus 12 条及总体/按 SNR 的配对结果。模型不必胜过 baseline，负迁移也是有效结果；不宣称实时、全域 SOTA 或产品可部署。
