@@ -1,7 +1,7 @@
 ---
 id: gap-screenshots-restore-isolated-16
 title: 恢复 AC-523：截图 manifest 回到 16 张隔离实例采集，非隔离来源改由 docs-check 判红
-status: ready
+status: done
 labels:
   - gap
   - defect
